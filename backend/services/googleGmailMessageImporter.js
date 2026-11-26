@@ -825,60 +825,6 @@ export function createGoogleGmailMessageImporter({
     };
   }
 
-  async function findSentMessageByRfcMessageId(rfcMessageId) {
-    const messageIds = getRfcMessageIds(rfcMessageId);
-    if (messageIds.length !== 1 || messageIds[0] !== rfcMessageId) {
-      throw importerError('INVALID_MESSAGE', 'The Gmail reply identifier is invalid.');
-    }
-    const { gmail } = await createAuthenticatedGmailClient();
-    let response;
-    try {
-      response = await gmail.users.messages.list({
-        userId: 'me',
-        labelIds: ['SENT'],
-        q: `rfc822msgid:${rfcMessageId.slice(1, -1)}`,
-        maxResults: 5,
-      });
-    } catch {
-      throw importerError(
-        'MESSAGE_SEARCH_FAILED',
-        'Gmail could not confirm the reply status.',
-      );
-    }
-
-    const items = response?.data?.messages ?? [];
-    if (!Array.isArray(items)) {
-      throw importerError(
-        'MESSAGE_SEARCH_FAILED',
-        'Gmail could not confirm the reply status.',
-      );
-    }
-    for (const item of items) {
-      if (!item || typeof item.id !== 'string' || !gmailIdPattern.test(item.id)) {
-        continue;
-      }
-      const message = await fetchGmailMessage(gmail, item.id, 'metadata', {
-        metadataHeaders: ['Message-ID'],
-      });
-      if (message?.id !== item.id || typeof message.threadId !== 'string') {
-        continue;
-      }
-      const foundMessageId = getRfcMessageIds(
-        firstHeader(message.payload?.headers, 'Message-ID'),
-      )[0];
-      if (
-        foundMessageId === rfcMessageId &&
-        gmailIdPattern.test(message.threadId)
-      ) {
-        return {
-          gmailMessageId: item.id,
-          gmailThreadId: message.threadId,
-        };
-      }
-    }
-    return null;
-  }
-
   // Searches the Sent folder for a delivery reference (see
   // gmailDeliveryReference.js) and describes each result without returning
   // any message content: IDs, recipients, subject, internal date, and whether
@@ -1118,7 +1064,6 @@ export function createGoogleGmailMessageImporter({
   }
 
   return Object.freeze({
-    findSentMessageByRfcMessageId,
     findSentMessagesByReference,
     fetchMessage,
     getConnectedMailbox,

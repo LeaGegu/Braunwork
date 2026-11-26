@@ -684,36 +684,6 @@ test('flags an OAuth refresh failure (invalid_grant) so callers know nothing was
   );
 });
 
-test('reconciles an accepted reply by its RFC Message-ID without returning message contents', async () => {
-  const rfcMessageId = '<reply-request@example.com>';
-  const context = makeContext({
-    messageList: { messages: [{ id: 'gmail_sent_123' }] },
-    metadataMessages: {
-      gmail_sent_123: makeMessage({
-        id: 'gmail_sent_123',
-        threadId: 'gmail_thread_sent',
-        headers: baseHeaders([
-          { name: 'Message-ID', value: rfcMessageId },
-        ]),
-      }),
-    },
-  });
-
-  const sent = await context.importer.findSentMessageByRfcMessageId(
-    rfcMessageId,
-  );
-  assert.deepEqual(sent, {
-    gmailMessageId: 'gmail_sent_123',
-    gmailThreadId: 'gmail_thread_sent',
-  });
-  assert.deepEqual(context.calls.messageList, [{
-    userId: 'me',
-    labelIds: ['SENT'],
-    q: 'rfc822msgid:reply-request@example.com',
-    maxResults: 5,
-  }]);
-});
-
 const reference = 'BWCf6788f08d47e4607816420c1aaae5095';
 function sentCopy({ id, threadId = gmailThreadId, to = 'customer@example.com', subject = 'We received your inquiry',
   text = `Hello,\r\n\r\nReference: ${reference}`, html = null, internalDate = '1700000000000' } = {}) {

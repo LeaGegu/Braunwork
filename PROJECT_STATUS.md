@@ -51,10 +51,11 @@ been applied only to the local Docker test database.
   connected mailbox, claim/send/complete, uncertain → Sent-folder
   reconciliation without resend, and cleanup all passed.
 - **Not yet done:** the production Message-ID domain; applying Migration A to
-  the shared database; a live test of the staff-reply delivery check; deleting
-  the old, unused confirmation code (`gmailInquiryConfirmationService.js`,
-  `gmailInquiryConfirmationStore.js`, their tests, and
-  `backend/sql/gmail_inquiry_confirmation.sql`, still not approved).
+  the shared database; a live test of the staff-reply delivery check.
+- **Legacy cleanup (2026-11-27):** the old, unused confirmation code
+  (`gmailInquiryConfirmationService.js`, `gmailInquiryConfirmationStore.js`,
+  their tests, the never-applied `backend/sql/gmail_inquiry_confirmation.sql`)
+  and the importer's unused Message-ID lookup were deleted.
 - **Delivery reconciliation update (2026-11-26):** a single real test email
   showed Gmail replaces the Message-ID we set, so Sent-folder lookups by
   Message-ID never match. Changes (implemented and validated locally):

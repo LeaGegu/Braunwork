@@ -63,8 +63,9 @@ one project record.
   `publicInquiries` (`POST /api/inquiries`), `gmailOAuth` (OAuth start/
   callback, connection status/disconnect, Gmail message list, import).
 - `backend/services/`: Gmail importer, inbound import + attachments, reply
-  service, customer confirmation service/store, OAuth state store, mailbox
-  connection store, refresh-token store.
+  service, delivery-reference helper, customer confirmation queue store and
+  worker (Migration A), OAuth state store, mailbox connection store,
+  refresh-token store.
 - `backend/sql/`: manual SQL scripts. **Never run by the app.**
 - `supabase/`: local-only test database (config, roles, baseline + local
   helper migrations, fake seed). See "Local test database" below.
@@ -151,7 +152,8 @@ Known state (verified from a structure-only export of the shared DB,
 2026-11-25):
 - Applied: `gmail_reply_outbound_enum.sql`, `gmail_reply_and_html_support.sql`,
   `gmail_inbound_import_attachments.sql` (its tables/functions exist).
-- **Not approved / not applied:** `gmail_inquiry_confirmation.sql`.
+- The old `gmail_inquiry_confirmation.sql` was never applied and was deleted
+  on 2026-11-27, together with its unused service/store code.
 - Shared DB is PostgreSQL 17.11. Its structure is captured in
   `supabase/migrations/20261126000000_baseline_schema.sql` (byte-identical to
   the reviewed export; roles in `supabase/roles.sql`). It can lag behind the
@@ -194,10 +196,7 @@ APPLIED on the shared DB**. Never apply it there without explicit approval
   19/19 checks unchanged. Migration A still NOT APPROVED / NOT APPLIED.
 - Still pending: a live test of the staff-reply delivery check, production
   Message-ID domain, the Gmail production setup (Secret Manager provider,
-  OAuth consent/verification), and the
-  decision to delete the old unused confirmation code
-  (`gmailInquiryConfirmationService.js`/`Store.js` + tests,
-  `gmail_inquiry_confirmation.sql`).
+  OAuth consent/verification).
 
 ## Local test database (Docker + Supabase CLI) — local only
 

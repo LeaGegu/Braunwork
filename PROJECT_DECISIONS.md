@@ -64,9 +64,6 @@ silently convert them into requirements or assume they are already implemented.
   Secret Manager provider and the Google OAuth consent/verification are ready.
 - The production `CONFIRMATION_MESSAGE_ID_DOMAIN` value (low impact, since
   Gmail replaces the Message-ID).
-- Deleting the unused legacy confirmation code
-  (`gmailInquiryConfirmationService.js`/`Store.js`, their tests, and
-  `backend/sql/gmail_inquiry_confirmation.sql`, which was never applied).
 - Final approval of public copy, customer reviews, project images, and
   project claims. Development stock imagery must not be portrayed as Braunwork
   work.
@@ -96,7 +93,8 @@ decisions:
 - Shared database state (from read-only structure exports on 2026-11-25 and
   2026-11-27): `gmail_reply_outbound_enum.sql`,
   `gmail_reply_and_html_support.sql` and `gmail_inbound_import_attachments.sql`
-  are applied; `public_inquiry_idempotency.sql` (Migration A) and
-  `gmail_inquiry_confirmation.sql` are not applied.
+  are applied; `public_inquiry_idempotency.sql` (Migration A) is not applied.
+  The never-applied legacy `gmail_inquiry_confirmation.sql` and its unused
+  code were deleted on 2026-11-27.
 - The current checked-out branch is `arvin`; the latest verified Git checkpoint
   is recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md).
