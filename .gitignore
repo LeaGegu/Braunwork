@@ -18,6 +18,9 @@ backend/.env.*
 !backend/.env.example
 backend/.google-oauth-secrets/
 
+# Local Supabase test database (never commit unreviewed dumps or test env)
+supabase/.review/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

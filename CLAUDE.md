@@ -1,0 +1,294 @@
+# CLAUDE.md — Braunwork Builders Corporation
+
+Guidance for Claude Code working in this repository. Read this first, then
+`PROJECT_STATUS.md`. The code, tests, and SQL files are the source of truth;
+the `PROJECT_*.md` docs can lag behind.
+
+## Who you are working with
+
+- The user is **not a professional developer**. Explain simply and briefly:
+  what changed, which files, which tests ran, whether they passed, and whether
+  anything needs approval. Give one clear next step.
+- ChatGPT acts as planner / architecture and security reviewer. Expect plans
+  and reviews to come from there; implement and verify here.
+- Be efficient: combine related safe work, skip repeat audits. Keep the
+  security, SQL, and verification checkpoints.
+
+## Project purpose
+
+Two connected parts sharing one Express backend and one Supabase database:
+
+1. **Public website** — premium architecture/interior/construction company
+   site: Home, About, Services, Process, Projects, Reviews, Contact, plus the
+   public inquiry form.
+2. **Private admin platform** — staff auth, staff management, inquiry
+   management, Gmail communication, and (planned) customers, projects, CMS,
+   dashboard, settings/audit logs.
+
+## Scope — original roadmap only
+
+Phases: 1 Public website · 2 Backend/DB/Auth · 3 Staff · 4 Inquiries ·
+5 Gmail · 6 Customers · 7 Projects · 8 CMS · 9 Dashboard · 10 Settings/Audit
+· 11 Testing/Security/Launch. See `PROJECT_ROADMAP.md`.
+
+Do **not** add payroll, accounting, procurement, inventory, construction ERP,
+complex scheduling, internal chat, mobile apps, unnecessary AI features, or
+complex approval workflows. Mention useful extras as optional future ideas
+only; never implement without approval. Customers and Projects stay small and
+practical. CMS is form-based, not a page builder. Projects and CMS must share
+one project record.
+
+## Tech stack (do not migrate without approval)
+
+- Frontend: React 19, React Router 7, Tailwind CSS 4 (`@tailwindcss/vite`),
+  Vite 8, DOMPurify. Root `package.json`.
+- Backend: Node.js + Express 5 (ESM), `@supabase/supabase-js`, `googleapis`,
+  `express-rate-limit`. `backend/package.json`.
+- Data: Supabase Postgres, Auth, private Storage. Google OAuth 2.0 + Gmail API.
+
+## Layout
+
+- `src/pages/` public sections (rendered together on `/` by `src/App.jsx`);
+  `src/components/` Navbar, Footer, shared UI; `src/data/` static data
+  (`projects.js` is empty).
+- `src/admin/` admin UI. Routes in `src/main.jsx`: `/admin/login`,
+  `/admin/invite`, `/admin` (dashboard), `/admin/inquiries/:inquiryId?`,
+  `/admin/staff`. API client logic in `inquiryList.js`, `staffManagementApi.js`.
+- `src/auth/` Supabase session handling and protected-route policy.
+- `shared/` code used by both sides (password policy).
+- `backend/server.js` wires routers and services.
+- `backend/routes/`: `auth`, `staff` (`/api/admin/staff`), `inquiries`
+  (`/api/admin/inquiries`: list, summary, assignees, detail, attachment
+  download, status, assignment, follow-up, replies, internal-note messages),
+  `publicInquiries` (`POST /api/inquiries`), `gmailOAuth` (OAuth start/
+  callback, connection status/disconnect, Gmail message list, import).
+- `backend/services/`: Gmail importer, inbound import + attachments, reply
+  service, customer confirmation service/store, OAuth state store, mailbox
+  connection store, refresh-token store.
+- `backend/sql/`: manual SQL scripts. **Never run by the app.**
+- `supabase/`: local-only test database (config, roles, baseline + local
+  helper migrations, fake seed). See "Local test database" below.
+
+## Commands
+
+- Backend tests: `cd backend && npm test` (Node built-in test runner).
+- Local DB tests: `cd backend && npm run test:db` (files in `backend/test-db/`,
+  one at a time; refuse any database except `127.0.0.1:54322`; need the local
+  stack running with Migration A applied).
+- Frontend/shared tests: `node --test src shared` (from repo root).
+- Lint: `npm run lint`. Build: `npm run build`. Whitespace: `git diff --check`.
+- Dev: `npm run dev` (frontend), `cd backend && npm run dev` (backend, port 5000).
+- Local DB: `npx.cmd supabase@2.122.1 start | db reset | status | stop`
+  (local only; see "Local test database").
+
+## Roles and permissions
+
+- Roles: `admin`, `staff` only (`super_admin` was removed by
+  `migrate_remove_super_admin_role.sql`). Separate flag `can_manage_inquiries`.
+- The handoff mentions "Super Admin" for Arvin and Harley; in code that means
+  the `admin` role. Whether their accounts exist in the live DB is unverified.
+- Backend enforces auth (`requireAuth`, `requireAdmin`) and inquiry permission.
+  Staff route blocks self-demotion/self-deactivation; DB function
+  `admin_update_staff_profile` protects the last active admin.
+- Actor identity always comes from the verified session, never the request body.
+
+## Inquiries and internal notes
+
+- Message directions: `inbound`, `outbound`, `internal_note`.
+- Internal notes are private: never send them to customers, never expose
+  them through public APIs. Keep them visually separate from email; preserve
+  line breaks, wrap long text, allow expand/collapse.
+
+## Gmail rules
+
+- Testing mailbox: `braunworktesting@gmail.com`. Intended company mailbox:
+  `braunwork.hcorp@gmail.com` (no access yet). **Never hardcode a mailbox**;
+  it comes from `GOOGLE_ALLOWED_MAILBOX`. The Gmail account is separate from
+  admin logins.
+- Refresh tokens: local AES-256-GCM encrypted provider for development only.
+  `server.js` refuses to run the token store in production until a Google
+  Secret Manager provider exists.
+- Import limits: max 10 attachments, 20 MB per file, 25 MB total, MIME
+  allowlist. Attachments live in private Supabase Storage, served only through
+  the authenticated inquiry route. No malware scanning yet (launch risk).
+- Replies: thread headers, idempotency via request ID, outbound row recorded
+  only after confirmed send. On an uncertain result **never resend blindly** —
+  reconcile with "Check delivery status", which reuses the same request ID.
+- Email HTML: sanitize with DOMPurify, render in a sandboxed iframe, block
+  remote images by default. Treat all email content as untrusted.
+- Public inquiry flow: saving the inquiry must never depend on Gmail. Email
+  failure must not undo the save or make the site report failure.
+- Confirmation emails (Migration A design): the database queues a job in the
+  same transaction as the inquiry; `backend/services/inquiryConfirmationWorker.js`
+  sends it later. Rules: check Gmail connectivity before claiming; claim one
+  job at a time with a 120 s lease; Gmail send timeout 30 s and never start a
+  send without enough lease left; unknown send result → `uncertain` →
+  Sent-folder checks only, **never resent**; after 3 real checks over at
+  least 1 hour without a verified copy → `unconfirmed` (final, shown to staff
+  on the inquiry detail page). Gmail replaces our Message-ID, so checks search
+  the Sent folder for the body's last line `Reference: BWC<32 hex>` (staff
+  replies: `BWR<32 hex>`) and accept only copies with that reference, the
+  exact recipient and subject (and thread for replies); several verified copies
+  → `sent` with `DUPLICATE_SENT`. A failed
+  Sent-folder search is `retry_later`, never `not_found`; if completion
+  returns false (lease lost), log a code and never resend; 401/403/429 and
+  OAuth `invalid_grant` → `retry_later`; other 4xx → `failed` (5 → rejected);
+  408/5xx/timeout/network → `uncertain`. Daily 90-day purge. Logs carry codes
+  only. Requires `CONFIRMATION_MESSAGE_ID_DOMAIN` (multi-label hostname, same
+  rule as the database; e.g. `braunwork.invalid` for development); without it
+  the worker stays off and jobs wait. Optional
+  `CONFIRMATION_WORKER_INTERVAL_MS` (default 60000).
+
+## SQL migrations — approval required
+
+Never apply SQL or execute against the database yourself. Before proposing a
+migration, show the complete SQL and explain: what changes; affected tables/
+functions/policies; grants and RLS; impact on existing data; security
+concerns. Then wait for approval. Never rerun an applied migration without
+checking DB state first.
+
+Known state (verified from a structure-only export of the shared DB,
+2026-11-25):
+- Applied: `gmail_reply_outbound_enum.sql`, `gmail_reply_and_html_support.sql`,
+  `gmail_inbound_import_attachments.sql` (its tables/functions exist).
+- **Not approved / not applied:** `gmail_inquiry_confirmation.sql`.
+- Shared DB is PostgreSQL 17.11. Its structure is captured in
+  `supabase/migrations/20261126000000_baseline_schema.sql` (byte-identical to
+  the reviewed export; roles in `supabase/roles.sql`). It can lag behind the
+  shared DB if anything changes there; re-export before relying on it.
+- Shared DB privileges are hardened: `postgres` default privileges in `public`
+  grant nothing to anon/authenticated/service_role; each object has explicit
+  narrow grants. `braunwork_function_owner` has column INSERT on `inquiries`
+  (name, email, phone, category, subject, message) only — not `id`.
+
+**Migration A** (`backend/sql/public_inquiry_idempotency.sql`: idempotent
+public inquiries + durable confirmation queue) is **NOT APPROVED and NOT
+APPLIED on the shared DB**. Never apply it there without explicit approval
+(the user applies it). Status as of 2026-11-26:
+- Reviewed section by section; it includes a permanent `GRANT INSERT (id)` on
+  `inquiries` and a temporary role membership (revoked in the same
+  transaction) for the ownership transfer.
+- Local only: full dry run passed (preflight, self-test, exact post-checks
+  incl. RLS policy text); then applied locally and kept; DB tests 23/23.
+- Migrations B/C, the emergency rollback and monitoring are reference-only
+  inside a `/* … */` block at the end of the file; never run them yet.
+- The backend (L7) already calls the Migration A functions, so it must not run
+  against the shared DB until Migration A is applied there (submissions would
+  return 503).
+- 2026-11-26: one real test email showed Gmail replaces our Message-ID. The
+  resend rule was removed, `unconfirmed` and the service-role-only
+  `get_inquiry_confirmation_status(uuid)` were added, and lookups now use the
+  body reference. Re-validated locally after `db reset`: dry run, apply,
+  DB tests 23/23, backend 245/245, frontend 80/80, lint and build passed.
+- 2026-11-26 real Gmail test (local Supabase only) **passed**: exactly one
+  confirmation sent to `braunworktesting@gmail.com`; the BWC reference was
+  found in Gmail Sent on the first search; recipient, subject and body
+  reference checks passed; the job completed as `sent` with the correct
+  Gmail IDs.
+- 2026-11-27: subject matching now collapses/trims whitespace (case-sensitive);
+  backend tests 247/247.
+- 2026-11-27 shared DB (run by the user, read-only + dry run): exports
+  byte-identical to 2026-11-25; 19/19 preflight checks as expected; dry run
+  (final `COMMIT` → `ROLLBACK`, one `psql` session, `ON_ERROR_STOP`) exit 0,
+  ended in `ROLLBACK`; afterwards exports identical, test inquiry count 0,
+  19/19 checks unchanged. Migration A still NOT APPROVED / NOT APPLIED.
+- Still pending: a live test of the staff-reply delivery check, production
+  Message-ID domain, the Gmail production setup (Secret Manager provider,
+  OAuth consent/verification), and the
+  decision to delete the old unused confirmation code
+  (`gmailInquiryConfirmationService.js`/`Store.js` + tests,
+  `gmail_inquiry_confirmation.sql`).
+
+## Local test database (Docker + Supabase CLI) — local only
+
+Verified setup (L1–L5): Docker Desktop + WSL2, Supabase CLI **2.122.1**
+(pinned), local PostgreSQL **17.11** (image `17.11.0.006`, pinned via the
+git-ignored `supabase/.temp/postgres-version`; recreate it if `.temp` is
+deleted). Plain `npx supabase` pulls a newer CLI and newer images — always pin.
+In PowerShell use `npx.cmd` (execution policy blocks `npx.ps1`).
+
+- Start: `npx.cmd supabase@2.122.1 start`
+- Rebuild local DB: `npx.cmd supabase@2.122.1 db reset` (applies
+  `supabase/roles.sql`, then `supabase/migrations/`, then `supabase/seed.sql`)
+- Status: `npx.cmd supabase@2.122.1 status`
+- Stop: `npx.cmd supabase@2.122.1 stop`
+
+Files: `supabase/migrations/20261125235959_local_only_baseline_prepare.sql`
+and `supabase/migrations/20261126000001_local_only_baseline_finish.sql` exist only so the
+baseline dump replays locally with the same privileges as the shared DB.
+`supabase/seed.sql` holds fake data only (fake logins at the top of the file).
+The local DB currently also has Migration A applied (manually with `psql`
+inside the `supabase_db_Braunwork` container, never as a CLI migration). A
+`db reset` removes it; reapply with
+`docker exec -i supabase_db_Braunwork psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 < backend/sql/public_inquiry_idempotency.sql`.
+To run the backend locally, set `SUPABASE_URL`, `SUPABASE_ANON_KEY` and
+`SUPABASE_SERVICE_ROLE_KEY` to the local values in the shell (they take
+priority over `.env`; never write them into `.env` or print them).
+`supabase/.review/` (git-ignored) holds the reviewed exports.
+
+**WARNING:** The baseline and the local-only helper migrations must **never**
+be pushed to or applied to the shared database — they would rewrite live
+functions and privileges. **Never run `supabase link` or `supabase db push`
+against the shared project.** Shared-DB SQL is applied manually by the user,
+only after review and approval.
+
+## Security requirements
+
+Always validate input on the backend, enforce auth and permissions, keep
+public and private APIs separate, keep Storage private, sanitize HTML, review
+grants/RLS, and return safe error messages. Never expose the service-role key
+in frontend code, trust frontend permissions or user-supplied actor IDs, make
+attachments public, disable authorization to fix a bug, or read/paste `.env`
+contents. Never log passwords, access/refresh tokens, OAuth secrets, full
+email bodies, or confidential customer data (log error codes only).
+
+## Public website design
+
+Warm premium architectural style: editorial, calm, photography-driven.
+- Palette: warm ivory, cream, beige, taupe, muted brown, wood tones, warm gray,
+  charcoal, off-white (CSS variables in `src/index.css`). No saturated or
+  neon accents, heavy gradients, or loud effects.
+- Type: editorial serif for selected headings, clean sans for body, strong
+  hierarchy, nothing tiny.
+- Layout: generous whitespace, strong alignment, large imagery, varied
+  editorial sections (not identical card grids), subtle hover/transitions.
+- Responsive for desktop, laptop, tablet, mobile; adapt layout rather than
+  shrink it; no horizontal overflow. Admin must stay usable on small screens.
+- Content honesty: never invent company claims, services, timelines, project
+  names, reviews, ratings, or statistics. Never present stock or generated
+  images as Braunwork work. Use the real logo; do not redesign it.
+- Design reference image: not in the repo. If needed, ask the user to put it
+  in `docs/`.
+
+## Git
+
+Do not commit, push, merge, switch branches, or discard changes unless the
+user explicitly asks. Work stays on branch `arvin`. Preserve unrelated
+uncommitted changes.
+
+## Definition of done
+
+Run the relevant tests, lint, and build; review the actual diff; report
+failures honestly. Update `PROJECT_STATUS.md` (and other docs if affected)
+only for work that is implemented and verified.
+
+## Known risks and open issues
+
+1. **Duplicate inquiries on retry / confirmation retries:** fixed in code
+   (Migration A + L7: idempotent submit, queued confirmations, background
+   worker), but only effective once Migration A is applied to the shared DB.
+   Until then the updated backend must not run against the shared DB.
+2. Confirmation emails passed a real Gmail test (one email, reference found
+   in Sent). The staff-reply delivery check is tested with mocks only; staff
+   replies that were already `uncertain` before the reference line existed
+   must be checked by hand.
+3. The worker logs `mailbox NOT_CONNECTED` on every run while no mailbox is
+   connected (codes only; just noise).
+4. The company "new inquiry" notification email is not implemented.
+5. No Google Secret Manager provider → Gmail cannot run in production.
+6. No attachment malware scanning.
+7. Rate limiters are in-memory, per instance.
+8. Public content (reviews, services copy) not yet verified with the company;
+   no real project photos; `src/data/projects.js` is empty.
+9. Large uncommitted Gmail work on `arvin` (only on this machine until
+   committed).
