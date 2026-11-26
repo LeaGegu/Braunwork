@@ -3,6 +3,7 @@ import express from 'express';
 import { google } from 'googleapis';
 import { requireAdmin } from '../middleware/requireAdmin.js';
 import { requireAuth } from '../middleware/requireAuth.js';
+import { createGoogleGmailMessageImporter } from '../services/googleGmailMessageImporter.js';
 
 const STATE_COOKIE_NAME = 'braunwork_gmail_oauth_state';
 const STATE_COOKIE_PATH = '/api/gmail/oauth/callback';
@@ -142,6 +143,87 @@ function safeEmail(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
+function validInquiryId(value) {
+  return typeof value === 'string' && uuidPattern.test(value);
+}
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function hasOnlyFields(value, allowedFields) {
+  return isObject(value) &&
+    Object.keys(value).every((field) => allowedFields.has(field));
+}
+
+async function findInquirySuggestions(supabase, message) {
+  const [threadResult, senderResult, importedResult] = await Promise.all([
+    supabase
+      .from('inquiry_messages')
+      .select('inquiry_id')
+      .eq('gmail_thread_id', message.gmailThreadId)
+      .limit(10),
+    supabase
+      .from('inquiries')
+      .select('id, name, subject')
+      .eq('email', message.senderEmail)
+      .limit(10),
+    supabase
+      .from('inquiry_messages')
+      .select('inquiry_id')
+      .eq('gmail_message_id', message.gmailMessageId)
+      .maybeSingle(),
+  ]);
+  if (
+    threadResult?.error ||
+    senderResult?.error ||
+    importedResult?.error ||
+    !Array.isArray(threadResult?.data) ||
+    !Array.isArray(senderResult?.data)
+  ) {
+    throw new Error('Inquiry matching is unavailable.');
+  }
+
+  const candidates = new Map();
+  for (const row of threadResult.data) {
+    if (validInquiryId(row?.inquiry_id)) {
+      const current = candidates.get(row.inquiry_id) ?? {
+        id: row.inquiry_id,
+        reasons: [],
+      };
+      if (!current.reasons.includes('gmail_thread')) {
+        current.reasons.push('gmail_thread');
+      }
+      candidates.set(row.inquiry_id, current);
+    }
+  }
+  for (const row of senderResult.data) {
+    if (validInquiryId(row?.id)) {
+      const current = candidates.get(row.id) ?? {
+        id: row.id,
+        reasons: [],
+      };
+      current.name = typeof row.name === 'string' ? row.name : null;
+      current.subject = typeof row.subject === 'string' ? row.subject : null;
+      if (!current.reasons.includes('sender_email')) {
+        current.reasons.push('sender_email');
+      }
+      candidates.set(row.id, current);
+    }
+  }
+  return {
+    candidates: [...candidates.values()].map((candidate) => ({
+      ...candidate,
+      ambiguous: candidates.size > 1 ||
+        threadResult.data.length === 10 ||
+        senderResult.data.length === 10,
+    })),
+    importedToInquiryId: validInquiryId(importedResult.data?.inquiry_id)
+      ? importedResult.data.inquiry_id
+      : null,
+  };
+}
+
 async function revokeToken(oauthClient, token) {
   if (!isNonEmptyString(token)) {
     throw new Error('Google token revocation is unavailable.');
@@ -161,9 +243,21 @@ export function createGmailOAuthRouter({
     google.gmail({ version: 'v1', auth: oauthClient }),
   logger = console,
   isProduction = process.env.NODE_ENV === 'production',
+  messageImporter,
+  inboundImportService,
 } = {}) {
   const router = express.Router();
   const secureCookie = isProduction;
+  const gmailMessageImporter = messageImporter ??
+    (connectionStore
+      ? createGoogleGmailMessageImporter({
+        connectionStore,
+        createTokenStore: () => getTokenStore(tokenStore, createTokenStore),
+        oauthConfig,
+        oauthClientFactory,
+        gmailClientFactory,
+      })
+      : null);
 
   router.post(
     '/admin/gmail/oauth/start',
@@ -414,6 +508,177 @@ export function createGmailOAuthRouter({
     },
   );
 
+  router.get(
+    '/admin/gmail/messages',
+    requireAuth,
+    requireAdmin,
+    async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      if (!gmailMessageImporter) {
+        return res.status(503).json({
+          success: false,
+          message: 'Gmail message importing is not configured.',
+        });
+      }
+
+      const maxResultsValue = req.query.maxResults ?? '25';
+      const maxResults = typeof maxResultsValue === 'string' &&
+          /^[1-9]\d*$/.test(maxResultsValue)
+        ? Number(maxResultsValue)
+        : Number.NaN;
+      const pageToken = req.query.pageToken;
+      if (
+        !Number.isSafeInteger(maxResults) ||
+        maxResults > 25 ||
+        (
+          pageToken !== undefined &&
+          typeof pageToken !== 'string'
+        )
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Gmail message list options are invalid.',
+        });
+      }
+
+      try {
+        const result = await gmailMessageImporter.listMessages({
+          maxResults,
+          ...(pageToken !== undefined ? { pageToken } : {}),
+        });
+        const authenticatedSupabase =
+          req.app.locals.createAuthenticatedSupabaseClient(req.accessToken);
+        const messages = await Promise.all(result.messages.map(async (message) => {
+          const suggestions = await findInquirySuggestions(
+            authenticatedSupabase,
+            message,
+          );
+          return {
+            ...message,
+            candidates: suggestions.candidates,
+            ambiguous: suggestions.candidates.some(
+              (candidate) => candidate.ambiguous,
+            ),
+            importedToInquiryId: suggestions.importedToInquiryId,
+          };
+        }));
+        return res.status(200).json({
+          success: true,
+          messages,
+          nextPageToken: result.nextPageToken,
+        });
+      } catch {
+        logFailure(logger, 'inbound message listing');
+        return res.status(503).json({
+          success: false,
+          message: 'Unable to retrieve Gmail messages right now.',
+        });
+      }
+    },
+  );
+
+  router.post(
+    '/admin/gmail/messages/:messageId/import',
+    requireAuth,
+    requireAdmin,
+    express.json({ limit: '2kb' }),
+    async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      if (!gmailMessageImporter || !inboundImportService) {
+        return res.status(503).json({
+          success: false,
+          message: 'Gmail message importing is not configured.',
+        });
+      }
+      if (
+        typeof req.params.messageId !== 'string' ||
+        !/^[A-Za-z0-9_-]{1,255}$/.test(req.params.messageId) ||
+        !hasOnlyFields(req.body, new Set(['inquiry_id'])) ||
+        !validInquiryId(req.body.inquiry_id)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Select a valid inquiry for this Gmail message.',
+        });
+      }
+
+      let authenticatedSupabase;
+      try {
+        authenticatedSupabase =
+          req.app.locals.createAuthenticatedSupabaseClient(req.accessToken);
+        const { data: inquiry, error } = await authenticatedSupabase
+          .from('inquiries')
+          .select('id')
+          .eq('id', req.body.inquiry_id)
+          .maybeSingle();
+        if (error) {
+          logFailure(logger, 'inbound inquiry verification');
+          return res.status(503).json({
+            success: false,
+            message: 'Unable to verify the selected inquiry.',
+          });
+        }
+        if (!inquiry) {
+          return res.status(404).json({
+            success: false,
+            message: 'The selected inquiry could not be found.',
+          });
+        }
+      } catch {
+        logFailure(logger, 'inbound inquiry verification');
+        return res.status(503).json({
+          success: false,
+          message: 'Unable to verify the selected inquiry.',
+        });
+      }
+
+      try {
+        const message = await gmailMessageImporter.fetchMessage(
+          req.params.messageId,
+        );
+        const result = await inboundImportService.importMessage({
+          inquiryId: req.body.inquiry_id,
+          message,
+          authenticatedSupabase,
+        });
+        return res.status(result.replayed ? 200 : 201).json({
+          success: true,
+          messageId: result.messageId,
+          replayed: result.replayed,
+        });
+      } catch (error) {
+        logFailure(logger, 'inbound message import');
+        const code = error?.code;
+        const status = code === 'INVALID_MESSAGE_ID' ||
+            code === 'INVALID_IMPORT' ||
+            code === 'INVALID_ATTACHMENTS'
+          ? 400
+          : code === 'IMPORT_CONFLICT' || code === 'STORAGE_CONFLICT'
+            ? 409
+            : code === 'MESSAGE_FETCH_FAILED' ||
+                code === 'ATTACHMENT_FETCH_FAILED'
+              ? 502
+              : code === 'INVALID_MESSAGE' ||
+                  code === 'UNSUPPORTED_ATTACHMENT_TYPE' ||
+                  code === 'ATTACHMENT_TOO_LARGE'
+                ? 422
+                : 503;
+        return res.status(status).json({
+          success: false,
+          message: status === 409
+            ? 'The Gmail message conflicts with existing imported data.'
+            : status === 422
+              ? 'The Gmail message or an attachment is not supported.'
+              : status === 502
+                ? 'Unable to retrieve the Gmail message.'
+                : status === 400
+                  ? 'The Gmail import request is invalid.'
+                  : 'Unable to confirm the Gmail import. Retry the same message and inquiry.',
+        });
+      }
+    },
+  );
+
   router.delete(
     '/admin/gmail/connection',
     requireAuth,
@@ -444,16 +709,6 @@ export function createGmailOAuthRouter({
         });
       }
 
-      try {
-        await connectionStore.remove();
-      } catch {
-        logFailure(logger, 'disconnect metadata removal');
-        return res.status(503).json({
-          success: false,
-          message: 'Unable to disconnect the Gmail mailbox.',
-        });
-      }
-
       let revocationConfirmed = false;
       try {
         const refreshToken = await store.get(
@@ -476,8 +731,17 @@ export function createGmailOAuthRouter({
         logFailure(logger, 'local credential removal');
         return res.status(503).json({
           success: false,
-          connected: false,
-          message: 'The connection was removed, but credential cleanup needs attention.',
+          message: 'Unable to remove the Gmail mailbox credentials.',
+        });
+      }
+
+      try {
+        await connectionStore.remove();
+      } catch {
+        logFailure(logger, 'disconnect metadata removal');
+        return res.status(503).json({
+          success: false,
+          message: 'Unable to disconnect the Gmail mailbox.',
         });
       }
 

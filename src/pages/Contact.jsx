@@ -12,6 +12,31 @@ const initialForm = {
   message: '',
 }
 
+// Responses after which the same submission must not be retried as-is.
+const answeredStatuses = new Set([400, 409, 410])
+
+function createSubmissionId() {
+  const cryptoApi = globalThis.crypto
+  if (typeof cryptoApi?.randomUUID === 'function') {
+    return cryptoApi.randomUUID()
+  }
+  if (typeof cryptoApi?.getRandomValues !== 'function') {
+    throw new Error('Secure submission identifiers are unavailable.')
+  }
+
+  const bytes = cryptoApi.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0'))
+  return [
+    hex.slice(0, 4).join(''),
+    hex.slice(4, 6).join(''),
+    hex.slice(6, 8).join(''),
+    hex.slice(8, 10).join(''),
+    hex.slice(10, 16).join(''),
+  ].join('-')
+}
+
 function Contact() {
   const [formData, setFormData] = useState(initialForm)
   const [errors, setErrors] = useState({})
@@ -19,6 +44,7 @@ function Contact() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const submissionInProgress = useRef(false)
+  const submissionId = useRef(null)
 
   const handleChange = (event) => {
     const { name, value } = event.target
@@ -27,6 +53,7 @@ function Contact() {
     setErrors((prev) => ({ ...prev, [name]: '' }))
     setIsSubmitted(false)
     setSubmitError('')
+    submissionId.current = null
   }
 
   const validateForm = () => {
@@ -92,14 +119,33 @@ function Contact() {
     }
 
     try {
+      submissionId.current ??= createSubmissionId()
       const response = await fetch('/api/inquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(inquiry),
+        body: JSON.stringify({
+          ...inquiry,
+          submission_id: submissionId.current,
+        }),
       })
       const result = await response.json().catch(() => null)
 
       if (!response.ok || result?.success !== true) {
+        if (answeredStatuses.has(response.status)) {
+          // The server answered definitively (invalid details, ID reused with
+          // different content, or an earlier inquiry that is no longer open).
+          // The next attempt must use a new submission ID. The form keeps its
+          // contents.
+          submissionId.current = null
+          setSubmitError(
+            typeof result?.message === 'string' && result.message.trim()
+              ? result.message
+              : 'Please check your details and try again.',
+          )
+          return
+        }
+        // Anything else may be temporary: keep the submission ID so a retry
+        // can never create a duplicate inquiry.
         setSubmitError(
           'We could not send your inquiry right now. Please try again later.',
         )
@@ -107,6 +153,7 @@ function Contact() {
       }
 
       setIsSubmitted(true)
+      submissionId.current = null
       setFormData((currentForm) => {
         const unchanged = Object.keys(submittedForm).every(
           (field) => currentForm[field] === submittedForm[field],

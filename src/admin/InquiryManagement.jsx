@@ -82,6 +82,7 @@ function InquiryManagement() {
   const [selectedInquiry, setSelectedInquiry] = useState(null)
   const [messages, setMessages] = useState([])
   const [activities, setActivities] = useState([])
+  const [confirmation, setConfirmation] = useState(null)
   const [isLoadingDetails, setIsLoadingDetails] = useState(false)
   const [detailsError, setDetailsError] = useState('')
   const listRequestId = useRef(0)
@@ -135,6 +136,7 @@ function InquiryManagement() {
         setSelectedInquiry(result.inquiry)
         setMessages(result.messages)
         setActivities(result.activities)
+        setConfirmation(result.confirmation)
       }
     } catch (error) {
       if (requestId === detailsRequestId.current) setDetailsError(error.message)
@@ -204,6 +206,7 @@ function InquiryManagement() {
     setSelectedInquiry(null)
     setMessages([])
     setActivities([])
+    setConfirmation(null)
     setDetailsError('')
     navigate(`/admin/inquiries/${encodeURIComponent(id)}`)
   }
@@ -213,6 +216,7 @@ function InquiryManagement() {
     setSelectedInquiry(null)
     setMessages([])
     setActivities([])
+    setConfirmation(null)
     setDetailsError('')
     setIsLoadingDetails(false)
     navigate('/admin/inquiries')
@@ -391,9 +395,11 @@ function InquiryManagement() {
                 <InquiryDetails
                   activities={activities}
                   assignees={assignees}
+                  confirmation={confirmation}
                   currentUserId={user.id}
                   currentUserName={displayName}
                   inquiry={selectedInquiry}
+                  isAdmin={staffProfile.role === 'admin'}
                   key={selectedInquiry.id}
                   messages={messages}
                   onAssignmentUpdated={handleAssignmentUpdated}

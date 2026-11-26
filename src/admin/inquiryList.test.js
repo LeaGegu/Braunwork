@@ -1,15 +1,24 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  describeConfirmation,
+  normalizeConfirmation,
   formatInquiryDate,
   formatInquiryDateTime,
   getInquiryAssigneeLabel,
   formatInquiryMessageType,
   formatInquiryStatus,
+  downloadInquiryAttachment,
+  importGmailMessage,
+  isGmailOAuthCallbackMessage,
+  loadGmailConnection,
   loadInquiryAssignees,
   loadInquiryDetails,
+  loadGmailMessages,
   loadInquiryPage,
   loadInquirySummary,
+  sendInquiryReply,
+  startGmailOAuth,
   submitInternalNote,
   syncInquiryAssignment,
   syncInquiryStatus,
@@ -158,6 +167,190 @@ test('formats statuses and safely handles invalid dates', () => {
   assert.equal(formatInquiryDateTime('not-a-date'), 'Date unavailable')
 })
 
+test('loads Gmail connection status without exposing untrusted response data', async () => {
+  const connected = await loadGmailConnection(async (path) => {
+    assert.equal(path, '/api/admin/gmail/connection')
+    return jsonResponse(200, {
+      connected: true,
+      mailboxEmail: 'shared@example.test',
+      connectedAt: '2026-11-20T08:00:00.000Z',
+    })
+  })
+  assert.deepEqual(connected, {
+    connected: true,
+    mailboxEmail: 'shared@example.test',
+  })
+
+  const disconnected = await loadGmailConnection(async () =>
+    jsonResponse(200, { connected: false }),
+  )
+  assert.deepEqual(disconnected, {
+    connected: false,
+    mailboxEmail: null,
+  })
+})
+
+test('maps Gmail connection failures to safe authorization messages', async () => {
+  await assert.rejects(
+    loadGmailConnection(async () => jsonResponse(401, {})),
+    { message: 'Your session has expired. Please sign in again.' },
+  )
+  await assert.rejects(
+    loadGmailConnection(async () => jsonResponse(403, {})),
+    { message: 'Only administrators can manage the Gmail connection.' },
+  )
+  await assert.rejects(
+    loadGmailConnection(async () => jsonResponse(503, {
+      message: 'private backend details',
+    })),
+    { message: 'Unable to check the Gmail connection right now.' },
+  )
+})
+
+test('starts the existing Gmail OAuth flow and derives its trusted callback origin', async () => {
+  let requestArguments
+  const authorizationUrl = new URL(
+    'https://accounts.google.com/o/oauth2/v2/auth',
+  )
+  authorizationUrl.searchParams.set(
+    'redirect_uri',
+    'http://localhost:5000/api/gmail/oauth/callback',
+  )
+  const result = await startGmailOAuth(async (...args) => {
+    requestArguments = args
+    return jsonResponse(200, { authorizationUrl: authorizationUrl.href })
+  })
+
+  assert.deepEqual(requestArguments, [
+    '/api/admin/gmail/oauth/start',
+    { method: 'POST' },
+  ])
+  assert.deepEqual(result, {
+    authorizationUrl: authorizationUrl.href,
+    callbackOrigin: 'http://localhost:5000',
+  })
+})
+
+test('rejects untrusted Google authorization URLs and callback routes', async () => {
+  const invalidUrls = [
+    'https://attacker.example/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2Flocalhost%3A5000%2Fapi%2Fgmail%2Foauth%2Fcallback',
+    'https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https%3A%2F%2Fexample.com%2Fcallback',
+  ]
+  for (const authorizationUrl of invalidUrls) {
+    await assert.rejects(
+      startGmailOAuth(async () =>
+        jsonResponse(200, { authorizationUrl }),
+      ),
+      { message: 'The Google authorization response could not be verified.' },
+    )
+  }
+})
+
+test('accepts Gmail OAuth callback messages only from the opened popup and callback origin', () => {
+  const popup = {}
+  const event = {
+    source: popup,
+    origin: 'http://localhost:5000',
+    data: { type: 'braunwork:gmail-oauth', success: true },
+  }
+  assert.equal(
+    isGmailOAuthCallbackMessage(event, popup, 'http://localhost:5000'),
+    true,
+  )
+  assert.equal(
+    isGmailOAuthCallbackMessage(
+      { ...event, origin: 'https://attacker.example' },
+      popup,
+      'http://localhost:5000',
+    ),
+    false,
+  )
+  assert.equal(
+    isGmailOAuthCallbackMessage(
+      { ...event, source: {} },
+      popup,
+      'http://localhost:5000',
+    ),
+    false,
+  )
+})
+
+test('loads Gmail previews and preserves pagination and ambiguity signals', async () => {
+  const message = {
+    gmailMessageId: 'gmail_message_123',
+    gmailThreadId: 'gmail_thread_456',
+    senderEmail: 'customer@example.com',
+    recipientEmail: 'braunwork@example.com',
+    subject: 'A project question',
+    receivedAt: '2026-11-20T05:30:00.000Z',
+    candidates: [{
+      id: '00000000-0000-4000-8000-000000000001',
+      reasons: ['sender_email'],
+      ambiguous: true,
+    }],
+    ambiguous: true,
+    importedToInquiryId: null,
+  }
+  let requestedPath
+  const result = await loadGmailMessages(async (path) => {
+    requestedPath = path
+    return jsonResponse(200, {
+      success: true,
+      messages: [message],
+      nextPageToken: 'next-page',
+    })
+  }, 'page-token')
+
+  assert.equal(
+    requestedPath,
+    '/api/admin/gmail/messages?maxResults=25&pageToken=page-token',
+  )
+  assert.deepEqual(result, {
+    messages: [message],
+    nextPageToken: 'next-page',
+  })
+})
+
+test('imports a Gmail message only with an explicitly selected inquiry', async () => {
+  let requestOptions
+  const result = await importGmailMessage(async (path, options) => {
+    assert.equal(
+      path,
+      '/api/admin/gmail/messages/gmail_message_123/import',
+    )
+    requestOptions = options
+    return jsonResponse(201, {
+      success: true,
+      messageId: '00000000-0000-4000-8000-000000000002',
+      replayed: false,
+    })
+  }, 'gmail_message_123', '00000000-0000-4000-8000-000000000001')
+
+  assert.deepEqual(JSON.parse(requestOptions.body), {
+    inquiry_id: '00000000-0000-4000-8000-000000000001',
+  })
+  assert.equal(result.replayed, false)
+  await assert.rejects(
+    importGmailMessage(async () => jsonResponse(201, {}), 'bad/id', 'invalid'),
+    { message: 'Select a valid inquiry for this Gmail message.' },
+  )
+})
+
+test('downloads attachments through the authenticated route without a public URL', async () => {
+  const blob = new Blob(['private attachment'])
+  let requestedPath
+  const result = await downloadInquiryAttachment(async (path) => {
+    requestedPath = path
+    return { ok: true, async blob() { return blob } }
+  }, '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002')
+
+  assert.equal(
+    requestedPath,
+    '/api/admin/inquiries/00000000-0000-4000-8000-000000000001/attachments/00000000-0000-4000-8000-000000000002',
+  )
+  assert.equal(result, blob)
+})
+
 test('loads detail data and associated messages using the authenticated request', async () => {
   const inquiry = {
     id: '00000000-0000-4000-8000-000000000001',
@@ -199,7 +392,50 @@ test('loads detail data and associated messages using the authenticated request'
   }, inquiry.id)
 
   assert.equal(requestedPath, `/api/admin/inquiries/${inquiry.id}`)
-  assert.deepEqual(result, { inquiry, messages, activities })
+  assert.deepEqual(result, { inquiry, messages, activities, confirmation: null })
+})
+
+test('passes the confirmation-email status through without unexpected fields', async () => {
+  const result = await loadInquiryDetails(async () => jsonResponse(200, {
+    success: true,
+    inquiry: { id: '00000000-0000-4000-8000-000000000001' },
+    messages: [],
+    confirmation: {
+      status: 'unconfirmed',
+      errorCode: 'NOT_FOUND_IN_SENT',
+      sentAt: null,
+      reference: 'BWCf6788f08d47e4607816420c1aaae5095',
+      recipientEmail: 'must-not-pass@example.com',
+    },
+  }), '00000000-0000-4000-8000-000000000001')
+  assert.deepEqual(result.confirmation, {
+    status: 'unconfirmed',
+    errorCode: 'NOT_FOUND_IN_SENT',
+    sentAt: null,
+    reference: 'BWCf6788f08d47e4607816420c1aaae5095',
+  })
+})
+
+test('normalizes unknown or malformed confirmation data to null and drops bad references', () => {
+  assert.equal(normalizeConfirmation(undefined), null)
+  assert.equal(normalizeConfirmation({ status: 'resend' }), null)
+  assert.equal(normalizeConfirmation({ status: 'sent', reference: '<script>' }).reference, null)
+})
+
+test('describes every confirmation status; unconfirmed points staff to the Sent-folder reference', () => {
+  const reference = 'BWCf6788f08d47e4607816420c1aaae5095'
+  for (const status of ['pending', 'sending', 'failed', 'uncertain', 'sent', 'cancelled', 'expired',
+    'rejected', 'unconfirmed']) {
+    const { label } = describeConfirmation({ status, errorCode: null, reference })
+    assert.ok(label && label !== 'Unknown', status)
+  }
+  const unconfirmed = describeConfirmation({ status: 'unconfirmed', errorCode: 'NOT_FOUND_IN_SENT', reference })
+  assert.equal(unconfirmed.label, 'Not confirmed')
+  assert.match(unconfirmed.detail, new RegExp(reference))
+  assert.match(unconfirmed.detail, /will not be sent again/)
+  assert.match(describeConfirmation({ status: 'sent', errorCode: 'DUPLICATE_SENT', reference }).detail,
+    /more than one copy/)
+  assert.equal(describeConfirmation(null).label, 'No confirmation email recorded')
 })
 
 test('rejects invalid IDs without making a request', async () => {
@@ -279,6 +515,74 @@ test('returns a safe note submission error without provider details', async () =
       message: 'private database detail',
     }), '00000000-0000-4000-8000-000000000001', 'Internal note'),
     { message: 'Unable to add the internal note right now. Please try again.' },
+  )
+})
+
+test('sends an inquiry reply with its stable idempotency key and target', async () => {
+  const inquiryId = '00000000-0000-4000-8000-000000000001'
+  const requestId = '00000000-0000-4000-8000-000000000002'
+  const replyToMessageId = '00000000-0000-4000-8000-000000000003'
+  let requestArguments
+  const result = await sendInquiryReply(async (...args) => {
+    requestArguments = args
+    return jsonResponse(200, {
+      success: true,
+      messageId: '00000000-0000-4000-8000-000000000004',
+      replayed: false,
+    })
+  }, inquiryId, {
+    body: '  We received your message.  ',
+    requestId,
+    replyToMessageId,
+  })
+
+  assert.deepEqual(requestArguments, [
+    `/api/admin/inquiries/${inquiryId}/replies`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        body: 'We received your message.',
+        request_id: requestId,
+        reply_to_message_id: replyToMessageId,
+      }),
+    },
+  ])
+  assert.equal(result.replayed, false)
+})
+
+test('prevents malformed reply requests and masks ambiguous delivery details', async () => {
+  const inquiryId = '00000000-0000-4000-8000-000000000001'
+  let called = false
+  await assert.rejects(
+    sendInquiryReply(async () => {
+      called = true
+      return jsonResponse(200, {})
+    }, inquiryId, {
+      body: 'Reply',
+      requestId: 'not-a-uuid',
+    }),
+    { message: 'The reply request is invalid.' },
+  )
+  assert.equal(called, false)
+
+  await assert.rejects(
+    sendInquiryReply(async () => jsonResponse(503, {
+      outcomeUnknown: true,
+      error: 'private Gmail provider detail and credential',
+    }), inquiryId, {
+      body: 'Reply',
+      requestId: '00000000-0000-4000-8000-000000000002',
+    }),
+    (error) => {
+      assert.equal(error.outcomeUnknown, true)
+      assert.equal(
+        error.message,
+        'The reply delivery status could not be confirmed. Use Check delivery status before starting another reply.',
+      )
+      assert.doesNotMatch(error.message, /private|credential/)
+      return true
+    },
   )
 })
 

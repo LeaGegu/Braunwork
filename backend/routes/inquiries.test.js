@@ -110,6 +110,9 @@ async function withInquiryServer({
   state,
   clientError,
   rpcResult = { data: [inquiry], error: null },
+  storageClient,
+  replyService,
+  confirmationStatusStore,
   run,
 }) {
   const calls = [];
@@ -149,6 +152,9 @@ async function withInquiryServer({
   };
   app.use('/api/admin/inquiries', createInquiriesRouter({
     logger: { error() {} },
+    storageClient,
+    replyService,
+    confirmationStatusStore,
   }));
   app.use((error, req, res, next) => {
     if (error.type === 'entity.parse.failed' || error.type === 'entity.too.large') {
@@ -954,6 +960,333 @@ test('hides database errors from status updates and internal-note inserts', asyn
           (await response.text()).includes('private database details'),
           false,
         );
+      },
+    });
+  }
+});
+
+test('inquiry details include only attachment metadata and a protected download path', async () => {
+  const message = {
+    id: '00000000-0000-4000-8000-000000000003',
+    inquiry_id: inquiryId,
+    sender_id: null,
+    message_type: 'inbound',
+    body: 'Imported plain text.',
+    sender_email: 'customer@example.com',
+    recipient_email: 'braunwork@example.com',
+    subject: 'Email subject',
+    gmail_message_id: 'gmail_message_123',
+    gmail_thread_id: 'gmail_thread_456',
+    received_at: '2026-01-03T00:00:00.000Z',
+    created_at: '2026-01-03T00:00:00.000Z',
+  };
+  const attachment = {
+    id: '00000000-0000-4000-8000-000000000004',
+    inquiry_id: inquiryId,
+    message_id: message.id,
+    gmail_attachment_id: 'gmail-attachment-1',
+    file_name: 'drawing.png',
+    mime_type: 'image/png',
+    size_bytes: 4,
+  };
+  await withInquiryServer({
+    tableResults: {
+      inquiries: { data: inquiry, error: null },
+      inquiry_messages: { data: [message], error: null },
+      inquiry_attachments: { data: [attachment], error: null },
+      inquiry_activity: { data: [], error: null },
+    },
+    run: async (url, { calls }) => {
+      const response = await fetch(`${url}/${inquiryId}`, {
+        headers: authHeaders(),
+      });
+      assert.equal(response.status, 200);
+      const payload = await response.json();
+      assert.equal(payload.messages[0].subject, 'Email subject');
+      assert.equal(payload.messages[0].received_at, message.received_at);
+      assert.deepEqual(payload.messages[0].attachments, [{
+        id: attachment.id,
+        gmail_attachment_id: attachment.gmail_attachment_id,
+        file_name: attachment.file_name,
+        mime_type: attachment.mime_type,
+        size_bytes: attachment.size_bytes,
+        download_url:
+          `/api/admin/inquiries/${inquiryId}/attachments/${attachment.id}`,
+      }]);
+      assert.doesNotMatch(JSON.stringify(payload), /storage_path|bucket_id/);
+      assert.ok(calls.some((call) =>
+        call.table === 'inquiry_attachments' &&
+        call.method === 'select' &&
+        call.fields.includes('file_name')
+      ));
+    },
+  });
+});
+
+test('attachment downloads require inquiry access and stream private object bytes', async () => {
+  const attachmentId = '00000000-0000-4000-8000-000000000004';
+  const bytes = Buffer.from([1, 2, 3, 4]);
+  const attachment = {
+    id: attachmentId,
+    inquiry_id: inquiryId,
+    message_id: '00000000-0000-4000-8000-000000000003',
+    gmail_attachment_id: 'gmail-attachment-1',
+    file_name: 'project drawing.png',
+    mime_type: 'image/png',
+    size_bytes: bytes.length,
+    bucket_id: 'inquiry-attachments',
+    storage_path:
+      `${inquiryId}/gmail_message_123/${'a'.repeat(64)}`,
+  };
+  let downloadedPath;
+  const storageClient = {
+    from(bucketName) {
+      assert.equal(bucketName, 'inquiry-attachments');
+      return {
+        async download(path) {
+          downloadedPath = path;
+          return { data: bytes, error: null };
+        },
+      };
+    },
+  };
+
+  await withInquiryServer({
+    profile: { role: 'staff', can_manage_inquiries: true, is_active: true },
+    tableResults: {
+      inquiry_attachments: { data: attachment, error: null },
+    },
+    storageClient,
+    run: async (url) => {
+      const response = await fetch(
+        `${url}/${inquiryId}/attachments/${attachmentId}`,
+        { headers: authHeaders() },
+      );
+      assert.equal(response.status, 200);
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+      assert.equal(downloadedPath, attachment.storage_path);
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+      assert.match(
+        response.headers.get('content-disposition'),
+        /filename\*=UTF-8''project%20drawing.png/,
+      );
+      assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    },
+  });
+
+  let storageCalls = 0;
+  await withInquiryServer({
+    profile: { role: 'staff', can_manage_inquiries: false, is_active: true },
+    tableResults: {
+      inquiry_attachments: { data: attachment, error: null },
+    },
+    storageClient: {
+      from() {
+        storageCalls += 1;
+        return { async download() { return { data: bytes, error: null }; } };
+      },
+    },
+    run: async (url) => {
+      const response = await fetch(
+        `${url}/${inquiryId}/attachments/${attachmentId}`,
+        { headers: authHeaders() },
+      );
+      assert.equal(response.status, 403);
+      assert.equal(storageCalls, 0);
+    },
+  });
+});
+
+test('allows an active inquiry manager to request a reply with the caller JWT', async () => {
+  const requestId = '00000000-0000-4000-8000-000000000003';
+  const sentMessageId = '00000000-0000-4000-8000-000000000004';
+  let replyArguments;
+  await withInquiryServer({
+    profile: { role: 'staff', can_manage_inquiries: true, is_active: true },
+    tableResults: {
+      inquiries: { data: inquiry, error: null },
+    },
+    replyService: {
+      async sendReply(arguments_) {
+        replyArguments = arguments_;
+        return { messageId: sentMessageId, replayed: false };
+      },
+    },
+    run: async (url, { clientTokens }) => {
+      const response = await fetch(
+        `${url}/${inquiryId}/replies`,
+        jsonOptions('POST', {
+          body: 'A customer-facing response.',
+          request_id: requestId,
+        }),
+      );
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {
+        success: true,
+        messageId: sentMessageId,
+        replayed: false,
+      });
+      assert.equal(replyArguments.inquiry.id, inquiryId);
+      assert.equal(replyArguments.userId, user.id);
+      assert.equal(replyArguments.requestId, requestId);
+      assert.equal(replyArguments.replyToMessage, null);
+      assert.equal(replyArguments.body, 'A customer-facing response.');
+      assert.ok(clientTokens.includes('verified-access-token'));
+      assert.ok(replyArguments.authenticatedSupabase);
+    },
+  });
+});
+
+test('requires a selected inbound Gmail message to reply in an existing thread', async () => {
+  const requestId = '00000000-0000-4000-8000-000000000003';
+  const targetMessageId = '00000000-0000-4000-8000-000000000005';
+  const target = {
+    id: targetMessageId,
+    inquiry_id: inquiryId,
+    sender_id: null,
+    message_type: 'inbound',
+    body: 'Imported message',
+    sender_email: 'customer@example.com',
+    subject: 'Project inquiry',
+    gmail_message_id: 'gmail_message_123',
+    gmail_thread_id: 'gmail_thread_456',
+  };
+  let replyArguments;
+  await withInquiryServer({
+    tableResults: {
+      inquiries: { data: inquiry, error: null },
+      inquiry_messages: { data: target, error: null },
+    },
+    replyService: {
+      async sendReply(arguments_) {
+        replyArguments = arguments_;
+        return {
+          messageId: '00000000-0000-4000-8000-000000000006',
+          replayed: false,
+        };
+      },
+    },
+    run: async (url, { calls }) => {
+      const response = await fetch(
+        `${url}/${inquiryId}/replies`,
+        jsonOptions('POST', {
+          body: 'Reply in the Gmail thread.',
+          request_id: requestId,
+          reply_to_message_id: targetMessageId,
+        }),
+      );
+      assert.equal(response.status, 200);
+      assert.equal(replyArguments.replyToMessage.id, targetMessageId);
+      assert.equal(
+        replyArguments.replyToMessage.gmail_thread_id,
+        'gmail_thread_456',
+      );
+      assert.ok(calls.some(
+        (call) =>
+          call.table === 'inquiry_messages' &&
+          call.method === 'eq' &&
+          call.field === 'inquiry_id' &&
+          call.value === inquiryId,
+      ));
+    },
+  });
+});
+
+test('denies staff without inquiry permission from sending a reply', async () => {
+  let sendAttempted = false;
+  await withInquiryServer({
+    profile: { role: 'staff', can_manage_inquiries: false, is_active: true },
+    replyService: {
+      async sendReply() {
+        sendAttempted = true;
+      },
+    },
+    run: async (url, { calls }) => {
+      const response = await fetch(
+        `${url}/${inquiryId}/replies`,
+        jsonOptions('POST', {
+          body: 'Reply',
+          request_id: '00000000-0000-4000-8000-000000000003',
+        }),
+      );
+      assert.equal(response.status, 403);
+      assert.equal(sendAttempted, false);
+      assert.deepEqual(inquiryCalls(calls), []);
+    },
+  });
+});
+
+test('inquiry details include the confirmation status (no recipient data) after the permission-checked read', async () => {
+  const order = [];
+  const submissionId = 'f6788f08-d47e-4607-8164-20c1aaae5095';
+  await withInquiryServer({
+    tableResults: {
+      inquiries: { data: inquiry, error: null },
+      inquiry_messages: { data: [], error: null },
+      inquiry_activity: { data: [], error: null },
+    },
+    confirmationStatusStore: {
+      async getStatus(id) {
+        order.push(['status', id]);
+        return {
+          submissionId, status: 'unconfirmed', errorCode: 'NOT_FOUND_IN_SENT',
+          sendAttempts: 1, sentChecks: 3, sentAt: null, updatedAt: '2026-11-26T12:00:00.000Z',
+          recipientEmail: 'must-not-leak@example.com',
+        };
+      },
+    },
+    run: async (url, { calls }) => {
+      const response = await fetch(`${url}/${inquiryId}`, { headers: authHeaders() });
+      assert.equal(response.status, 200);
+      const body = await response.json();
+      assert.deepEqual(body.confirmation, {
+        status: 'unconfirmed', errorCode: 'NOT_FOUND_IN_SENT', sendAttempts: 1, sentChecks: 3,
+        sentAt: null, updatedAt: '2026-11-26T12:00:00.000Z',
+        reference: 'BWCf6788f08d47e4607816420c1aaae5095',
+      });
+      assert.doesNotMatch(JSON.stringify(body), /must-not-leak/);
+      assert.ok(calls.some((call) => call.table === 'inquiries'));
+    },
+  });
+  assert.deepEqual(order, [['status', inquiryId]]);
+});
+
+test('confirmation status is never looked up when the inquiry is not visible', async () => {
+  let called = false;
+  await withInquiryServer({
+    tableResults: { inquiries: { data: null, error: null } },
+    confirmationStatusStore: { async getStatus() { called = true; return null; } },
+    run: async (url) => {
+      const response = await fetch(`${url}/${inquiryId}`, { headers: authHeaders() });
+      assert.equal(response.status, 404);
+    },
+  });
+  await withInquiryServer({
+    profile: { role: 'staff', can_manage_inquiries: false, is_active: true },
+    confirmationStatusStore: { async getStatus() { called = true; return null; } },
+    run: async (url) => {
+      const response = await fetch(`${url}/${inquiryId}`, { headers: authHeaders() });
+      assert.equal(response.status, 403);
+    },
+  });
+  assert.equal(called, false);
+});
+
+test('a failed confirmation status lookup does not break the inquiry page', async () => {
+  for (const getStatus of [async () => { throw Object.assign(new Error('x'), { code: 'PGRST301' }); },
+    async () => null]) {
+    await withInquiryServer({
+      tableResults: {
+        inquiries: { data: inquiry, error: null },
+        inquiry_messages: { data: [], error: null },
+        inquiry_activity: { data: [], error: null },
+      },
+      confirmationStatusStore: { getStatus },
+      run: async (url) => {
+        const response = await fetch(`${url}/${inquiryId}`, { headers: authHeaders() });
+        assert.equal(response.status, 200);
+        assert.equal((await response.json()).confirmation, null);
       },
     });
   }

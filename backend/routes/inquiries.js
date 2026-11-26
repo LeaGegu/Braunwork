@@ -1,5 +1,10 @@
 import express from 'express';
 import { requireAuth } from '../middleware/requireAuth.js';
+import { GmailReplyServiceError } from '../services/gmailReplyService.js';
+import {
+  CONFIRMATION_REFERENCE_PREFIX,
+  deliveryReference,
+} from '../services/gmailDeliveryReference.js';
 
 const inquiryStatuses = new Set([
   'new',
@@ -14,7 +19,11 @@ const inquiryListFields =
 const inquiryDetailFields =
   'id, name, email, phone, category, subject, message, status, assigned_to, follow_up_at, follow_up_note, created_at, updated_at';
 const messageFields =
-  'id, inquiry_id, sender_id, message_type, body, sender_email, recipient_email, created_at';
+  'id, inquiry_id, sender_id, message_type, body, html_body, sender_email, recipient_email, subject, gmail_message_id, gmail_thread_id, received_at, created_at';
+const attachmentFields =
+  'id, inquiry_id, message_id, gmail_attachment_id, file_name, mime_type, size_bytes';
+const attachmentDownloadFields =
+  `${attachmentFields}, bucket_id, storage_path`;
 const noteFields = 'id, inquiry_id, sender_id, message_type, body, created_at';
 const activityFields =
   'id, inquiry_id, actor_user_id, actor_name, activity_type, previous_value, new_value, created_at';
@@ -24,6 +33,15 @@ const inquirySorts = new Map([
   ['recently_updated', { field: 'updated_at', ascending: false }],
   ['oldest_updated', { field: 'updated_at', ascending: true }],
 ]);
+const attachmentMimeTypes = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+  'text/plain',
+]);
+const maximumAttachmentBytes = 20 * 1024 * 1024;
+const attachmentBucket = 'inquiry-attachments';
 
 function hasInquiryPermission(req, res, next) {
   const { role, can_manage_inquiries: canManageInquiries } =
@@ -173,7 +191,56 @@ function hasOnlyFields(body, fields) {
     Object.keys(body).every((field) => fields.has(field));
 }
 
-export function createInquiriesRouter({ logger = console } = {}) {
+function storageDataToBuffer(data) {
+  if (Buffer.isBuffer(data) || data instanceof Uint8Array) {
+    return Buffer.from(data);
+  }
+  return null;
+}
+
+function encodeDownloadFileName(value) {
+  const safeName = Array.from(value)
+    .map((character) => {
+      const codePoint = character.codePointAt(0);
+      return codePoint <= 0x1f || codePoint === 0x7f
+        ? '_'
+        : character;
+    })
+    .join('')
+    .slice(0, 255) || 'attachment';
+  return encodeURIComponent(safeName).replace(
+    /['()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
+// Staff-facing view of the customer confirmation email (no recipient data).
+function toConfirmationView(status) {
+  if (!status) {
+    return null;
+  }
+  return {
+    status: status.status,
+    errorCode: status.errorCode,
+    sendAttempts: status.sendAttempts,
+    sentChecks: status.sentChecks,
+    sentAt: status.sentAt,
+    updatedAt: status.updatedAt,
+    reference: uuidPattern.test(String(status.submissionId))
+      ? deliveryReference(CONFIRMATION_REFERENCE_PREFIX, status.submissionId)
+      : null,
+  };
+}
+
+export function createInquiriesRouter({
+  logger = console,
+  storageClient,
+  replyService,
+  // Optional: { getStatus(inquiryId) } backed by get_inquiry_confirmation_status
+  // (service role). Only called after the staff member's own permission-checked
+  // inquiry read has succeeded.
+  confirmationStatusStore = null,
+} = {}) {
   const router = express.Router();
   router.use(requireAuth, hasInquiryPermission);
 
@@ -363,6 +430,45 @@ export function createInquiriesRouter({ logger = console } = {}) {
         return databaseUnavailable(res);
       }
 
+      const messageIds = messages.map((message) => message.id);
+      let attachments = [];
+      if (messageIds.length > 0) {
+        const { data, error } = await supabase
+          .from('inquiry_attachments')
+          .select(attachmentFields)
+          .eq('inquiry_id', req.params.inquiryId)
+          .in('message_id', messageIds)
+          .order('created_at', { ascending: true });
+        if (error || !Array.isArray(data)) {
+          logDatabaseFailure(logger, 'attachment metadata lookup', error);
+          return databaseUnavailable(res);
+        }
+        attachments = data;
+      }
+
+      const attachmentsByMessage = new Map();
+      for (const attachment of attachments) {
+        const messageAttachments =
+          attachmentsByMessage.get(attachment.message_id) ?? [];
+        messageAttachments.push({
+          id: attachment.id,
+          gmail_attachment_id: attachment.gmail_attachment_id,
+          file_name: attachment.file_name,
+          mime_type: attachment.mime_type,
+          size_bytes: attachment.size_bytes,
+          download_url:
+            `/api/admin/inquiries/${encodeURIComponent(req.params.inquiryId)}` +
+            `/attachments/${encodeURIComponent(attachment.id)}`,
+        });
+        attachmentsByMessage.set(attachment.message_id, messageAttachments);
+      }
+      const messagesWithAttachments = messages.map((message) => {
+        const messageAttachments = attachmentsByMessage.get(message.id) ?? [];
+        return message.gmail_message_id || messageAttachments.length > 0
+          ? { ...message, attachments: messageAttachments }
+          : message;
+      });
+
       const { data: activities, error: activitiesError } = await supabase
         .from('inquiry_activity')
         .select(activityFields)
@@ -375,14 +481,112 @@ export function createInquiriesRouter({ logger = console } = {}) {
         return databaseUnavailable(res);
       }
 
-      return res.status(200).json({
+      const detail = {
         success: true,
         inquiry,
-        messages,
+        messages: messagesWithAttachments,
         activities,
-      });
+      };
+      if (confirmationStatusStore) {
+        // The inquiry was read with the staff member's own session (RLS), so
+        // they may see it; the status lookup itself never blocks the page.
+        try {
+          detail.confirmation = toConfirmationView(
+            await confirmationStatusStore.getStatus(req.params.inquiryId),
+          );
+        } catch (error) {
+          logDatabaseFailure(logger, 'confirmation status lookup', error);
+          detail.confirmation = null;
+        }
+      }
+      return res.status(200).json(detail);
     } catch (error) {
       logDatabaseFailure(logger, 'detail lookup', error);
+      return databaseUnavailable(res);
+    }
+  });
+
+  router.get('/:inquiryId/attachments/:attachmentId', async (req, res) => {
+    if (
+      !validateInquiryId(req.params.inquiryId) ||
+      !validateInquiryId(req.params.attachmentId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Attachment request is invalid.',
+      });
+    }
+    if (!storageClient || typeof storageClient.from !== 'function') {
+      return databaseUnavailable(res);
+    }
+
+    res.set({
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+    });
+    try {
+      const supabase = req.app.locals.createAuthenticatedSupabaseClient(
+        req.accessToken,
+      );
+      const { data: attachment, error } = await supabase
+        .from('inquiry_attachments')
+        .select(attachmentDownloadFields)
+        .eq('id', req.params.attachmentId)
+        .eq('inquiry_id', req.params.inquiryId)
+        .maybeSingle();
+      if (error) {
+        logDatabaseFailure(logger, 'attachment authorization', error);
+        return databaseUnavailable(res);
+      }
+      if (!attachment) {
+        return res.status(404).json({
+          success: false,
+          message: 'Attachment not found.',
+        });
+      }
+      if (
+        attachment.bucket_id !== attachmentBucket ||
+        typeof attachment.storage_path !== 'string' ||
+        !attachmentMimeTypes.has(attachment.mime_type) ||
+        !Number.isSafeInteger(attachment.size_bytes) ||
+        attachment.size_bytes < 1 ||
+        attachment.size_bytes > maximumAttachmentBytes
+      ) {
+        logDatabaseFailure(logger, 'attachment metadata validation', null);
+        return databaseUnavailable(res);
+      }
+
+      const { data: object, error: storageError } = await storageClient
+        .from(attachmentBucket)
+        .download(attachment.storage_path);
+      if (storageError || !object) {
+        logger.error('Inquiry attachment retrieval failed.');
+        return databaseUnavailable(res);
+      }
+      let bytes = storageDataToBuffer(object);
+      if (!bytes && typeof object.arrayBuffer === 'function') {
+        bytes = Buffer.from(await object.arrayBuffer());
+      }
+      if (!bytes || bytes.length !== attachment.size_bytes) {
+        logger.error('Inquiry attachment validation failed.');
+        return databaseUnavailable(res);
+      }
+
+      const encodedFileName = encodeDownloadFileName(
+        typeof attachment.file_name === 'string'
+          ? attachment.file_name
+          : 'attachment',
+      );
+      res.set({
+        'Content-Type': attachment.mime_type,
+        'Content-Disposition':
+          `attachment; filename="attachment"; filename*=UTF-8''${encodedFileName}`,
+        'Content-Length': String(bytes.length),
+      });
+      return res.status(200).send(bytes);
+    } catch (error) {
+      logDatabaseFailure(logger, 'attachment retrieval', error);
       return databaseUnavailable(res);
     }
   });
@@ -656,6 +860,157 @@ export function createInquiriesRouter({ logger = console } = {}) {
         });
       } catch (error) {
         logDatabaseFailure(logger, 'follow-up update', error);
+        return databaseUnavailable(res);
+      }
+    },
+  );
+
+  router.post(
+    '/:inquiryId/replies',
+    express.json({ limit: '48kb' }),
+    async (req, res) => {
+      if (!validateInquiryId(req.params.inquiryId)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Inquiry ID must be a valid UUID.',
+        });
+      }
+      if (
+        !hasOnlyFields(
+          req.body,
+          new Set(['body', 'request_id', 'reply_to_message_id']),
+        ) ||
+        typeof req.body.body !== 'string' ||
+        req.body.body.trim().length === 0 ||
+        req.body.body.trim().length > 10000 ||
+        typeof req.body.request_id !== 'string' ||
+        !validateInquiryId(req.body.request_id) ||
+        (
+          req.body.reply_to_message_id !== undefined &&
+          req.body.reply_to_message_id !== null &&
+          !validateInquiryId(req.body.reply_to_message_id)
+        )
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'The reply request is invalid.',
+        });
+      }
+      if (!replyService || typeof replyService.sendReply !== 'function') {
+        return res.status(503).json({
+          success: false,
+          message: 'Gmail replies are not available right now.',
+        });
+      }
+
+      try {
+        const supabase = req.app.locals.createAuthenticatedSupabaseClient(
+          req.accessToken,
+        );
+        const { data: inquiry, error: inquiryError } = await supabase
+          .from('inquiries')
+          .select('id, email, subject')
+          .eq('id', req.params.inquiryId)
+          .maybeSingle();
+        if (inquiryError) {
+          logDatabaseFailure(logger, 'reply inquiry lookup', inquiryError);
+          return databaseUnavailable(res);
+        }
+        if (!inquiry) {
+          return res.status(404).json({
+            success: false,
+            message: 'Inquiry not found.',
+          });
+        }
+
+        let replyToMessage = null;
+        if (req.body.reply_to_message_id) {
+          const { data, error } = await supabase
+            .from('inquiry_messages')
+            .select(
+              'id, inquiry_id, sender_id, message_type, body, sender_email, subject, gmail_message_id, gmail_thread_id',
+            )
+            .eq('id', req.body.reply_to_message_id)
+            .eq('inquiry_id', req.params.inquiryId)
+            .maybeSingle();
+          if (error) {
+            logDatabaseFailure(logger, 'reply target lookup', error);
+            return databaseUnavailable(res);
+          }
+          if (!data) {
+            return res.status(404).json({
+              success: false,
+              message: 'The customer email to reply to was not found.',
+            });
+          }
+          replyToMessage = data;
+        }
+
+        const result = await replyService.sendReply({
+          authenticatedSupabase: supabase,
+          inquiry,
+          userId: req.user.id,
+          requestId: req.body.request_id,
+          replyToMessage,
+          body: req.body.body,
+        });
+        return res.status(200).json({
+          success: true,
+          messageId: result.messageId,
+          replayed: result.replayed,
+        });
+      } catch (error) {
+        if (error instanceof GmailReplyServiceError) {
+          if (error.code === 'FORBIDDEN') {
+            return res.status(403).json({
+              success: false,
+              message: error.message,
+            });
+          }
+          if (error.code === 'NOT_FOUND') {
+            return res.status(404).json({
+              success: false,
+              message: error.message,
+            });
+          }
+          if (
+            error.code === 'INVALID_REPLY' ||
+            error.code === 'INVALID_REPLY_TARGET'
+          ) {
+            return res.status(400).json({
+              success: false,
+              message: error.message,
+            });
+          }
+          if (error.code === 'REQUEST_CONFLICT') {
+            return res.status(409).json({
+              success: false,
+              message: error.message,
+            });
+          }
+          if (error.code === 'GMAIL_SEND_FAILED') {
+            return res.status(502).json({
+              success: false,
+              message: error.message,
+            });
+          }
+          if (error.code === 'SEND_OUTCOME_UNKNOWN') {
+            return res.status(503).json({
+              success: false,
+              message: error.message,
+              outcomeUnknown: true,
+            });
+          }
+          if (error.code === 'GMAIL_UNAVAILABLE') {
+            return res.status(503).json({
+              success: false,
+              message: error.message,
+            });
+          }
+          logger.error('Inquiry reply could not be completed.');
+          return databaseUnavailable(res);
+        }
+        logger.error('Inquiry reply could not be completed.');
         return databaseUnavailable(res);
       }
     },

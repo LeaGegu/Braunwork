@@ -5,6 +5,7 @@ import test from 'node:test';
 import { createGmailOAuthRouter } from './gmailOAuth.js';
 
 const adminId = 'c8f413ab-4e27-47fa-8f02-dbc7d398d29f';
+const inquiryId = '00000000-0000-4000-8000-000000000001';
 const state = 'A'.repeat(43);
 const authorizationCode = 'authorization-code-for-test';
 const accessToken = 'access-token-for-test';
@@ -33,11 +34,15 @@ function createContext(options = {}) {
     tokenDelete: [],
     connectionSave: [],
     connectionRemove: 0,
+    disconnectOperations: [],
     tokenRevocations: [],
     authorizationOptions: [],
     tokenExchange: [],
     credentials: [],
     logs: [],
+    authenticatedClientTokens: [],
+    authenticatedClients: [],
+    gmailImportCalls: [],
   };
   let connection = options.connection ?? null;
   let consumed = false;
@@ -54,10 +59,17 @@ function createContext(options = {}) {
     },
     async get(reference, version) {
       calls.tokenGet.push({ reference, version });
+      if (options.tokenGetError) {
+        throw new Error('Sensitive test token retrieval error.');
+      }
       return options.existingRefreshToken ?? refreshToken;
     },
     async delete(reference, version) {
       calls.tokenDelete.push({ reference, version });
+      calls.disconnectOperations.push('token-delete');
+      if (options.tokenDeleteError) {
+        throw new Error('Sensitive test token deletion error.');
+      }
     },
   };
   const connectionStore = {
@@ -78,6 +90,10 @@ function createContext(options = {}) {
     },
     async remove() {
       calls.connectionRemove += 1;
+      calls.disconnectOperations.push('metadata-remove');
+      if (options.connectionRemoveError) {
+        throw new Error('Sensitive test metadata removal error.');
+      }
       const previous = connection;
       connection = null;
       return previous;
@@ -177,38 +193,82 @@ function createContext(options = {}) {
       },
     },
   };
-  app.locals.createAuthenticatedSupabaseClient = () => ({
-    from(table) {
-      assert.equal(table, 'staff_profiles');
-      const filters = [];
-      return {
-        select() {
-          return this;
-        },
-        eq(field, value) {
-          filters.push([field, value]);
-          return this;
-        },
-        async maybeSingle() {
-          assert.deepEqual(filters, [
-            ['id', options.userId ?? adminId],
-            ['is_active', true],
-          ]);
-          if (options.activeStaff === false) {
-            return { data: null, error: null };
-          }
-          return {
-            data: {
-              id: options.userId ?? adminId,
-              role: options.role ?? 'admin',
-              is_active: true,
-            },
-            error: null,
-          };
-        },
-      };
-    },
-  });
+  app.locals.createAuthenticatedSupabaseClient = (token) => {
+    calls.authenticatedClientTokens.push(token);
+    const authenticatedClient = {
+      from(table) {
+        const filters = {};
+        const query = {
+          select() {
+            return this;
+          },
+          eq(field, value) {
+            filters[field] = value;
+            return this;
+          },
+          limit() {
+            return this;
+          },
+          maybeSingle() {
+            if (table === 'staff_profiles') {
+              assert.deepEqual(
+                Object.entries(filters),
+                [
+                  ['id', options.userId ?? adminId],
+                  ['is_active', true],
+                ],
+              );
+              if (options.activeStaff === false) {
+                return Promise.resolve({ data: null, error: null });
+              }
+              return Promise.resolve({
+                data: {
+                  id: options.userId ?? adminId,
+                  role: options.role ?? 'admin',
+                  is_active: true,
+                },
+                error: null,
+              });
+            }
+            if (table === 'inquiries') {
+              return Promise.resolve({
+                data: options.inquiryMissing
+                  ? null
+                  : { id: filters.id ?? inquiryId },
+                error: options.inquiryQueryError ?? null,
+              });
+            }
+            if (table === 'inquiry_messages') {
+              return Promise.resolve({
+                data: options.importedToInquiryId
+                  ? { inquiry_id: options.importedToInquiryId }
+                  : null,
+                error: options.matchQueryError ?? null,
+              });
+            }
+            throw new Error(`Unexpected maybeSingle table: ${table}`);
+          },
+          then(resolve, reject) {
+            let data;
+            if (table === 'inquiry_messages') {
+              data = options.threadMatches ?? [];
+            } else if (table === 'inquiries') {
+              data = options.senderMatches ?? [];
+            } else {
+              throw new Error(`Unexpected query table: ${table}`);
+            }
+            return Promise.resolve({
+              data,
+              error: options.matchQueryError ?? null,
+            }).then(resolve, reject);
+          },
+        };
+        return query;
+      },
+    };
+    calls.authenticatedClients.push(authenticatedClient);
+    return authenticatedClient;
+  };
   app.use(
     '/api',
     createGmailOAuthRouter({
@@ -218,6 +278,8 @@ function createContext(options = {}) {
       tokenStore,
       oauthConfig: options.oauthConfig ?? config,
       oauthClientFactory: () => oauthClient,
+      messageImporter: options.messageImporter,
+      inboundImportService: options.inboundImportService,
       gmailClientFactory: () => ({
         users: {
           async getProfile() {
@@ -527,6 +589,10 @@ test('disconnect revokes and removes stored credentials and metadata', async () 
       version: 'mock-version-old',
     }]);
     assert.equal(context.calls.connectionRemove, 1);
+    assert.deepEqual(context.calls.disconnectOperations, [
+      'token-delete',
+      'metadata-remove',
+    ]);
     assert.equal(context.connection, null);
   });
 });
@@ -556,8 +622,129 @@ test('disconnect clears local credentials but reports failed Google revocation',
     });
     assert.equal(context.calls.connectionRemove, 1);
     assert.equal(context.calls.tokenDelete.length, 1);
+    assert.deepEqual(context.calls.disconnectOperations, [
+      'token-delete',
+      'metadata-remove',
+    ]);
     assert.equal(context.connection, null);
     assert.doesNotMatch(JSON.stringify(context.calls.logs), new RegExp(refreshToken));
+    assert.doesNotMatch(JSON.stringify(context.calls.logs), /Sensitive test/);
+  });
+});
+
+test('disconnect with no connection returns disconnected without initializing cleanup', async () => {
+  const context = createContext();
+
+  await context.withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/admin/gmail/connection`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer valid-access-token' },
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { connected: false });
+    assert.deepEqual(context.calls.tokenGet, []);
+    assert.deepEqual(context.calls.tokenDelete, []);
+    assert.equal(context.calls.connectionRemove, 0);
+    assert.deepEqual(context.calls.disconnectOperations, []);
+  });
+});
+
+test('disconnect attempts local cleanup when refresh-token retrieval fails', async () => {
+  const context = createContext({
+    connection: {
+      mailbox_email: config.allowedMailbox,
+      secret_reference: 'mock-reference',
+      secret_version: 'mock-version-old',
+      connected_by: adminId,
+      connected_at: '2026-01-01T00:00:00.000Z',
+    },
+    tokenGetError: true,
+  });
+
+  await context.withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/admin/gmail/connection`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer valid-access-token' },
+    });
+    const body = await response.text();
+    assert.equal(response.status, 502);
+    assert.deepEqual(context.calls.tokenRevocations, []);
+    assert.deepEqual(context.calls.tokenDelete, [{
+      reference: 'mock-reference',
+      version: 'mock-version-old',
+    }]);
+    assert.deepEqual(context.calls.disconnectOperations, [
+      'token-delete',
+      'metadata-remove',
+    ]);
+    assert.equal(context.calls.connectionRemove, 1);
+    assert.equal(context.connection, null);
+    assert.doesNotMatch(body, /Sensitive test|refresh-token-for-test/);
+    assert.doesNotMatch(JSON.stringify(context.calls.logs), /Sensitive test|refresh-token-for-test/);
+  });
+});
+
+test('disconnect preserves connection metadata when local credential deletion fails', async () => {
+  const connection = {
+    mailbox_email: config.allowedMailbox,
+    secret_reference: 'mock-reference',
+    secret_version: 'mock-version-old',
+    connected_by: adminId,
+    connected_at: '2026-01-01T00:00:00.000Z',
+  };
+  const context = createContext({
+    connection,
+    tokenDeleteError: true,
+  });
+
+  await context.withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/admin/gmail/connection`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer valid-access-token' },
+    });
+    const body = await response.text();
+    assert.equal(response.status, 503);
+    assert.deepEqual(context.calls.tokenRevocations, [refreshToken]);
+    assert.equal(context.calls.connectionRemove, 0);
+    assert.deepEqual(context.connection, connection);
+    assert.deepEqual(context.calls.disconnectOperations, ['token-delete']);
+    assert.doesNotMatch(body, /Sensitive test|refresh-token-for-test/);
+    assert.doesNotMatch(JSON.stringify(context.calls.logs), /Sensitive test|refresh-token-for-test/);
+  });
+});
+
+test('disconnect reports metadata removal failure after deleting local credentials', async () => {
+  const connection = {
+    mailbox_email: config.allowedMailbox,
+    secret_reference: 'mock-reference',
+    secret_version: 'mock-version-old',
+    connected_by: adminId,
+    connected_at: '2026-01-01T00:00:00.000Z',
+  };
+  const context = createContext({
+    connection,
+    connectionRemoveError: true,
+  });
+
+  await context.withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/admin/gmail/connection`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer valid-access-token' },
+    });
+    const body = await response.text();
+    assert.equal(response.status, 503);
+    assert.deepEqual(context.calls.tokenDelete, [{
+      reference: 'mock-reference',
+      version: 'mock-version-old',
+    }]);
+    assert.deepEqual(context.calls.disconnectOperations, [
+      'token-delete',
+      'metadata-remove',
+    ]);
+    assert.equal(context.calls.connectionRemove, 1);
+    assert.deepEqual(context.connection, connection);
+    assert.doesNotMatch(body, /Sensitive test|refresh-token-for-test/);
+    assert.doesNotMatch(JSON.stringify(context.calls.logs), /Sensitive test|refresh-token-for-test/);
   });
 });
 
@@ -602,5 +789,166 @@ test('inactive admin cannot initiate an OAuth flow', async () => {
     });
     assert.equal(response.status, 403);
     assert.deepEqual(context.calls.stateCreate, []);
+  });
+});
+
+test('Gmail message listing is admin-only and returns only explicit suggestions', async () => {
+  const messageImporter = {
+    async listMessages() {
+      return {
+        messages: [{
+          gmailMessageId: 'gmail_message_123',
+          gmailThreadId: 'gmail_thread_456',
+          senderEmail: 'customer@example.com',
+          recipientEmail: 'braunwork@example.com',
+          subject: 'A project question',
+          receivedAt: '2026-11-20T05:30:00.000Z',
+        }],
+        nextPageToken: null,
+      };
+    },
+  };
+  const context = createContext({
+    messageImporter,
+    threadMatches: [{ inquiry_id: inquiryId }],
+    senderMatches: [
+      { id: inquiryId, name: 'Customer', subject: 'Project inquiry' },
+      {
+        id: '00000000-0000-4000-8000-000000000004',
+        name: 'Customer',
+        subject: 'Another inquiry',
+      },
+    ],
+  });
+
+  await context.withServer(async (baseUrl) => {
+    const unauthenticated = await fetch(`${baseUrl}/admin/gmail/messages`);
+    assert.equal(unauthenticated.status, 401);
+
+    const staffContext = createContext({
+      role: 'staff',
+      messageImporter,
+    });
+    await staffContext.withServer(async (staffBaseUrl) => {
+      const response = await fetch(`${staffBaseUrl}/admin/gmail/messages`, {
+        headers: { Authorization: 'Bearer valid-access-token' },
+      });
+      assert.equal(response.status, 403);
+    });
+
+    const response = await fetch(
+      `${baseUrl}/admin/gmail/messages?maxResults=1`,
+      { headers: { Authorization: 'Bearer valid-access-token' } },
+    );
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.messages[0].ambiguous, true);
+    assert.equal(payload.messages[0].candidates.length, 2);
+    assert.equal(payload.messages[0].importedToInquiryId, null);
+    assert.equal(Object.hasOwn(payload.messages[0], 'body'), false);
+    assert.equal(
+      context.calls.authenticatedClientTokens.includes('valid-access-token'),
+      true,
+    );
+  });
+});
+
+test('Gmail import requires an explicit inquiry and invokes only caller-scoped RPC service', async () => {
+  const message = {
+    gmailMessageId: 'gmail_message_123',
+    body: 'Plain text only.',
+    attachments: [],
+  };
+  const messageImporter = {
+    async fetchMessage(id) {
+      assert.equal(id, message.gmailMessageId);
+      return message;
+    },
+  };
+  const context = createContext({
+    messageImporter,
+    inboundImportService: {
+      async importMessage(arguments_) {
+        context.calls.gmailImportCalls.push(arguments_);
+        return { messageId: inquiryId, replayed: false };
+      },
+    },
+  });
+
+  await context.withServer(async (baseUrl) => {
+    const missingInquiry = await fetch(
+      `${baseUrl}/admin/gmail/messages/${message.gmailMessageId}/import`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer valid-access-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      },
+    );
+    assert.equal(missingInquiry.status, 400);
+    assert.equal(context.calls.gmailImportCalls.length, 0);
+
+    const response = await fetch(
+      `${baseUrl}/admin/gmail/messages/${message.gmailMessageId}/import`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer valid-access-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ inquiry_id: inquiryId }),
+      },
+    );
+    assert.equal(response.status, 201);
+    const payload = await response.json();
+    assert.deepEqual(payload, {
+      success: true,
+      messageId: inquiryId,
+      replayed: false,
+    });
+    assert.equal(context.calls.gmailImportCalls.length, 1);
+    assert.equal(context.calls.gmailImportCalls[0].inquiryId, inquiryId);
+    assert.equal(
+      context.calls.authenticatedClients.includes(
+        context.calls.gmailImportCalls[0].authenticatedSupabase,
+      ),
+      true,
+    );
+    assert.equal(JSON.stringify(payload).includes(refreshToken), false);
+  });
+});
+
+test('Gmail import does not expose importer or database error details', async () => {
+  const context = createContext({
+    messageImporter: {
+      async fetchMessage() {
+        throw new Error('Sensitive Gmail body and token detail.');
+      },
+    },
+    inboundImportService: {
+      async importMessage() {
+        throw new Error('Should not be called.');
+      },
+    },
+  });
+
+  await context.withServer(async (baseUrl) => {
+    const response = await fetch(
+      `${baseUrl}/admin/gmail/messages/gmail_message_123/import`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer valid-access-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ inquiry_id: inquiryId }),
+      },
+    );
+    const text = await response.text();
+    assert.equal(response.status, 503);
+    assert.doesNotMatch(text, /Sensitive|token/i);
+    assert.doesNotMatch(JSON.stringify(context.calls.logs), /Sensitive|token/i);
   });
 });

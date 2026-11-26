@@ -27,7 +27,10 @@ export function createSupabaseAdminClient() {
   });
 }
 
+// Calls the idempotent submission function (Migration A). Arguments must include
+// p_submission_id; the function returns one row (submitted_inquiry_id,
+// submission_result).
 export function createPublicInquirySubmitter(supabaseAdmin) {
   return (arguments_) =>
-    supabaseAdmin.rpc('submit_public_inquiry', arguments_);
+    supabaseAdmin.rpc('submit_public_inquiry_idempotent', arguments_);
 }

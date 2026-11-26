@@ -15,6 +15,15 @@ export const inquirySummaryFields = [
 ]
 const inquiryIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const gmailMessageIdPattern = /^[A-Za-z0-9_-]{1,255}$/
+
+export class InquiryReplyError extends Error {
+  constructor(message, outcomeUnknown = false) {
+    super(message)
+    this.name = 'InquiryReplyError'
+    this.outcomeUnknown = outcomeUnknown
+  }
+}
 
 function isValidPagination(pagination) {
   return Number.isSafeInteger(pagination?.page) &&
@@ -170,6 +179,367 @@ export async function loadInquiryDetails(request, inquiryId) {
     inquiry: payload.inquiry,
     messages: payload.messages,
     activities: payload.activities ?? [],
+    confirmation: normalizeConfirmation(payload.confirmation),
+  }
+}
+
+const confirmationStatuses = new Set([
+  'pending', 'sending', 'failed', 'uncertain',
+  'sent', 'cancelled', 'expired', 'rejected', 'unconfirmed',
+])
+const deliveryReferencePattern = /^BWC[0-9a-f]{32}$/
+
+// Customer confirmation-email status shown to staff (no recipient data).
+export function normalizeConfirmation(value) {
+  if (!value || typeof value !== 'object' || !confirmationStatuses.has(value.status)) {
+    return null
+  }
+  return {
+    status: value.status,
+    errorCode: typeof value.errorCode === 'string' ? value.errorCode : null,
+    sentAt: typeof value.sentAt === 'string' ? value.sentAt : null,
+    reference: typeof value.reference === 'string' && deliveryReferencePattern.test(value.reference)
+      ? value.reference
+      : null,
+  }
+}
+
+export function describeConfirmation(confirmation) {
+  if (!confirmation) {
+    return { label: 'No confirmation email recorded', detail: '' }
+  }
+  const reference = confirmation.reference ? ` (reference ${confirmation.reference})` : ''
+  switch (confirmation.status) {
+    case 'pending':
+      return { label: 'Queued', detail: 'Waiting to be sent.' }
+    case 'sending':
+      return { label: 'Sending', detail: 'Being processed now.' }
+    case 'failed':
+      return { label: 'Retrying', detail: 'Gmail rejected the last attempt; it will be retried.' }
+    case 'uncertain':
+      return {
+        label: 'Checking the Gmail Sent folder',
+        detail: `Delivery is being verified${reference}. It will not be sent again.`,
+      }
+    case 'sent':
+      return confirmation.errorCode === 'DUPLICATE_SENT'
+        ? { label: 'Sent', detail: `Gmail shows more than one copy was sent${reference}.` }
+        : { label: 'Sent', detail: '' }
+    case 'unconfirmed':
+      return {
+        label: 'Not confirmed',
+        detail: `Delivery could not be verified. Search the Gmail Sent folder for${reference || ' the reference'} before contacting the customer. It will not be sent again automatically.`,
+      }
+    case 'cancelled':
+      return { label: 'Cancelled', detail: 'The inquiry was deleted before the email was sent.' }
+    case 'expired':
+      return confirmation.errorCode === 'UNCONFIRMED'
+        ? { label: 'Expired', detail: `Not confirmed within 30 days${reference}.` }
+        : { label: 'Expired', detail: 'Not sent within 30 days.' }
+    case 'rejected':
+      return { label: 'Not sent', detail: 'Gmail rejected the email repeatedly.' }
+    default:
+      return { label: 'Unknown', detail: '' }
+  }
+}
+
+function getGmailOAuthCallbackOrigin(authorizationUrl) {
+  let url
+  try {
+    url = new URL(authorizationUrl)
+  } catch {
+    throw new Error('The Google authorization response could not be verified.')
+  }
+
+  if (
+    url.protocol !== 'https:' ||
+    url.hostname !== 'accounts.google.com' ||
+    !['/o/oauth2/v2/auth', '/o/oauth2/auth'].includes(url.pathname) ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error('The Google authorization response could not be verified.')
+  }
+
+  const redirectUri = url.searchParams.get('redirect_uri')
+  let callbackUrl
+  try {
+    callbackUrl = new URL(redirectUri)
+  } catch {
+    throw new Error('The Google authorization response could not be verified.')
+  }
+
+  const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(
+    callbackUrl.hostname,
+  )
+  if (
+    !(
+      callbackUrl.protocol === 'https:' ||
+      callbackUrl.protocol === 'http:' && isLoopback
+    ) ||
+    callbackUrl.username ||
+    callbackUrl.password ||
+    callbackUrl.pathname !== '/api/gmail/oauth/callback' ||
+    callbackUrl.search ||
+    callbackUrl.hash
+  ) {
+    throw new Error('The Google authorization response could not be verified.')
+  }
+
+  return callbackUrl.origin
+}
+
+export async function loadGmailConnection(request) {
+  let response
+  try {
+    response = await request('/api/admin/gmail/connection')
+  } catch {
+    throw new Error('Unable to check the Gmail connection right now.')
+  }
+  if (!response.ok) {
+    if (response.status === 401) {
+      throw new Error('Your session has expired. Please sign in again.')
+    }
+    if (response.status === 403) {
+      throw new Error('Only administrators can manage the Gmail connection.')
+    }
+    throw new Error('Unable to check the Gmail connection right now.')
+  }
+
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    throw new Error('The Gmail connection response could not be read.')
+  }
+  if (payload?.connected === false) {
+    return { connected: false, mailboxEmail: null }
+  }
+  if (
+    payload?.connected !== true ||
+    typeof payload.mailboxEmail !== 'string' ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.mailboxEmail)
+  ) {
+    throw new Error('The Gmail connection response could not be read.')
+  }
+  return { connected: true, mailboxEmail: payload.mailboxEmail }
+}
+
+export async function startGmailOAuth(request) {
+  let response
+  try {
+    response = await request('/api/admin/gmail/oauth/start', {
+      method: 'POST',
+    })
+  } catch {
+    throw new Error('Unable to start Google authorization right now.')
+  }
+  if (!response.ok) {
+    if (response.status === 401) {
+      throw new Error('Your session has expired. Please sign in again.')
+    }
+    if (response.status === 403) {
+      throw new Error('Only administrators can connect Gmail.')
+    }
+    throw new Error('Unable to start Google authorization right now.')
+  }
+
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    throw new Error('The Google authorization response could not be read.')
+  }
+  if (typeof payload?.authorizationUrl !== 'string') {
+    throw new Error('The Google authorization response could not be read.')
+  }
+  return {
+    authorizationUrl: payload.authorizationUrl,
+    callbackOrigin: getGmailOAuthCallbackOrigin(payload.authorizationUrl),
+  }
+}
+
+export function isGmailOAuthCallbackMessage(event, popup, callbackOrigin) {
+  return event?.source === popup &&
+    event.origin === callbackOrigin &&
+    event.data?.type === 'braunwork:gmail-oauth' &&
+    typeof event.data.success === 'boolean'
+}
+
+export async function loadGmailMessages(request, pageToken = null) {
+  if (
+    pageToken !== null &&
+    (typeof pageToken !== 'string' || pageToken.length === 0)
+  ) {
+    throw new Error('The Gmail message page is invalid.')
+  }
+  const query = new URLSearchParams({ maxResults: '25' })
+  if (pageToken) query.set('pageToken', pageToken)
+
+  let response
+  try {
+    response = await request(`/api/admin/gmail/messages?${query}`)
+  } catch {
+    throw new Error('Unable to retrieve Gmail messages right now.')
+  }
+  if (!response.ok) {
+    if (response.status === 401) {
+      throw new Error('Your session has expired. Please sign in again.')
+    }
+    if (response.status === 403) {
+      throw new Error('Only administrators can retrieve Gmail messages.')
+    }
+    throw new Error('Unable to retrieve Gmail messages right now.')
+  }
+
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    throw new Error('The Gmail message response could not be read.')
+  }
+  if (
+    payload?.success !== true ||
+    !Array.isArray(payload.messages) ||
+    payload.messages.some((message) =>
+      !message ||
+      typeof message !== 'object' ||
+      typeof message.gmailMessageId !== 'string' ||
+      !gmailMessageIdPattern.test(message.gmailMessageId) ||
+      typeof message.gmailThreadId !== 'string' ||
+      typeof message.senderEmail !== 'string' ||
+      typeof message.recipientEmail !== 'string' ||
+      (message.subject !== null && typeof message.subject !== 'string') ||
+      typeof message.receivedAt !== 'string' ||
+      !Array.isArray(message.candidates) ||
+      message.candidates.some((candidate) =>
+        typeof candidate?.id !== 'string' ||
+        !inquiryIdPattern.test(candidate.id) ||
+        !Array.isArray(candidate.reasons) ||
+        candidate.reasons.some((reason) =>
+          !['gmail_thread', 'sender_email'].includes(reason)
+        ) ||
+        typeof candidate.ambiguous !== 'boolean'
+      ) ||
+      typeof message.ambiguous !== 'boolean' ||
+      (
+        message.importedToInquiryId !== null &&
+        (
+          typeof message.importedToInquiryId !== 'string' ||
+          !inquiryIdPattern.test(message.importedToInquiryId)
+        )
+      )
+    ) ||
+    (
+      payload.nextPageToken !== null &&
+      typeof payload.nextPageToken !== 'string'
+    )
+  ) {
+    throw new Error('The Gmail message response could not be read.')
+  }
+  return {
+    messages: payload.messages,
+    nextPageToken: payload.nextPageToken,
+  }
+}
+
+export async function importGmailMessage(request, messageId, inquiryId) {
+  if (
+    typeof messageId !== 'string' ||
+    !gmailMessageIdPattern.test(messageId) ||
+    typeof inquiryId !== 'string' ||
+    !inquiryIdPattern.test(inquiryId)
+  ) {
+    throw new Error('Select a valid inquiry for this Gmail message.')
+  }
+
+  let response
+  try {
+    response = await request(
+      `/api/admin/gmail/messages/${encodeURIComponent(messageId)}/import`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ inquiry_id: inquiryId }),
+      },
+    )
+  } catch {
+    throw new Error('Unable to import this Gmail message right now.')
+  }
+  if (!response.ok) {
+    if (response.status === 401) {
+      throw new Error('Your session has expired. Please sign in again.')
+    }
+    if (response.status === 403) {
+      throw new Error('Only administrators can import Gmail messages.')
+    }
+    if (response.status === 404) {
+      throw new Error('The selected inquiry could not be found.')
+    }
+    if (response.status === 409) {
+      throw new Error('This Gmail message conflicts with existing imported data.')
+    }
+    throw new Error(
+      'The import could not be confirmed. Refresh the inquiry before retrying.',
+    )
+  }
+
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    throw new Error('The Gmail import could not be confirmed.')
+  }
+  if (
+    payload?.success !== true ||
+    typeof payload.messageId !== 'string' ||
+    typeof payload.replayed !== 'boolean'
+  ) {
+    throw new Error('The Gmail import could not be confirmed.')
+  }
+  return payload
+}
+
+export async function downloadInquiryAttachment(
+  request,
+  inquiryId,
+  attachmentId,
+) {
+  if (
+    typeof inquiryId !== 'string' ||
+    !inquiryIdPattern.test(inquiryId) ||
+    typeof attachmentId !== 'string' ||
+    !inquiryIdPattern.test(attachmentId)
+  ) {
+    throw new Error('This attachment link is invalid.')
+  }
+
+  let response
+  try {
+    response = await request(
+      `/api/admin/inquiries/${encodeURIComponent(inquiryId)}` +
+        `/attachments/${encodeURIComponent(attachmentId)}`,
+    )
+  } catch {
+    throw new Error('Unable to download this attachment right now.')
+  }
+  if (!response.ok) {
+    if (response.status === 401) {
+      throw new Error('Your session has expired. Please sign in again.')
+    }
+    if (response.status === 403) {
+      throw new Error('You do not have permission to access this attachment.')
+    }
+    if (response.status === 404) {
+      throw new Error('This attachment could not be found.')
+    }
+    throw new Error('Unable to download this attachment right now.')
+  }
+
+  try {
+    return await response.blob()
+  } catch {
+    throw new Error('The attachment could not be read.')
   }
 }
 
@@ -229,6 +599,109 @@ export async function submitInternalNote(request, inquiryId, body) {
   }
 
   return payload.message
+}
+
+export async function sendInquiryReply(
+  request,
+  inquiryId,
+  { body, requestId, replyToMessageId = null } = {},
+) {
+  if (
+    typeof inquiryId !== 'string' ||
+    !inquiryIdPattern.test(inquiryId) ||
+    typeof requestId !== 'string' ||
+    !inquiryIdPattern.test(requestId) ||
+    typeof body !== 'string' ||
+    body.trim().length === 0 ||
+    body.trim().length > 10000 ||
+    (
+      replyToMessageId !== null &&
+      (
+        typeof replyToMessageId !== 'string' ||
+        !inquiryIdPattern.test(replyToMessageId)
+      )
+    )
+  ) {
+    throw new InquiryReplyError('The reply request is invalid.')
+  }
+
+  let response
+  try {
+    response = await request(
+      `/api/admin/inquiries/${encodeURIComponent(inquiryId)}/replies`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          body: body.trim(),
+          request_id: requestId,
+          reply_to_message_id: replyToMessageId,
+        }),
+      },
+    )
+  } catch {
+    throw new InquiryReplyError(
+      'The reply delivery status could not be confirmed. Use Check delivery status before starting another reply.',
+      true,
+    )
+  }
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      throw new Error('Your session has expired. Please sign in again.')
+    }
+    if (response.status === 403) {
+      throw new Error('You do not have permission to send inquiry replies.')
+    }
+    if (response.status === 404) {
+      throw new Error('This inquiry or customer email could not be found.')
+    }
+    if (response.status === 400) {
+      throw new Error('The reply request is invalid. Check the message and try again.')
+    }
+    if (response.status === 409) {
+      throw new Error('This reply request conflicts with an earlier attempt.')
+    }
+    if (response.status === 502) {
+      throw new Error('Gmail could not send the reply. No outbound message was recorded.')
+    }
+    if (response.status === 503) {
+      let payload
+      try {
+        payload = await response.json()
+      } catch {
+        payload = null
+      }
+      const outcomeUnknown = payload?.outcomeUnknown === true
+      throw new InquiryReplyError(
+        'The reply delivery status could not be confirmed. Use Check delivery status before starting another reply.',
+        outcomeUnknown,
+      )
+    }
+    throw new InquiryReplyError('Unable to send the inquiry reply right now.')
+  }
+
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    throw new InquiryReplyError(
+      'The reply delivery status could not be confirmed. Use Check delivery status before starting another reply.',
+      true,
+    )
+  }
+  if (
+    payload?.success !== true ||
+    typeof payload.messageId !== 'string' ||
+    !inquiryIdPattern.test(payload.messageId) ||
+    typeof payload.replayed !== 'boolean'
+  ) {
+    throw new InquiryReplyError(
+      'The reply delivery status could not be confirmed. Use Check delivery status before starting another reply.',
+      true,
+    )
+  }
+  return payload
 }
 
 export async function updateInquiryStatus(request, inquiryId, status) {

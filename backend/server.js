@@ -18,6 +18,14 @@ import { createPublicInquiriesRouter } from './routes/publicInquiries.js';
 import { createStaffRouter } from './routes/staff.js';
 import { createGoogleOAuthStateStore } from './services/googleOAuthStateStore.js';
 import { createGoogleMailboxConnectionStore } from './services/googleMailboxConnectionStore.js';
+import { createGmailInboundImportService } from './services/gmailInboundImportService.js';
+import { createInquiryConfirmationQueueStore } from './services/inquiryConfirmationQueueStore.js';
+import {
+  createInquiryConfirmationWorker,
+  normalizeMessageIdDomain,
+} from './services/inquiryConfirmationWorker.js';
+import { createGoogleGmailMessageImporter } from './services/googleGmailMessageImporter.js';
+import { createGmailReplyService } from './services/gmailReplyService.js';
 import {
   createGoogleRefreshTokenStore,
   createLocalEncryptedGoogleTokenProvider,
@@ -26,8 +34,51 @@ import {
 const app = express();
 const PORT = process.env.PORT || 5000;
 const supabaseAdmin = createSupabaseAdminClient();
+const googleMailboxConnectionStore =
+  createGoogleMailboxConnectionStore(supabaseAdmin);
+const gmailInboundImportService = createGmailInboundImportService({
+  storageClient: supabaseAdmin.storage,
+});
 const googleOAuthIntegrationConfiguration =
   getGoogleOAuthIntegrationConfiguration();
+const gmailMessageImporter = createGoogleGmailMessageImporter({
+  connectionStore: googleMailboxConnectionStore,
+  createTokenStore: createGoogleTokenStore,
+  oauthConfig: googleOAuthIntegrationConfiguration,
+});
+const replyMessageIdDomain = (() => {
+  try {
+    const hostname = new URL(
+      googleOAuthIntegrationConfiguration.redirectUri,
+    ).hostname;
+    return /^[A-Za-z0-9.-]{1,253}$/.test(hostname)
+      ? hostname
+      : 'braunwork.invalid';
+  } catch {
+    return 'braunwork.invalid';
+  }
+})();
+const gmailReplyService = createGmailReplyService({
+  messageImporter: gmailMessageImporter,
+  outcomeSupabase: supabaseAdmin,
+  messageIdDomain: replyMessageIdDomain,
+});
+// Customer confirmation emails: queued by the database when an inquiry is saved,
+// sent by this background worker. It stays off unless
+// CONFIRMATION_MESSAGE_ID_DOMAIN is a valid multi-label hostname; inquiries are
+// still saved (and queued) while it is off.
+const confirmationMessageIdDomain = normalizeMessageIdDomain(
+  process.env.CONFIRMATION_MESSAGE_ID_DOMAIN,
+);
+const inquiryConfirmationQueueStore =
+  createInquiryConfirmationQueueStore(supabaseAdmin);
+const inquiryConfirmationWorker = confirmationMessageIdDomain
+  ? createInquiryConfirmationWorker({
+    queueStore: inquiryConfirmationQueueStore,
+    messageImporter: gmailMessageImporter,
+    messageIdDomain: confirmationMessageIdDomain,
+  })
+  : null;
 
 function createGoogleTokenStore() {
   if (process.env.NODE_ENV === 'production') {
@@ -88,7 +139,14 @@ app.use(
     ),
   }),
 );
-app.use('/api/admin/inquiries', createInquiriesRouter());
+app.use(
+  '/api/admin/inquiries',
+  createInquiriesRouter({
+    storageClient: supabaseAdmin.storage,
+    replyService: gmailReplyService,
+    confirmationStatusStore: inquiryConfirmationQueueStore,
+  }),
+);
 app.use(
   '/api/admin/staff',
   createStaffRouter({
@@ -101,9 +159,11 @@ app.use(
   createGmailOAuthRouter({
     supabaseAdmin,
     stateStore: createGoogleOAuthStateStore(supabaseAdmin),
-    connectionStore: createGoogleMailboxConnectionStore(supabaseAdmin),
+    connectionStore: googleMailboxConnectionStore,
     createTokenStore: createGoogleTokenStore,
     oauthConfig: googleOAuthIntegrationConfiguration,
+    messageImporter: gmailMessageImporter,
+    inboundImportService: gmailInboundImportService,
   }),
 );
 app.use(express.json());
@@ -165,6 +225,20 @@ app.use((error, req, res, next) => {
   return next(error);
 });
 
+const confirmationWorkerIntervalMs = getPositiveIntegerEnv(
+  'CONFIRMATION_WORKER_INTERVAL_MS',
+  60_000,
+  24 * 60 * 60 * 1000,
+);
+
 app.listen(PORT, () => {
   console.log(`Braunwork backend is running on port ${PORT}`);
+  if (inquiryConfirmationWorker) {
+    inquiryConfirmationWorker.start({ intervalMs: confirmationWorkerIntervalMs });
+    console.log('Inquiry confirmation worker started.');
+  } else {
+    console.log(
+      'Inquiry confirmation worker is off: CONFIRMATION_MESSAGE_ID_DOMAIN is missing or invalid.',
+    );
+  }
 });
