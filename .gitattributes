@@ -1,0 +1,5 @@
+# Keep reviewed SQL byte-for-byte: never convert line endings for these files.
+# (The baseline must stay identical to the reviewed shared-database export,
+# and Migration A must match the validated checksum.)
+supabase/migrations/*.sql -text
+backend/sql/*.sql -text
