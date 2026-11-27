@@ -1,3 +1,5 @@
+import SampleTag from '../components/SampleTag.jsx'
+import { sitePhotos } from '../data/sitePhotos.js'
 
 function Process() {
   const steps = [
@@ -28,38 +30,37 @@ function Process() {
   ]
 
   return (
-    <section id="process" className="section-shell border-b border-[var(--line)] bg-[var(--panel)]">
-      <div className="container-shell">
-        <div className="mb-12 max-w-3xl">
-          <p className="eyebrow mb-4">Our Process</p>
-          <h2 className="section-title">
-            A clear, practical path from concept to completion.
+    <section id="process" className="bw-process bw-grain">
+      <div className="bw-wrap bw-proc-grid">
+        <div className="bw-pcard bw-dark">
+          <div
+            aria-label={sitePhotos.blueprint.alt}
+            className="bw-pcard-img"
+            role="img"
+            style={{ backgroundImage: `url(${sitePhotos.blueprint.src})` }}
+          />
+          <SampleTag photo={sitePhotos.blueprint} />
+          <p className="bw-label">04 — Our process</p>
+          <h2 className="bw-h2">
+            A clear, practical path <em>from concept to completion.</em>
           </h2>
-          <p className="mt-5 body-copy">
+          <p className="bw-intro">
             Every project starts with understanding your needs and ends with
             delivering a space built with care and purpose.
           </p>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {steps.map((step, index) => (
-            <div
-              key={step.number}
-              className="reveal-card border border-[var(--line)] bg-[var(--bg-ivory)] p-6 sm:p-7"
-              style={{ animationDelay: `${index * 80}ms` }}
-            >
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--brown)]">
-                {step.number}
-              </p>
-              <h3 className="mt-4 text-2xl font-medium tracking-[-0.04em] text-[var(--charcoal)]">
-                {step.title}
-              </h3>
-              <p className="mt-4 text-base leading-7 text-[var(--muted)]">
-                {step.description}
-              </p>
-            </div>
+        <ol className="bw-steps">
+          {steps.map((step) => (
+            <li key={step.number} className="bw-step">
+              <span className="n">{step.number}</span>
+              <div>
+                <h3>{step.title}</h3>
+                <p>{step.description}</p>
+              </div>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   )

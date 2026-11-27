@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import logo from '../assets/brand/braunwork-logo.png'
+import Icon from '../components/Icon.jsx'
 import {
   getPasswordRequirements,
   isPasswordValid,
@@ -83,25 +85,25 @@ function CompleteInvitation() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--bg-ivory)] px-4 py-10 text-[var(--charcoal)]">
-      <section className="w-full max-w-lg border border-[var(--line)] bg-[var(--panel)] p-6 shadow-[var(--shadow-soft)] sm:p-9">
-        <Link
-          className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--brown)]"
-          to="/"
-        >
-          Braunwork Builders Corporation
+    <main className="adm-center">
+      <section className="adm-inv-card">
+        <Link aria-label="Braunwork Builders Corporation — public website" to="/">
+          <img
+            alt="Braunwork — kitchen . closet . vanity"
+            className="logo"
+            src={logo}
+          />
         </Link>
-        <p className="eyebrow mt-8">Staff account</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-          Set your password
-        </h1>
+        <p className="adm-crumb">Staff account</p>
+        <h1>Set your password</h1>
         {isComplete ? (
-          <div className="mt-6">
-            <p className="text-sm text-[var(--muted)]" role="status">
+          <div className="adm-inv-done">
+            <p className="sub" role="status">
               Your password is ready. You can now sign in to the staff workspace.
             </p>
             <Link
-              className="mt-6 inline-flex min-h-11 items-center bg-[var(--charcoal)] px-5 text-sm font-medium text-white hover:bg-[var(--brown)]"
+              className="adm-btn adm-btn-dark"
+              style={{ marginTop: '22px' }}
               to="/admin/login"
             >
               Go to sign in
@@ -109,20 +111,20 @@ function CompleteInvitation() {
           </div>
         ) : (
           <>
-            <p className="mt-3 text-sm text-[var(--muted)]">
+            <p className="sub">
               Choose a password to finish setting up your staff account.
             </p>
             {error && (
-              <p className="mt-5 border border-[var(--line)] bg-white px-4 py-3 text-sm text-[var(--brown)]" role="alert">
+              <p className="adm-alert is-error" role="alert">
                 {error}
               </p>
             )}
-            <form className="mt-6 grid gap-4" onSubmit={handleSubmit}>
-              <label className="grid gap-2 text-sm">
-                New password
+            <form onSubmit={handleSubmit}>
+              <label>
+                <span className="adm-label">New password</span>
                 <input
                   autoComplete="new-password"
-                  className="min-h-11 border border-[var(--line)] bg-white px-3"
+                  className="adm-input"
                   maxLength={128}
                   onChange={(event) => setPassword(event.target.value)}
                   required
@@ -133,38 +135,25 @@ function CompleteInvitation() {
               <ul
                 aria-label="Password requirements"
                 aria-live="polite"
-                className="-mt-2 grid gap-2 text-sm text-[var(--muted)]"
+                className="adm-reqs"
               >
                 {passwordRequirements.map((requirement) => (
                   <li
-                    className="flex items-center gap-2"
+                    className={requirement.isSatisfied ? 'is-ok' : undefined}
                     key={requirement.id}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[0.65rem] ${
-                        requirement.isSatisfied
-                          ? 'bg-emerald-600 font-semibold text-white'
-                          : 'bg-gray-300'
-                      }`}
-                    >
-                      {requirement.isSatisfied ? '✓' : ''}
+                    <span aria-hidden="true" className="adm-dot">
+                      {requirement.isSatisfied && <Icon name="check" />}
                     </span>
-                    <span className={
-                      requirement.isSatisfied
-                        ? 'text-emerald-700'
-                        : undefined
-                    }>
-                      {requirement.label}
-                    </span>
+                    <span>{requirement.label}</span>
                   </li>
                 ))}
               </ul>
-              <label className="grid gap-2 text-sm">
-                Confirm password
+              <label>
+                <span className="adm-label">Confirm password</span>
                 <input
                   autoComplete="new-password"
-                  className="min-h-11 border border-[var(--line)] bg-white px-3"
+                  className="adm-input"
                   maxLength={128}
                   onChange={(event) => setPasswordConfirmation(event.target.value)}
                   required
@@ -172,34 +161,28 @@ function CompleteInvitation() {
                   value={passwordConfirmation}
                 />
               </label>
-              <div aria-live="polite" className="-mt-2 text-sm">
+              <div aria-live="polite" className="adm-match-box">
                 {confirmationMatches ? (
-                  <p className="flex items-center gap-2 text-emerald-700">
-                    <span
-                      aria-hidden="true"
-                      className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[0.65rem] font-semibold text-white"
-                    >
-                      ✓
+                  <p className="adm-match is-ok">
+                    <span aria-hidden="true" className="adm-dot">
+                      <Icon name="check" />
                     </span>
                     Passwords match
                   </p>
                 ) : passwordsDoNotMatch ? (
-                  <p className="flex items-center gap-2 text-[var(--brown)]">
-                    <span
-                      aria-hidden="true"
-                      className="flex h-4 w-4 items-center justify-center rounded-full bg-gray-300"
-                    />
+                  <p className="adm-match">
+                    <span aria-hidden="true" className="adm-dot" />
                     Passwords do not match
                   </p>
                 ) : null}
               </div>
               {passwordsDoNotMatch && (
-                <p className="-mt-3 text-sm text-[var(--brown)]" role="status">
+                <p className="adm-field-error" role="status" style={{ marginTop: '-10px' }}>
                   The passwords do not match.
                 </p>
               )}
               <button
-                className="mt-2 min-h-11 bg-[var(--charcoal)] px-5 text-sm font-medium text-white hover:bg-[var(--brown)] disabled:cursor-wait disabled:opacity-60"
+                className="adm-btn adm-btn-dark"
                 disabled={isSaving || !passwordIsValid || !confirmationMatches}
                 type="submit"
               >

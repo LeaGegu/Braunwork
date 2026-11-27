@@ -1,3 +1,7 @@
+import { useState } from 'react'
+import Icon from '../components/Icon.jsx'
+import SampleTag from '../components/SampleTag.jsx'
+import { sitePhotos } from '../data/sitePhotos.js'
 
 const reviews = [
   {
@@ -32,71 +36,70 @@ const notableMentions = [
   },
 ]
 
+const stripQuotes = (text) => text.replace(/^"|"$/g, '')
+const formatIndex = (value) => String(value).padStart(2, '0')
+
 function Testimonials() {
+  const [activeReview, setActiveReview] = useState(0)
+  const review = reviews[activeReview]
+
+  const showReview = (step) => {
+    setActiveReview((current) => (current + step + reviews.length) % reviews.length)
+  }
+
   return (
-    <section id="reviews" className="section-shell border-b border-[var(--line)] bg-[var(--bg-warm)]">
-      <div className="container-shell">
-        <div className="mb-12 max-w-3xl">
-          <p className="eyebrow mb-4">Reviews / Client Feedback</p>
-          <h2 className="section-title">
-            What clients say about Braunwork.
+    <section id="reviews" className="bw-reviews bw-grain">
+      <div className="bw-wrap bw-rev-grid">
+        <div>
+          <p className="bw-label">06 — Reviews / Client feedback</p>
+          <h2 className="bw-h2">
+            What clients say <em>about Braunwork.</em>
           </h2>
-          <p className="mt-5 body-copy">
+          <p className="bw-intro">
             The experiences and feedback shared by clients reflect the care
             and attention that go into every project.
           </p>
-        </div>
-
-        <div className="mb-14">
-          <div className="mb-6">
-            <p className="eyebrow">Client Reviews</p>
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-2">
-            {reviews.map((review, index) => (
-              <article
-                key={review.author}
-                className="reveal-card flex flex-col border border-[var(--line)] bg-[var(--panel)] p-7 shadow-[var(--shadow-soft)] sm:p-8"
-                style={{ animationDelay: `${index * 100}ms` }}
-              >
-                <div className="mb-5 flex h-10 w-10 items-center justify-center border border-[var(--charcoal)] bg-[var(--charcoal)] text-xl text-[var(--bg-ivory)]">
-                  “
-                </div>
-
-                <p className="flex-1 whitespace-pre-line text-base leading-8 text-[var(--charcoal)]">
-                  {review.quote}
-                </p>
-
-                <p className="mt-7 border-t border-[var(--line)] pt-5 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-[var(--brown)]">
-                  {review.author}
-                </p>
-              </article>
-            ))}
+          <div className="bw-rev-nav">
+            <span className="num">
+              {formatIndex(activeReview + 1)} <small>/ {formatIndex(reviews.length)}</small>
+            </span>
+            <button aria-label="Previous review" className="bw-circ" onClick={() => showReview(-1)} type="button">
+              <Icon name="arrowLeft" />
+            </button>
+            <button aria-label="Next review" className="bw-circ" onClick={() => showReview(1)} type="button">
+              <Icon name="arrow" />
+            </button>
           </div>
         </div>
 
-        <div className="border-t border-[var(--line)] pt-12">
-          <div className="mb-6">
-            <p className="eyebrow">Notable Mentions</p>
-          </div>
+        <div className="bw-rev-art">
+          <figure className="bw-photo bw-rev-photo">
+            <img alt={sitePhotos.livingStone.alt} loading="lazy" src={sitePhotos.livingStone.src} />
+            <SampleTag photo={sitePhotos.livingStone} />
+          </figure>
+          <blockquote aria-live="polite" className="bw-qcard">
+            <div aria-hidden="true" className="qm">“</div>
+            <p>{stripQuotes(review.quote)}</p>
+            <footer>
+              <span aria-hidden="true" className="av">{review.author.charAt(0)}</span>
+              <div>
+                <cite>{review.author}</cite>
+                <small>Client review</small>
+              </div>
+            </footer>
+          </blockquote>
+        </div>
+      </div>
 
-          <div className="grid gap-6 md:grid-cols-2">
-            {notableMentions.map((mention, index) => (
-              <article
-                key={mention.author}
-                className="reveal-card flex flex-col border border-[var(--line)] bg-[var(--panel)] p-7 shadow-[var(--shadow-soft)] sm:p-8"
-                style={{ animationDelay: `${index * 100}ms` }}
-              >
-                <p className="flex-1 whitespace-pre-line text-base leading-8 text-[var(--charcoal)]">
-                  {mention.quote}
-                </p>
-
-                <p className="mt-7 border-t border-[var(--line)] pt-5 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-[var(--brown)]">
-                  {mention.author}
-                </p>
-              </article>
-            ))}
-          </div>
+      <div className="bw-wrap bw-mentions">
+        <p className="bw-label">Notable mentions</p>
+        <div className="bw-mention-grid">
+          {notableMentions.map((mention) => (
+            <figure key={mention.author} className="bw-mention">
+              <p>{stripQuotes(mention.quote)}</p>
+              <cite>{mention.author}</cite>
+            </figure>
+          ))}
         </div>
       </div>
     </section>

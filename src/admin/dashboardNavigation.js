@@ -1,13 +1,51 @@
+export const navigationGroups = ['Overview', 'Business', 'Administration']
+
+// `planned: true` marks modules that are not built yet. Their routes show a
+// clearly labelled placeholder page (see plannedModules.js).
 const navigationItems = [
-  { label: 'Dashboard', icon: 'grid', to: '/admin' },
+  { label: 'Dashboard', icon: 'dashboard', to: '/admin', group: 'Overview' },
   {
-    label: 'Inquiries',
+    label: 'Inquiry Management',
     icon: 'inbox',
     to: '/admin/inquiries',
+    group: 'Overview',
     inquiryPermission: true,
   },
-  { label: 'Staff Management', icon: 'people', to: '/admin/staff', adminOnly: true },
-  { label: 'Settings', icon: 'settings', comingSoon: true },
+  {
+    label: 'Customer Management',
+    icon: 'users',
+    to: '/admin/customers',
+    group: 'Business',
+    planned: true,
+  },
+  {
+    label: 'Project Management',
+    icon: 'project',
+    to: '/admin/projects',
+    group: 'Business',
+    planned: true,
+  },
+  {
+    label: 'Staff Management',
+    icon: 'staff',
+    to: '/admin/staff',
+    group: 'Administration',
+    adminOnly: true,
+  },
+  {
+    label: 'Website Management',
+    icon: 'globe',
+    to: '/admin/website',
+    group: 'Administration',
+    planned: true,
+  },
+  {
+    label: 'Settings',
+    icon: 'settings',
+    to: '/admin/settings',
+    group: 'Administration',
+    planned: true,
+  },
 ]
 
 export function getDashboardNavigation(
@@ -26,8 +64,23 @@ export function getDashboardNavigation(
     )
     .map((item) => ({
       ...item,
+      planned: item.planned === true,
       active: item.to === currentPath ||
         item.to === '/admin/inquiries' &&
         currentPath.startsWith('/admin/inquiries/'),
     }))
+}
+
+export function getDashboardNavigationGroups(
+  role,
+  currentPath = '/admin',
+  canManageInquiries = false,
+) {
+  const items = getDashboardNavigation(role, currentPath, canManageInquiries)
+  return navigationGroups
+    .map((group) => ({
+      label: group,
+      items: items.filter((item) => item.group === group),
+    }))
+    .filter((group) => group.items.length > 0)
 }

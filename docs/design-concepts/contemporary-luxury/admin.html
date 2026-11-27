@@ -1,0 +1,1034 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Braunwork Admin Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+:root{
+  --ink:#151311; --char:#1d1a17;
+  --ivory:#f6f1e9; --app:#eee7dc; --card:#fffdf9; --card-line:#e5dbcd; --soft:#f6efe5; --row:#f0e9df;
+  --bronze:#ad8754; --bronze-l:#d6b88f; --bronze-d:#8a6a40;
+  --text:#221e1a; --muted:#73685e; --faint:#a3978b;
+  --on-d:#f2ebe1; --on-d-2:#c2b7aa; --on-d-3:#8f857a;
+  --s-new:#a85a33; --s-new-bg:#f6e4d8;
+  --s-prog:#46637f; --s-prog-bg:#e2e9f0;
+  --s-wait:#94701d; --s-wait-bg:#f4ead1;
+  --s-res:#4f7049; --s-res-bg:#e1eadc;
+  --s-arch:#7a7168; --s-arch-bg:#ebe6e0;
+  --serif:'Marcellus','Times New Roman',serif; --sans:'Manrope','Segoe UI',Arial,sans-serif;
+  --grain:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--app);color:var(--text);font:400 15px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+ul,ol{list-style:none}
+.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.plan{position:absolute;pointer-events:none}
+
+.board{position:relative;z-index:30;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:9px 24px;background:#0d0c0b;color:#d9cfc2;font:500 12px/1.5 var(--sans)}
+.board b{color:#fff;font-weight:700}
+.board a{border-bottom:1px solid rgba(217,207,194,.4)}
+body:has(.screen:target) .screen:not(:target){display:none}
+body:not(:has(.screen:target)) .screen + .screen{border-top:14px solid #0d0c0b}
+
+/* ---------- shell ---------- */
+.app{position:relative;display:grid;grid-template-columns:322px 1fr;min-height:980px;background:var(--app);isolation:isolate}
+.app::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--grain);opacity:.08;mix-blend-mode:multiply;pointer-events:none}
+.side{position:relative;display:flex;flex-direction:column;margin:16px 0 16px 16px;padding:18px 16px;border-radius:26px;overflow:hidden;color:var(--on-d-2);background:radial-gradient(130% 55% at 0% 100%,rgba(173,135,84,.24),transparent 62%),linear-gradient(180deg,#23201c,#181513)}
+.side .plan{left:-60px;bottom:-40px;width:440px;height:290px;color:rgba(214,184,143,.09)}
+.brand{display:grid;place-items:center;padding:16px 12px;border-radius:18px;background:var(--ivory);box-shadow:0 12px 26px rgba(0,0,0,.28)}
+.brand img{width:206px;height:auto}
+.mnav{display:none}
+.ws{margin:16px 8px 0;font:700 9.5px/1 var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--bronze-l)}
+.side nav{position:relative;margin-top:4px}
+.grp{margin:18px 12px 8px;font:700 9.5px/1 var(--sans);letter-spacing:.26em;text-transform:uppercase;color:#80776c}
+.side nav a{position:relative;display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border-radius:12px;font:500 14px/1 var(--sans);color:#d3c9bc;white-space:nowrap;transition:background .2s,color .2s}
+.side nav a:hover{background:rgba(242,235,225,.06)}
+.side nav a .i{color:#9d9286}
+.side nav a.on{background:rgba(242,235,225,.1);color:#fff}
+.side nav a.on::before{content:'';position:absolute;left:-16px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--bronze-l)}
+.side nav a.on .i{color:var(--bronze-l)}
+.side nav a.pl{color:#aca296}
+.cnt{margin-left:auto;min-width:24px;height:22px;padding:0 7px;border-radius:999px;background:linear-gradient(135deg,#d0aa74,#a27a47);color:#17130f;font:800 11px/22px var(--sans);text-align:center}
+.soon{margin-left:auto;padding:4px 6px;border-radius:6px;border:1px solid rgba(214,184,143,.36);color:var(--bronze-l);font:700 8.5px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase}
+.legend{position:relative;margin:16px 12px 0;font-size:12px;line-height:1.5;color:#8f857a}
+.me{position:relative;margin-top:auto;padding:14px 6px 0;border-top:1px solid rgba(242,235,225,.1)}
+.me .u{display:flex;align-items:center;gap:12px}
+.me b{display:block;font:600 14px/1.3 var(--sans);color:var(--on-d)}
+.me small{font-size:12.5px;color:var(--on-d-3)}
+.logout{display:flex;align-items:center;gap:10px;margin-top:12px;height:40px;padding:0 12px;border-radius:12px;border:1px solid rgba(242,235,225,.12);font:600 13px/1 var(--sans);color:var(--on-d-2)}
+.logout .i{width:16px;height:16px}
+.av{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:#ece2d4;color:var(--bronze-d);font:700 12.5px/1 var(--sans)}
+.av.sm{width:28px;height:28px;font-size:10.5px}
+.av.gold{background:linear-gradient(135deg,#d0aa74,#94703f);color:#fff}
+.av.dk{background:#2c2723;color:var(--bronze-l)}
+.main{min-width:0;padding:22px 32px 44px 28px}
+.notice{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;border:1px dashed #cfb48d;background:rgba(255,253,249,.75);font-size:13px;color:var(--muted)}
+.notice b{font-weight:700;color:var(--bronze-d)}
+.notice .i{width:16px;height:16px;color:var(--bronze)}
+.ph-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin:24px 0 22px}
+.crumb{font:700 10.5px/1 var(--sans);letter-spacing:.26em;text-transform:uppercase;color:var(--bronze)}
+.ph-head h1{margin-top:12px;font:400 38px/1.05 var(--serif);text-transform:uppercase;letter-spacing:.03em}
+.ph-head p{margin-top:8px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:46px;padding:0 22px;border-radius:999px;font:700 11.5px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;transition:transform .2s}
+.btn:hover{transform:translateY(-1px)}
+.btn .i{width:16px;height:16px}
+.btn-bronze{background:linear-gradient(135deg,#d0aa74,#a27a47);color:#17130f;box-shadow:0 10px 24px rgba(162,122,71,.3)}
+.btn-dark{background:var(--char);color:var(--on-d)}
+.btn-soft{background:var(--card);border:1px solid var(--card-line)}
+.btn-ghost{border:1px solid rgba(242,235,225,.4);color:var(--on-d)}
+.btn-sm{height:38px;padding:0 16px;font-size:10.5px}
+.card{background:var(--card);border:1px solid var(--card-line);border-radius:22px;box-shadow:0 12px 30px rgba(60,45,30,.05)}
+.card-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding:22px 24px 6px}
+.card-h h2{font:400 19px/1.2 var(--serif);text-transform:uppercase;letter-spacing:.05em}
+.card-h a{font:700 10.5px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--bronze)}
+.card-h small{font-size:12.5px;color:var(--muted)}
+.tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tagx{display:inline-flex;align-items:center;flex:none;white-space:nowrap;height:22px;padding:0 9px;border-radius:999px;font:700 9.5px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase}
+.t-sample{border:1px dashed #cdb48f;color:var(--bronze-d)}
+.t-prop{background:#e3e9ef;color:#46637f}
+.t-plan{border:1px solid #d8c09d;color:var(--bronze-d)}
+.t-admin{background:#efe6d8;color:var(--bronze-d)}
+.st{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 12px;border-radius:999px;font:700 12px/1 var(--sans);white-space:nowrap}
+.st::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.st-new{background:var(--s-new-bg);color:var(--s-new)}
+.st-prog{background:var(--s-prog-bg);color:var(--s-prog)}
+.st-wait{background:var(--s-wait-bg);color:var(--s-wait)}
+.st-res{background:var(--s-res-bg);color:var(--s-res)}
+.st-arch{background:var(--s-arch-bg);color:var(--s-arch)}
+.cat{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;background:#f2e9dc;color:var(--bronze-d);font:600 11.5px/1 var(--sans);white-space:nowrap}
+.sample{position:absolute;z-index:4;top:14px;right:14px;display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 8px;border-radius:999px;background:rgba(21,19,17,.62);backdrop-filter:blur(6px);color:#efe6da;font:700 9.5px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase}
+.sample .i{width:12px;height:12px}
+.sel{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;height:46px;padding:0 16px;border-radius:14px;background:var(--card);border:1px solid var(--card-line);font-size:14px}
+.lbl{display:block;margin:0 0 6px 4px;font:700 9px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- dashboard ---------- */
+.welcome{position:relative;display:grid;grid-template-columns:1.2fr 1fr;min-height:250px;overflow:hidden;border-radius:26px;background:linear-gradient(110deg,#1c1916,#25211d 60%,#2b2520);color:var(--on-d);isolation:isolate}
+.welcome .plan{left:-30px;top:-50px;width:560px;height:370px;color:rgba(214,184,143,.08)}
+.w-copy{position:relative;z-index:2;padding:38px 44px}
+.w-copy .crumb{color:var(--bronze-l)}
+.w-copy h2{margin-top:14px;font:400 40px/1.08 var(--serif);text-transform:uppercase;letter-spacing:.03em}
+.w-copy p{margin-top:12px;max-width:32em;color:var(--on-d-2)}
+.w-acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.w-pic{position:relative}
+.w-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.w-pic::before{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,#25211d 0%,rgba(37,33,29,.55) 28%,rgba(37,33,29,0) 62%)}
+.sec-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 12px}
+.sec-h h2{display:flex;align-items:center;gap:12px;font:400 18px/1.2 var(--serif);text-transform:uppercase;letter-spacing:.06em}
+.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+.stat{padding:20px 20px 18px}
+.stat .k{font:700 11.5px/1 var(--sans);color:var(--muted)}
+.stat b{display:block;margin-top:14px;font:400 42px/1 var(--serif)}
+.stat small{display:block;margin-top:6px;font-size:12.5px;color:var(--muted)}
+.stat.total{background:var(--char);border-color:var(--char);color:var(--on-d)}
+.stat.total .k,.stat.total small{color:var(--on-d-2)}
+.dgrid{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;margin-top:18px;align-items:start}
+.rows{padding:6px 0 10px}
+.r5{display:grid;grid-template-columns:38px 1.1fr 1.4fr auto 118px;gap:14px;align-items:center;padding:12px 24px;border-top:1px solid var(--row)}
+.r5:first-child{border-top:0}
+.r5 b{display:block;font-weight:600}
+.r5 small{display:block;font-size:12.5px;color:var(--muted)}
+.r5 .sub{min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r5 .t{text-align:right;font-size:12.5px;color:var(--muted)}
+.cap{padding:0 24px;font-size:12.5px;color:var(--muted)}
+.agenda{padding:4px 24px 18px}
+.day{margin:14px 0 8px;font:700 10px/1 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--bronze)}
+.ag{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:14px;background:var(--soft)}
+.ag.today{background:#fbefe6;box-shadow:inset 3px 0 0 var(--s-new)}
+.ag b{display:block;font-weight:600}
+.ag small{font-size:13px;color:var(--muted)}
+.ag .go{margin-left:auto;color:var(--bronze)}
+.callout{display:flex;align-items:center;gap:14px;margin:6px 24px 20px;padding:14px 16px;border-radius:14px;border:1px dashed #d8c09d;font-size:14px}
+.callout b{font:400 28px/1 var(--serif);color:var(--s-new)}
+.callout a{margin-left:auto;font:700 10.5px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--bronze)}
+.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px;align-items:stretch}
+.ws-card{display:flex;flex-direction:column;justify-content:space-between;gap:18px;padding:26px 28px;background:linear-gradient(135deg,#fbf3e7,#f4e8d6);border-color:#e6d3b6}
+.ws-card h2{font:400 19px/1.2 var(--serif);text-transform:uppercase;letter-spacing:.05em}
+.ws-card p{margin-top:8px;color:var(--muted)}
+.next{padding:6px 24px 20px}
+.next li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--row);font-size:14px}
+.next li:first-child{border-top:0}
+.next .i{color:var(--faint)}
+.next .ph{margin-left:auto;font-size:12px;color:var(--muted)}
+
+/* ---------- inquiry list ---------- */
+.filters{display:grid;grid-template-columns:minmax(220px,1.5fr) repeat(4,minmax(138px,1fr)) auto auto;gap:10px;align-items:end}
+.filters .sel{white-space:nowrap;overflow:hidden}
+.fsearch{display:flex;align-items:center;gap:10px;height:46px;padding:0 16px;border-radius:14px;background:var(--card);border:1px solid var(--card-line);color:var(--faint);font-size:14px}
+.clear{height:46px;padding:0 14px;font:700 11px/46px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.tbl{margin-top:16px;overflow:hidden}
+.tr{display:grid;grid-template-columns:2fr 2.6fr 1.2fr 1.5fr 1.1fr 20px;grid-template-areas:"who sj st asg rc chev";gap:16px;align-items:center;padding:14px 24px;border-top:1px solid var(--row);transition:background .2s}
+.tr:hover{background:#fcf7ef}
+.th{padding:14px 24px;border-top:0;background:var(--soft);font:700 10px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.th:hover{background:var(--soft)}
+.c-who{grid-area:who;display:flex;align-items:center;gap:12px;min-width:0}
+.c-who b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-sj{grid-area:sj;min-width:0}
+.c-sj b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-sj .cat{margin-top:6px}
+.c-st{grid-area:st}
+.c-asg{grid-area:asg;display:flex;align-items:center;gap:8px;font-size:14px}
+.c-asg.none{color:var(--faint)}
+.c-rc{grid-area:rc;font-size:13.5px;color:var(--muted)}
+.c-chev{grid-area:chev;color:var(--faint)}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 24px;border-top:1px solid var(--row);font-size:13.5px;color:var(--muted)}
+.pager .b{display:flex;gap:8px}
+
+/* ---------- inquiry details ---------- */
+.back{display:inline-flex;align-items:center;gap:8px;margin:22px 0 14px;font:700 10.5px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--bronze)}
+.ihead{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center;padding:26px 28px}
+.big{width:70px;height:70px;font:400 24px/1 var(--serif)}
+.ihead .nm{font-size:14.5px;font-weight:600;color:var(--muted)}
+.ihead h1{margin-top:4px;font:400 32px/1.12 var(--serif);text-transform:uppercase;letter-spacing:.03em}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:12px;font-size:13.5px;color:var(--muted)}
+.meta span.m{display:inline-flex;align-items:center;gap:7px}
+.meta .i{width:15px;height:15px;color:var(--bronze)}
+.dg{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;margin-top:18px;align-items:start}
+.sect{margin-bottom:16px}
+.sect.em{border-left:4px solid #bca090;background:#fdf8ef}
+.sect-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px}
+.sect-h h2{display:flex;align-items:center;gap:10px;font:400 17px/1.2 var(--serif);text-transform:uppercase;letter-spacing:.05em}
+.sect-h .rt{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
+.tgl{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;border:1px solid var(--card-line);font:700 14px/1 var(--sans);color:var(--muted)}
+.sect-b{padding:0 22px 22px}
+.orig{padding:16px 18px;border-radius:16px;background:var(--soft)}
+.mh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.mh b{font-weight:600}
+.mh .ty{font-size:12.5px;color:var(--muted)}
+.mh time{margin-left:auto;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.body{margin-top:10px;font-size:15px;line-height:1.7;color:#3a322c}
+.body p+p{margin-top:8px}
+.msg{margin-top:14px;padding:16px 18px;border-radius:16px;border:1px solid var(--card-line);background:#fff}
+.msg.out{background:#fbf6ee;border-color:#ead8c1}
+.msg .subj{margin-top:8px;font-size:14px;font-weight:600}
+.frame{margin-top:10px;padding:14px 16px;border-radius:12px;border:1px solid var(--card-line);background:#fff;font:400 14px/1.6 Arial,sans-serif;color:#333}
+.fnote{margin-top:8px;font-size:12px;color:var(--muted)}
+.attn{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:var(--bronze-d)}
+.attn .i{width:15px;height:15px}
+.form-box{margin-top:16px;padding:18px;border-radius:16px;border:1px solid #2b2622;background:#fff}
+.form-box h3,.gmail h3{display:flex;align-items:center;gap:10px;font:400 16px/1.2 var(--serif);text-transform:uppercase;letter-spacing:.05em}
+.form-box .sel{margin-top:6px;height:42px;border-radius:12px;font-size:13.5px}
+.help{margin-top:8px;font-size:12.5px;color:var(--muted)}
+.ta{margin-top:10px;height:96px;padding:12px 14px;border-radius:12px;border:1px solid var(--card-line);background:var(--soft);font-size:14px;color:var(--faint)}
+.ff{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.gmail{margin-top:16px;padding:18px;border-radius:16px;background:var(--soft);border:1px solid var(--card-line)}
+.gmail .top2{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.gmail p{margin-top:6px;font-size:12.5px;color:var(--muted)}
+.gm-row{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-top:12px;padding-top:12px;border-top:1px solid var(--card-line);font-size:13.5px}
+.gm-row b{display:block;font-weight:600}
+.gm-row small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+.gm-row .done{font-size:12px;color:var(--muted)}
+.gm-row a{font-weight:700;font-size:12.5px;color:var(--bronze-d);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.more-l{display:inline-block;margin-top:12px;font-weight:700;font-size:12.5px;color:var(--bronze-d);text-decoration:underline;text-underline-offset:3px}
+.private{font-size:12.5px;color:var(--muted)}
+.nt{margin-top:12px;padding:14px 16px;border-radius:14px;background:#fff;border:1px solid #eedfc6;border-left:4px solid var(--bronze-l)}
+.nt .mh b{font-size:14px}
+.pill-n{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;background:#f2e7d6;color:var(--bronze-d);font:600 11px/1 var(--sans)}
+.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.see{display:inline-block;margin-top:6px;font-weight:700;font-size:12.5px;color:var(--bronze-d);text-decoration:underline;text-underline-offset:3px}
+.add{margin-top:16px;padding-top:16px;border-top:1px solid #eadcc5}
+.add label{font-weight:600;font-size:14px}
+.files li{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--row)}
+.files li:first-child{border-top:0}
+.fi{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:11px;background:#f1e6d8;color:var(--bronze-d)}
+.files b{display:block;font-size:14px;font-weight:600}
+.files small{display:block;font-size:12px;color:var(--muted)}
+.files div{min-width:0;flex:1}
+.files a{font-weight:700;font-size:12.5px;color:var(--bronze-d);text-decoration:underline;text-underline-offset:3px}
+.acts li{padding:12px 0;border-top:1px solid var(--row)}
+.acts li:first-child{border-top:0}
+.acts .r1{display:flex;justify-content:space-between;gap:10px}
+.acts b{font-weight:600;font-size:14px}
+.acts time{font-size:12px;color:var(--muted);white-space:nowrap}
+.acts p{margin-top:2px;font-size:12.5px;color:var(--muted)}
+.aside .card{padding:20px 22px}
+.aside .card + .card{margin-top:14px}
+.aside h3{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;font:400 16px/1.2 var(--serif);text-transform:uppercase;letter-spacing:.05em}
+.aside .sel{height:44px;border-radius:12px}
+.aside .gap{height:14px}
+.aside .hint{margin-top:10px;font-size:12px;color:var(--muted)}
+.fup b{display:block;font-weight:600}
+.fup p{margin-top:2px;font-size:13.5px;color:var(--muted)}
+.fup .b2{display:flex;gap:8px;margin-top:12px}
+.kv div{padding:9px 0;border-top:1px solid var(--row);font-size:13.5px}
+.kv div:first-child{border-top:0}
+.kv dt{font-size:12px;color:var(--muted)}
+.kv dd{margin-top:2px;font-weight:600;overflow-wrap:anywhere}
+.kv dd.ok{display:flex;align-items:center;gap:7px;color:var(--s-res)}
+.kv dd.ok .i{width:15px;height:15px}
+
+/* ---------- staff ---------- */
+.badge{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--card-line);font:600 12.5px/1 var(--sans);white-space:nowrap}
+.badge.adm{border-color:#dcc29d;background:#fbf2e4;color:var(--bronze-d)}
+.badge.act{border-color:#cfdcc9;background:#eef4eb;color:var(--s-res)}
+.badge.ina{color:var(--faint)}
+.invite{padding:24px 26px}
+.inv{display:grid;grid-template-columns:1.2fr 1.4fr 1fr auto auto;gap:12px;align-items:end;margin-top:14px}
+.fld span.v{display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--card-line);background:#fff;font-size:14px;color:var(--faint)}
+.fld span.f{color:var(--text)}
+.chk{display:flex;align-items:center;gap:10px;height:46px;font-size:14px}
+.chk i{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--bronze);color:#fff}
+.chk i .i{width:13px;height:13px;stroke-width:2.4}
+.srow{display:grid;grid-template-columns:2fr 1fr 1fr 1.6fr auto;gap:16px;align-items:center;padding:16px 26px;border-top:1px solid var(--row)}
+.srow .c-who b{font-size:15px}
+.perm{font-size:13.5px;color:var(--muted)}
+.perm .i{width:15px;height:15px;vertical-align:-3px;margin-right:6px;color:var(--s-res)}
+.you{margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--soft);font:700 10px/1.6 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.protect{display:flex;gap:10px;align-items:center;margin:4px 26px 22px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:13px;color:var(--muted)}
+.protect .i{color:var(--bronze)}
+
+/* ---------- planned modules ---------- */
+.planned{position:relative;display:grid;grid-template-columns:1.25fr 1fr;min-height:300px;overflow:hidden;border-radius:26px;background:#1c1916;color:var(--on-d);isolation:isolate}
+.planned .plan{left:-40px;top:-30px;width:560px;height:370px;color:rgba(214,184,143,.08)}
+.planned .copy{position:relative;z-index:2;padding:40px 46px}
+.tagp{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:999px;border:1px solid rgba(214,184,143,.5);color:var(--bronze-l);font:700 10px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase}
+.planned h2{margin-top:18px;font:400 40px/1.08 var(--serif);text-transform:uppercase;letter-spacing:.03em}
+.planned .nb{margin-top:10px;font:700 12px/1.4 var(--sans);letter-spacing:.06em;color:var(--bronze-l)}
+.planned p.d{margin-top:10px;max-width:34em;font-size:16px;color:var(--on-d-2)}
+.planned .pic{position:relative}
+.planned .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.planned .pic::before{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,#1c1916 0%,rgba(28,25,22,.5) 32%,rgba(28,25,22,.05) 70%)}
+.p3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:18px}
+.p3 .card{padding:26px}
+.p3 h3{display:flex;align-items:center;gap:10px;font:400 18px/1.25 var(--serif);text-transform:uppercase;letter-spacing:.05em}
+.p3 h3 .i{color:var(--bronze)}
+.p3 li{display:flex;gap:10px;margin-top:12px;font-size:14.5px;line-height:1.55}
+.p3 li .i{width:16px;height:16px;margin-top:3px;color:var(--bronze)}
+.p3 p{margin-top:12px;font-size:14.5px;line-height:1.6;color:var(--muted)}
+.p3 .btn{margin-top:18px}
+.src{margin-top:16px;font-size:12px;color:var(--faint)}
+.wire{margin-top:18px;padding:22px 24px 26px}
+.wire-h{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.wire-h h3{font:400 17px/1.2 var(--serif);text-transform:uppercase;letter-spacing:.05em}
+.wire-h span{font-size:12.5px;color:var(--muted)}
+.sk{display:grid;grid-template-columns:300px 1fr;gap:16px;margin-top:16px}
+.skcol{padding:14px;border-radius:16px;border:1px dashed #d9cbb8;background:repeating-linear-gradient(135deg,rgba(0,0,0,0) 0 12px,rgba(173,135,84,.035) 12px 24px)}
+.skrow{display:flex;align-items:center;gap:12px;padding:10px 0}
+.skrow i{flex:none;width:34px;height:34px;border-radius:50%;background:#e9dfd1}
+.bar{display:block;height:10px;border-radius:6px;background:#e9dfd1}
+.bar + .bar{margin-top:8px}
+.skgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.skbox{height:86px;border-radius:12px;background:#efe6da}
+.skimg{height:150px;border-radius:12px;background:#e9dfd1}
+
+/* ---------- login ---------- */
+.login{display:grid;grid-template-columns:1.15fr 1fr;min-height:940px;background:var(--ivory)}
+.art{position:relative;margin:18px 0 18px 18px;overflow:hidden;border-radius:30px;color:var(--on-d);isolation:isolate}
+.art img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover}
+.art::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(15,13,11,.92) 0%,rgba(15,13,11,.25) 55%,rgba(15,13,11,.15))}
+.art .plan{left:40px;top:60px;width:600px;height:390px;color:rgba(214,184,143,.13)}
+.art .capt{position:absolute;left:52px;right:52px;bottom:52px}
+.art .crumb{color:var(--bronze-l)}
+.art h2{margin-top:16px;font:400 48px/1.06 var(--serif);text-transform:uppercase;letter-spacing:.03em}
+.art p{margin-top:14px;font:700 11px/1 var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--on-d-2)}
+.panel{display:flex;align-items:center;justify-content:center;padding:60px 70px}
+.lbox{width:100%;max-width:430px}
+.lbox .logo{width:250px}
+.lbox h1{margin-top:48px;font:400 40px/1.08 var(--serif);text-transform:uppercase;letter-spacing:.03em}
+.lbox .sub{margin-top:10px;color:var(--muted)}
+.lf{margin-top:34px}
+.lf label{display:block;margin:20px 0 8px;font:700 10px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.lf span{display:flex;align-items:center;justify-content:space-between;height:54px;padding:0 18px;border-radius:14px;border:1px solid var(--card-line);background:#fff;font-size:15px;color:var(--faint)}
+.lf span b{font:700 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--bronze-d)}
+.lbox .btn{width:100%;height:56px;margin-top:30px}
+.lfoot{margin-top:40px;padding-top:20px;border-top:1px solid var(--card-line);font-size:12.5px;color:var(--muted)}
+
+/* ---------- small screens ---------- */
+@media (max-width: 900px){
+  .board{padding:8px 14px}
+  .app{grid-template-columns:1fr;min-height:0}
+  .side{flex-direction:row;align-items:center;gap:12px;margin:10px 10px 0;padding:10px 12px;border-radius:20px}
+  .side .ws,.side nav,.side .me,.side .plan,.side .legend{display:none}
+  .brand{padding:8px 12px;border-radius:12px}
+  .brand img{width:128px}
+  .mnav{display:inline-flex;align-items:center;gap:8px;margin-left:auto;height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(242,235,225,.25);color:var(--on-d);font:700 10.5px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase}
+  .menu-open .side{flex-direction:column;align-items:stretch;min-height:760px;padding:14px 16px 18px}
+  .menu-open .side .ws,.menu-open .side nav,.menu-open .side .legend,.menu-open .side .me,.menu-open .side .plan{display:block}
+  .brandrow{display:flex;align-items:center;gap:12px}
+  .menu-open .main{display:none}
+  .main{padding:12px 12px 30px}
+  .notice{align-items:flex-start;font-size:12.5px}
+  .ph-head{flex-direction:column;align-items:flex-start;margin-top:16px}
+  .ph-head h1{font-size:28px}
+  .welcome{grid-template-columns:1fr;min-height:0}
+  .w-pic{display:none}
+  .w-copy{padding:28px 24px}
+  .w-copy h2{font-size:28px}
+  .w-acts{flex-direction:column}
+  .stats{grid-template-columns:1fr 1fr}
+  .stat b{font-size:32px}
+  .dgrid,.bgrid,.dg,.p3,.planned,.login,.sk{grid-template-columns:1fr}
+  .r5{grid-template-columns:38px 1fr auto}
+  .r5 .sub,.r5 .t{display:none}
+  .card-h,.agenda,.next,.cap{padding-left:18px;padding-right:18px}
+  .card-h{flex-wrap:wrap}
+  .callout{margin-left:18px;margin-right:18px}
+  .filters{grid-template-columns:1fr 1fr}
+  .filters > div:first-child{grid-column:1/-1}
+  .tbl .th{display:none}
+  .tr{grid-template-columns:1fr auto;grid-template-areas:"who st" "sj sj" "asg rc";gap:8px 12px;padding:14px 16px}
+  .c-chev{display:none}
+  .c-rc{text-align:right}
+  .pager{padding:14px 16px}
+  .ihead{grid-template-columns:1fr;padding:20px}
+  .big{display:none}
+  .ihead h1{font-size:24px}
+  .sect-h{padding:16px}
+  .sect-b{padding:0 16px 16px}
+  .mh time{margin-left:0;width:100%}
+  .gmail .top2,.gm-row{flex-direction:column}
+  .inv{grid-template-columns:1fr}
+  .srow{grid-template-columns:1fr auto;gap:10px;padding:14px 16px}
+  .srow > span:nth-child(2),.srow .perm{display:none}
+  .protect{margin:4px 16px 18px}
+  .planned .pic{height:180px}
+  .planned .copy{padding:28px 24px}
+  .planned h2{font-size:28px}
+  .art{height:300px;margin:10px}
+  .art h2{font-size:30px}
+  .art .capt{left:24px;right:24px;bottom:24px}
+  .panel{padding:28px 20px}
+}
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 4 6"/></symbol>
+  <symbol id="i-proj" viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6M9 11h.01M15 11h.01"/></symbol>
+  <symbol id="i-staff" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="m15.5 17 1.5 1.5 3-3"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+  <symbol id="i-check-c" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-q" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-arrow-l" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-road" viewBox="0 0 24 24"><path d="M4 19 9 5M20 19 15 5M12 6v2M12 11v2M12 16v2"/></symbol>
+  <symbol id="plan" viewBox="0 0 640 420">
+    <g fill="none" stroke="currentColor" stroke-width="1.1">
+      <path d="M60 28H580M60 22v12M580 22v12M300 22v12M30 60V380M24 60h12M24 380h12M24 220h12"/>
+      <rect x="60" y="60" width="520" height="320"/><rect x="67" y="67" width="506" height="306"/>
+      <path d="M300 67V196M300 244V373M67 216H196M244 216H300M300 168H436M484 168H573"/>
+      <path d="M300 196a48 48 0 0 1-48 48M196 216a48 48 0 0 0 48 48M436 168a48 48 0 0 1 48-48"/>
+      <path d="M120 60v7M190 60v7M120 63.5h70M400 60v7M470 60v7M400 63.5h70M580 250v-7M580 320v-7M576.5 250v70"/>
+      <path d="M340 373V310H420M340 340h80"/><rect x="440" y="250" width="96" height="40" rx="2"/>
+      <path d="M484 80h76M484 100h76M484 120h76M484 140h76"/>
+      <circle cx="160" cy="300" r="34"/><path d="M110 300h100M160 250v100"/>
+    </g>
+  </symbol>
+</svg>
+
+<div class="board"><b>Braunwork · Contemporary Luxury — admin preview</b><span>Design preview only · all names, numbers and dates are sample data · not the live admin</span><span><a href="#login">Login</a> · <a href="#dashboard">Dashboard</a> · <a href="#inquiries">Inquiries</a> · <a href="#inquiry">Inquiry details</a> · <a href="#customers">Customers</a> · <a href="#projects">Projects</a> · <a href="#staff">Staff</a> · <a href="#website">Website</a> · <a href="#settings">Settings</a> · <a href="#menu">Mobile menu</a> · <a href="admin.html">All</a> · <a href="website.html">Website preview</a> · <a href="index.html">Overview</a></span></div>
+
+<!-- ======================= LOGIN ======================= -->
+<section class="screen" id="login">
+  <div class="login">
+    <div class="art">
+      <img src="photos/dark-facade.jpg" alt="Sample photo: house facade at night" style="object-position:50% 40%">
+      <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+      <span class="sample"><svg class="i"><use href="#i-cam"/></svg>Sample photo</span>
+      <div class="capt"><span class="crumb">Braunwork Builders Corporation</span><h2>Admin workspace</h2><p>Craftsmanship in every detail</p></div>
+    </div>
+    <div class="panel">
+      <div class="lbox">
+        <img class="logo" src="assets/braunwork-logo-transparent.png" alt="Braunwork — kitchen . closet . vanity">
+        <h1>Admin Portal</h1>
+        <p class="crumb" style="margin-top:14px">Secure workspace</p>
+        <p class="sub">Sign in to access your Braunwork account.</p>
+        <div class="lf">
+          <label>Email address</label><span>name@company.com</span>
+          <label>Password</label><span>Enter your password <b>Show</b></span>
+        </div>
+        <a class="btn btn-bronze">Sign In<svg class="i"><use href="#i-arrow"/></svg></a>
+        <p class="lfoot">Braunwork Builders Corporation · Admin workspace</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= DASHBOARD ======================= -->
+<section class="screen" id="dashboard">
+  <div class="app">
+    <aside class="side">
+      <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+      <div class="brand"><img src="assets/braunwork-logo-transparent.png" alt="Braunwork"></div>
+      <a class="mnav" href="#menu"><svg class="i"><use href="#i-menu"/></svg>Menu</a>
+      <p class="ws">Admin workspace</p>
+      <nav>
+        <p class="grp">Overview</p>
+        <a class="on" href="#dashboard"><svg class="i"><use href="#i-dash"/></svg>Dashboard</a>
+        <a href="#inquiries"><svg class="i"><use href="#i-inbox"/></svg>Inquiry Management<span class="cnt">6</span></a>
+        <p class="grp">Business</p>
+        <a class="pl" href="#customers"><svg class="i"><use href="#i-users"/></svg>Customer Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#projects"><svg class="i"><use href="#i-proj"/></svg>Project Management<span class="soon">Planned</span></a>
+        <p class="grp">Administration</p>
+        <a href="#staff"><svg class="i"><use href="#i-staff"/></svg>Staff Management</a>
+        <a class="pl" href="#website"><svg class="i"><use href="#i-globe"/></svg>Website Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#settings"><svg class="i"><use href="#i-gear"/></svg>Settings<span class="soon">Planned</span></a>
+      </nav>
+      <p class="legend">“Planned” modules are not built yet. Their pages explain the intended purpose.</p>
+      <div class="me"><div class="u"><span class="av gold">SL</span><div><b>Sofia Lim</b><small>Administrator</small></div></div><a class="logout"><svg class="i"><use href="#i-out"/></svg>Log out</a></div>
+    </aside>
+    <div class="main">
+      <p class="notice"><svg class="i"><use href="#i-info"/></svg><span><b>Sample data.</b> Names, numbers and dates in this preview are illustrative, not real Braunwork records.</span></p>
+      <div class="ph-head"><div><span class="crumb">Overview</span><h1>Dashboard</h1><p>A clear view of your inquiry workspace.</p></div><a class="btn btn-soft btn-sm"><svg class="i"><use href="#i-refresh"/></svg>Refresh statistics</a></div>
+      <div class="welcome">
+        <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+        <div class="w-copy">
+          <span class="crumb">Friday, 27 November 2026</span>
+          <h2>Good morning, Sofia</h2>
+          <p>Search, filter, assign, and follow up on customer inquiries.</p>
+          <div class="w-acts"><a class="btn btn-bronze" href="#inquiries">Open Inquiry Management<svg class="i"><use href="#i-arrow"/></svg></a></div>
+        </div>
+        <div class="w-pic"><img src="photos/kitchen-dark.jpg" alt="Sample photo"><span class="sample"><svg class="i"><use href="#i-cam"/></svg>Sample photo</span></div>
+      </div>
+      <div class="sec-h"><h2>Inquiry overview <span class="tagx t-sample">Sample data</span></h2></div>
+      <div class="stats">
+        <div class="card stat total"><span class="k">Total inquiries</span><b>52</b><small>Current accessible inquiries</small></div>
+        <div class="card stat"><span class="st st-new">New</span><b>6</b><small>Need a first response</small></div>
+        <div class="card stat"><span class="st st-prog">In progress</span><b>9</b><small>Being handled</small></div>
+        <div class="card stat"><span class="st st-wait">Waiting</span><b>4</b><small>Waiting on the customer</small></div>
+        <div class="card stat"><span class="st st-res">Resolved</span><b>21</b><small>Completed</small></div>
+        <div class="card stat"><span class="st st-arch">Archived</span><b>12</b><small>Closed records</small></div>
+      </div>
+      <div class="dgrid">
+        <div class="card">
+          <div class="card-h"><h2>Newest inquiries</h2><div class="tags"><span class="tagx t-prop">Proposed</span><span class="tagx t-sample">Sample data</span></div></div>
+          <p class="cap">Proposed panel. It would use inquiry data the system already stores.</p>
+          <div class="rows">
+            <div class="r5"><span class="av">MR</span><div><b>Miguel Reyes</b><small>Closet</small></div><span class="sub">Walk-in closet for master bedroom</span><span class="st st-new">New</span><span class="t">Today, 8:15 AM</span></div>
+            <div class="r5"><span class="av">LM</span><div><b>Liza Mendoza</b><small>Vanity</small></div><span class="sub">Double vanity with quartz top</span><span class="st st-new">New</span><span class="t">Yesterday, 4:20 PM</span></div>
+            <div class="r5"><span class="av">CN</span><div><b>Carlo Navarro</b><small>Entertainment Cabinet</small></div><span class="sub">TV console and wall storage</span><span class="st st-wait">Waiting</span><span class="t">Yesterday, 11:03 AM</span></div>
+            <div class="r5"><span class="av">AC</span><div><b>Andrea Cruz</b><small>Modular Kitchen</small></div><span class="sub">Kitchen cabinets for a new condo unit</span><span class="st st-prog">In progress</span><span class="t">Yesterday, 9:42 AM</span></div>
+            <div class="r5"><span class="av">BV</span><div><b>Bea Villanueva</b><small>Renovation</small></div><span class="sub">Townhouse renovation, ground floor</span><span class="st st-new">New</span><span class="t">Wed, 2:47 PM</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>Follow-ups this week</h2><div class="tags"><span class="tagx t-prop">Proposed</span><span class="tagx t-sample">Sample data</span></div></div>
+          <p class="cap">Proposed panel. It would list the follow-up reminders already set on inquiries.</p>
+          <div class="agenda">
+            <p class="day">Today · Fri 27</p>
+            <a class="ag today" href="#inquiry"><span class="av">AC</span><div><b>Andrea Cruz</b><small>Send revised layout</small></div><svg class="i go"><use href="#i-chev"/></svg></a>
+            <p class="day">Sat 28</p>
+            <div class="ag"><span class="av">CN</span><div><b>Carlo Navarro</b><small>Confirm measurements</small></div><svg class="i go"><use href="#i-chev"/></svg></div>
+            <p class="day">Mon 30</p>
+            <div class="ag"><span class="av">LM</span><div><b>Liza Mendoza</b><small>Call back about quartz options</small></div><svg class="i go"><use href="#i-chev"/></svg></div>
+          </div>
+          <div class="callout"><b>3</b><span>inquiries are unassigned</span><a href="#inquiries">Review</a></div>
+        </div>
+      </div>
+      <div class="bgrid">
+        <div class="card ws-card"><div><span class="crumb">Inquiry workspace</span><h2 style="margin-top:12px">Inquiry Management</h2><p>Search, filter, assign, and follow up on customer inquiries. Gmail replies, attachments and internal notes are on each inquiry’s page.</p></div><a class="btn btn-dark" href="#inquiries" style="align-self:flex-start">Open Inquiry Management<svg class="i"><use href="#i-arrow"/></svg></a></div>
+        <div class="card">
+          <div class="card-h"><h2>Planned modules</h2><span class="tagx t-plan">Planned</span></div>
+          <ul class="next">
+            <li><svg class="i"><use href="#i-users"/></svg>Customer Management<span class="ph">Planned · roadmap phase 6</span></li>
+            <li><svg class="i"><use href="#i-proj"/></svg>Project Management<span class="ph">Planned · roadmap phase 7</span></li>
+            <li><svg class="i"><use href="#i-globe"/></svg>Website Management<span class="ph">Planned · roadmap phase 8</span></li>
+            <li><svg class="i"><use href="#i-gear"/></svg>Settings &amp; audit log<span class="ph">Planned · roadmap phase 10</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= INQUIRY LIST ======================= -->
+<section class="screen" id="inquiries">
+  <div class="app">
+    <aside class="side">
+      <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+      <div class="brand"><img src="assets/braunwork-logo-transparent.png" alt="Braunwork"></div>
+      <a class="mnav" href="#menu"><svg class="i"><use href="#i-menu"/></svg>Menu</a>
+      <p class="ws">Admin workspace</p>
+      <nav>
+        <p class="grp">Overview</p>
+        <a href="#dashboard"><svg class="i"><use href="#i-dash"/></svg>Dashboard</a>
+        <a class="on" href="#inquiries"><svg class="i"><use href="#i-inbox"/></svg>Inquiry Management<span class="cnt">6</span></a>
+        <p class="grp">Business</p>
+        <a class="pl" href="#customers"><svg class="i"><use href="#i-users"/></svg>Customer Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#projects"><svg class="i"><use href="#i-proj"/></svg>Project Management<span class="soon">Planned</span></a>
+        <p class="grp">Administration</p>
+        <a href="#staff"><svg class="i"><use href="#i-staff"/></svg>Staff Management</a>
+        <a class="pl" href="#website"><svg class="i"><use href="#i-globe"/></svg>Website Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#settings"><svg class="i"><use href="#i-gear"/></svg>Settings<span class="soon">Planned</span></a>
+      </nav>
+      <p class="legend">“Planned” modules are not built yet. Their pages explain the intended purpose.</p>
+      <div class="me"><div class="u"><span class="av gold">SL</span><div><b>Sofia Lim</b><small>Administrator</small></div></div><a class="logout"><svg class="i"><use href="#i-out"/></svg>Log out</a></div>
+    </aside>
+    <div class="main">
+      <p class="notice"><svg class="i"><use href="#i-info"/></svg><span><b>Sample data.</b> Names, numbers and dates in this preview are illustrative, not real Braunwork records.</span></p>
+      <div class="ph-head"><div><span class="crumb">Inquiry Management</span><h1>Inquiries</h1><p>52 inquiries <span class="tagx t-sample" style="margin-left:6px">Sample data</span></p></div></div>
+      <div class="filters">
+        <div><span class="lbl">Search</span><div class="fsearch"><svg class="i"><use href="#i-search"/></svg>Name, email, subject, or ID</div></div>
+        <div><span class="lbl">Status</span><div class="sel">All statuses<svg class="i"><use href="#i-down"/></svg></div></div>
+        <div><span class="lbl">Category</span><div class="sel">All categories<svg class="i"><use href="#i-down"/></svg></div></div>
+        <div><span class="lbl">Assignment</span><div class="sel">All assignees<svg class="i"><use href="#i-down"/></svg></div></div>
+        <div><span class="lbl">Sort</span><div class="sel">Newest first<svg class="i"><use href="#i-down"/></svg></div></div>
+        <a class="btn btn-dark">Search</a>
+        <a class="clear">Clear</a>
+      </div>
+      <div class="card tbl">
+        <div class="tr th"><span>Customer</span><span>Subject · Category</span><span>Status</span><span>Assigned to</span><span>Received</span><span></span></div>
+        <div class="tr"><div class="c-who"><span class="av">MR</span><b>Miguel Reyes</b></div><div class="c-sj"><b>Walk-in closet for master bedroom</b><span class="cat">Closet</span></div><span class="c-st"><span class="st st-new">New</span></span><span class="c-asg none">Unassigned</span><span class="c-rc">27 Nov 2026</span><svg class="i c-chev"><use href="#i-chev"/></svg></div>
+        <div class="tr"><div class="c-who"><span class="av">LM</span><b>Liza Mendoza</b></div><div class="c-sj"><b>Double vanity with quartz top</b><span class="cat">Vanity</span></div><span class="c-st"><span class="st st-new">New</span></span><span class="c-asg"><span class="av sm dk">JT</span>Joel Tan</span><span class="c-rc">26 Nov 2026</span><svg class="i c-chev"><use href="#i-chev"/></svg></div>
+        <div class="tr"><div class="c-who"><span class="av">CN</span><b>Carlo Navarro</b></div><div class="c-sj"><b>TV console and wall storage</b><span class="cat">Entertainment Cabinet</span></div><span class="c-st"><span class="st st-wait">Waiting</span></span><span class="c-asg"><span class="av sm dk">RS</span>Rina Santos</span><span class="c-rc">26 Nov 2026</span><svg class="i c-chev"><use href="#i-chev"/></svg></div>
+        <div class="tr"><div class="c-who"><span class="av">AC</span><b>Andrea Cruz</b></div><div class="c-sj"><b>Kitchen cabinets for a new condo unit</b><span class="cat">Modular Kitchen</span></div><span class="c-st"><span class="st st-prog">In progress</span></span><span class="c-asg"><span class="av sm dk">RS</span>Rina Santos</span><span class="c-rc">26 Nov 2026</span><svg class="i c-chev"><use href="#i-chev"/></svg></div>
+        <div class="tr"><div class="c-who"><span class="av">BV</span><b>Bea Villanueva</b></div><div class="c-sj"><b>Townhouse renovation, ground floor</b><span class="cat">Renovation</span></div><span class="c-st"><span class="st st-new">New</span></span><span class="c-asg none">Unassigned</span><span class="c-rc">25 Nov 2026</span><svg class="i c-chev"><use href="#i-chev"/></svg></div>
+        <div class="tr"><div class="c-who"><span class="av">PG</span><b>Paolo Garcia</b></div><div class="c-sj"><b>Pantry cabinets and countertop</b><span class="cat">Countertops</span></div><span class="c-st"><span class="st st-res">Resolved</span></span><span class="c-asg"><span class="av sm dk">JT</span>Joel Tan</span><span class="c-rc">24 Nov 2026</span><svg class="i c-chev"><use href="#i-chev"/></svg></div>
+        <div class="tr"><div class="c-who"><span class="av">ER</span><b>Ella Ramos</b></div><div class="c-sj"><b>Office pantry and reception counter</b><span class="cat">Interior Fit-out</span></div><span class="c-st"><span class="st st-prog">In progress</span></span><span class="c-asg"><span class="av sm dk">RS</span>Rina Santos</span><span class="c-rc">23 Nov 2026</span><svg class="i c-chev"><use href="#i-chev"/></svg></div>
+        <div class="tr"><div class="c-who"><span class="av">NA</span><b>Noel Aquino</b></div><div class="c-sj"><b>Do you work outside Cavite?</b><span class="cat">General Inquiry</span></div><span class="c-st"><span class="st st-arch">Archived</span></span><span class="c-asg"><span class="av sm dk">JT</span>Joel Tan</span><span class="c-rc">20 Nov 2026</span><svg class="i c-chev"><use href="#i-chev"/></svg></div>
+        <div class="tr"><div class="c-who"><span class="av">JL</span><b>Joan Lim</b></div><div class="c-sj"><b>Shoe cabinet and hallway storage</b><span class="cat">Closet</span></div><span class="c-st"><span class="st st-res">Resolved</span></span><span class="c-asg"><span class="av sm dk">RS</span>Rina Santos</span><span class="c-rc">19 Nov 2026</span><svg class="i c-chev"><use href="#i-chev"/></svg></div>
+        <div class="tr"><div class="c-who"><span class="av">MD</span><b>Marco Dizon</b></div><div class="c-sj"><b>Two-storey house extension</b><span class="cat">Residential Construction</span></div><span class="c-st"><span class="st st-wait">Waiting</span></span><span class="c-asg"><span class="av sm dk">JT</span>Joel Tan</span><span class="c-rc">18 Nov 2026</span><svg class="i c-chev"><use href="#i-chev"/></svg></div>
+        <div class="pager"><span>52 inquiries · Page 1 of 6</span><div class="b"><a class="btn btn-soft btn-sm">Previous</a><a class="btn btn-soft btn-sm">Next</a></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= INQUIRY DETAILS ======================= -->
+<section class="screen" id="inquiry">
+  <div class="app">
+    <aside class="side">
+      <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+      <div class="brand"><img src="assets/braunwork-logo-transparent.png" alt="Braunwork"></div>
+      <a class="mnav" href="#menu"><svg class="i"><use href="#i-menu"/></svg>Menu</a>
+      <p class="ws">Admin workspace</p>
+      <nav>
+        <p class="grp">Overview</p>
+        <a href="#dashboard"><svg class="i"><use href="#i-dash"/></svg>Dashboard</a>
+        <a class="on" href="#inquiries"><svg class="i"><use href="#i-inbox"/></svg>Inquiry Management<span class="cnt">6</span></a>
+        <p class="grp">Business</p>
+        <a class="pl" href="#customers"><svg class="i"><use href="#i-users"/></svg>Customer Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#projects"><svg class="i"><use href="#i-proj"/></svg>Project Management<span class="soon">Planned</span></a>
+        <p class="grp">Administration</p>
+        <a href="#staff"><svg class="i"><use href="#i-staff"/></svg>Staff Management</a>
+        <a class="pl" href="#website"><svg class="i"><use href="#i-globe"/></svg>Website Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#settings"><svg class="i"><use href="#i-gear"/></svg>Settings<span class="soon">Planned</span></a>
+      </nav>
+      <p class="legend">“Planned” modules are not built yet. Their pages explain the intended purpose.</p>
+      <div class="me"><div class="u"><span class="av gold">SL</span><div><b>Sofia Lim</b><small>Administrator</small></div></div><a class="logout"><svg class="i"><use href="#i-out"/></svg>Log out</a></div>
+    </aside>
+    <div class="main">
+      <p class="notice"><svg class="i"><use href="#i-info"/></svg><span><b>Sample data.</b> This inquiry, its emails and attachments are illustrative. The sections match what Inquiry Management already does today.</span></p>
+      <a class="back" href="#inquiries"><svg class="i"><use href="#i-arrow-l"/></svg>Back to inquiries</a>
+      <div class="card ihead">
+        <span class="av big gold">AC</span>
+        <div>
+          <p class="nm">Andrea Cruz</p>
+          <h1>Kitchen cabinets for a new condo unit</h1>
+          <div class="meta"><span class="st st-prog">In progress</span><span class="cat">Modular Kitchen</span><span class="m"><svg class="i"><use href="#i-cal"/></svg>Received 26 Nov 2026, 9:42 AM</span><span class="m"><svg class="i"><use href="#i-check"/></svg>Assigned to Rina Santos</span></div>
+        </div>
+      </div>
+      <div class="dg">
+        <div>
+          <div class="card sect">
+            <div class="sect-h"><h2>Customer conversation</h2><span class="rt">2 messages<span class="tgl">−</span></span></div>
+            <div class="sect-b">
+              <div class="orig">
+                <div class="mh"><b>Original inquiry</b><span class="ty">Website inquiry form</span><time>26 Nov 2026, 9:42 AM</time></div>
+                <div class="body"><p>Hi! We just received the keys to our two-bedroom condo unit and would like a quotation for an L-shaped kitchen with upper cabinets and a small pantry.</p><p>We like a light oak finish with a white countertop. Could someone visit to measure?</p></div>
+              </div>
+              <div class="msg out">
+                <div class="mh"><span class="av sm dk">RS</span><b>Rina Santos</b><span class="ty">Outbound message · sent via Gmail</span><time>26 Nov 2026, 2:15 PM</time></div>
+                <p class="subj">Re: Kitchen cabinets for a new condo unit</p>
+                <div class="body"><p>Hi Andrea, thank you for reaching out. To prepare an initial layout, could you send the floor plan and a few photos of the kitchen wall? We can then schedule a site visit.</p></div>
+              </div>
+              <div class="msg">
+                <div class="mh"><span class="av sm">AC</span><b>andrea.cruz@example.com</b><span class="ty">Inbound message · imported from Gmail</span><time>27 Nov 2026, 8:05 AM</time></div>
+                <p class="subj">Re: Kitchen cabinets for a new condo unit</p>
+                <div class="frame">Here are the floor plan and photos. The wall is about 3.2 meters wide. Thank you!</div>
+                <p class="fnote">Shown in a protected email view · Remote images are blocked for privacy.</p>
+                <p class="attn"><svg class="i"><use href="#i-clip"/></svg>3 attachments available in the Attachments section.</p>
+              </div>
+              <div class="form-box">
+                <h3><svg class="i"><use href="#i-send"/></svg>Reply to customer</h3>
+                <span class="lbl" style="margin-top:14px">Reply to</span>
+                <div class="sel">Re: Kitchen cabinets for a new condo unit · 27 Nov 2026, 8:05 AM<svg class="i"><use href="#i-down"/></svg></div>
+                <p class="help">To andrea.cruz@example.com from the connected Braunwork Gmail account. Internal notes are never sent.</p>
+                <div class="ta">Write a customer-facing reply…</div>
+                <div class="ff"><span>0/10000</span><a class="btn btn-dark btn-sm"><svg class="i"><use href="#i-send"/></svg>Send reply</a></div>
+              </div>
+              <div class="gmail">
+                <div class="top2"><div><h3><svg class="i"><use href="#i-mail"/></svg>Import from Gmail <span class="tagx t-admin">Admins</span></h3><p>Choose a message and explicitly confirm this inquiry before importing. Email HTML is isolated and sanitized.</p><p>Connected mailbox: braunwork.hcorp@gmail.com</p></div><a class="btn btn-soft btn-sm">Check inbox</a></div>
+                <div class="gm-row"><div><b>Re: Kitchen cabinets for a new condo unit</b><small>From andrea.cruz@example.com · 27 Nov 2026, 8:05 AM</small></div><span class="done">Already imported to an inquiry.</span></div>
+                <div class="gm-row"><div><b>Additional photos</b><small>From andrea.cruz@example.com · 27 Nov 2026, 10:20 AM</small></div><a>Import into Kitchen cabinets for a new condo unit</a></div>
+                <a class="more-l">Load more messages</a>
+              </div>
+            </div>
+          </div>
+          <div class="card sect em">
+            <div class="sect-h"><h2><svg class="i" style="color:var(--bronze)"><use href="#i-lock"/></svg>Internal notes</h2><span class="rt">2<span class="tgl">−</span></span></div>
+            <div class="sect-b">
+              <p class="private">Private to your team; never sent to the customer.</p>
+              <div class="nt"><div class="mh"><b>Rina Santos</b><span class="pill-n">Internal note</span><time>27 Nov 2026, 8:30 AM</time></div><p class="body clamp">Customer prefers a site visit on a weekday morning. Building admin requires a work permit and the list of installers at least two days before the visit, so we should send names on Monday. Elevator use is limited to 9 AM–4 PM, and the loading bay must be booked through the property office.</p><a class="see">See more</a></div>
+              <div class="nt"><div class="mh"><b>Joel Tan</b><span class="pill-n">Internal note</span><time>26 Nov 2026, 3:02 PM</time></div><p class="body">Quartz samples are available at the workshop if she wants to compare.</p></div>
+              <div class="add"><label>Add an internal note</label><div class="ta">Write a note…</div><div class="ff"><span>0/10000</span><a class="btn btn-dark btn-sm"><svg class="i"><use href="#i-plus"/></svg>Add note</a></div></div>
+            </div>
+          </div>
+          <div class="card sect">
+            <div class="sect-h"><h2><svg class="i" style="color:var(--bronze)"><use href="#i-clip"/></svg>Attachments</h2><span class="rt">3<span class="tgl">−</span></span></div>
+            <div class="sect-b">
+              <ul class="files">
+                <li><span class="fi"><svg class="i"><use href="#i-file"/></svg></span><div><b>floor-plan.pdf</b><small>Re: Kitchen cabinets for a new condo unit · 27 Nov 2026, 8:05 AM</small></div><a>Download</a></li>
+                <li><span class="fi"><svg class="i"><use href="#i-image"/></svg></span><div><b>kitchen-wall.jpg</b><small>Re: Kitchen cabinets for a new condo unit · 27 Nov 2026, 8:05 AM</small></div><a>Download</a></li>
+                <li><span class="fi"><svg class="i"><use href="#i-image"/></svg></span><div><b>inspiration.jpg</b><small>Re: Kitchen cabinets for a new condo unit · 27 Nov 2026, 8:05 AM</small></div><a>Download</a></li>
+              </ul>
+            </div>
+          </div>
+          <div class="card sect">
+            <div class="sect-h"><h2>Activity history</h2><span class="rt">3<span class="tgl">−</span></span></div>
+            <div class="sect-b">
+              <ul class="acts">
+                <li><div class="r1"><b>Follow-up scheduled</b><time>27 Nov 2026, 8:31 AM</time></div><p>Rina Santos · None → 27 Nov 2026, 9:00 AM · Send revised layout</p></li>
+                <li><div class="r1"><b>Status changed</b><time>26 Nov 2026, 10:05 AM</time></div><p>Rina Santos · New → In progress</p></li>
+                <li><div class="r1"><b>Assignment changed</b><time>26 Nov 2026, 10:04 AM</time></div><p>Sofia Lim · None → Rina Santos</p></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <aside class="aside">
+          <div class="card">
+            <h3>Inquiry actions</h3>
+            <span class="lbl">Status</span><div class="sel"><span class="st st-prog">In progress</span><svg class="i"><use href="#i-down"/></svg></div>
+            <div class="gap"></div>
+            <span class="lbl">Assigned to</span><div class="sel">Rina Santos<svg class="i"><use href="#i-down"/></svg></div>
+            <p class="hint">A save button appears after you change a value.</p>
+          </div>
+          <div class="card fup">
+            <h3>Follow-ups <small style="font:600 12px/1 var(--sans);letter-spacing:0;text-transform:none;color:var(--muted)">1</small></h3>
+            <span class="lbl">Scheduled follow-up</span>
+            <b>27 Nov 2026, 9:00 AM</b>
+            <p>Send revised layout</p>
+            <div class="b2"><a class="btn btn-soft btn-sm">Edit reminder</a><a class="btn btn-sm" style="color:var(--muted)">Remove</a></div>
+          </div>
+          <div class="card">
+            <h3>Customer information</h3>
+            <dl class="kv">
+              <div><dt>Customer</dt><dd>Andrea Cruz</dd></div>
+              <div><dt>Email</dt><dd>andrea.cruz@example.com</dd></div>
+              <div><dt>Phone</dt><dd>0917 000 0000</dd></div>
+              <div><dt>Category</dt><dd>Modular Kitchen</dd></div>
+              <div><dt>Received</dt><dd>26 Nov 2026, 9:42 AM</dd></div>
+              <div><dt>Customer confirmation email</dt><dd class="ok"><svg class="i"><use href="#i-check-c"/></svg>Sent</dd></div>
+            </dl>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= CUSTOMERS (planned) ======================= -->
+<section class="screen" id="customers">
+  <div class="app">
+    <aside class="side">
+      <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+      <div class="brand"><img src="assets/braunwork-logo-transparent.png" alt="Braunwork"></div>
+      <a class="mnav" href="#menu"><svg class="i"><use href="#i-menu"/></svg>Menu</a>
+      <p class="ws">Admin workspace</p>
+      <nav>
+        <p class="grp">Overview</p>
+        <a href="#dashboard"><svg class="i"><use href="#i-dash"/></svg>Dashboard</a>
+        <a href="#inquiries"><svg class="i"><use href="#i-inbox"/></svg>Inquiry Management<span class="cnt">6</span></a>
+        <p class="grp">Business</p>
+        <a class="on" href="#customers"><svg class="i"><use href="#i-users"/></svg>Customer Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#projects"><svg class="i"><use href="#i-proj"/></svg>Project Management<span class="soon">Planned</span></a>
+        <p class="grp">Administration</p>
+        <a href="#staff"><svg class="i"><use href="#i-staff"/></svg>Staff Management</a>
+        <a class="pl" href="#website"><svg class="i"><use href="#i-globe"/></svg>Website Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#settings"><svg class="i"><use href="#i-gear"/></svg>Settings<span class="soon">Planned</span></a>
+      </nav>
+      <p class="legend">“Planned” modules are not built yet. Their pages explain the intended purpose.</p>
+      <div class="me"><div class="u"><span class="av gold">SL</span><div><b>Sofia Lim</b><small>Administrator</small></div></div><a class="logout"><svg class="i"><use href="#i-out"/></svg>Log out</a></div>
+    </aside>
+    <div class="main">
+      <p class="notice"><svg class="i"><use href="#i-info"/></svg><span><b>Planned module.</b> Customer Management is not built yet. This page explains its intended purpose only.</span></p>
+      <div class="ph-head"><div><span class="crumb">Customer Management</span><h1>Customers</h1></div><span class="tagx t-plan" style="height:30px;padding:0 14px">Planned · Coming soon</span></div>
+      <div class="planned">
+        <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+        <div class="copy">
+          <span class="tagp">Planned module · Roadmap phase 6</span>
+          <h2>Customer Management</h2>
+          <p class="nb">Not available yet — nothing on this page works today.</p>
+          <p class="d">Intended to keep customer context in one place across multiple inquiries and projects, so staff can understand a customer’s history without keeping duplicate records.</p>
+        </div>
+        <div class="pic"><img src="photos/living-stone.jpg" alt="Sample photo"><span class="sample"><svg class="i"><use href="#i-cam"/></svg>Sample photo</span></div>
+      </div>
+      <div class="p3">
+        <div class="card"><h3><svg class="i"><use href="#i-road"/></svg>Intended purpose</h3><ul><li><svg class="i"><use href="#i-arrow"/></svg>A customer record linked to that customer’s inquiries and projects</li><li><svg class="i"><use href="#i-arrow"/></svg>Relationship history, so staff can see past conversations and work</li><li><svg class="i"><use href="#i-arrow"/></svg>No disconnected duplicate customer records</li></ul></div>
+        <div class="card"><h3><svg class="i"><use href="#i-q"/></svg>To confirm before building</h3><ul><li><svg class="i"><use href="#i-q"/></svg>Which customer details to keep</li><li><svg class="i"><use href="#i-q"/></svg>The customer lifecycle</li><li><svg class="i"><use href="#i-q"/></svg>How duplicate customers are merged</li><li><svg class="i"><use href="#i-q"/></svg>The staff workflow</li></ul></div>
+        <div class="card"><h3><svg class="i"><use href="#i-inbox"/></svg>Available today</h3><p>Customer name, email, phone and inquiry category are shown on each inquiry in Inquiry Management.</p><a class="btn btn-soft btn-sm" href="#inquiries">Open Inquiry Management</a><p class="src">Source: PROJECT_ROADMAP.md, phase 6</p></div>
+      </div>
+      <div class="card wire">
+        <div class="wire-h"><h3>Layout idea</h3><span>Illustrative sketch only · the final layout follows the confirmed requirements</span></div>
+        <div class="sk">
+          <div class="skcol"><div class="skrow"><i></i><div style="flex:1"><span class="bar" style="width:70%"></span><span class="bar" style="width:45%"></span></div></div><div class="skrow"><i></i><div style="flex:1"><span class="bar" style="width:60%"></span><span class="bar" style="width:40%"></span></div></div><div class="skrow"><i></i><div style="flex:1"><span class="bar" style="width:75%"></span><span class="bar" style="width:35%"></span></div></div><div class="skrow"><i></i><div style="flex:1"><span class="bar" style="width:55%"></span><span class="bar" style="width:42%"></span></div></div></div>
+          <div class="skcol"><span class="bar" style="width:34%;height:16px"></span><span class="bar" style="width:52%"></span><div class="skgrid"><div class="skbox"></div><div class="skbox"></div><div class="skbox"></div></div><span class="bar" style="width:28%;margin-top:18px"></span><span class="bar" style="width:90%"></span><span class="bar" style="width:84%"></span><span class="bar" style="width:66%"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= PROJECTS (planned) ======================= -->
+<section class="screen" id="projects">
+  <div class="app">
+    <aside class="side">
+      <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+      <div class="brand"><img src="assets/braunwork-logo-transparent.png" alt="Braunwork"></div>
+      <a class="mnav" href="#menu"><svg class="i"><use href="#i-menu"/></svg>Menu</a>
+      <p class="ws">Admin workspace</p>
+      <nav>
+        <p class="grp">Overview</p>
+        <a href="#dashboard"><svg class="i"><use href="#i-dash"/></svg>Dashboard</a>
+        <a href="#inquiries"><svg class="i"><use href="#i-inbox"/></svg>Inquiry Management<span class="cnt">6</span></a>
+        <p class="grp">Business</p>
+        <a class="pl" href="#customers"><svg class="i"><use href="#i-users"/></svg>Customer Management<span class="soon">Planned</span></a>
+        <a class="on" href="#projects"><svg class="i"><use href="#i-proj"/></svg>Project Management<span class="soon">Planned</span></a>
+        <p class="grp">Administration</p>
+        <a href="#staff"><svg class="i"><use href="#i-staff"/></svg>Staff Management</a>
+        <a class="pl" href="#website"><svg class="i"><use href="#i-globe"/></svg>Website Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#settings"><svg class="i"><use href="#i-gear"/></svg>Settings<span class="soon">Planned</span></a>
+      </nav>
+      <p class="legend">“Planned” modules are not built yet. Their pages explain the intended purpose.</p>
+      <div class="me"><div class="u"><span class="av gold">SL</span><div><b>Sofia Lim</b><small>Administrator</small></div></div><a class="logout"><svg class="i"><use href="#i-out"/></svg>Log out</a></div>
+    </aside>
+    <div class="main">
+      <p class="notice"><svg class="i"><use href="#i-info"/></svg><span><b>Planned module.</b> Project Management is not built yet. This page explains its intended purpose only.</span></p>
+      <div class="ph-head"><div><span class="crumb">Project Management</span><h1>Projects</h1></div><span class="tagx t-plan" style="height:30px;padding:0 14px">Planned · Coming soon</span></div>
+      <div class="planned">
+        <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+        <div class="copy">
+          <span class="tagp">Planned module · Roadmap phase 7</span>
+          <h2>Project Management</h2>
+          <p class="nb">Not available yet — nothing on this page works today.</p>
+          <p class="d">Intended to coordinate the delivery work that results from customer engagements, using one shared project record that will also support the public portfolio.</p>
+        </div>
+        <div class="pic"><img src="photos/construction-site.jpg" alt="Sample photo"><span class="sample"><svg class="i"><use href="#i-cam"/></svg>Sample photo</span></div>
+      </div>
+      <div class="p3">
+        <div class="card"><h3><svg class="i"><use href="#i-road"/></svg>Intended purpose</h3><ul><li><svg class="i"><use href="#i-arrow"/></svg>A shared project record for each job</li><li><svg class="i"><use href="#i-arrow"/></svg>Project status and the operational details Braunwork confirms it needs</li><li><svg class="i"><use href="#i-arrow"/></svg>The same record supports publishing approved projects on the website</li></ul></div>
+        <div class="card"><h3><svg class="i"><use href="#i-q"/></svg>To confirm before building</h3><ul><li><svg class="i"><use href="#i-q"/></svg>The project lifecycle and status steps</li><li><svg class="i"><use href="#i-q"/></svg>Milestones and ownership</li><li><svg class="i"><use href="#i-q"/></svg>Whether scheduling or costing is needed (not assumed)</li><li><svg class="i"><use href="#i-q"/></svg>Which project details may become public</li></ul></div>
+        <div class="card"><h3><svg class="i"><use href="#i-inbox"/></svg>Available today</h3><p>Projects are not tracked in the system yet. The public portfolio shows “Portfolio coming soon”.</p><a class="btn btn-soft btn-sm" href="website.html">View website preview</a><p class="src">Source: PROJECT_ROADMAP.md, phase 7</p></div>
+      </div>
+      <div class="card wire">
+        <div class="wire-h"><h3>Layout idea</h3><span>Illustrative sketch only · the final layout follows the confirmed requirements</span></div>
+        <div class="sk" style="grid-template-columns:1fr 1fr 1fr">
+          <div class="skcol"><div class="skimg"></div><span class="bar" style="width:62%;margin-top:14px"></span><span class="bar" style="width:40%"></span></div>
+          <div class="skcol"><div class="skimg"></div><span class="bar" style="width:55%;margin-top:14px"></span><span class="bar" style="width:46%"></span></div>
+          <div class="skcol"><div class="skimg"></div><span class="bar" style="width:68%;margin-top:14px"></span><span class="bar" style="width:38%"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= STAFF ======================= -->
+<section class="screen" id="staff">
+  <div class="app">
+    <aside class="side">
+      <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+      <div class="brand"><img src="assets/braunwork-logo-transparent.png" alt="Braunwork"></div>
+      <a class="mnav" href="#menu"><svg class="i"><use href="#i-menu"/></svg>Menu</a>
+      <p class="ws">Admin workspace</p>
+      <nav>
+        <p class="grp">Overview</p>
+        <a href="#dashboard"><svg class="i"><use href="#i-dash"/></svg>Dashboard</a>
+        <a href="#inquiries"><svg class="i"><use href="#i-inbox"/></svg>Inquiry Management<span class="cnt">6</span></a>
+        <p class="grp">Business</p>
+        <a class="pl" href="#customers"><svg class="i"><use href="#i-users"/></svg>Customer Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#projects"><svg class="i"><use href="#i-proj"/></svg>Project Management<span class="soon">Planned</span></a>
+        <p class="grp">Administration</p>
+        <a class="on" href="#staff"><svg class="i"><use href="#i-staff"/></svg>Staff Management</a>
+        <a class="pl" href="#website"><svg class="i"><use href="#i-globe"/></svg>Website Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#settings"><svg class="i"><use href="#i-gear"/></svg>Settings<span class="soon">Planned</span></a>
+      </nav>
+      <p class="legend">“Planned” modules are not built yet. Their pages explain the intended purpose.</p>
+      <div class="me"><div class="u"><span class="av gold">SL</span><div><b>Sofia Lim</b><small>Administrator</small></div></div><a class="logout"><svg class="i"><use href="#i-out"/></svg>Log out</a></div>
+    </aside>
+    <div class="main">
+      <p class="notice"><svg class="i"><use href="#i-info"/></svg><span><b>Sample data.</b> Staff names and counts in this preview are illustrative, not real Braunwork accounts.</span></p>
+      <div class="ph-head"><div><span class="crumb">Staff Management</span><h1>Staff</h1><p>Invite staff, maintain account access, and manage inquiry permissions.</p></div><span class="badge adm"><svg class="i" style="width:15px;height:15px"><use href="#i-shield"/></svg>2 active administrators</span></div>
+      <div class="card invite">
+        <div class="card-h" style="padding:0"><h2>Invite a staff member</h2><small>New account</small></div>
+        <div class="inv">
+          <div class="fld"><span class="lbl">Full name</span><span class="v">Full name</span></div>
+          <div class="fld"><span class="lbl">Email address</span><span class="v">name@company.com</span></div>
+          <div class="fld"><span class="lbl">Role</span><span class="v f">Staff<svg class="i"><use href="#i-down"/></svg></span></div>
+          <label class="chk"><i><svg class="i"><use href="#i-check"/></svg></i>Can manage inquiries</label>
+          <a class="btn btn-bronze">Send invitation</a>
+        </div>
+      </div>
+      <div class="card" style="margin-top:18px">
+        <div class="card-h"><h2>Staff directory</h2><div class="tags"><small>5 accounts</small><span class="tagx t-sample">Sample data</span></div></div>
+        <div style="height:8px"></div>
+        <div class="srow"><div class="c-who"><span class="av gold">SL</span><b>Sofia Lim<span class="you">You</span></b></div><span><span class="badge adm">Administrator</span></span><span><span class="badge act">Active</span></span><span class="perm"><svg class="i"><use href="#i-check"/></svg>Can manage inquiries</span><a class="btn btn-soft btn-sm">Manage</a></div>
+        <div class="srow"><div class="c-who"><span class="av">LM</span><b>Leo Mercado</b></div><span><span class="badge adm">Administrator</span></span><span><span class="badge act">Active</span></span><span class="perm"><svg class="i"><use href="#i-check"/></svg>Can manage inquiries</span><a class="btn btn-soft btn-sm">Manage</a></div>
+        <div class="srow"><div class="c-who"><span class="av dk">RS</span><b>Rina Santos</b></div><span><span class="badge">Staff</span></span><span><span class="badge act">Active</span></span><span class="perm"><svg class="i"><use href="#i-check"/></svg>Can manage inquiries</span><a class="btn btn-soft btn-sm">Manage</a></div>
+        <div class="srow"><div class="c-who"><span class="av dk">JT</span><b>Joel Tan</b></div><span><span class="badge">Staff</span></span><span><span class="badge act">Active</span></span><span class="perm"><svg class="i"><use href="#i-check"/></svg>Can manage inquiries</span><a class="btn btn-soft btn-sm">Manage</a></div>
+        <div class="srow"><div class="c-who"><span class="av">KV</span><b>Kris Valdez</b></div><span><span class="badge">Staff</span></span><span><span class="badge ina">Inactive</span></span><span class="perm" style="color:var(--faint)">No inquiry management</span><a class="btn btn-soft btn-sm">Manage</a></div>
+        <div class="protect"><svg class="i"><use href="#i-shield"/></svg>Your own role, inquiry permission, and account status cannot be changed here. The last active administrator is protected.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= WEBSITE MANAGEMENT (planned) ======================= -->
+<section class="screen" id="website">
+  <div class="app">
+    <aside class="side">
+      <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+      <div class="brand"><img src="assets/braunwork-logo-transparent.png" alt="Braunwork"></div>
+      <a class="mnav" href="#menu"><svg class="i"><use href="#i-menu"/></svg>Menu</a>
+      <p class="ws">Admin workspace</p>
+      <nav>
+        <p class="grp">Overview</p>
+        <a href="#dashboard"><svg class="i"><use href="#i-dash"/></svg>Dashboard</a>
+        <a href="#inquiries"><svg class="i"><use href="#i-inbox"/></svg>Inquiry Management<span class="cnt">6</span></a>
+        <p class="grp">Business</p>
+        <a class="pl" href="#customers"><svg class="i"><use href="#i-users"/></svg>Customer Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#projects"><svg class="i"><use href="#i-proj"/></svg>Project Management<span class="soon">Planned</span></a>
+        <p class="grp">Administration</p>
+        <a href="#staff"><svg class="i"><use href="#i-staff"/></svg>Staff Management</a>
+        <a class="on" href="#website"><svg class="i"><use href="#i-globe"/></svg>Website Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#settings"><svg class="i"><use href="#i-gear"/></svg>Settings<span class="soon">Planned</span></a>
+      </nav>
+      <p class="legend">“Planned” modules are not built yet. Their pages explain the intended purpose.</p>
+      <div class="me"><div class="u"><span class="av gold">SL</span><div><b>Sofia Lim</b><small>Administrator</small></div></div><a class="logout"><svg class="i"><use href="#i-out"/></svg>Log out</a></div>
+    </aside>
+    <div class="main">
+      <p class="notice"><svg class="i"><use href="#i-info"/></svg><span><b>Planned module.</b> Website Management is not built yet. This page explains its intended purpose only.</span></p>
+      <div class="ph-head"><div><span class="crumb">Website Management</span><h1>Website content</h1></div><span class="tagx t-plan" style="height:30px;padding:0 14px">Planned · Coming soon</span></div>
+      <div class="planned">
+        <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+        <div class="copy">
+          <span class="tagp">Planned module · Roadmap phase 8</span>
+          <h2>Website Management</h2>
+          <p class="nb">Not available yet — nothing on this page works today.</p>
+          <p class="d">Intended to maintain approved public content, especially project descriptions and photos, and to control what appears on the website, without a second copy of project data.</p>
+        </div>
+        <div class="pic"><img src="photos/kitchen-bright.jpg" alt="Sample photo"><span class="sample"><svg class="i"><use href="#i-cam"/></svg>Sample photo</span></div>
+      </div>
+      <div class="p3">
+        <div class="card"><h3><svg class="i"><use href="#i-road"/></svg>Intended purpose</h3><ul><li><svg class="i"><use href="#i-arrow"/></svg>Publish and update approved project content from the shared project records</li><li><svg class="i"><use href="#i-arrow"/></svg>Keep unapproved or placeholder material out of the public portfolio</li><li><svg class="i"><use href="#i-arrow"/></svg>Simple forms, not a page builder</li></ul></div>
+        <div class="card"><h3><svg class="i"><use href="#i-q"/></svg>To confirm before building</h3><ul><li><svg class="i"><use href="#i-q"/></svg>Who may publish content</li><li><svg class="i"><use href="#i-q"/></svg>The approval flow before content goes live</li><li><svg class="i"><use href="#i-q"/></svg>Which website content is editable</li></ul></div>
+        <div class="card"><h3><svg class="i"><use href="#i-inbox"/></svg>Available today</h3><p>Website text and sections are updated in the code by the development team.</p><a class="btn btn-soft btn-sm" href="website.html">View website preview</a><p class="src">Source: PROJECT_ROADMAP.md, phase 8</p></div>
+      </div>
+      <div class="card wire">
+        <div class="wire-h"><h3>Layout idea</h3><span>Illustrative sketch only · the final layout follows the confirmed requirements</span></div>
+        <div class="sk">
+          <div class="skcol"><span class="bar" style="width:60%"></span><span class="bar" style="width:72%;margin-top:18px"></span><span class="bar" style="width:52%;margin-top:18px"></span><span class="bar" style="width:66%;margin-top:18px"></span><span class="bar" style="width:48%;margin-top:18px"></span></div>
+          <div class="skcol"><div class="skimg"></div><span class="bar" style="width:40%;margin-top:16px;height:14px"></span><span class="bar" style="width:92%"></span><span class="bar" style="width:86%"></span><span class="bar" style="width:58%"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= SETTINGS (planned) ======================= -->
+<section class="screen" id="settings">
+  <div class="app">
+    <aside class="side">
+      <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+      <div class="brand"><img src="assets/braunwork-logo-transparent.png" alt="Braunwork"></div>
+      <a class="mnav" href="#menu"><svg class="i"><use href="#i-menu"/></svg>Menu</a>
+      <p class="ws">Admin workspace</p>
+      <nav>
+        <p class="grp">Overview</p>
+        <a href="#dashboard"><svg class="i"><use href="#i-dash"/></svg>Dashboard</a>
+        <a href="#inquiries"><svg class="i"><use href="#i-inbox"/></svg>Inquiry Management<span class="cnt">6</span></a>
+        <p class="grp">Business</p>
+        <a class="pl" href="#customers"><svg class="i"><use href="#i-users"/></svg>Customer Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#projects"><svg class="i"><use href="#i-proj"/></svg>Project Management<span class="soon">Planned</span></a>
+        <p class="grp">Administration</p>
+        <a href="#staff"><svg class="i"><use href="#i-staff"/></svg>Staff Management</a>
+        <a class="pl" href="#website"><svg class="i"><use href="#i-globe"/></svg>Website Management<span class="soon">Planned</span></a>
+        <a class="on" href="#settings"><svg class="i"><use href="#i-gear"/></svg>Settings<span class="soon">Planned</span></a>
+      </nav>
+      <p class="legend">“Planned” modules are not built yet. Their pages explain the intended purpose.</p>
+      <div class="me"><div class="u"><span class="av gold">SL</span><div><b>Sofia Lim</b><small>Administrator</small></div></div><a class="logout"><svg class="i"><use href="#i-out"/></svg>Log out</a></div>
+    </aside>
+    <div class="main">
+      <p class="notice"><svg class="i"><use href="#i-info"/></svg><span><b>Planned module.</b> Settings is not built yet. This page explains its intended purpose only.</span></p>
+      <div class="ph-head"><div><span class="crumb">Settings</span><h1>Settings</h1></div><span class="tagx t-plan" style="height:30px;padding:0 14px">Planned · Coming soon</span></div>
+      <div class="planned">
+        <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+        <div class="copy">
+          <span class="tagp">Planned module · Roadmap phase 10</span>
+          <h2>Settings &amp; audit log</h2>
+          <p class="nb">Not available yet — nothing on this page works today.</p>
+          <p class="d">Intended for controlled administration and accountability as the platform grows: agreed system settings, and a protected history of important changes.</p>
+        </div>
+        <div class="pic"><img src="photos/night-house.jpg" alt="Sample photo" style="object-position:50% 60%"><span class="sample"><svg class="i"><use href="#i-cam"/></svg>Sample photo</span></div>
+      </div>
+      <div class="p3">
+        <div class="card"><h3><svg class="i"><use href="#i-road"/></svg>Intended purpose</h3><ul><li><svg class="i"><use href="#i-arrow"/></svg>Administrators manage agreed system settings safely</li><li><svg class="i"><use href="#i-arrow"/></svg>An audit history of important administrative and business changes</li><li><svg class="i"><use href="#i-arrow"/></svg>Audit records visible only to the right people</li></ul></div>
+        <div class="card"><h3><svg class="i"><use href="#i-q"/></svg>To confirm before building</h3><ul><li><svg class="i"><use href="#i-q"/></svg>Which settings are needed</li><li><svg class="i"><use href="#i-q"/></svg>Which actions are recorded</li><li><svg class="i"><use href="#i-q"/></svg>Who can see audit records</li><li><svg class="i"><use href="#i-q"/></svg>How long records are kept</li></ul></div>
+        <div class="card"><h3><svg class="i"><use href="#i-inbox"/></svg>Available today</h3><p>Staff accounts and permissions are managed in Staff Management. The Gmail connection is managed from an inquiry’s page.</p><a class="btn btn-soft btn-sm" href="#staff">Open Staff Management</a><p class="src">Source: PROJECT_ROADMAP.md, phase 10</p></div>
+      </div>
+      <div class="card wire">
+        <div class="wire-h"><h3>Layout idea</h3><span>Illustrative sketch only · the final layout follows the confirmed requirements</span></div>
+        <div class="sk" style="grid-template-columns:240px 1fr">
+          <div class="skcol"><span class="bar" style="width:70%"></span><span class="bar" style="width:55%;margin-top:18px"></span><span class="bar" style="width:62%;margin-top:18px"></span><span class="bar" style="width:48%;margin-top:18px"></span></div>
+          <div class="skcol"><span class="bar" style="width:30%;height:14px"></span><div class="skrow"><i style="border-radius:8px"></i><div style="flex:1"><span class="bar" style="width:64%"></span><span class="bar" style="width:38%"></span></div></div><div class="skrow"><i style="border-radius:8px"></i><div style="flex:1"><span class="bar" style="width:58%"></span><span class="bar" style="width:44%"></span></div></div><div class="skrow"><i style="border-radius:8px"></i><div style="flex:1"><span class="bar" style="width:70%"></span><span class="bar" style="width:36%"></span></div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= MOBILE MENU (open state) ======================= -->
+<section class="screen" id="menu">
+  <div class="app menu-open">
+    <aside class="side">
+      <svg class="plan" aria-hidden="true"><use href="#plan"/></svg>
+      <div class="brandrow"><div class="brand"><img src="assets/braunwork-logo-transparent.png" alt="Braunwork"></div><a class="mnav" href="#dashboard"><svg class="i"><use href="#i-x"/></svg>Close</a></div>
+      <p class="ws">Admin workspace</p>
+      <nav>
+        <p class="grp">Overview</p>
+        <a class="on" href="#dashboard"><svg class="i"><use href="#i-dash"/></svg>Dashboard</a>
+        <a href="#inquiries"><svg class="i"><use href="#i-inbox"/></svg>Inquiry Management<span class="cnt">6</span></a>
+        <p class="grp">Business</p>
+        <a class="pl" href="#customers"><svg class="i"><use href="#i-users"/></svg>Customer Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#projects"><svg class="i"><use href="#i-proj"/></svg>Project Management<span class="soon">Planned</span></a>
+        <p class="grp">Administration</p>
+        <a href="#staff"><svg class="i"><use href="#i-staff"/></svg>Staff Management</a>
+        <a class="pl" href="#website"><svg class="i"><use href="#i-globe"/></svg>Website Management<span class="soon">Planned</span></a>
+        <a class="pl" href="#settings"><svg class="i"><use href="#i-gear"/></svg>Settings<span class="soon">Planned</span></a>
+      </nav>
+      <p class="legend">“Planned” modules are not built yet. Their pages explain the intended purpose.</p>
+      <div class="me"><div class="u"><span class="av gold">SL</span><div><b>Sofia Lim</b><small>Administrator</small></div></div><a class="logout"><svg class="i"><use href="#i-out"/></svg>Log out</a></div>
+    </aside>
+    <div class="main">
+      <p class="notice"><svg class="i"><use href="#i-info"/></svg><span><b>Mobile menu preview.</b> On a phone, the sidebar opens as a full-screen menu with all seven tabs. View this screen at phone width.</span></p>
+    </div>
+  </div>
+</section>
+</body>
+</html>

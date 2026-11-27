@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom'
+import logo from '../assets/brand/braunwork-logo.png'
 
 function NotFound() {
   return (
-    <main className="min-h-screen bg-[var(--bg-ivory)] px-6 py-16 text-[var(--charcoal)]">
-      <div className="container-shell">
-        <p className="eyebrow">Braunwork Builders Corporation</p>
-        <h1 className="section-title mt-3">Page not found</h1>
-        <Link className="btn-primary mt-6" to="/">
+    <main className="bw-notfound">
+      <div>
+        <img alt="Braunwork — kitchen . closet . vanity" src={logo} />
+        <h1>Page not found</h1>
+        <p>The page you are looking for does not exist or has moved.</p>
+        <Link className="btn-primary" to="/">
           Return to home
         </Link>
       </div>

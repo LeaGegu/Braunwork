@@ -1,7 +1,9 @@
 
 import { useRef, useState } from 'react'
-import SectionHeader from '../components/SectionHeader.jsx'
+import Icon from '../components/Icon.jsx'
+import SampleTag from '../components/SampleTag.jsx'
 import { inquiryCategories } from '../data/inquiryCategories.js'
+import { sitePhotos } from '../data/sitePhotos.js'
 
 const initialForm = {
   name: '',
@@ -175,222 +177,200 @@ function Contact() {
       label: 'Email',
       value: 'braunwork.hcorp@gmail.com',
       href: 'mailto:braunwork.hcorp@gmail.com',
+      icon: 'mail',
     },
     {
       label: 'Phone',
       value: '09054528100',
       href: 'tel:+639054528100',
+      icon: 'phone',
     },
     {
       label: 'Instagram',
       value: '@braunwork.h',
       href: 'https://www.instagram.com/braunwork.h/',
+      icon: 'instagram',
     },
     {
       label: 'Location',
       value: 'Dasmariñas City, Cavite, Philippines',
       href: null,
+      icon: 'pin',
     },
   ]
 
+  const errorId = (field) => (errors[field] ? `contact-${field}-error` : undefined)
+
   return (
-    <section
-      id="contact"
-      className="section-shell border-b border-[var(--line)] bg-[var(--bg-warm)]"
-    >
-      <div className="container-shell">
-        <div className="mb-12 max-w-3xl">
-          <p className="eyebrow mb-4">Contact / Let's Build</p>
-          <h2 className="section-title">
-            Let's talk about your next project.
+    <section id="contact" className="bw-contact bw-dark">
+      <img alt="" className="bw-contact-bg" loading="lazy" src={sitePhotos.kitchenDark.src} />
+      <SampleTag photo={sitePhotos.kitchenDark} />
+      <div className="bw-wrap bw-c-grid">
+        <div>
+          <p className="bw-label">07 — Contact / Let&apos;s build</p>
+          <h2 className="bw-h2">
+            Let&apos;s talk about <em>your next project.</em>
           </h2>
-        </div>
-
-        <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
-          <div className="space-y-6">
-            <div className="border border-[var(--line)] bg-[var(--panel)] p-6 shadow-[var(--shadow-soft)]">
-              <p className="body-copy">
-                Reach out to Braunwork Builders Corporation for residential
-                construction, modular cabinetry, renovation, and interior
-                fit-out solutions.
-              </p>
-            </div>
-
-            <div className="grid gap-4">
-              {contactDetails.map((detail) => (
-                <div
-                  key={detail.label}
-                  className="border border-[var(--line)] bg-[var(--panel)] p-5"
-                >
-                  <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-[var(--brown)]">
-                    {detail.label}
-                  </p>
-
+          <p className="bw-intro">
+            Reach out to Braunwork Builders Corporation for residential
+            construction, modular cabinetry, renovation, and interior
+            fit-out solutions.
+          </p>
+          <ul className="bw-c-list">
+            {contactDetails.map((detail) => (
+              <li key={detail.label}>
+                <span className="ico"><Icon name={detail.icon} /></span>
+                <div>
+                  <small>{detail.label}</small>
                   {detail.href ? (
                     <a
                       href={detail.href}
                       target={detail.href.startsWith('http') ? '_blank' : undefined}
                       rel={detail.href.startsWith('http') ? 'noreferrer' : undefined}
-                      className="mt-3 block text-base leading-7 text-[var(--charcoal)] underline underline-offset-4"
                     >
                       {detail.value}
                     </a>
                   ) : (
-                    <p className="mt-3 text-base leading-7 text-[var(--charcoal)]">
-                      {detail.value}
-                    </p>
+                    <span>{detail.value}</span>
                   )}
                 </div>
-              ))}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="bw-form">
+          <p className="bw-label">Inquire</p>
+          <h3>Tell us about your project needs.</h3>
+          <p className="sub">Send us your project details and our team can assist you.</p>
+
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            aria-label="Braunwork inquiry form"
+          >
+            <div className="bw-fgrid">
+              <div className="bw-field">
+                <label htmlFor="name">Full Name</label>
+                <input
+                  id="name"
+                  name="name"
+                  type="text"
+                  value={formData.name}
+                  onChange={handleChange}
+                  className="bw-input"
+                  aria-describedby={errorId('name')}
+                  aria-invalid={Boolean(errors.name)}
+                />
+                {errors.name && <p className="bw-field-error" id="contact-name-error">{errors.name}</p>}
+              </div>
+
+              <div className="bw-field">
+                <label htmlFor="email">Email Address</label>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  className="bw-input"
+                  aria-describedby={errorId('email')}
+                  aria-invalid={Boolean(errors.email)}
+                />
+                {errors.email && <p className="bw-field-error" id="contact-email-error">{errors.email}</p>}
+              </div>
+
+              <div className="bw-field">
+                <label htmlFor="phone">Phone Number</label>
+                <input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  value={formData.phone}
+                  onChange={handleChange}
+                  className="bw-input"
+                  aria-describedby={errorId('phone')}
+                  aria-invalid={Boolean(errors.phone)}
+                />
+                {errors.phone && <p className="bw-field-error" id="contact-phone-error">{errors.phone}</p>}
+              </div>
+
+              <div className="bw-field">
+                <label htmlFor="category">Inquiry Category</label>
+                <select
+                  id="category"
+                  name="category"
+                  value={formData.category}
+                  onChange={handleChange}
+                  className="bw-input"
+                  aria-describedby={errorId('category')}
+                  aria-invalid={Boolean(errors.category)}
+                >
+                  <option value="">Select a category</option>
+                  {inquiryCategories.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+                {errors.category && <p className="bw-field-error" id="contact-category-error">{errors.category}</p>}
+              </div>
+
+              <div className="bw-field full">
+                <label htmlFor="subject">Subject</label>
+                <input
+                  id="subject"
+                  name="subject"
+                  type="text"
+                  value={formData.subject}
+                  onChange={handleChange}
+                  className="bw-input"
+                  aria-describedby={errorId('subject')}
+                  aria-invalid={Boolean(errors.subject)}
+                />
+                {errors.subject && <p className="bw-field-error" id="contact-subject-error">{errors.subject}</p>}
+              </div>
+
+              <div className="bw-field full">
+                <label htmlFor="message">Message</label>
+                <textarea
+                  id="message"
+                  name="message"
+                  rows="5"
+                  value={formData.message}
+                  onChange={handleChange}
+                  className="bw-input"
+                  aria-describedby={errorId('message')}
+                  aria-invalid={Boolean(errors.message)}
+                />
+                {errors.message && <p className="bw-field-error" id="contact-message-error">{errors.message}</p>}
+              </div>
             </div>
-          </div>
 
-          <div className="border border-[var(--line)] bg-[var(--panel)] p-5 shadow-[var(--shadow-soft)] sm:p-7">
-            <SectionHeader
-              eyebrow="Inquire"
-              title="Tell us about your project needs."
-              description="Send us your project details and our team can assist you."
-            />
+            <div className="bw-form-foot">
+              <button
+                type="submit"
+                className="bw-btn bw-btn-bronze"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? 'Submitting…' : 'Submit Inquiry'}
+                {!isSubmitting && <Icon name="arrow" />}
+              </button>
+              <p>We’ll be in touch about your inquiry.</p>
+            </div>
 
-            <form
-              onSubmit={handleSubmit}
-              noValidate
-              className="mt-8 space-y-5"
-              aria-label="Braunwork inquiry form"
-            >
-              <div className="grid gap-5 md:grid-cols-2">
-                <div>
-                  <label htmlFor="name" className="mb-2 block text-sm font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
-                    Full Name
-                  </label>
-                  <input
-                    id="name"
-                    name="name"
-                    type="text"
-                    value={formData.name}
-                    onChange={handleChange}
-                    className={`w-full border bg-white px-4 py-3 text-base text-[var(--charcoal)] outline-none ${errors.name ? 'border-red-500' : 'border-[var(--line)] focus:border-[var(--brown)]'}`}
-                    aria-invalid={Boolean(errors.name)}
-                  />
-                  {errors.name && <p className="mt-2 text-sm text-red-600">{errors.name}</p>}
-                </div>
-
-                <div>
-                  <label htmlFor="email" className="mb-2 block text-sm font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
-                    Email Address
-                  </label>
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    className={`w-full border bg-white px-4 py-3 text-base text-[var(--charcoal)] outline-none ${errors.email ? 'border-red-500' : 'border-[var(--line)] focus:border-[var(--brown)]'}`}
-                    aria-invalid={Boolean(errors.email)}
-                  />
-                  {errors.email && <p className="mt-2 text-sm text-red-600">{errors.email}</p>}
-                </div>
-
-                <div>
-                  <label htmlFor="phone" className="mb-2 block text-sm font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
-                    Phone Number
-                  </label>
-                  <input
-                    id="phone"
-                    name="phone"
-                    type="tel"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    className={`w-full border bg-white px-4 py-3 text-base text-[var(--charcoal)] outline-none ${errors.phone ? 'border-red-500' : 'border-[var(--line)] focus:border-[var(--brown)]'}`}
-                    aria-invalid={Boolean(errors.phone)}
-                  />
-                  {errors.phone && <p className="mt-2 text-sm text-red-600">{errors.phone}</p>}
-                </div>
-
-                <div>
-                  <label htmlFor="category" className="mb-2 block text-sm font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
-                    Inquiry Category
-                  </label>
-                  <select
-                    id="category"
-                    name="category"
-                    value={formData.category}
-                    onChange={handleChange}
-                    className={`w-full border bg-white px-4 py-3 text-base text-[var(--charcoal)] outline-none ${errors.category ? 'border-red-500' : 'border-[var(--line)] focus:border-[var(--brown)]'}`}
-                    aria-invalid={Boolean(errors.category)}
-                  >
-                    <option value="">Select a category</option>
-                    {inquiryCategories.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.category && <p className="mt-2 text-sm text-red-600">{errors.category}</p>}
-                </div>
-
-                <div className="md:col-span-2">
-                  <label htmlFor="subject" className="mb-2 block text-sm font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
-                    Subject
-                  </label>
-                  <input
-                    id="subject"
-                    name="subject"
-                    type="text"
-                    value={formData.subject}
-                    onChange={handleChange}
-                    className={`w-full border bg-white px-4 py-3 text-base text-[var(--charcoal)] outline-none ${errors.subject ? 'border-red-500' : 'border-[var(--line)] focus:border-[var(--brown)]'}`}
-                    aria-invalid={Boolean(errors.subject)}
-                  />
-                  {errors.subject && <p className="mt-2 text-sm text-red-600">{errors.subject}</p>}
-                </div>
-
-                <div className="md:col-span-2">
-                  <label htmlFor="message" className="mb-2 block text-sm font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
-                    Message
-                  </label>
-                  <textarea
-                    id="message"
-                    name="message"
-                    rows="5"
-                    value={formData.message}
-                    onChange={handleChange}
-                    className={`w-full resize-none border bg-white px-4 py-3 text-base text-[var(--charcoal)] outline-none ${errors.message ? 'border-red-500' : 'border-[var(--line)] focus:border-[var(--brown)]'}`}
-                    aria-invalid={Boolean(errors.message)}
-                  />
-                  {errors.message && <p className="mt-2 text-sm text-red-600">{errors.message}</p>}
-                </div>
+            {submitError && (
+              <div className="bw-alert bw-alert-error" role="alert">
+                {submitError}
               </div>
+            )}
 
-              <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  disabled={isSubmitting}
-                >
-                  {isSubmitting ? 'Submitting…' : 'Submit Inquiry'}
-                </button>
-                <p className="text-sm text-[var(--muted)]">
-                  We’ll be in touch about your inquiry.
-                </p>
+            {isSubmitted && (
+              <div className="bw-alert bw-alert-success" role="status">
+                Thank you. Your inquiry has been submitted successfully.
               </div>
-
-              {submitError && (
-                <div
-                  className="mt-6 border border-red-500 bg-red-50 p-4 text-sm text-red-700"
-                  role="alert"
-                >
-                  {submitError}
-                </div>
-              )}
-
-              {isSubmitted && (
-                <div className="mt-6 border border-emerald-700 bg-emerald-50 p-4 text-sm text-emerald-900">
-                  Thank you. Your inquiry has been submitted successfully.
-                </div>
-              )}
-            </form>
-          </div>
+            )}
+          </form>
         </div>
       </div>
     </section>

@@ -8,6 +8,7 @@ import InquiryManagement from './admin/InquiryManagement.jsx'
 import AdminLogin from './admin/AdminLogin.jsx'
 import CompleteInvitation from './admin/CompleteInvitation.jsx'
 import StaffManagement from './admin/StaffManagement.jsx'
+import PlannedModule from './admin/PlannedModule.jsx'
 import ProtectedRoute from './admin/ProtectedRoute.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { AuthProvider } from './auth/AuthContext.jsx'
@@ -24,6 +25,10 @@ createRoot(document.getElementById('root')).render(
             <Route index element={<AdminDashboard />} />
             <Route path="inquiries/:inquiryId?" element={<InquiryManagement />} />
             <Route path="staff" element={<StaffManagement />} />
+            <Route path="customers" element={<PlannedModule moduleKey="customers" />} />
+            <Route path="projects" element={<PlannedModule moduleKey="projects" />} />
+            <Route path="website" element={<PlannedModule moduleKey="website" />} />
+            <Route path="settings" element={<PlannedModule moduleKey="settings" />} />
             <Route path="*" element={<NotFound />} />
           </Route>
           <Route path="*" element={<NotFound />} />

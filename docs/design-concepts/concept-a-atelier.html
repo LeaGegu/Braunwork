@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept A — Arch Atelier · Braunwork design exploration</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap">
+<style>
+:root{
+  --white:#ffffff; --ivory:#f8f4ee; --sand:#efe6db; --sand-2:#e5d8ca; --paper:#f6efe6;
+  --taupe:#bca090; --taupe-soft:#ece1d7; --umber:#6f5446; --ink:#1f1b19;
+  --stone:#6c625c; --line:rgba(31,27,25,.12); --line-2:rgba(31,27,25,.07);
+  --serif:'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --sans:'Jost', 'Segoe UI', Arial, sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ivory);color:var(--ink);font:300 16px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit;text-decoration:none}
+ul,ol{list-style:none}
+input,select,textarea,button{font:inherit;color:inherit}
+.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- board chrome (not part of the design) ---------- */
+.board-note{position:relative;z-index:50;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:8px 24px;background:#2a2420;color:#e9dfd4;font:400 12px/1.5 var(--sans);letter-spacing:.03em}
+.board-note b{font-weight:600;color:#fff}
+.board-note a{border-bottom:1px solid rgba(233,223,212,.4)}
+body:has(.screen:target) .screen:not(:target){display:none}
+body:not(:has(.screen:target)) .screen + .screen{border-top:14px solid #2a2420}
+
+/* ---------- public website ---------- */
+.wrap{max-width:1240px;margin:0 auto;padding:0 40px}
+.eyebrow{font:500 11.5px/1.2 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--umber)}
+.mark{display:inline-flex;align-items:flex-end;gap:14px}
+.mark-line{width:56px;height:16px;border-bottom:1px solid var(--taupe);border-right:1px solid var(--taupe);flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:50px;padding:0 26px;font:500 12.5px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;border:1px solid var(--ink);white-space:nowrap}
+.btn-ink{background:var(--ink);color:var(--ivory)}
+.btn-line{background:transparent}
+.btn-sm{height:40px;padding:0 18px;font-size:11.5px}
+h1,h2,h3{font-family:var(--serif);font-weight:500;letter-spacing:-.005em}
+h2{font-size:58px;line-height:1.02}
+h2 em,h1 em{font-style:italic;font-weight:400;color:var(--umber)}
+
+.site-header{background:var(--white);border-bottom:1px solid var(--line)}
+.hdr{display:flex;align-items:center;gap:36px;height:108px}
+.hdr .logo{width:214px}
+.nav{display:flex;gap:28px;margin-left:auto;font:400 14px/1 var(--sans);letter-spacing:.05em;color:var(--stone)}
+.nav a.on{color:var(--ink)}
+.nav a.on::after{content:'';display:block;height:1px;background:var(--taupe);margin-top:9px}
+.menu-btn{display:none;margin-left:auto;align-items:center;gap:8px;font:500 12px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase}
+
+.hero{padding:84px 0 0;overflow:hidden}
+.hero-grid{display:grid;grid-template-columns:1.06fr .94fr;gap:56px;align-items:end}
+.hero-copy{padding-bottom:92px}
+.hero h1{margin-top:30px;font-size:94px;line-height:.96}
+.hero h1 em{display:block}
+.lead{margin-top:30px;max-width:31em;font-size:18px;line-height:1.75;color:var(--stone)}
+.cta-row{display:flex;flex-wrap:wrap;gap:14px;margin-top:40px}
+.meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:46px;font:500 11px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--stone)}
+.meta li+li::before{content:'·';margin-right:10px;color:var(--taupe)}
+.hero-art{display:grid;grid-template-columns:1fr 1fr;gap:22px;height:600px;align-items:end}
+.arch{position:relative;border-radius:999px 999px 0 0;overflow:hidden}
+.ph{display:flex;align-items:flex-end;padding:24px}
+.ph-label{display:flex;align-items:center;gap:8px;font:500 10.5px/1.35 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:rgba(31,27,25,.58)}
+.ph-label .i{width:15px;height:15px}
+.a1{height:100%;background:var(--taupe)}
+.a1 .ph-label{color:rgba(255,255,255,.88)}
+.a2{height:80%;background:var(--sand-2)}
+
+.trio{background:var(--white);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.trio-grid{display:grid;grid-template-columns:repeat(3,1fr)}
+.trio-item{padding:40px 40px 44px;border-left:1px solid var(--line)}
+.trio-item:first-child{border-left:0;padding-left:0}
+.trio-item h3{display:flex;align-items:center;gap:14px;font-size:31px}
+.arch-ico{display:inline-block;width:16px;height:22px;border:1px solid var(--taupe);border-radius:999px 999px 0 0;flex:none}
+.trio-item p{margin-top:10px;color:var(--stone);max-width:26em}
+.trio-item .more{display:inline-block;margin-top:18px;font:500 11.5px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--umber)}
+
+.sec{padding:120px 0}
+.sec-head{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:end;margin-bottom:64px}
+.sec-head h2{margin-top:22px}
+.sec-head p{color:var(--stone);max-width:34em}
+.about-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:72px;align-items:start}
+.about-photo{height:520px;background:var(--sand-2)}
+.story li{display:grid;grid-template-columns:120px 1fr;gap:28px;padding:30px 0;border-top:1px solid var(--line)}
+.story li:last-child{border-bottom:1px solid var(--line)}
+.yr{font:italic 400 30px/1 var(--serif);color:var(--umber)}
+.story h3{font-size:28px;line-height:1.1}
+.story p{margin-top:10px;color:var(--stone)}
+.values{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:80px}
+.value{padding:30px 26px;background:var(--white);border:1px solid var(--line)}
+.value .arch-ico{width:20px;height:28px}
+.value h3{margin-top:20px;font-size:26px}
+.value p{margin-top:8px;font-size:15px;color:var(--stone)}
+
+.services{background:var(--sand)}
+.svc-feature{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.svc-card h3{margin-top:24px;font-size:32px}
+.svc-card p{margin-top:8px;color:var(--stone)}
+.svc-card .arch{height:360px}
+.svc-card:nth-child(1) .arch{background:var(--taupe)}
+.svc-card:nth-child(1) .ph-label{color:rgba(255,255,255,.88)}
+.svc-card:nth-child(2) .arch{background:var(--sand-2)}
+.svc-card:nth-child(3) .arch{background:#d9c7b8}
+.svc-more{display:grid;grid-template-columns:1fr 1fr;gap:0 64px;margin-top:72px;border-top:1px solid var(--line)}
+.svc-more li{display:grid;grid-template-columns:250px 1fr;gap:20px;align-items:baseline;padding:22px 0;border-bottom:1px solid var(--line)}
+.svc-more b{font:500 24px/1.2 var(--serif)}
+.svc-more span{font-size:14.5px;color:var(--stone)}
+.materials{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:72px;background:var(--white);border:1px solid var(--line)}
+.mat{padding:28px 26px;border-left:1px solid var(--line)}
+.mat:first-child{border-left:0}
+.mat h4{font:500 11px/1.3 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--umber)}
+.mat li{margin-top:10px;font-size:14.5px;color:var(--stone);padding-left:14px;position:relative}
+.mat li::before{content:'';position:absolute;left:0;top:.75em;width:6px;height:1px;background:var(--taupe)}
+
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;position:relative}
+.steps::before{content:'';position:absolute;left:0;right:0;top:34px;height:1px;background:var(--line)}
+.step{position:relative;padding-right:8px}
+.step .n{display:inline-grid;place-items:center;width:68px;height:68px;border-radius:999px 999px 0 0;background:var(--ivory);border:1px solid var(--taupe);font:italic 400 30px/1 var(--serif);color:var(--umber)}
+.step h3{margin-top:28px;font-size:29px}
+.step p{margin-top:10px;color:var(--stone);font-size:15.5px}
+
+.projects{background:var(--white)}
+.chips{display:flex;gap:10px;margin-bottom:34px}
+.chip{height:38px;padding:0 18px;border:1px solid var(--line);border-radius:999px;display:inline-flex;align-items:center;font:400 13.5px/1 var(--sans);color:var(--stone)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:var(--ivory)}
+.gallery{display:grid;grid-template-columns:1.2fr .9fr .9fr;grid-template-rows:280px 280px;gap:22px}
+.g{background:var(--sand)}
+.g1{grid-row:span 2;border-radius:999px 999px 0 0;background:var(--sand-2)}
+.g2{background:var(--taupe-soft)}
+.g3{border-radius:999px 999px 0 0;background:var(--sand)}
+.g4{grid-column:span 2;background:var(--paper)}
+.soon{display:flex;align-items:center;gap:16px;margin-top:30px;padding:20px 24px;border:1px dashed var(--taupe);color:var(--stone);font-size:15px}
+.soon b{font-weight:500;color:var(--ink)}
+
+.reviews{background:var(--ivory)}
+.quotes{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.quote{padding:36px 32px;background:var(--white);border:1px solid var(--line)}
+.quote .qm{font:400 74px/.6 var(--serif);color:var(--taupe);height:34px}
+.quote p{font:italic 400 23px/1.4 var(--serif);color:var(--ink)}
+.quote .who{margin-top:26px;padding-top:18px;border-top:1px solid var(--line);font-size:14px;color:var(--stone)}
+.quote .who b{display:block;font-weight:500;color:var(--ink)}
+
+.contact{background:var(--sand)}
+.contact-grid{display:grid;grid-template-columns:.85fr 1.15fr;gap:56px;align-items:start}
+.c-list li{display:flex;gap:16px;padding:20px 0;border-bottom:1px solid var(--line)}
+.c-list li:first-child{border-top:1px solid var(--line)}
+.c-list .i{margin-top:4px;color:var(--umber)}
+.c-list small{display:block;font:500 10.5px/1.3 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--stone)}
+.c-list span{font-size:16.5px}
+.form{padding:40px;background:var(--white);border:1px solid var(--line)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px 22px}
+.field label{display:block;margin-bottom:8px;font:500 11px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--stone)}
+.field .in{display:flex;align-items:center;justify-content:space-between;height:50px;padding:0 16px;border:1px solid var(--line);background:var(--ivory);font-size:15px;color:#9a8f88}
+.field .in.filled{color:var(--ink)}
+.field.full{grid-column:span 2}
+.field .ta{height:130px;align-items:flex-start;padding-top:14px}
+.form-foot{display:flex;align-items:center;justify-content:space-between;margin-top:26px;font-size:13.5px;color:var(--stone)}
+
+.site-footer{background:var(--white);border-top:1px solid var(--line);padding:72px 0 36px}
+.foot-grid{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:40px}
+.foot-grid .logo{width:268px}
+.foot-grid h4{font:500 11px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--umber);margin-bottom:16px}
+.foot-grid li{margin-bottom:9px;font-size:14.5px;color:var(--stone)}
+.foot-base{display:flex;justify-content:space-between;margin-top:56px;padding-top:22px;border-top:1px solid var(--line);font-size:13px;color:var(--stone)}
+
+@media (max-width: 900px){
+  .wrap{padding:0 20px}
+  .hdr{height:84px;gap:16px}
+  .hdr .logo{width:168px}
+  .nav,.hdr .btn{display:none}
+  .menu-btn{display:inline-flex}
+  .hero{padding-top:44px}
+  .hero-grid,.sec-head,.about-grid,.contact-grid,.foot-grid{grid-template-columns:1fr;gap:32px}
+  .hero h1{font-size:54px}
+  .lead{font-size:16.5px}
+  .hero-copy{padding-bottom:20px}
+  .hero-art{height:360px;gap:14px}
+  .btn{height:48px;padding:0 20px}
+  .trio-grid,.svc-feature,.values,.quotes,.steps,.materials,.svc-more{grid-template-columns:1fr}
+  .svc-more li{grid-template-columns:1fr;gap:6px}
+  .trio-item{padding:28px 0;border-left:0;border-top:1px solid var(--line)}
+  .trio-item:first-child{border-top:0}
+  h2{font-size:40px}
+  .sec{padding:72px 0}
+  .steps::before{display:none}
+  .gallery{grid-template-columns:1fr 1fr;grid-template-rows:220px 220px 220px}
+  .g1{grid-row:span 1}
+  .form{padding:24px}
+  .form-grid{grid-template-columns:1fr}
+  .field.full{grid-column:span 1}
+}
+
+/* ---------- admin workspace ---------- */
+.admin{background:var(--ivory)}
+.app{display:grid;grid-template-columns:264px 1fr;min-height:980px}
+.side{display:flex;flex-direction:column;padding:26px 18px 22px;background:var(--white);border-right:1px solid var(--line)}
+.side-logo{padding:2px 8px 22px;border-bottom:1px solid var(--line-2)}
+.side-logo img{width:200px}
+.side-label{margin:22px 12px 10px;font:500 10.5px/1 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--stone)}
+.side-nav{display:flex;flex-direction:column;gap:4px}
+.side-nav a{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-radius:10px;font:400 15px/1 var(--sans);color:var(--stone)}
+.side-nav a.on{background:var(--taupe-soft);color:var(--ink);font-weight:500}
+.side-nav .count{margin-left:auto;min-width:24px;height:22px;padding:0 7px;border-radius:999px;background:var(--umber);color:#fff;font:500 12px/22px var(--sans);text-align:center}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:12px}
+.gmail-card{display:flex;gap:10px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--ivory)}
+.gmail-card b{display:block;font-weight:500;font-size:13.5px}
+.gmail-card span{font-size:12.5px;color:var(--stone)}
+.dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none;background:#6f8a6a}
+.me{display:flex;gap:11px;align-items:center;padding:10px 6px 0;border-top:1px solid var(--line-2)}
+.me b{display:block;font-weight:500;font-size:14px}
+.me span{font-size:12.5px;color:var(--stone)}
+.avatar{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--sand);font:500 12.5px/1 var(--sans);color:var(--umber);flex:none}
+.main{padding:32px 40px 48px;min-width:0}
+.topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:28px}
+.topbar h1{font-size:46px;line-height:1;margin-top:10px}
+.topbar .sub{margin-top:8px;color:var(--stone);font-size:15px}
+.search{display:flex;align-items:center;gap:10px;width:320px;height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--white);color:var(--stone);font-size:14px}
+.card{background:var(--white);border:1px solid var(--line);border-radius:16px}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px;border-bottom:1px solid var(--line-2)}
+.card-h h2{font-size:25px;line-height:1.1}
+.card-h p{font-size:13px;color:var(--stone)}
+.link{font:500 11.5px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--umber)}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:22px}
+.stat{padding:20px 22px}
+.stat .k{display:flex;align-items:center;gap:8px;font:500 11px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--stone)}
+.stat .v{font:500 52px/1 var(--serif);margin:16px 0 6px}
+.stat .s{font-size:13px;color:var(--stone)}
+.stat.hl{background:var(--ink);border-color:var(--ink);color:var(--ivory)}
+.stat.hl .k,.stat.hl .s{color:#cfc3b8}
+.dash-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:22px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:22px}
+.pill{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 11px;border-radius:999px;font:500 12px/1 var(--sans);white-space:nowrap}
+.pill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.p-new{background:#f4e5da;color:#7a4b34}
+.p-prog{background:#efe4d8;color:#6f5446}
+.p-wait{background:#f2ece1;color:#76664a}
+.p-res{background:#e7ece4;color:#4e5f4f}
+.p-arch{background:#eeebe8;color:#6c625c}
+.rows li{display:grid;grid-template-columns:1.5fr 1fr auto;gap:16px;align-items:center;padding:14px 22px;border-bottom:1px solid var(--line-2)}
+.rows li:last-child{border-bottom:0}
+.rows b{display:block;font-weight:500}
+.rows small{font-size:12.5px;color:var(--stone)}
+.due li{display:flex;gap:14px;align-items:center;padding:14px 22px;border-bottom:1px solid var(--line-2)}
+.due li:last-child{border-bottom:0}
+.date-chip{display:grid;place-items:center;width:52px;height:56px;border-radius:999px 999px 6px 6px;background:var(--taupe-soft);color:var(--umber);font:500 10px/1.2 var(--sans);letter-spacing:.1em;text-transform:uppercase;text-align:center;flex:none}
+.date-chip b{display:block;font:500 22px/1 var(--serif);letter-spacing:0}
+.due b{display:block;font-weight:500}
+.due small{font-size:12.5px;color:var(--stone)}
+.mini{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px}
+.mini b{display:block;font-weight:500}
+.mini small{font-size:13px;color:var(--stone)}
+
+.toolbar{display:flex;gap:12px;align-items:center;padding:14px;margin-bottom:18px}
+.toolbar .search{flex:1;width:auto;border-radius:10px;background:var(--ivory)}
+.sel{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:170px;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--white);font-size:14px;color:var(--ink)}
+.sel small{color:var(--stone);margin-right:4px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{font:500 10.5px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--stone);text-align:left;padding:15px 18px;border-bottom:1px solid var(--line)}
+.tbl td{padding:15px 18px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tr.unread td:first-child{box-shadow:inset 3px 0 0 var(--taupe)}
+.cust b{display:block;font-weight:500}
+.cust span{font-size:12.5px;color:var(--stone)}
+.muted{color:var(--stone)}
+.pager{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-top:1px solid var(--line-2);font-size:13.5px;color:var(--stone)}
+.pages{display:flex;gap:6px}
+.pages span{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;border:1px solid var(--line)}
+.pages .on{background:var(--ink);border-color:var(--ink);color:var(--ivory)}
+
+.back{display:inline-flex;align-items:center;gap:8px;font:500 11.5px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--umber)}
+.title-row{display:flex;align-items:center;gap:16px;margin-top:12px}
+.actions{display:flex;gap:12px;align-items:center;padding:14px;margin-bottom:22px}
+.actions .sel{min-width:0;flex:1}
+.detail{display:grid;grid-template-columns:1fr 372px;gap:22px;align-items:start}
+.thread{padding:4px 26px 8px}
+.msg{padding:22px 0;border-bottom:1px solid var(--line-2)}
+.msg:last-child{border-bottom:0}
+.msg-h{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.msg-h b{font-weight:500}
+.msg-h .t{margin-left:auto;font-size:12.5px;color:var(--stone)}
+.tag{font:500 10px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;padding:6px 8px;border-radius:6px;background:var(--taupe-soft);color:var(--umber)}
+.tag.ok{display:inline-flex;align-items:center;gap:5px;background:#e7ece4;color:#4e5f4f}
+.tag.ok .i{width:12px;height:12px}
+.msg p{font-size:15px;color:#3a3330}
+.msg p+p{margin-top:10px}
+.msg.out{margin:12px -12px;padding:20px 22px;border:0;border-radius:14px;background:var(--paper)}
+.att{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.att a{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--ivory);font-size:13px}
+.att a .i{color:var(--umber)}
+.att small{display:block;color:var(--stone);font-size:11.5px}
+.composer{margin:6px 26px 26px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.composer .ta{height:104px;padding:16px;font-size:14.5px;color:#9a8f88}
+.composer-f{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 10px 16px;background:var(--ivory);border-top:1px solid var(--line-2);font-size:12.5px;color:var(--stone)}
+.kv{padding:6px 22px 14px}
+.kv div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid var(--line-2);font-size:14px}
+.kv div:last-child{border-bottom:0}
+.kv dt{color:var(--stone)}
+.kv dd{text-align:right;font-weight:400}
+.confirm{display:flex;gap:12px;align-items:flex-start;padding:18px 22px}
+.confirm .ok-ico{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#e7ece4;color:#4e5f4f;flex:none}
+.confirm b{display:block;font-weight:500;font-size:14.5px}
+.confirm small{font-size:12.5px;color:var(--stone)}
+.notes{background:var(--paper);border-color:#e7d9ca}
+.notes .card-h{border-bottom-color:#e7d9ca}
+.private{display:inline-flex;align-items:center;gap:6px;font:500 10.5px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--umber)}
+.private .i{width:13px;height:13px}
+.note{margin:14px 18px 0;padding:14px 16px;border-radius:12px;background:var(--white);border:1px solid #eadccd;font-size:14px}
+.note-h{display:flex;justify-content:space-between;margin-bottom:6px;font-size:12.5px;color:var(--stone)}
+.note-h b{color:var(--ink);font-weight:500}
+.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.see{display:inline-block;margin-top:6px;font:500 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--umber)}
+.note-new{margin:14px 18px 18px;padding:12px 14px;height:76px;border:1px dashed #d6c3b2;border-radius:12px;font-size:13.5px;color:#9a8f88;background:rgba(255,255,255,.6)}
+.acts{padding:8px 22px 16px}
+.acts li{position:relative;padding:10px 0 10px 22px;font-size:13.5px;color:var(--stone)}
+.acts li::before{content:'';position:absolute;left:4px;top:17px;width:7px;height:7px;border-radius:50%;background:var(--taupe)}
+.acts li::after{content:'';position:absolute;left:7px;top:28px;bottom:-6px;width:1px;background:var(--line)}
+.acts li:last-child::after{display:none}
+.acts b{color:var(--ink);font-weight:500}
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+  <symbol id="i-insta" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></symbol>
+</svg>
+
+<div class="board-note"><b>Concept A — Arch Atelier</b><span>Design exploration · sample data and labelled placeholders · not the live site</span><span><a href="#site">Website</a> · <a href="#dashboard">Dashboard</a> · <a href="#inquiries">Inquiries</a> · <a href="#inquiry">Inquiry details</a> · <a href="concept-a-atelier.html">All screens</a> · <a href="index.html">Compare concepts</a></span></div>
+
+<!-- ======================= PUBLIC WEBSITE ======================= -->
+<section class="screen" id="site">
+  <header class="site-header">
+    <div class="wrap hdr">
+      <a href="#site"><img class="logo" src="assets/braunwork-logo.png" alt="Braunwork — kitchen . closet . vanity"></a>
+      <nav class="nav"><a class="on">Home</a><a>About</a><a>Services</a><a>Process</a><a>Projects</a><a>Reviews</a><a>Contact</a></nav>
+      <a class="btn btn-ink btn-sm">Request a Consultation</a>
+      <span class="menu-btn"><svg class="i"><use href="#i-menu"/></svg>Menu</span>
+    </div>
+  </header>
+
+  <div class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <div class="mark"><span class="mark-line"></span><span class="eyebrow">Braunwork Builders Corporation</span></div>
+        <h1>Built on experience. <em>Driven by craft.</em></h1>
+        <p class="lead">Braunwork Builders Corporation creates residential construction, modular cabinetry, and interior fit-out solutions rooted in craftsmanship, practical thinking, and dependable execution.</p>
+        <div class="cta-row"><a class="btn btn-ink">Request a Consultation</a><a class="btn btn-line">View Projects</a></div>
+        <ul class="meta"><li>Dasmariñas City</li><li>Cavite</li><li>Philippines</li><li>Since 2019</li></ul>
+      </div>
+      <div class="hero-art">
+        <div class="arch a1 ph"><span class="ph-label"><svg class="i"><use href="#i-image"/></svg>Approved project photograph</span></div>
+        <div class="arch a2 ph"><span class="ph-label"><svg class="i"><use href="#i-image"/></svg>Detail photograph</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="trio">
+    <div class="wrap trio-grid">
+      <div class="trio-item"><h3><span class="arch-ico"></span>Modular Kitchen</h3><p>Custom-designed kitchen cabinets and storage solutions made to fit your space.</p><a class="more">Explore kitchens</a></div>
+      <div class="trio-item"><h3><span class="arch-ico"></span>Closet</h3><p>Functional and customized closet systems designed for organized living.</p><a class="more">Explore closets</a></div>
+      <div class="trio-item"><h3><span class="arch-ico"></span>Vanity</h3><p>Custom vanity cabinets that combine practical storage and clean design.</p><a class="more">Explore vanities</a></div>
+    </div>
+  </div>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><div class="mark"><span class="mark-line"></span><span class="eyebrow">About · Our story</span></div><h2>Adapt, improve, and <em>build better.</em></h2></div>
+        <p>From the start, Braunwork has approached every project with a practical understanding of how spaces need to function in real life.</p>
+      </div>
+      <div class="about-grid">
+        <div class="arch about-photo ph"><span class="ph-label"><svg class="i"><use href="#i-image"/></svg>Team or workshop photograph — to be supplied</span></div>
+        <ol class="story">
+          <li><span class="yr">2019</span><div><h3>Our Story</h3><p>Founded by Harley Julian on July 12, 2019, Braunwork began as a construction company, building its foundation through hands-on experience, craftsmanship, and a commitment to quality.</p></div></li>
+          <li><span class="yr">Growth</span><div><h3>Expanding Our Capabilities</h3><p>As the industry evolved during the pandemic, the company expanded into modular cabinetry and built-in solutions. Over the years, it refined its production systems, fabrication processes, and quality standards.</p></div></li>
+          <li><span class="yr">Today</span><div><h3>Building the Next Chapter</h3><p>With experience in design, fabrication, and construction, Braunwork now offers modular cabinetry, interior fit-outs, renovations, and complete residential construction.</p></div></li>
+        </ol>
+      </div>
+      <div class="values">
+        <div class="value"><span class="arch-ico"></span><h3>Quality</h3><p>We aim to deliver work that reflects care, consistency, and attention to detail.</p></div>
+        <div class="value"><span class="arch-ico"></span><h3>Integrity</h3><p>We value honesty, accountability, and doing what is right in every project.</p></div>
+        <div class="value"><span class="arch-ico"></span><h3>Craftsmanship</h3><p>We take pride in the skill, effort, and precision behind the work we do.</p></div>
+        <div class="value"><span class="arch-ico"></span><h3>Continuous Improvement</h3><p>We keep learning, refining our processes, and finding better ways to work.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec services">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><div class="mark"><span class="mark-line"></span><span class="eyebrow">Services</span></div><h2>Thoughtful solutions <em>for every space.</em></h2></div>
+        <p>From custom cabinetry and carefully selected materials to interior design and renovation, Braunwork provides practical solutions built around your space and needs.</p>
+      </div>
+      <div class="svc-feature">
+        <div class="svc-card"><div class="arch ph"><span class="ph-label"><svg class="i"><use href="#i-image"/></svg>Kitchen photograph</span></div><h3>Modular Kitchen</h3><p>Custom-designed kitchen cabinets and storage solutions made to fit your space.</p></div>
+        <div class="svc-card"><div class="arch ph"><span class="ph-label"><svg class="i"><use href="#i-image"/></svg>Closet photograph</span></div><h3>Closet</h3><p>Functional and customized closet systems designed for organized living.</p></div>
+        <div class="svc-card"><div class="arch ph"><span class="ph-label"><svg class="i"><use href="#i-image"/></svg>Vanity photograph</span></div><h3>Vanity</h3><p>Custom vanity cabinets that combine practical storage and clean design.</p></div>
+      </div>
+      <ul class="svc-more">
+        <li><b>Entertainment Cabinet</b><span>Built-in entertainment units designed to complement your interior.</span></li>
+        <li><b>Countertops</b><span>Countertop solutions available in solid surface and quartz materials.</span></li>
+        <li><b>Official / Store Installations</b><span>Installation solutions for official stores and commercial spaces.</span></li>
+        <li><b>Other services</b><span>Interior Design · Renovation · Interior Fit-out · 2D &amp; 3D Design Layout and Visualization</span></li>
+      </ul>
+      <div class="materials">
+        <div class="mat"><h4>System door fronts</h4><ul><li>Melamine-faced marine plywood laminate</li><li>Glass doors</li><li>Lacquered doors (automotive paint)</li><li>Aluminum-framed glass doors</li><li>Solid wood doors</li></ul></div>
+        <div class="mat"><h4>Cabinet carcass</h4><ul><li>Melamine marine plywood</li><li>High-moisture-resistant material for kitchen durability</li></ul></div>
+        <div class="mat"><h4>Countertop materials</h4><ul><li>Solid surface</li><li>Quartz</li></ul></div>
+        <div class="mat"><h4>Hardware &amp; accessories</h4><ul><li>Blum German-brand hinges and drawer systems</li><li>Wall fixing units</li><li>Plinth</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><div class="mark"><span class="mark-line"></span><span class="eyebrow">Process</span></div><h2>A clear, practical path <em>from concept to completion.</em></h2></div>
+        <p>Every project starts with understanding your needs and ends with delivering a space built with care and purpose.</p>
+      </div>
+      <div class="steps">
+        <div class="step"><span class="n">i</span><h3>Consultation</h3><p>We discuss your ideas, requirements, preferred style, budget, and project goals to understand what you need.</p></div>
+        <div class="step"><span class="n">ii</span><h3>Planning &amp; Design</h3><p>We develop the project approach, discuss materials and specifications, and prepare the necessary designs and plans.</p></div>
+        <div class="step"><span class="n">iii</span><h3>Execution</h3><p>Our team carries out the agreed construction, fabrication, or installation work with attention to detail and quality.</p></div>
+        <div class="step"><span class="n">iv</span><h3>Completion &amp; Turnover</h3><p>We complete the project, review the finished work, and prepare the space for handover.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec projects">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><div class="mark"><span class="mark-line"></span><span class="eyebrow">Projects · Portfolio</span></div><h2>Selected work and <em>project highlights.</em></h2></div>
+        <p>Only approved Braunwork projects appear here, with verified photographs and project details.</p>
+      </div>
+      <div class="chips"><span class="chip on">All</span><span class="chip">Kitchen</span><span class="chip">Closet</span><span class="chip">Vanity</span><span class="chip">Construction</span></div>
+      <div class="gallery">
+        <div class="g g1 ph"><span class="ph-label"><svg class="i"><use href="#i-image"/></svg>Approved project — pending</span></div>
+        <div class="g g2 ph"><span class="ph-label"><svg class="i"><use href="#i-image"/></svg>Approved project — pending</span></div>
+        <div class="g g3 ph"><span class="ph-label"><svg class="i"><use href="#i-image"/></svg>Approved project — pending</span></div>
+        <div class="g g4 ph"><span class="ph-label"><svg class="i"><use href="#i-image"/></svg>Approved project — pending</span></div>
+      </div>
+      <div class="soon"><span class="arch-ico"></span><span><b>Portfolio coming soon.</b> We are preparing a collection of Braunwork projects to showcase our work in construction, modular cabinetry, and interior solutions. Check back soon for updates.</span></div>
+    </div>
+  </section>
+
+  <section class="sec reviews">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><div class="mark"><span class="mark-line"></span><span class="eyebrow">Reviews · Client feedback</span></div><h2>What clients say <em>about Braunwork.</em></h2></div>
+        <p>Placeholder cards: client reviews will appear here only after Braunwork confirms the wording and permission to publish.</p>
+      </div>
+      <div class="quotes">
+        <div class="quote"><div class="qm">“</div><p>Approved client review text appears here, exactly as supplied.</p><div class="who"><b>Client name</b>Project type</div></div>
+        <div class="quote"><div class="qm">“</div><p>Approved client review text appears here, exactly as supplied.</p><div class="who"><b>Client name</b>Project type</div></div>
+        <div class="quote"><div class="qm">“</div><p>Approved client review text appears here, exactly as supplied.</p><div class="who"><b>Client name</b>Project type</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec contact">
+    <div class="wrap contact-grid">
+      <div>
+        <div class="mark"><span class="mark-line"></span><span class="eyebrow">Contact</span></div>
+        <h2 style="margin:22px 0 30px">Let’s talk about your <em>next project.</em></h2>
+        <ul class="c-list">
+          <li><svg class="i"><use href="#i-mail"/></svg><div><small>Email</small><span>braunwork.hcorp@gmail.com</span></div></li>
+          <li><svg class="i"><use href="#i-phone"/></svg><div><small>Phone</small><span>09054528100</span></div></li>
+          <li><svg class="i"><use href="#i-insta"/></svg><div><small>Instagram</small><span>@braunwork.h</span></div></li>
+          <li><svg class="i"><use href="#i-pin"/></svg><div><small>Location</small><span>Dasmariñas City, Cavite, Philippines</span></div></li>
+        </ul>
+      </div>
+      <div class="form">
+        <div class="form-grid">
+          <div class="field"><label>Full Name</label><div class="in">Your full name</div></div>
+          <div class="field"><label>Email Address</label><div class="in">you@example.com</div></div>
+          <div class="field"><label>Phone Number</label><div class="in">Optional</div></div>
+          <div class="field"><label>Inquiry Category</label><div class="in filled">Modular Kitchen <svg class="i"><use href="#i-down"/></svg></div></div>
+          <div class="field full"><label>Subject</label><div class="in">What is your project about?</div></div>
+          <div class="field full"><label>Message</label><div class="in ta">Tell us about your space, measurements if known, and preferred timeline.</div></div>
+        </div>
+        <div class="form-foot"><span>We’ll be in touch about your inquiry.</span><a class="btn btn-ink">Submit Inquiry</a></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="foot-grid">
+        <div><img class="logo" src="assets/braunwork-logo.png" alt="Braunwork — kitchen . closet . vanity"></div>
+        <div><h4>Explore</h4><ul><li>About</li><li>Services</li><li>Process</li><li>Projects</li><li>Reviews</li></ul></div>
+        <div><h4>Services</h4><ul><li>Modular Kitchen</li><li>Closet</li><li>Vanity</li><li>Fit-outs &amp; Renovation</li><li>Residential Construction</li></ul></div>
+        <div><h4>Contact</h4><ul><li>braunwork.hcorp@gmail.com</li><li>09054528100</li><li>@braunwork.h</li><li>Dasmariñas City, Cavite</li></ul></div>
+      </div>
+      <div class="foot-base"><span>© 2026 Braunwork Builders Corporation</span><span>Dasmariñas City · Cavite · Philippines</span></div>
+    </div>
+  </footer>
+</section>
+
+<!-- ======================= ADMIN: DASHBOARD ======================= -->
+<section class="screen admin" id="dashboard">
+  <div class="app">
+    <aside class="side">
+      <div class="side-logo"><img src="assets/braunwork-logo.png" alt="Braunwork"></div>
+      <div class="side-label">Admin workspace</div>
+      <nav class="side-nav">
+        <a class="on"><svg class="i"><use href="#i-grid"/></svg>Dashboard</a>
+        <a><svg class="i"><use href="#i-inbox"/></svg>Inquiries<span class="count">6</span></a>
+        <a><svg class="i"><use href="#i-users"/></svg>Staff</a>
+      </nav>
+      <div class="side-foot">
+        <div class="gmail-card"><span class="dot"></span><div><b>Gmail connected</b><span>braunwork.hcorp@gmail.com</span></div></div>
+        <div class="me"><span class="avatar">AD</span><div><b>Admin user</b><span>Administrator</span></div></div>
+      </div>
+    </aside>
+    <main class="main">
+      <div class="topbar">
+        <div><p class="eyebrow">Friday, 27 November 2026</p><h1>Good morning</h1><p class="sub">6 new inquiries are waiting for a first response.</p></div>
+        <div class="search"><svg class="i"><use href="#i-search"/></svg>Search inquiries</div>
+      </div>
+      <div class="stats">
+        <div class="card stat hl"><div class="k">New</div><div class="v">6</div><div class="s">Needs first response</div></div>
+        <div class="card stat"><div class="k">In progress</div><div class="v">9</div><div class="s">Being handled</div></div>
+        <div class="card stat"><div class="k">Waiting</div><div class="v">4</div><div class="s">Awaiting customer</div></div>
+        <div class="card stat"><div class="k">Resolved</div><div class="v">21</div><div class="s">Completed</div></div>
+        <div class="card stat"><div class="k">Archived</div><div class="v">12</div><div class="s">Closed records</div></div>
+      </div>
+      <div class="dash-grid">
+        <div class="card">
+          <div class="card-h"><div><h2>Newest inquiries</h2><p>From the website form and imported Gmail messages</p></div><a class="link">View all</a></div>
+          <ul class="rows">
+            <li><div><b>Miguel Reyes</b><small>Walk-in closet for master bedroom</small></div><small>Closet · 8:15 AM</small><span class="pill p-new">New</span></li>
+            <li><div><b>Liza Mendoza</b><small>Double vanity with quartz top</small></div><small>Vanity · Yesterday</small><span class="pill p-new">New</span></li>
+            <li><div><b>Carlo Navarro</b><small>TV console and wall storage</small></div><small>Entertainment Cabinet · Yesterday</small><span class="pill p-wait">Waiting</span></li>
+            <li><div><b>Andrea Cruz</b><small>Kitchen cabinets for a new condo unit</small></div><small>Modular Kitchen · Yesterday</small><span class="pill p-prog">In progress</span></li>
+            <li><div><b>Bea Villanueva</b><small>Townhouse renovation, ground floor</small></div><small>Renovation · Nov 25</small><span class="pill p-new">New</span></li>
+            <li><div><b>Paolo Garcia</b><small>Pantry cabinets and countertop</small></div><small>Countertops · Nov 24</small><span class="pill p-res">Resolved</span></li>
+          </ul>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <div class="card-h"><div><h2>Follow-ups due</h2><p>Scheduled on inquiries</p></div><a class="link">Open</a></div>
+            <ul class="due">
+              <li><span class="date-chip"><span><b>27</b>Today</span></span><div><b>Andrea Cruz</b><small>Send revised layout · Modular Kitchen</small></div></li>
+              <li><span class="date-chip"><span><b>28</b>Sat</span></span><div><b>Carlo Navarro</b><small>Confirm measurements · Entertainment Cabinet</small></div></li>
+              <li><span class="date-chip"><span><b>30</b>Mon</span></span><div><b>Liza Mendoza</b><small>Call back about quartz options · Vanity</small></div></li>
+            </ul>
+          </div>
+          <div class="card mini"><div><b>3 inquiries have no owner</b><small>Assign them so nothing is missed.</small></div><a class="btn btn-line btn-sm">Review</a></div>
+          <div class="card mini"><div><b>Gmail inbox</b><small>braunwork.hcorp@gmail.com · connected</small></div><a class="btn btn-line btn-sm">Open inbox</a></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ======================= ADMIN: INQUIRY LIST ======================= -->
+<section class="screen admin" id="inquiries">
+  <div class="app">
+    <aside class="side">
+      <div class="side-logo"><img src="assets/braunwork-logo.png" alt="Braunwork"></div>
+      <div class="side-label">Admin workspace</div>
+      <nav class="side-nav">
+        <a><svg class="i"><use href="#i-grid"/></svg>Dashboard</a>
+        <a class="on"><svg class="i"><use href="#i-inbox"/></svg>Inquiries<span class="count">6</span></a>
+        <a><svg class="i"><use href="#i-users"/></svg>Staff</a>
+      </nav>
+      <div class="side-foot">
+        <div class="gmail-card"><span class="dot"></span><div><b>Gmail connected</b><span>braunwork.hcorp@gmail.com</span></div></div>
+        <div class="me"><span class="avatar">AD</span><div><b>Admin user</b><span>Administrator</span></div></div>
+      </div>
+    </aside>
+    <main class="main">
+      <div class="topbar">
+        <div><p class="eyebrow">Inquiry management</p><h1>Inquiries</h1><p class="sub">52 inquiries · 6 new · 3 unassigned</p></div>
+        <a class="btn btn-line btn-sm"><svg class="i"><use href="#i-inbox"/></svg>Gmail inbox</a>
+      </div>
+      <div class="card toolbar">
+        <div class="search"><svg class="i"><use href="#i-search"/></svg>Search name, email, or subject</div>
+        <div class="sel"><span><small>Status</small> All</span><svg class="i"><use href="#i-down"/></svg></div>
+        <div class="sel"><span><small>Category</small> All</span><svg class="i"><use href="#i-down"/></svg></div>
+        <div class="sel"><span><small>Owner</small> Anyone</span><svg class="i"><use href="#i-down"/></svg></div>
+        <div class="sel"><span><small>Sort</small> Newest</span><svg class="i"><use href="#i-down"/></svg></div>
+      </div>
+      <div class="card">
+        <table class="tbl">
+          <thead><tr><th>Customer</th><th>Category</th><th>Subject</th><th>Status</th><th>Owner</th><th>Follow-up</th><th>Received</th></tr></thead>
+          <tbody>
+            <tr class="unread"><td class="cust"><b>Miguel Reyes</b><span>m.reyes@example.com</span></td><td>Closet</td><td>Walk-in closet for master bedroom</td><td><span class="pill p-new">New</span></td><td class="muted">Unassigned</td><td class="muted">—</td><td class="muted">Nov 27</td></tr>
+            <tr class="unread"><td class="cust"><b>Liza Mendoza</b><span>liza.mendoza@example.com</span></td><td>Vanity</td><td>Double vanity with quartz top</td><td><span class="pill p-new">New</span></td><td>Joel T.</td><td>Mon, Nov 30</td><td class="muted">Nov 26</td></tr>
+            <tr><td class="cust"><b>Carlo Navarro</b><span>carlo.n@example.com</span></td><td>Entertainment Cabinet</td><td>TV console and wall storage</td><td><span class="pill p-wait">Waiting</span></td><td>Rina S.</td><td>Sat, Nov 28</td><td class="muted">Nov 26</td></tr>
+            <tr><td class="cust"><b>Andrea Cruz</b><span>andrea.cruz@example.com</span></td><td>Modular Kitchen</td><td>Kitchen cabinets for a new condo unit</td><td><span class="pill p-prog">In progress</span></td><td>Rina S.</td><td>Today</td><td class="muted">Nov 26</td></tr>
+            <tr class="unread"><td class="cust"><b>Bea Villanueva</b><span>bea.v@example.com</span></td><td>Renovation</td><td>Townhouse renovation, ground floor</td><td><span class="pill p-new">New</span></td><td class="muted">Unassigned</td><td class="muted">—</td><td class="muted">Nov 25</td></tr>
+            <tr><td class="cust"><b>Paolo Garcia</b><span>paolo.garcia@example.com</span></td><td>Countertops</td><td>Pantry cabinets and countertop</td><td><span class="pill p-res">Resolved</span></td><td>Joel T.</td><td class="muted">—</td><td class="muted">Nov 24</td></tr>
+            <tr><td class="cust"><b>Ella Ramos</b><span>ella.ramos@example.com</span></td><td>Interior Fit-out</td><td>Office pantry and reception counter</td><td><span class="pill p-prog">In progress</span></td><td>Rina S.</td><td>Tue, Dec 1</td><td class="muted">Nov 23</td></tr>
+            <tr><td class="cust"><b>Noel Aquino</b><span>noel.aquino@example.com</span></td><td>General Inquiry</td><td>Do you work outside Cavite?</td><td><span class="pill p-arch">Archived</span></td><td>Joel T.</td><td class="muted">—</td><td class="muted">Nov 20</td></tr>
+          </tbody>
+        </table>
+        <div class="pager"><span>Showing 1–8 of 52</span><div class="pages"><span class="on">1</span><span>2</span><span>3</span><span>…</span><span>7</span></div></div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ======================= ADMIN: INQUIRY DETAILS ======================= -->
+<section class="screen admin" id="inquiry">
+  <div class="app">
+    <aside class="side">
+      <div class="side-logo"><img src="assets/braunwork-logo.png" alt="Braunwork"></div>
+      <div class="side-label">Admin workspace</div>
+      <nav class="side-nav">
+        <a><svg class="i"><use href="#i-grid"/></svg>Dashboard</a>
+        <a class="on"><svg class="i"><use href="#i-inbox"/></svg>Inquiries<span class="count">6</span></a>
+        <a><svg class="i"><use href="#i-users"/></svg>Staff</a>
+      </nav>
+      <div class="side-foot">
+        <div class="gmail-card"><span class="dot"></span><div><b>Gmail connected</b><span>braunwork.hcorp@gmail.com</span></div></div>
+        <div class="me"><span class="avatar">AD</span><div><b>Admin user</b><span>Administrator</span></div></div>
+      </div>
+    </aside>
+    <main class="main">
+      <a class="back"><svg class="i"><use href="#i-left"/></svg>All inquiries</a>
+      <div class="topbar" style="margin-top:6px">
+        <div><div class="title-row"><h1 style="margin:0">Andrea Cruz</h1><span class="pill p-prog">In progress</span></div><p class="sub">Kitchen cabinets for a new condo unit · Modular Kitchen</p></div>
+      </div>
+      <div class="card actions">
+        <div class="sel"><span><small>Status</small> In progress</span><svg class="i"><use href="#i-down"/></svg></div>
+        <div class="sel"><span><small>Assigned to</small> Rina Santos</span><svg class="i"><use href="#i-down"/></svg></div>
+        <div class="sel"><span><small>Follow-up</small> Fri, Nov 27, 2026</span><svg class="i"><use href="#i-cal"/></svg></div>
+        <a class="btn btn-ink btn-sm">Save changes</a>
+      </div>
+      <div class="detail">
+        <div class="card">
+          <div class="card-h"><div><h2>Customer conversation</h2><p>Gmail thread · 3 messages · internal notes are never shown here</p></div><a class="link">Check Gmail</a></div>
+          <div class="thread">
+            <div class="msg">
+              <div class="msg-h"><b>Andrea Cruz</b><span class="tag">Website inquiry</span><span class="t">Nov 26, 2026 · 9:42 AM</span></div>
+              <p>Hi! We just received the keys to our two-bedroom condo unit and would like a quotation for an L-shaped kitchen with upper cabinets and a small pantry.</p>
+              <p>We like a light oak finish with a white countertop. Could someone visit to measure?</p>
+            </div>
+            <div class="msg out">
+              <div class="msg-h"><b>Braunwork</b><span class="tag ok"><svg class="i"><use href="#i-check"/></svg>Sent via Gmail</span><span class="t">Nov 26 · 2:15 PM · Rina Santos</span></div>
+              <p>Hi Andrea, thank you for reaching out. To prepare an initial layout, could you send the floor plan and a few photos of the kitchen wall? We can then schedule a site visit.</p>
+            </div>
+            <div class="msg">
+              <div class="msg-h"><b>Andrea Cruz</b><span class="tag">Gmail reply</span><span class="t">Nov 27 · 8:05 AM</span></div>
+              <p>Here are the floor plan and photos. The wall is about 3.2 meters wide. Thank you!</p>
+              <div class="att">
+                <a><svg class="i"><use href="#i-file"/></svg><span>floor-plan.pdf<small>PDF · 1.2 MB</small></span></a>
+                <a><svg class="i"><use href="#i-image"/></svg><span>kitchen-wall.jpg<small>JPEG · 2.4 MB</small></span></a>
+                <a><svg class="i"><use href="#i-image"/></svg><span>inspiration.jpg<small>JPEG · 860 KB</small></span></a>
+              </div>
+            </div>
+          </div>
+          <div class="composer">
+            <div class="ta">Write a reply to Andrea…</div>
+            <div class="composer-f"><span>From braunwork.hcorp@gmail.com · stays in this Gmail thread</span><a class="btn btn-ink btn-sm"><svg class="i"><use href="#i-send"/></svg>Send reply</a></div>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <div class="card-h"><h2>Customer</h2><span class="avatar">AC</span></div>
+            <dl class="kv">
+              <div><dt>Name</dt><dd>Andrea Cruz</dd></div>
+              <div><dt>Email</dt><dd>andrea.cruz@example.com</dd></div>
+              <div><dt>Phone</dt><dd>0917 000 0000</dd></div>
+              <div><dt>Category</dt><dd>Modular Kitchen</dd></div>
+              <div><dt>Received</dt><dd>Nov 26, 2026 · 9:42 AM</dd></div>
+            </dl>
+          </div>
+          <div class="card confirm"><span class="ok-ico"><svg class="i"><use href="#i-check"/></svg></span><div><b>Customer confirmation email sent</b><small>Nov 26 · 9:43 AM · verified in Gmail Sent</small></div></div>
+          <div class="card notes">
+            <div class="card-h"><h2>Internal notes</h2><span class="private"><svg class="i"><use href="#i-lock"/></svg>Staff only</span></div>
+            <div class="note"><div class="note-h"><b>Rina Santos</b><span>Nov 27 · 8:30 AM</span></div><p class="clamp">Customer prefers a site visit on a weekday morning. Building admin requires a work permit and the list of installers at least two days before the visit, so we should send names on Monday. Elevator use is limited to 9 AM–4 PM.</p><a class="see">See more</a></div>
+            <div class="note"><div class="note-h"><b>Joel Tan</b><span>Nov 26 · 3:02 PM</span></div><p>Quartz samples available at the workshop if she wants to compare.</p></div>
+            <div class="note-new">Add a private note for the team…</div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h2>Activity</h2></div>
+            <ul class="acts">
+              <li><b>Follow-up</b> set for Nov 27 by Rina Santos</li>
+              <li><b>Gmail reply</b> imported with 3 attachments</li>
+              <li><b>Reply sent</b> via Gmail by Rina Santos</li>
+              <li><b>Status</b> changed from New to In progress</li>
+              <li><b>Assigned</b> to Rina Santos</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+</body>
+</html>

@@ -1,11 +1,72 @@
 # Braunwork Builders Corporation — Project Status
 
 **Snapshot date:** 2026-11-18 (the "Public inquiry idempotency and
-confirmation queue" section was added 2026-11-26; other sections were not
-re-inspected then)
+confirmation queue" section was added 2026-11-26 and the "Design refresh"
+section 2026-11-27; other sections were not re-inspected then)
 **Status basis:** Repository inspection on the current `arvin` worktree. This
 document distinguishes code present in the repository from runtime or
 production state that could not be verified.
+
+## Design refresh: Contemporary Luxury — Warm & Premium — 2026-11-27
+
+Implemented and verified locally; **not committed, not deployed**. Frontend
+only: no backend, database, SQL, or API changes.
+
+- **Direction:** approved by the user on 2026-11-27. The previews and the
+  earlier A/B/C concepts are kept in `docs/design-concepts/`; the
+  pre-redesign checkpoint is `docs/CHECKPOINT-2026-11-27-pre-redesign.md`.
+- **Design system:** palette tokens in `src/index.css` (ivory, stone,
+  charcoal, bronze; the legacy token names are remapped), site styles in
+  `src/styles/site.css` (`bw-` classes), admin styles in
+  `src/styles/admin.css` (`adm-` classes). Fonts: Marcellus (headings),
+  Manrope (body), Pinyon Script (one accent), loaded from Google Fonts in
+  `index.html`.
+- **Public website:** Navbar, Home, About, Services and Materials, Process,
+  Projects, Reviews, Contact, Footer and the 404 page are restyled. Company
+  copy, reviews and contact details are unchanged. The contact form's logic,
+  validation, field names and API call are unchanged.
+- **Photos:** 16 free Unsplash photos in `src/assets/photos/` (IDs in its
+  README), registered in `src/data/sitePhotos.js` with `sample: true`; every
+  use shows a "Sample photo" label. They are not Braunwork work and must be
+  replaced before launch. The logo is a transparent-background copy of the
+  official logo (`src/assets/brand/`), not redrawn or recoloured.
+- **Projects section:** a labelled layout preview ("sample photos — not
+  Braunwork projects", titles "to be supplied"); `src/data/projects.js` is
+  still empty.
+- **Admin:** shared shell `src/admin/AdminLayout.jsx` with a grouped sidebar
+  (Overview: Dashboard, Inquiry Management · Business: Customer Management,
+  Project Management · Administration: Staff Management, Website Management,
+  Settings). Access rules are unchanged: Staff Management is admin-only;
+  Inquiry Management needs the admin role or `can_manage_inquiries`. The
+  dashboard, inquiry list and details, Staff Management, login, invitation
+  and session screens are restyled; their state, API calls and handlers are
+  unchanged (checked by diff against `HEAD`).
+- **Planned modules:** `/admin/customers`, `/admin/projects`,
+  `/admin/website` and `/admin/settings` render `src/admin/PlannedModule.jsx`
+  (content in `src/admin/plannedModules.js`). Each is labelled "Planned ·
+  Coming soon" and "nothing on this page works today", and shows the intended
+  purpose, open questions and an illustrative layout sketch. They have no
+  data, no API calls and no backend.
+- **Verification (2026-11-27):** frontend/shared tests 82/82 (the navigation
+  tests were updated for the seven grouped tabs), backend tests 234/234
+  (unchanged), lint, build and `git diff --check` passed. The production build
+  was checked in headless Edge at 1440, 1024, 820 and 390 px against a local
+  mock API with fake data (no database, no Gmail): login and validation,
+  dashboard, inquiry list and filters, inquiry details (status, assignment,
+  internal note, reply, follow-up edit and removal dialog, Gmail inbox list,
+  attachments, activity history, sandboxed email iframe), staff list and edit
+  form, the four planned pages, the mobile menu, logout, and a staff account
+  without inquiry permission (sees Dashboard plus the four planned tabs; is
+  redirected away from Staff Management). No horizontal overflow at any
+  tested width.
+- **Not verified:** the redesigned admin against the real backend and
+  Supabase (only the mock API); real phones and other browsers.
+- **Open items:** approved Braunwork photography to replace the sample
+  photos; real project content; a team photo; a square favicon (still the
+  Vite default); an official SVG or transparent logo file; reviews still need
+  company verification. `src/pages/Products.jsx`,
+  `src/components/SectionHeader.jsx` and `src/App.css` are unused and can be
+  removed later.
 
 ## Public inquiry idempotency and confirmation queue (Migration A) — 2026-11-26
 

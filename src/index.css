@@ -1,22 +1,58 @@
 @import "tailwindcss";
+@import "./styles/site.css";
+@import "./styles/admin.css";
 
+/*
+  Contemporary Luxury — Warm & Premium.
+  The original token names are kept (they are used across the admin pages)
+  and remapped to the new warm ivory, stone, charcoal and bronze palette.
+*/
 :root {
-  --bg-ivory: #f5f1eb;
-  --bg-warm: #efe7df;
-  --panel: #fbf8f5;
-  --panel-strong: #e7dfd6;
-  --taupe: #bca796;
-  --greige: #d8d0c7;
-  --brown: #765c4c;
-  --charcoal: #272522;
-  --muted: #716a64;
-  --line: rgba(39, 37, 34, 0.12);
-  --shadow-soft: 0 20px 40px rgba(39, 37, 34, 0.08);
+  --bg-ivory: #f6f1e9;
+  --bg-warm: #efe7dc;
+  --panel: #fffdf9;
+  --panel-strong: #f1e8dc;
+  --taupe: #bca090;
+  --greige: #e5dbcd;
+  --brown: #8a6a40;
+  --charcoal: #1d1a17;
+  --muted: #6f645a;
+  --line: #e3d8ca;
+  --shadow-soft: 0 14px 34px rgba(60, 45, 30, 0.07);
+
+  --ink: #151311;
+  --char-2: #26221e;
+  --stone: #e5dbcd;
+  --bronze: #ad8754;
+  --bronze-l: #d6b88f;
+  --bronze-d: #8a6a40;
+  --bronze-grad: linear-gradient(135deg, #d0aa74, #a27a47);
+  --on-dark: #f2ebe1;
+  --on-dark-2: #c2b7aa;
+  --on-dark-3: #8f857a;
+  --line-dark: rgba(242, 235, 225, 0.14);
+  --faint: #a3978b;
+
+  --bw-serif: "Marcellus", "Times New Roman", serif;
+  --bw-sans: "Manrope", "Segoe UI", Arial, sans-serif;
+  --bw-script: "Pinyon Script", cursive;
+  --bw-grain: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  --status-new: #a85a33;
+  --status-new-bg: #f6e4d8;
+  --status-progress: #46637f;
+  --status-progress-bg: #e2e9f0;
+  --status-waiting: #8a6818;
+  --status-waiting-bg: #f4ead1;
+  --status-resolved: #4f7049;
+  --status-resolved-bg: #e1eadc;
+  --status-archived: #6f665e;
+  --status-archived-bg: #ebe6e0;
 }
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 6rem;
+  scroll-padding-top: 7rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -38,8 +74,9 @@ body {
   min-height: 100vh;
   background: var(--bg-ivory);
   color: var(--charcoal);
-  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--bw-sans);
   line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
@@ -56,7 +93,7 @@ a,
 input,
 textarea,
 select {
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 button:focus-visible,
@@ -64,7 +101,7 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--brown);
+  outline: 2px solid var(--bronze);
   outline-offset: 2px;
 }
 
@@ -72,37 +109,31 @@ select:focus-visible {
   min-height: 100vh;
 }
 
+/* Shared helpers kept for existing pages (now in the new style). */
 .container-shell {
   margin-inline: auto;
   max-width: 80rem;
-  padding-left: 1rem;
-  padding-right: 1rem;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
 }
 
 @media (min-width: 640px) {
   .container-shell {
-    padding-left: 1.5rem;
-    padding-right: 1.5rem;
+    padding-left: 1.75rem;
+    padding-right: 1.75rem;
   }
 }
 
 @media (min-width: 1024px) {
   .container-shell {
-    padding-left: 2rem;
-    padding-right: 2rem;
+    padding-left: 2.5rem;
+    padding-right: 2.5rem;
   }
 }
 
 .section-shell {
   padding-top: 4rem;
   padding-bottom: 4rem;
-}
-
-@media (min-width: 640px) {
-  .section-shell {
-    padding-top: 5rem;
-    padding-bottom: 5rem;
-  }
 }
 
 @media (min-width: 1024px) {
@@ -114,16 +145,19 @@ select:focus-visible {
 
 .eyebrow {
   font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.22em;
+  font-weight: 700;
+  letter-spacing: 0.26em;
   text-transform: uppercase;
-  color: var(--brown);
+  color: var(--bronze-d);
 }
 
 .section-title {
+  font-family: var(--bw-serif);
   font-size: clamp(2rem, 5vw, 3.2rem);
-  font-weight: 600;
-  letter-spacing: -0.04em;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  text-transform: uppercase;
   color: var(--charcoal);
 }
 
@@ -135,42 +169,39 @@ select:focus-visible {
 
 @media (min-width: 640px) {
   .body-copy {
-    font-size: 1.125rem;
+    font-size: 1.0625rem;
   }
 }
 
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--charcoal);
-  background: var(--charcoal);
-  padding: 0.75rem 1.5rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--bg-ivory);
-  box-shadow: var(--shadow-soft);
-}
-
-.btn-primary:hover {
-  transform: translateY(-2px);
-  background: var(--brown);
-  border-color: var(--brown);
-}
-
+.btn-primary,
 .btn-secondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  border-radius: 999px;
+  padding: 0.75rem 1.6rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.btn-primary {
+  border: 0;
+  background: var(--bronze-grad);
+  color: #17130f;
+  box-shadow: 0 10px 24px rgba(162, 122, 71, 0.3);
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+}
+
+.btn-secondary {
   border: 1px solid var(--charcoal);
   background: transparent;
-  padding: 0.75rem 1.5rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--charcoal);
 }
 

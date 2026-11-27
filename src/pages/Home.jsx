@@ -1,77 +1,151 @@
+import { useState } from 'react'
+import Icon from '../components/Icon.jsx'
+import PlanLines from '../components/PlanLines.jsx'
+import SampleTag from '../components/SampleTag.jsx'
+import { sitePhotos } from '../data/sitePhotos.js'
+
+const slides = [
+  { caption: 'Residential construction', photo: sitePhotos.heroDuskHouse, position: '62% 60%' },
+  { caption: 'Modular kitchen', photo: sitePhotos.kitchenDark, position: '60% 28%' },
+  { caption: 'Closet', photo: sitePhotos.closetIsland, position: '62% 50%' },
+  { caption: 'Vanity', photo: sitePhotos.vanityWood, position: '40% 60%' },
+]
+
+const categories = [
+  {
+    label: '01 — Kitchen',
+    title: 'Modular Kitchen',
+    description: 'Custom-designed kitchen cabinets and storage solutions made to fit your space.',
+    photo: sitePhotos.kitchenDark,
+    position: '50% 30%',
+  },
+  {
+    label: '02 — Closet',
+    title: 'Closet',
+    description: 'Functional and customized closet systems designed for organized living.',
+    photo: sitePhotos.closetIsland,
+    position: '72% 50%',
+  },
+  {
+    label: '03 — Vanity',
+    title: 'Vanity',
+    description: 'Custom vanity cabinets that combine practical storage and clean design.',
+    photo: sitePhotos.vanityWood,
+    position: '30% 70%',
+  },
+]
+
+const formatIndex = (value) => String(value).padStart(2, '0')
 
 function Home() {
+  const [activeSlide, setActiveSlide] = useState(0)
+  const slide = slides[activeSlide]
+
+  const showSlide = (step) => {
+    setActiveSlide((current) => (current + step + slides.length) % slides.length)
+  }
+
   return (
-    <div id="home">
-      <section className="relative overflow-hidden border-b border-[var(--line)] bg-[var(--bg-warm)]">
-        <div className="container-shell grid items-center gap-10 py-16 sm:py-20 lg:grid-cols-[1.1fr_0.9fr] lg:py-28">
-          <div>
-            <p className="eyebrow mb-6">Braunwork Builders Corporation</p>
+    <section id="home" className="bw-hero-wrap">
+      <div className="bw-hero">
+        {slides.map((item, index) => (
+          <img
+            key={item.caption}
+            alt={index === activeSlide ? item.photo.alt : ''}
+            aria-hidden={index === activeSlide ? undefined : true}
+            className={`bw-hero-img ${index === activeSlide ? 'is-active' : ''}`}
+            loading={index === 0 ? 'eager' : 'lazy'}
+            src={item.photo.src}
+            style={{ objectPosition: item.position }}
+          />
+        ))}
+        <div className="bw-hero-shade" />
+        <PlanLines className="bw-hero-plan" />
+        <SampleTag className="bw-hero-sample" photo={slide.photo} />
 
-            <h1 className="max-w-xl text-4xl font-semibold tracking-[-0.06em] text-[var(--charcoal)] sm:text-5xl lg:text-7xl">
-              Built on experience.
-              <span className="mt-2 block text-[var(--brown)]">
-                Driven by craft.
-              </span>
-            </h1>
-
-            <p className="mt-6 max-w-lg text-lg leading-8 text-[var(--muted)]">
-              Braunwork Builders Corporation creates residential construction,
-              modular cabinetry, and interior fit-out solutions rooted in
-              craftsmanship, practical thinking, and dependable execution.
-            </p>
-
-            <div className="mt-8 flex flex-col gap-4 sm:flex-row">
-              <a href="#contact" className="btn-primary">
-                Request a Consultation
-              </a>
-
-              <a href="#projects" className="btn-secondary">
-                View Projects
-              </a>
-            </div>
-
-            <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.68rem] uppercase tracking-[0.18em] text-[var(--muted)]">
-              <span>Dasmariñas City</span>
-              <span>•</span>
-              <span>Cavite</span>
-              <span>•</span>
-              <span>Philippines</span>
-              <span>•</span>
-              <span>Since 2019</span>
-            </div>
+        <div className="bw-hero-content">
+          <p className="bw-script">Since 2019</p>
+          <p className="bw-kicker">Braunwork Builders Corporation</p>
+          <h1 className="bw-hero-title">
+            Built on experience. <span>Driven by craft.</span>
+          </h1>
+          <p className="bw-hero-lead">
+            Braunwork Builders Corporation creates residential construction,
+            modular cabinetry, and interior fit-out solutions rooted in
+            craftsmanship, practical thinking, and dependable execution.
+          </p>
+          <div className="bw-hero-ctas">
+            <a href="#contact" className="bw-btn bw-btn-bronze">
+              Request a Consultation
+              <Icon name="arrow" />
+            </a>
+            <a href="#projects" className="bw-btn bw-btn-ghost">
+              View Projects
+            </a>
           </div>
+          <ul className="bw-hero-facts">
+            <li>Dasmariñas City, Cavite</li>
+            <li>Est. 2019</li>
+            <li>Construction · Cabinetry · Fit-out</li>
+          </ul>
+        </div>
 
-          <div className="relative">
-            <div className="absolute -left-8 top-10 h-40 w-40 rounded-full bg-[var(--taupe)]/30 blur-3xl" />
-            <div className="absolute -right-8 bottom-8 h-48 w-48 rounded-full bg-[var(--greige)]/50 blur-3xl" />
+        <p aria-hidden="true" className="bw-hero-side">Kitchen · Closet · Vanity</p>
 
-            <div className="relative overflow-hidden border border-[var(--line)] bg-[var(--panel)] shadow-[var(--shadow-soft)]">
-              <div className="h-[480px] w-full bg-[linear-gradient(135deg,#d8d0c7,#7a5f51)] p-6 sm:p-8">
-                <div className="flex h-full flex-col justify-between border border-[rgba(255,255,255,0.25)] bg-[rgba(39,37,34,0.18)] p-6 backdrop-blur-[2px]">
-                  <div className="flex items-center justify-between text-[var(--bg-ivory)]">
-                    <span className="text-xs uppercase tracking-[0.24em]">
-                      Braunwork
-                    </span>
-                    <span className="text-xs uppercase tracking-[0.22em]">
-                      Since 2019
-                    </span>
-                  </div>
-
-                  <div className="space-y-4">
-                    <div className="h-px w-16 bg-[rgba(245,241,235,0.7)]" />
-
-                    <p className="max-w-xs text-3xl font-medium leading-tight text-[var(--bg-ivory)]">
-                      Residential construction and interior spaces built for
-                      everyday life.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
+        <div className="bw-hero-slider" role="group" aria-label="Featured photos">
+          <p aria-live="polite" className="cap">{slide.caption}</p>
+          <div className="row">
+            <span className="num">
+              {formatIndex(activeSlide + 1)} <small>/ {formatIndex(slides.length)}</small>
+            </span>
+            <span aria-hidden="true" className="bar">
+              <i style={{ width: `${((activeSlide + 1) / slides.length) * 100}%` }} />
+            </span>
+            <button
+              aria-label="Previous photo"
+              className="bw-circ"
+              onClick={() => showSlide(-1)}
+              type="button"
+            >
+              <Icon name="arrowLeft" />
+            </button>
+            <button
+              aria-label="Next photo"
+              className="bw-circ"
+              onClick={() => showSlide(1)}
+              type="button"
+            >
+              <Icon name="arrow" />
+            </button>
           </div>
         </div>
-      </section>
-    </div>
+
+        <div className="bw-trio">
+          {categories.map((category) => (
+            <a key={category.title} className="bw-trio-card" href="#services">
+              <span className="bw-photo">
+                <img
+                  alt={category.photo.alt}
+                  loading="lazy"
+                  src={category.photo.src}
+                  style={{ objectPosition: category.position }}
+                />
+                <SampleTag compact photo={category.photo} />
+              </span>
+              <span>
+                <span className="n">{category.label}</span>
+                <h3>{category.title}</h3>
+                <p>{category.description}</p>
+                <span className="bw-link">
+                  Explore
+                  <Icon name="arrow" />
+                </span>
+              </span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
   )
 }
 

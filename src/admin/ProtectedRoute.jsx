@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import logo from '../assets/brand/braunwork-logo.png'
 import { useAuth } from '../auth/useAuth.js'
 import { getProtectedRouteDecision } from '../auth/protectedRoutePolicy.js'
 
@@ -17,11 +18,11 @@ function ProtectedRoute() {
 
   if (decision === 'loading') {
     return (
-      <main
-        aria-busy="true"
-        className="flex min-h-screen items-center justify-center bg-[var(--bg-ivory)] px-6 text-[var(--muted)]"
-      >
-        <p role="status">Checking your session…</p>
+      <main aria-busy="true" className="adm-center">
+        <div className="adm-loading">
+          <img alt="Braunwork — kitchen . closet . vanity" src={logo} />
+          <p role="status">Checking your session…</p>
+        </div>
       </main>
     )
   }

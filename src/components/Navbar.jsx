@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import logo from '../assets/brand/braunwork-logo.png'
+import Icon from './Icon.jsx'
 
 const navItems = [
   { label: 'Home', value: 'home' },
@@ -12,6 +14,13 @@ const navItems = [
 
 function Navbar({ currentPage }) {
   const [isOpen, setIsOpen] = useState(false)
+  const [isScrolled, setIsScrolled] = useState(() => window.scrollY > 40)
+
+  useEffect(() => {
+    const handleScroll = () => setIsScrolled(window.scrollY > 40)
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
 
   const scrollToSection = (sectionId) => {
     const target = document.getElementById(sectionId)
@@ -20,7 +29,7 @@ function Navbar({ currentPage }) {
       return
     }
 
-    const offset = 96
+    const offset = sectionId === 'home' ? 0 : 110
     const top = target.getBoundingClientRect().top + window.scrollY - offset
 
     window.scrollTo({ top, behavior: 'smooth' })
@@ -28,28 +37,18 @@ function Navbar({ currentPage }) {
   }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[rgba(245,241,235,0.9)] backdrop-blur-sm">
-      <div className="container-shell flex h-20 items-center justify-between">
+    <header className={`bw-nav ${isScrolled ? 'is-scrolled' : ''}`}>
+      <div className="bw-nav-pill">
         <button
           type="button"
           onClick={() => scrollToSection('home')}
-          className="flex items-center gap-3 text-left"
+          className="bw-nav-logo"
           aria-label="Braunwork home"
         >
-          <div className="flex h-10 w-10 items-center justify-center border border-[var(--charcoal)] bg-[var(--charcoal)] text-sm font-semibold tracking-[0.2em] text-[var(--bg-ivory)]">
-            B
-          </div>
-          <div>
-            <div className="text-[0.62rem] font-semibold uppercase tracking-[0.26em] text-[var(--muted)]">
-              Braunwork
-            </div>
-            <div className="text-[0.56rem] uppercase tracking-[0.2em] text-[var(--brown)]">
-              Builders Corporation
-            </div>
-          </div>
+          <img src={logo} alt="Braunwork — kitchen . closet . vanity" />
         </button>
 
-        <nav aria-label="Main navigation" className="hidden items-center gap-8 lg:flex">
+        <nav aria-label="Main navigation" className="bw-nav-links">
           {navItems.map((item) => {
             const isActive = currentPage === item.value
 
@@ -57,10 +56,9 @@ function Navbar({ currentPage }) {
               <button
                 key={item.label}
                 type="button"
+                aria-current={isActive ? 'true' : undefined}
                 onClick={() => scrollToSection(item.value)}
-                className={`text-sm font-medium uppercase tracking-[0.14em] ${
-                  isActive ? 'text-[var(--charcoal)]' : 'text-[var(--muted)] hover:text-[var(--charcoal)]'
-                }`}
+                className={`bw-nav-link ${isActive ? 'is-active' : ''}`}
               >
                 {item.label}
               </button>
@@ -68,45 +66,52 @@ function Navbar({ currentPage }) {
           })}
         </nav>
 
-        <div className="hidden items-center gap-4 lg:flex">
-          <button type="button" onClick={() => scrollToSection('contact')} className="btn-primary">
-            Get a Quote
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => scrollToSection('contact')}
+          className="bw-btn bw-btn-bronze bw-btn-sm bw-nav-cta"
+        >
+          Request a Consultation
+        </button>
 
         <button
           type="button"
-          className="inline-flex h-11 w-11 items-center justify-center border border-[var(--charcoal)] text-[var(--charcoal)] lg:hidden"
+          className="bw-nav-toggle"
+          aria-controls="bw-mobile-navigation"
           aria-expanded={isOpen}
           aria-label="Toggle navigation menu"
           onClick={() => setIsOpen((prev) => !prev)}
         >
-          <span className="flex flex-col gap-1.5">
-            <span className="block h-0.5 w-5 bg-[var(--charcoal)]" />
-            <span className="block h-0.5 w-5 bg-[var(--charcoal)]" />
-            <span className="block h-0.5 w-5 bg-[var(--charcoal)]" />
-          </span>
+          <Icon name={isOpen ? 'close' : 'menu'} />
+          {isOpen ? 'Close' : 'Menu'}
         </button>
       </div>
 
       {isOpen && (
-        <div className="border-t border-[var(--line)] bg-[var(--panel)] lg:hidden">
-          <nav aria-label="Mobile navigation" className="container-shell flex flex-col py-4">
-            {navItems.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                className="border-b border-[var(--line)] py-3 text-left text-sm font-medium uppercase tracking-[0.14em] text-[var(--muted)] last:border-b-0 hover:text-[var(--charcoal)]"
-                onClick={() => scrollToSection(item.value)}
-              >
-                {item.label}
-              </button>
-            ))}
-            <button type="button" className="btn-primary mt-4 w-full" onClick={() => scrollToSection('contact')}>
-              Get a Quote
+        <nav
+          aria-label="Mobile navigation"
+          className="bw-nav-panel"
+          id="bw-mobile-navigation"
+        >
+          {navItems.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              aria-current={currentPage === item.value ? 'true' : undefined}
+              className={`bw-nav-link ${currentPage === item.value ? 'is-active' : ''}`}
+              onClick={() => scrollToSection(item.value)}
+            >
+              {item.label}
             </button>
-          </nav>
-        </div>
+          ))}
+          <button
+            type="button"
+            className="bw-btn bw-btn-bronze"
+            onClick={() => scrollToSection('contact')}
+          >
+            Request a Consultation
+          </button>
+        </nav>
       )}
     </header>
   )

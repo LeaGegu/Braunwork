@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Braunwork Design Concepts</title>
+<style>
+:root{--bg:#f6f3ef;--card:#ffffff;--ink:#1f1b19;--muted:#6c625c;--line:#e4ddd5;--taupe:#bca090;--umber:#6f5446}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+a{color:inherit}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+header{background:#fff;border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-top:22px;padding-bottom:22px}
+header img{width:190px;height:auto;display:block}
+header p{font-size:13px;color:var(--muted);text-align:right}
+.intro{padding:48px 0 12px}
+.intro h1{font-size:40px;line-height:1.15;font-weight:600;letter-spacing:-.02em}
+.intro p{margin-top:12px;max-width:60em;color:var(--muted)}
+.flags{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.flags span{padding:5px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:13px;color:var(--muted)}
+.concept{margin-top:36px;padding:32px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+.c-head{display:grid;grid-template-columns:1.1fr 1fr;gap:32px;align-items:start}
+.c-head .tag{font:600 12px/1 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--umber)}
+.c-head h2{margin-top:10px;font-size:32px;line-height:1.15;letter-spacing:-.01em}
+.c-head .idea{margin-top:10px;font-size:17px;color:#3d3531}
+.facts{display:grid;gap:10px;font-size:14.5px}
+.facts div{display:grid;grid-template-columns:112px 1fr;gap:12px}
+.facts b{font-weight:600}
+.facts span{color:#3d3531}
+.sw{display:flex;gap:6px;margin-top:2px}
+.sw i{width:26px;height:26px;border-radius:6px;border:1px solid rgba(0,0,0,.08)}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.links a{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--ink);text-decoration:none;font-size:14px}
+.links a.main{background:var(--ink);color:#fff}
+.shots{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;grid-auto-rows:auto;gap:14px;margin-top:26px}
+.shot{text-decoration:none;display:block}
+.shot .img{display:block;height:300px;border-radius:12px;border:1px solid var(--line);overflow:hidden;background:#eee}
+.shot img{width:100%;height:100%;object-fit:cover;object-position:top center;display:block}
+.shot.mobile .img img{object-position:top center}
+.shot span{display:block;margin-top:8px;font-size:13.5px;color:var(--muted)}
+.shot.wide{grid-row:span 1}
+.pros{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:26px}
+.pros div{padding:18px 20px;border-radius:14px;background:var(--bg)}
+.pros h3{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--umber)}
+.pros ul{margin-top:8px;padding-left:18px;color:#3d3531;font-size:15px}
+.pros li+li{margin-top:4px}
+section.plan{margin-top:36px;padding:32px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+section.plan h2{font-size:26px}
+table{width:100%;margin-top:16px;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.notes{margin-top:16px;padding-left:20px;color:#3d3531}
+.notes li+li{margin-top:6px}
+footer{padding:36px 0 48px;font-size:13px;color:var(--muted)}
+@media (max-width:900px){
+  .c-head,.pros{grid-template-columns:1fr}
+  .shots{grid-template-columns:1fr 1fr}
+  .shot .img{height:220px}
+  .concept,section.plan{padding:20px}
+  header .wrap{flex-direction:column;align-items:flex-start}
+  header p{text-align:left}
+  .intro h1{font-size:30px}
+  table{display:block;overflow-x:auto}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap"><img src="assets/braunwork-logo.png" alt="Braunwork — kitchen . closet . vanity"><p>Design exploration · 27 November 2026<br>Sample data and labelled placeholders · not the live site</p></div></header>
+
+<div class="wrap">
+  <p style="margin-top:24px;padding:14px 18px;border-radius:12px;border:1px dashed #cdb48f;background:#fff;font-size:14px;color:#3d3531">Current direction under review: <a href="contemporary-luxury/index.html"><b>Contemporary Luxury — Warm &amp; Premium</b></a>. Concepts A, B and C below were explored first and are kept for reference.</p>
+  <div class="intro">
+    <h1>Three design directions for the Braunwork website and admin workspace</h1>
+    <p>Each concept covers the public website (Home, About, Services, Process, Projects, Reviews, Contact) and the admin workspace (dashboard, inquiry list, inquiry details with customer information, Gmail conversation, attachments, confirmation status, internal notes, follow-ups and activity). All three use the official logo unchanged, always on a white surface. Website text comes from the current site; photos and reviews are clearly labelled placeholders.</p>
+    <div class="flags"><span>Official logo · unchanged proportions and colours</span><span>No invented claims, reviews or projects</span><span>Same features as today</span><span>Click a preview to open it full size</span></div>
+  </div>
+
+  <!-- A -->
+  <article class="concept" id="a">
+    <div class="c-head">
+      <div>
+        <span class="tag">Concept A</span>
+        <h2>Arch Atelier</h2>
+        <p class="idea">Light, calm and editorial. The two arches from the logo become the design language: arched photo frames, arch icons and soft ivory surfaces.</p>
+        <div class="links"><a class="main" href="concept-a-atelier.html#site">Open website mockup</a><a href="concept-a-atelier.html#dashboard">Dashboard</a><a href="concept-a-atelier.html#inquiries">Inquiries</a><a href="concept-a-atelier.html#inquiry">Inquiry details</a></div>
+      </div>
+      <div class="facts">
+        <div><b>Colours</b><span class="sw"><i style="background:#f8f4ee"></i><i style="background:#efe6db"></i><i style="background:#bca090"></i><i style="background:#6f5446"></i><i style="background:#1f1b19"></i></span></div>
+        <div><b>Type</b><span>Cormorant Garamond (elegant serif headings) + Jost (clean body text)</span></div>
+        <div><b>Website</b><span>Split hero with arched photos, kitchen/closet/vanity trio, story timeline, arched service cards, materials list, Roman-numeral process</span></div>
+        <div><b>Admin</b><span>White sidebar with the logo, soft status cards, classic table, inquiry page with conversation on the left and customer, notes and activity on the right</span></div>
+      </div>
+    </div>
+    <div class="shots">
+      <a class="shot" href="previews/a-website-desktop.webp"><span class="img"><img src="previews/a-website-desktop.webp" alt="Concept A website, desktop"></span><span>Website · desktop (full page)</span></a>
+      <a class="shot mobile" href="previews/a-website-mobile.webp"><span class="img"><img src="previews/a-website-mobile.webp" alt="Concept A website, mobile"></span><span>Website · mobile</span></a>
+      <a class="shot" href="previews/a-admin-dashboard.webp"><span class="img"><img src="previews/a-admin-dashboard.webp" alt="Concept A admin dashboard"></span><span>Admin · dashboard</span></a>
+      <a class="shot" href="previews/a-admin-inquiry-details.webp"><span class="img"><img src="previews/a-admin-inquiry-details.webp" alt="Concept A inquiry details"></span><span>Admin · inquiry details</span></a>
+    </div>
+    <p style="margin-top:10px;font-size:13.5px"><a href="previews/a-admin-inquiries.webp">Admin · inquiry list preview</a></p>
+    <div class="pros">
+      <div><h3>Strengths</h3><ul><li>Grows directly out of the logo’s arches</li><li>Closest to today’s warm palette, so the smallest visual jump</li><li>Calm, premium feel for homeowners</li></ul></div>
+      <div><h3>Trade-offs</h3><ul><li>The arch shape must be used with restraint</li><li>Looks best with good photography</li><li>Delicate serif headings need care on small screens</li></ul></div>
+    </div>
+  </article>
+
+  <!-- B -->
+  <article class="concept" id="b">
+    <div class="c-head">
+      <div>
+        <span class="tag">Concept B</span>
+        <h2>Drafting Studio</h2>
+        <p class="idea">Crisp and architectural, like a set of construction drawings: a visible grid, numbered sections, dimension lines, specification sheets and precise labels.</p>
+        <div class="links"><a class="main" href="concept-b-studio.html#site">Open website mockup</a><a href="concept-b-studio.html#dashboard">Dashboard</a><a href="concept-b-studio.html#inquiries">Inquiries</a><a href="concept-b-studio.html#inquiry">Inquiry details</a></div>
+      </div>
+      <div class="facts">
+        <div><b>Colours</b><span class="sw"><i style="background:#ffffff"></i><i style="background:#f7f4f0"></i><i style="background:#bca090"></i><i style="background:#6f5446"></i><i style="background:#141312"></i></span></div>
+        <div><b>Type</b><span>Outfit (light, modern headings) + IBM Plex Mono (technical labels)</span></div>
+        <div><b>Website</b><span>Grid-line hero, numbered sections 01–06, services as an index list, materials as a spec sheet, drawing-style photo frames</span></div>
+        <div><b>Admin</b><span>Top navigation, KPI strip and status bar, dense table with status tabs, inquiry page in three panes like an email app (list · conversation · details)</span></div>
+      </div>
+    </div>
+    <div class="shots">
+      <a class="shot" href="previews/b-website-desktop.webp"><span class="img"><img src="previews/b-website-desktop.webp" alt="Concept B website, desktop"></span><span>Website · desktop (full page)</span></a>
+      <a class="shot mobile" href="previews/b-website-mobile.webp"><span class="img"><img src="previews/b-website-mobile.webp" alt="Concept B website, mobile"></span><span>Website · mobile</span></a>
+      <a class="shot" href="previews/b-admin-dashboard.webp"><span class="img"><img src="previews/b-admin-dashboard.webp" alt="Concept B admin dashboard"></span><span>Admin · dashboard</span></a>
+      <a class="shot" href="previews/b-admin-inquiry-details.webp"><span class="img"><img src="previews/b-admin-inquiry-details.webp" alt="Concept B inquiry details"></span><span>Admin · inquiry details</span></a>
+    </div>
+    <p style="margin-top:10px;font-size:13.5px"><a href="previews/b-admin-inquiries.webp">Admin · inquiry list preview</a></p>
+    <div class="pros">
+      <div><h3>Strengths</h3><ul><li>Strongest “architect and builder” credibility</li><li>Fastest admin for heavy daily use: move between inquiries without leaving the page</li><li>Looks finished even before real photos exist</li></ul></div>
+      <div><h3>Trade-offs</h3><ul><li>Cooler and more technical; less homely warmth</li><li>Monospace labels can feel technical to some customers</li><li>Three-pane admin view needs a stacked layout on small screens</li></ul></div>
+    </div>
+  </article>
+
+  <!-- C -->
+  <article class="concept" id="c">
+    <div class="c-head">
+      <div>
+        <span class="tag">Concept C</span>
+        <h2>Material &amp; Warmth</h2>
+        <p class="idea">Rich and tactile: espresso, walnut, oak and cream, with cabinet-door and wood-slat shapes. A boutique centred header presents the logo like a nameplate.</p>
+        <div class="links"><a class="main" href="concept-c-material.html#site">Open website mockup</a><a href="concept-c-material.html#dashboard">Dashboard</a><a href="concept-c-material.html#inquiries">Inquiries</a><a href="concept-c-material.html#inquiry">Inquiry details</a></div>
+      </div>
+      <div class="facts">
+        <div><b>Colours</b><span class="sw"><i style="background:#fbf8f3"></i><i style="background:#e9ddce"></i><i style="background:#a8835f"></i><i style="background:#5b4334"></i><i style="background:#241d1a"></i></span></div>
+        <div><b>Type</b><span>Fraunces (warm display serif) + DM Sans (friendly body text)</span></div>
+        <div><b>Website</b><span>Dark hero, products shown as cabinet doors, vision and mission, labelled material swatches, vertical process timeline, dark reviews band</span></div>
+        <div><b>Admin</b><span>Espresso sidebar with the logo on a white plate, “Today” dashboard, filter panel with row cards, inquiry page as one timeline of emails, notes and activity with filters</span></div>
+      </div>
+    </div>
+    <div class="shots">
+      <a class="shot" href="previews/c-website-desktop.webp"><span class="img"><img src="previews/c-website-desktop.webp" alt="Concept C website, desktop"></span><span>Website · desktop (full page)</span></a>
+      <a class="shot mobile" href="previews/c-website-mobile.webp"><span class="img"><img src="previews/c-website-mobile.webp" alt="Concept C website, mobile"></span><span>Website · mobile</span></a>
+      <a class="shot" href="previews/c-admin-dashboard.webp"><span class="img"><img src="previews/c-admin-dashboard.webp" alt="Concept C admin dashboard"></span><span>Admin · dashboard</span></a>
+      <a class="shot" href="previews/c-admin-inquiry-details.webp"><span class="img"><img src="previews/c-admin-inquiry-details.webp" alt="Concept C inquiry details"></span><span>Admin · inquiry details</span></a>
+    </div>
+    <p style="margin-top:10px;font-size:13.5px"><a href="previews/c-admin-inquiries.webp">Admin · inquiry list preview</a></p>
+    <div class="pros">
+      <div><h3>Strengths</h3><ul><li>Most emotional, premium-residential feel</li><li>Clearest visual separation of private internal notes</li><li>Friendly, easy-to-scan admin</li></ul></div>
+      <div><h3>Trade-offs</h3><ul><li>Dark sections need high-quality photography</li><li>Heaviest look of the three</li><li>Most custom pieces to build</li></ul></div>
+    </div>
+  </article>
+
+  <section class="plan">
+    <h2>Logo placement plan (all concepts)</h2>
+    <table>
+      <thead><tr><th>Place</th><th>How the official logo is used</th></tr></thead>
+      <tbody>
+        <tr><td>Website header</td><td>Full logo on white, about 196–236 px wide on desktop and 164–172 px on mobile</td></tr>
+        <tr><td>Mobile menu</td><td>Same logo at the top of the menu panel, on white</td></tr>
+        <tr><td>Website footer</td><td>Larger logo (about 250–270 px) on white; in Concept C on a white nameplate inside the dark footer</td></tr>
+        <tr><td>Admin sidebar / top bar</td><td>Logo about 150–204 px on white; in Concept C on a white plate at the top of the dark sidebar</td></tr>
+        <tr><td>Admin login and invite pages</td><td>Logo centred above the form (not shown in the mockups)</td></tr>
+        <tr><td>Favicon and browser tab</td><td>Needs a square icon version. The full logo is not readable at 16–32 px. Decision needed (see below)</td></tr>
+      </tbody>
+    </table>
+    <ul class="notes">
+      <li>The logo is never stretched, recoloured or placed directly on dark or busy backgrounds.</li>
+      <li>The supplied file is a JPG on a white background. For sharp results, ask Braunwork’s designer for a vector (SVG or PDF) or transparent PNG, and an official square icon (for example, the two arches on their own).</li>
+      <li>The small tagline “kitchen . closet . vanity” becomes unreadable below about 160 px wide, so the logo is never shown smaller than that.</li>
+    </ul>
+  </section>
+
+  <section class="plan">
+    <h2>Good to know before choosing</h2>
+    <ul class="notes">
+      <li>All photos, project items and reviews are placeholders. Real, approved Braunwork photos and confirmed reviews are still needed.</li>
+      <li>Any concept can be mixed, for example concept C’s website with concept B’s admin, though one shared style is simpler to build and maintain.</li>
+      <li>The dashboards show widgets such as follow-ups due this week and unassigned inquiries. These use data that already exists, but may need small additions to the admin API. This will be confirmed during implementation.</li>
+      <li>Customer details on the inquiry page come from the inquiry itself. The separate Customers module is a later roadmap phase.</li>
+      <li>The redesign changes appearance only. Inquiry management, Gmail, attachments, internal notes, permissions and the confirmation-email safety rules stay exactly as they are.</li>
+    </ul>
+  </section>
+
+  <footer>Files: docs/design-concepts/ · concept-a-atelier.html · concept-b-studio.html · concept-c-material.html · previews/ · assets/ (official logo, unchanged crop)</footer>
+</div>
+</body>
+</html>

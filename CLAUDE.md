@@ -49,11 +49,18 @@ one project record.
 ## Layout
 
 - `src/pages/` public sections (rendered together on `/` by `src/App.jsx`);
-  `src/components/` Navbar, Footer, shared UI; `src/data/` static data
-  (`projects.js` is empty).
-- `src/admin/` admin UI. Routes in `src/main.jsx`: `/admin/login`,
-  `/admin/invite`, `/admin` (dashboard), `/admin/inquiries/:inquiryId?`,
-  `/admin/staff`. API client logic in `inquiryList.js`, `staffManagementApi.js`.
+  `src/components/` Navbar, Footer, shared UI (`Icon`, `PlanLines`,
+  `SampleTag`); `src/data/` static data (`projects.js` is empty;
+  `sitePhotos.js` registers the sample photos).
+- `src/styles/` design system: `site.css` (`bw-` classes) and `admin.css`
+  (`adm-` classes); palette tokens in `src/index.css`.
+- `src/admin/` admin UI. Shared shell `AdminLayout.jsx` with the grouped
+  sidebar from `dashboardNavigation.js`. Routes in `src/main.jsx`:
+  `/admin/login`, `/admin/invite`, `/admin` (dashboard),
+  `/admin/inquiries/:inquiryId?`, `/admin/staff`, and the planned
+  placeholders `/admin/customers`, `/admin/projects`, `/admin/website`,
+  `/admin/settings` (`PlannedModule.jsx` + `plannedModules.js`; no data, no
+  API). API client logic in `inquiryList.js`, `staffManagementApi.js`.
 - `src/auth/` Supabase session handling and protected-route policy.
 - `shared/` code used by both sides (password policy).
 - `backend/server.js` wires routers and services.
@@ -244,6 +251,9 @@ email bodies, or confidential customer data (log error codes only).
 ## Public website design
 
 Warm premium architectural style: editorial, calm, photography-driven.
+- Approved direction (2026-11-27): "Contemporary Luxury — Warm & Premium"
+  (ivory, stone, charcoal, bronze; Marcellus headings, Manrope body). Previews
+  and the earlier A/B/C concepts are in `docs/design-concepts/`.
 - Palette: warm ivory, cream, beige, taupe, muted brown, wood tones, warm gray,
   charcoal, off-white (CSS variables in `src/index.css`). No saturated or
   neon accents, heavy gradients, or loud effects.
@@ -255,7 +265,10 @@ Warm premium architectural style: editorial, calm, photography-driven.
   shrink it; no horizontal overflow. Admin must stay usable on small screens.
 - Content honesty: never invent company claims, services, timelines, project
   names, reviews, ratings, or statistics. Never present stock or generated
-  images as Braunwork work. Use the real logo; do not redesign it.
+  images as Braunwork work. Use the real logo; do not redesign it. Stock
+  photos live in `src/assets/photos/`, are registered in
+  `src/data/sitePhotos.js` with `sample: true`, and must always show
+  `SampleTag`; replace them with approved Braunwork photos before launch.
 - Design reference image: not in the repo. If needed, ask the user to put it
   in `docs/`.
 
@@ -288,6 +301,7 @@ only for work that is implemented and verified.
 6. No attachment malware scanning.
 7. Rate limiters are in-memory, per instance.
 8. Public content (reviews, services copy) not yet verified with the company;
-   no real project photos; `src/data/projects.js` is empty.
-9. Large uncommitted Gmail work on `arvin` (only on this machine until
-   committed).
+   no real project photos (the site uses labelled sample stock photos);
+   `src/data/projects.js` is empty.
+9. `arvin` has local commits that are not pushed (Gmail work, Migration A
+   support, redesign); they exist only on this machine until pushed.

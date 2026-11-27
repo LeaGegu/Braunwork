@@ -1,28 +1,44 @@
+import Icon from '../components/Icon.jsx'
+import PlanLines from '../components/PlanLines.jsx'
+import SampleTag from '../components/SampleTag.jsx'
+import { sitePhotos } from '../data/sitePhotos.js'
 
 const productCategories = [
 	{
 		title: 'Modular Kitchen',
 		description: 'Custom-designed kitchen cabinets and storage solutions made to fit your space.',
+		photo: sitePhotos.kitchenBright,
+		position: '50% 60%',
 	},
 	{
 		title: 'Closet',
 		description: 'Functional and customized closet systems designed for organized living.',
+		photo: sitePhotos.closetIsland,
+		position: '65% 50%',
 	},
 	{
 		title: 'Vanity',
 		description: 'Custom vanity cabinets that combine practical storage and clean design.',
+		photo: sitePhotos.vanityFloating,
+		position: '62% 50%',
 	},
 	{
 		title: 'Entertainment Cabinet',
 		description: 'Built-in entertainment units designed to complement your interior.',
+		photo: sitePhotos.tvWall,
+		position: '50% 50%',
 	},
 	{
 		title: 'Countertops',
 		description: 'Countertop solutions available in solid surface and quartz materials.',
+		photo: sitePhotos.countertopDetail,
+		position: '50% 72%',
 	},
 	{
 		title: 'Official / Store Installations',
 		description: 'Installation solutions for official stores and commercial spaces.',
+		photo: sitePhotos.commercialInterior,
+		position: '62% 50%',
 	},
 ]
 
@@ -61,6 +77,16 @@ const materialCategories = [
 	},
 ]
 
+// Close-up crops of sample photos that illustrate the listed materials.
+const materialSwatches = [
+	{ name: 'Solid wood doors', note: 'Door fronts', photo: sitePhotos.kitchenDark, size: '700%', position: '55.8% 20%' },
+	{ name: 'Lacquered doors', note: 'Automotive paint finish', photo: sitePhotos.kitchenDark, size: '700%', position: '75.3% 1%' },
+	{ name: 'Glass doors', note: 'Door fronts', photo: sitePhotos.kitchenDark, size: '700%', position: '31.2% 33.1%' },
+	{ name: 'Melamine laminate', note: 'Marine plywood', photo: sitePhotos.wardrobeGlass, size: '380%', position: '47% 45%' },
+	{ name: 'Quartz', note: 'Countertops', photo: sitePhotos.countertopDetail, size: '420%', position: '25% 70%' },
+	{ name: 'Solid surface', note: 'Countertops', photo: sitePhotos.vanityWood, size: '360%', position: '30% 66%' },
+]
+
 const otherServices = [
 	'Interior Design',
 	'Renovation',
@@ -68,141 +94,130 @@ const otherServices = [
 	'2D & 3D Design Layout and Visualization',
 ]
 
+const formatIndex = (value) => String(value).padStart(2, '0')
+
 function Services() {
 	return (
-		<section id="services" className="section-shell border-b border-[var(--line)] bg-[var(--bg-warm)]">
-			<div className="container-shell">
-				<div className="mb-14 max-w-3xl">
-					<p className="eyebrow mb-4">Services & Solutions</p>
-					<h2 className="section-title">Thoughtful solutions for every space.</h2>
-					<p className="mt-5 max-w-2xl text-base leading-7 text-[var(--muted)]">
-						From custom cabinetry and carefully selected materials to interior
-						design and renovation, Braunwork provides practical solutions
-						built around your space and needs.
-					</p>
-				</div>
-
-				{/* Products */}
-				<div className="mb-20">
-					<div className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+		<>
+			<section id="services" className="bw-services bw-dark bw-grain">
+				<PlanLines className="bw-services-plan" />
+				<div className="bw-wrap">
+					<div className="bw-head">
 						<div>
-							<p className="eyebrow mb-3">01 / What We Make</p>
-							<h3 className="text-3xl font-medium tracking-[-0.05em] text-[var(--charcoal)]">
-								Our Products
-							</h3>
+							<p className="bw-label">02 — Services &amp; Solutions</p>
+							<h2 className="bw-h2">
+								Thoughtful solutions <em>for every space.</em>
+							</h2>
 						</div>
-						<p className="max-w-md text-sm leading-6 text-[var(--muted)]">
-							Custom cabinetry and built-in solutions designed for
-							functionality, quality, and everyday living.
-						</p>
+						<div>
+							<p className="bw-intro">
+								From custom cabinetry and carefully selected materials to interior
+								design and renovation, Braunwork provides practical solutions
+								built around your space and needs.
+							</p>
+							<a className="bw-link" href="#contact">
+								Request a consultation
+								<Icon name="arrow" />
+							</a>
+						</div>
 					</div>
 
-					<div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+					<div className="bw-mosaic">
 						{productCategories.map((product, index) => (
-							<article
-								key={product.title}
-								className="reveal-card border border-[var(--line)] bg-[var(--panel)] p-7 shadow-[var(--shadow-soft)]"
-								style={{ animationDelay: `${index * 100}ms` }}
-							>
-								<p className="mb-5 text-xs tracking-[0.16em] text-[var(--brown)]">
-									{String(index + 1).padStart(2, '0')}
-								</p>
-								<h4 className="mb-3 text-xl font-medium tracking-[-0.04em] text-[var(--charcoal)]">
-									{product.title}
-								</h4>
-								<p className="text-sm leading-7 text-[var(--muted)]">
-									{product.description}
-								</p>
-								<a
-									href="#contact"
-									className="mt-6 inline-flex text-xs font-medium uppercase tracking-[0.14em] text-[var(--brown)] hover:text-[var(--charcoal)]"
-								>
-									Inquire
-								</a>
+							<article key={product.title} className={`bw-tile bw-tile-${index + 1}`}>
+								<img
+									alt={product.photo.alt}
+									loading="lazy"
+									src={product.photo.src}
+									style={{ objectPosition: product.position }}
+								/>
+								<SampleTag photo={product.photo} />
+								<div className="bw-tile-cap">
+									<span className="bw-tile-n">{formatIndex(index + 1)}</span>
+									<h3>{product.title}</h3>
+									<p>{product.description}</p>
+									<a className="bw-link" href="#contact">
+										Inquire
+										<Icon name="arrow" />
+									</a>
+								</div>
 							</article>
 						))}
+						<div className="bw-tile bw-tile-other">
+							<span className="bw-tile-n">Other services</span>
+							<ul>
+								{otherServices.map((service) => (
+									<li key={service}>
+										{service}
+										<Icon name="arrow" />
+									</li>
+								))}
+							</ul>
+						</div>
+					</div>
+
+					<div className="bw-cta-band">
+						<div>
+							<p className="bw-label">Have a project in mind?</p>
+							<h3>Let&apos;s discuss your space.</h3>
+						</div>
+						<a className="bw-btn bw-btn-bronze" href="#contact">
+							Get in Touch
+							<Icon name="arrow" />
+						</a>
 					</div>
 				</div>
+			</section>
 
-				{/* Materials and Specifications */}
-				<div className="mb-20 border-t border-[var(--line)] pt-14">
-					<div className="mb-8">
-						<p className="eyebrow mb-3">02 / What Goes Into Our Work</p>
-						<h3 className="text-3xl font-medium tracking-[-0.05em] text-[var(--charcoal)]">
-							Materials & Specifications
-						</h3>
-						<p className="mt-4 max-w-2xl text-sm leading-7 text-[var(--muted)]">
+			<section id="materials" className="bw-materials bw-grain">
+				<div className="bw-wrap">
+					<div className="bw-head">
+						<div>
+							<p className="bw-label">03 — Materials &amp; Specifications</p>
+							<h2 className="bw-h2">
+								What goes into <em>our work.</em>
+							</h2>
+						</div>
+						<p className="bw-intro">
 							Explore the materials, finishes, and hardware options used
 							in our cabinetry and interior solutions.
 						</p>
 					</div>
-
-					<div className="grid gap-5 sm:grid-cols-2">
-						{materialCategories.map((category, index) => (
-							<article
-								key={category.title}
-								className="border border-[var(--line)] bg-[var(--panel)] p-7"
-							>
-								<p className="mb-4 text-xs tracking-[0.16em] text-[var(--brown)]">
-									{String(index + 1).padStart(2, '0')}
-								</p>
-								<h4 className="mb-5 text-xl font-medium tracking-[-0.04em] text-[var(--charcoal)]">
-									{category.title}
-								</h4>
-								<ul className="space-y-3">
-									{category.items.map((item) => (
-										<li
-											key={item}
-											className="flex gap-3 text-sm leading-6 text-[var(--muted)]"
-										>
-											<span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brown)]" />
-											{item}
-										</li>
-									))}
-								</ul>
-							</article>
-						))}
-					</div>
-				</div>
-
-				{/* Other Services */}
-				<div className="border-t border-[var(--line)] pt-14">
-					<div className="mb-8">
-						<p className="eyebrow mb-3">03 / Additional Solutions</p>
-						<h3 className="text-3xl font-medium tracking-[-0.05em] text-[var(--charcoal)]">
-							Other Services
-						</h3>
-					</div>
-
-					<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-						{otherServices.map((service) => (
-							<div
-								key={service}
-								className="border border-[var(--line)] bg-[var(--panel)] p-6"
-							>
-								<h4 className="text-base font-medium leading-7 text-[var(--charcoal)]">
-									{service}
-								</h4>
-							</div>
-						))}
-					</div>
-				</div>
-
-				<div className="mt-14 border border-[var(--line)] bg-[var(--panel-strong)] p-8 sm:p-10">
-					<div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-						<div>
-							<p className="eyebrow mb-3">Have a project in mind?</p>
-							<h3 className="text-2xl font-medium tracking-[-0.04em] text-[var(--charcoal)]">
-								Let's discuss your space.
-							</h3>
+					<div className="bw-mat-grid">
+						<ul className="bw-spec">
+							{materialCategories.map((category, index) => (
+								<li key={category.title}>
+									<span className="n">{formatIndex(index + 1)}</span>
+									<div>
+										<h3>{category.title}</h3>
+										<p>{category.items.join(' · ')}</p>
+									</div>
+								</li>
+							))}
+						</ul>
+						<div className="bw-swatches">
+							{materialSwatches.map((swatch) => (
+								<div key={swatch.name} className="bw-sw">
+									<div
+										aria-hidden="true"
+										className="chip"
+										style={{
+											backgroundImage: `url(${swatch.photo.src})`,
+											backgroundSize: swatch.size,
+											backgroundPosition: swatch.position,
+										}}
+									>
+										<SampleTag compact photo={swatch.photo} />
+									</div>
+									<b>{swatch.name}</b>
+									<small>{swatch.note}</small>
+								</div>
+							))}
 						</div>
-						<a href="#contact" className="btn-primary w-fit">
-							Get in Touch
-						</a>
 					</div>
 				</div>
-			</div>
-		</section>
+			</section>
+		</>
 	)
 }
 

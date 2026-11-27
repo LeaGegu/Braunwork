@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 import DOMPurify from 'dompurify'
 import ConfirmationDialog from '../components/ConfirmationDialog.jsx'
+import Icon from '../components/Icon.jsx'
+import { Avatar, StatusBadge } from './AdminUi.jsx'
 import {
   describeConfirmation,
   downloadInquiryAttachment,
@@ -79,33 +81,33 @@ function CollapsibleSection({
   count,
   defaultExpanded = false,
   emphasized = false,
+  icon,
   title,
 }) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded)
   const contentId = useId()
 
   return (
-    <section
-      className={`border-b border-[var(--line)] py-4 sm:py-5 ${
-        emphasized ? 'border-l-4 border-l-[var(--taupe)] pl-4 sm:pl-5' : ''
-      }`}
-    >
-      <h2>
+    <section className={`adm-card adm-sect ${emphasized ? 'is-em' : ''}`}>
+      <h2 className="adm-sect-h">
         <button
           aria-controls={contentId}
           aria-expanded={isExpanded}
-          className="flex min-h-10 w-full items-center justify-between gap-4 text-left"
+          className="adm-sect-toggle"
           onClick={() => setIsExpanded((expanded) => !expanded)}
           type="button"
         >
-          <span className="text-sm font-semibold">{title}</span>
-          <span className="flex shrink-0 items-center gap-3 text-xs text-[var(--muted)]">
+          <span className="t">
+            {icon && <Icon name={icon} />}
+            {title}
+          </span>
+          <span className="rt">
             {count !== undefined && <span>{count}</span>}
-            <span aria-hidden="true">{isExpanded ? '−' : '+'}</span>
+            <span aria-hidden="true" className="adm-tgl">{isExpanded ? '−' : '+'}</span>
           </span>
         </button>
       </h2>
-      <div className="pt-3" hidden={!isExpanded} id={contentId}>
+      <div className="adm-sect-b" hidden={!isExpanded} id={contentId}>
         {children}
       </div>
     </section>
@@ -151,11 +153,11 @@ function SafeEmailBody({ message }) {
     return (
       <>
         {htmlBody && (
-          <p className="mt-2 text-xs text-[var(--muted)]">
+          <p className="adm-fnote">
             The formatted email view is unavailable; showing plain text.
           </p>
         )}
-        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">
+        <p className="adm-body">
           {message.body}
         </p>
       </>
@@ -172,15 +174,14 @@ function SafeEmailBody({ message }) {
   return (
     <div>
       <iframe
-        className="mt-3 min-h-56 w-full rounded-lg border border-[var(--line)] bg-white"
+        className="adm-frame"
         loading="lazy"
         referrerPolicy="no-referrer"
         sandbox="allow-popups"
         srcDoc={srcDoc}
-        style={{ height: '28rem' }}
         title={`Email from ${message.sender_email || 'customer'}`}
       />
-      <p className="mt-2 text-xs text-[var(--muted)]">
+      <p className="adm-fnote">
         Remote images are blocked for privacy.
       </p>
     </div>
@@ -238,25 +239,18 @@ function InternalNoteEntry({ message, author }) {
     message.body.split(/\r?\n/).length > 6
 
   return (
-    <li className="rounded-xl border border-[var(--line)] border-l-4 border-l-[var(--taupe)] bg-[var(--panel)] p-4 sm:p-5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="break-words text-sm font-semibold">{author}</span>
-          <span className="rounded-full bg-[var(--panel-strong)] px-2.5 py-1 text-[0.68rem] font-medium text-[var(--brown)]">
-            Internal note
-          </span>
-        </div>
-        <time
-          className="text-xs text-[var(--muted)] sm:text-right"
-          dateTime={message.created_at}
-        >
+    <li className="adm-note">
+      <div className="adm-mh">
+        <b>{author}</b>
+        <span className="adm-pill-n">
+          Internal note
+        </span>
+        <time dateTime={message.created_at}>
           {formatInquiryDateTime(message.created_at)}
         </time>
       </div>
       <p
-        className={`mt-3 whitespace-pre-wrap text-sm leading-7 [overflow-wrap:anywhere] ${
-          isLong && !isExpanded ? 'line-clamp-6' : ''
-        }`}
+        className={`adm-body ${isLong && !isExpanded ? 'is-clamped' : ''}`}
         id={bodyId}
       >
         {message.body}
@@ -265,8 +259,9 @@ function InternalNoteEntry({ message, author }) {
         <button
           aria-controls={bodyId}
           aria-expanded={isExpanded}
-          className="mt-2 text-sm font-medium text-[var(--brown)] underline underline-offset-4 hover:text-[var(--charcoal)]"
+          className="adm-link"
           onClick={() => setIsExpanded((expanded) => !expanded)}
+          style={{ marginTop: '6px' }}
           type="button"
         >
           {isExpanded ? 'Show less' : 'See more'}
@@ -692,111 +687,65 @@ function InquiryDetails({
     (message) => message.id === replyToMessageId,
   )
 
+  const assigneeName = inquiry.assigned_to
+    ? activeAssignee?.full_name ?? inquiry.assigned_to_name ?? 'Assigned'
+    : 'Unassigned'
+
   return (
-    <section aria-labelledby="inquiry-details-heading" className="mt-4">
+    <section aria-labelledby="inquiry-details-heading">
       <button
-        className="mb-5 inline-flex min-h-10 items-center text-sm font-medium text-[var(--brown)] hover:text-[var(--charcoal)]"
+        className="adm-back"
         onClick={onBack}
         type="button"
       >
-        <span aria-hidden="true" className="mr-2">←</span>
+        <Icon name="arrowLeft" />
         Back to inquiries
       </button>
 
-      <div className="border-y border-[var(--line)] py-5 sm:py-6">
-        <p className="text-sm text-[var(--muted)]">{inquiry.name}</p>
-        <h1
-          className="mt-1 break-words text-2xl font-semibold tracking-tight sm:text-3xl"
-          id="inquiry-details-heading"
-        >
-          {inquiry.subject}
-        </h1>
+      <div className="adm-card adm-ihead">
+        <Avatar name={inquiry.name} size="lg" tone="gold" />
+        <div>
+          <p className="nm">{inquiry.name}</p>
+          <h1 id="inquiry-details-heading">{inquiry.subject}</h1>
+          <div className="adm-meta">
+            <StatusBadge status={inquiry.status} />
+            {inquiry.category && <span className="adm-cat">{inquiry.category}</span>}
+            <span className="m">
+              <Icon name="calendar" />
+              Received {formatInquiryDateTime(inquiry.created_at)}
+            </span>
+            <span className="m">
+              <Icon name="staff" />
+              {assigneeName}
+            </span>
+          </div>
+        </div>
       </div>
 
-      <div className="grid gap-8 py-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10">
+      <div className="adm-dg">
         <div className="min-w-0">
-          <CollapsibleSection title="Customer Information">
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <dt className="text-xs text-[var(--muted)]">Customer</dt>
-                <dd className="mt-1 break-words text-sm font-medium">
-                  {inquiry.name}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[var(--muted)]">Email</dt>
-                <dd className="mt-1 break-all text-sm">
-                  <a
-                    className="underline decoration-[var(--taupe)] underline-offset-2"
-                    href={`mailto:${inquiry.email}`}
-                  >
-                    {inquiry.email}
-                  </a>
-                </dd>
-              </div>
-              {inquiry.phone && (
-                <div>
-                  <dt className="text-xs text-[var(--muted)]">Phone</dt>
-                  <dd className="mt-1 text-sm">
-                    <a
-                      className="underline decoration-[var(--taupe)] underline-offset-2"
-                      href={`tel:${inquiry.phone}`}
-                    >
-                      {inquiry.phone}
-                    </a>
-                  </dd>
-                </div>
-              )}
-              <div>
-                <dt className="text-xs text-[var(--muted)]">Category</dt>
-                <dd className="mt-1 text-sm">{inquiry.category}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[var(--muted)]">Received</dt>
-                <dd className="mt-1 text-sm">
-                  {formatInquiryDateTime(inquiry.created_at)}
-                </dd>
-              </div>
-              <div className="sm:col-span-2">
-                <dt className="text-xs text-[var(--muted)]">Customer confirmation email</dt>
-                <dd className="mt-1 text-sm">
-                  {confirmationView.label}
-                  {confirmationView.detail && (
-                    <span className="mt-1 block break-words text-xs text-[var(--muted)]">
-                      {confirmationView.detail}
-                    </span>
-                  )}
-                </dd>
-              </div>
-            </dl>
-          </CollapsibleSection>
-
           <CollapsibleSection
             count={conversationMessages.length}
             defaultExpanded
+            icon="mail"
             title="Customer Conversation"
           >
-            <article className="border-b border-[var(--line)] pb-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold">Original inquiry</h3>
-                <time
-                  className="text-xs text-[var(--muted)]"
-                  dateTime={inquiry.created_at}
-                >
+            <article className="adm-orig">
+              <div className="adm-mh">
+                <b>Original inquiry</b>
+                <time dateTime={inquiry.created_at}>
                   {formatInquiryDateTime(inquiry.created_at)}
                 </time>
               </div>
-              <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7">
-                {inquiry.message}
-              </p>
+              <p className="adm-body">{inquiry.message}</p>
             </article>
 
             {conversationMessages.length === 0 ? (
-              <p className="py-5 text-sm text-[var(--muted)]">
+              <p className="adm-help" style={{ marginTop: '16px' }}>
                 No customer email messages have been imported yet.
               </p>
             ) : (
-              <ol className="divide-y divide-[var(--line)]">
+              <ol className="adm-msgs">
                 {conversationMessages.map((message) => {
                   const author = getMessageAuthor(
                     message,
@@ -807,35 +756,33 @@ function InquiryDetails({
                   )
                   const messageDate = message.received_at ?? message.created_at
                   return (
-                    <li className="py-5" key={message.id}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <span className="text-sm font-medium">{author}</span>
-                          <span className="ml-2 text-xs text-[var(--muted)]">
-                            {formatInquiryMessageType(message.message_type)}
-                          </span>
-                        </div>
-                        <time
-                          className="text-xs text-[var(--muted)]"
-                          dateTime={messageDate}
-                        >
+                    <li
+                      className={`adm-msg ${message.message_type === 'outbound' ? 'is-out' : ''}`}
+                      key={message.id}
+                    >
+                      <div className="adm-mh">
+                        <Avatar
+                          name={author}
+                          size="sm"
+                          tone={message.message_type === 'outbound' ? 'dark' : undefined}
+                        />
+                        <b>{author}</b>
+                        <span className="ty">
+                          {formatInquiryMessageType(message.message_type)}
+                        </span>
+                        <time dateTime={messageDate}>
                           {formatInquiryDateTime(messageDate)}
                         </time>
                       </div>
                       {message.subject && (
-                        <p className="mt-2 break-words text-sm font-medium">
-                          {message.subject}
-                        </p>
+                        <p className="subj">{message.subject}</p>
                       )}
                       {message.message_type === 'inbound'
                         ? <SafeEmailBody message={message} />
-                        : (
-                          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">
-                            {message.body}
-                          </p>
-                        )}
+                        : <p className="adm-body">{message.body}</p>}
                       {message.attachments?.length > 0 && (
-                        <p className="mt-2 text-xs text-[var(--muted)]">
+                        <p className="adm-attn">
+                          <Icon name="clip" />
                           {message.attachments.length}{' '}
                           {message.attachments.length === 1
                             ? 'attachment'
@@ -849,19 +796,17 @@ function InquiryDetails({
               </ol>
             )}
 
-            <form
-              className="mt-5 border-t border-[var(--line)] pt-5"
-              onSubmit={handleSubmitReply}
-            >
-              <h3 className="text-sm font-semibold">Reply to customer</h3>
+            <form className="adm-reply" onSubmit={handleSubmitReply}>
+              <h3><Icon name="send" />Reply to customer</h3>
               <label
-                className="mt-3 block text-xs text-[var(--muted)]"
+                className="adm-label"
                 htmlFor="inquiry-reply-target"
+                style={{ marginTop: '14px' }}
               >
                 Reply to
               </label>
               <select
-                className="mt-1 min-h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 text-sm"
+                className="adm-select"
                 disabled={isSubmittingReply || replyOutcomeUnknown}
                 id="inquiry-reply-target"
                 onChange={(event) => {
@@ -880,7 +825,7 @@ function InquiryDetails({
                   </option>
                 ))}
               </select>
-              <p className="mt-2 break-words text-xs text-[var(--muted)]">
+              <p className="adm-help">
                 To {selectedReplyTarget?.sender_email ?? inquiry.email} from the
                 connected Braunwork Gmail account. Internal notes are never sent.
               </p>
@@ -888,7 +833,7 @@ function InquiryDetails({
                 Reply message
               </label>
               <textarea
-                className="mt-3 min-h-32 w-full resize-y rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-sm leading-6 placeholder:text-[var(--muted)] [overflow-wrap:anywhere]"
+                className="adm-textarea"
                 disabled={isSubmittingReply || replyOutcomeUnknown}
                 id="inquiry-reply-body"
                 maxLength={10000}
@@ -898,24 +843,25 @@ function InquiryDetails({
                   setReplyError('')
                 }}
                 placeholder="Write a customer-facing reply…"
+                style={{ marginTop: '10px', minHeight: '8rem' }}
                 value={replyBody}
               />
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+              <div className="adm-ff">
                 {replyError ? (
-                  <p className="text-xs text-[var(--brown)]" role="alert">
+                  <p className="err" role="alert" style={{ margin: 0 }}>
                     {replyError}
                   </p>
                 ) : replyNotice ? (
-                  <p className="text-xs text-[var(--brown)]" role="status">
+                  <p className="ok" role="status" style={{ margin: 0 }}>
                     {replyNotice}
                   </p>
                 ) : (
-                  <span className="text-xs text-[var(--muted)]">
+                  <span>
                     {replyBody.length}/10000
                   </span>
                 )}
                 <button
-                  className="min-h-10 rounded-lg bg-[var(--charcoal)] px-4 text-xs font-medium text-white hover:bg-[var(--brown)] disabled:opacity-50"
+                  className="adm-btn adm-btn-dark adm-btn-sm"
                   disabled={
                     isSubmittingReply ||
                     !replyBody.trim() ||
@@ -923,6 +869,7 @@ function InquiryDetails({
                   }
                   type="submit"
                 >
+                  <Icon name="send" />
                   {isSubmittingReply
                     ? replyOutcomeUnknown
                       ? 'Checking delivery…'
@@ -935,7 +882,7 @@ function InquiryDetails({
             </form>
 
             {attachmentError && (
-              <p className="mt-3 text-xs text-[var(--brown)]" role="alert">
+              <p className="adm-alert is-error" role="alert">
                 {attachmentError}
               </p>
             )}
@@ -943,28 +890,32 @@ function InquiryDetails({
             {isAdmin && (
               <section
                 aria-label="Gmail import"
-                className="mt-8 border-t border-[var(--line)] pt-5"
+                className="adm-gmail"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="top">
                   <div>
-                    <h3 className="text-sm font-semibold">Import from Gmail</h3>
-                    <p className="mt-1 text-xs text-[var(--muted)]">
+                    <h3>
+                      <Icon name="mail" />
+                      Import from Gmail
+                      <span className="adm-tag is-admin">Admins</span>
+                    </h3>
+                    <p>
                       Choose a message and explicitly confirm this inquiry before
                       importing. Email HTML is isolated and sanitized.
                     </p>
                     {gmailConnection?.connected && (
-                      <p className="mt-2 break-all text-xs text-[var(--muted)]">
+                      <p>
                         Connected mailbox: {gmailConnection.mailboxEmail}
                       </p>
                     )}
                   </div>
                   {isLoadingGmailConnection ? (
-                    <p aria-live="polite" className="text-xs text-[var(--muted)]">
+                    <p aria-live="polite">
                       Checking Gmail connection…
                     </p>
                   ) : gmailConnectionError ? (
                     <button
-                      className="min-h-9 border border-[var(--line)] px-3 text-xs font-medium disabled:opacity-60"
+                      className="adm-btn adm-btn-soft adm-btn-sm"
                       disabled={isLoadingGmailConnection}
                       onClick={handleRefreshGmailConnection}
                       type="button"
@@ -973,7 +924,7 @@ function InquiryDetails({
                     </button>
                   ) : gmailConnection?.connected ? (
                     <button
-                      className="min-h-9 border border-[var(--line)] px-3 text-xs font-medium disabled:opacity-60"
+                      className="adm-btn adm-btn-soft adm-btn-sm"
                       disabled={isLoadingGmail}
                       onClick={() => handleLoadGmailMessages()}
                       type="button"
@@ -982,7 +933,7 @@ function InquiryDetails({
                     </button>
                   ) : (
                     <button
-                      className="min-h-9 border border-[var(--line)] px-3 text-xs font-medium disabled:opacity-60"
+                      className="adm-btn adm-btn-soft adm-btn-sm"
                       disabled={isConnectingGmail}
                       onClick={handleConnectGmail}
                       type="button"
@@ -992,46 +943,39 @@ function InquiryDetails({
                   )}
                 </div>
                 {gmailConnectionError && (
-                  <p className="mt-3 text-xs text-[var(--brown)]" role="alert">
+                  <p className="adm-alert is-error" role="alert">
                     {gmailConnectionError}
                   </p>
                 )}
                 {gmailConnectionNotice && (
-                  <p className="mt-3 text-xs text-[var(--muted)]" role="status">
+                  <p className="adm-alert is-info" role="status">
                     {gmailConnectionNotice}
                   </p>
                 )}
                 {gmailError && (
-                  <p className="mt-3 text-xs text-[var(--brown)]" role="alert">
+                  <p className="adm-alert is-error" role="alert">
                     {gmailError}
                   </p>
                 )}
                 {gmailMessages.length > 0 && (
-                  <ol className="mt-4 divide-y divide-[var(--line)]">
+                  <ol className="adm-gm-list">
                     {gmailMessages.map((gmailMessage) => (
-                      <li
-                        className="py-4"
-                        key={gmailMessage.gmailMessageId}
-                      >
-                        <div className="flex flex-wrap items-baseline justify-between gap-2">
-                          <p className="break-all text-sm font-medium">
-                            {gmailMessage.subject || '(No subject)'}
-                          </p>
-                          <time className="text-xs text-[var(--muted)]">
-                            {formatInquiryDateTime(gmailMessage.receivedAt)}
-                          </time>
+                      <li key={gmailMessage.gmailMessageId}>
+                        <div className="r1">
+                          <b>{gmailMessage.subject || '(No subject)'}</b>
+                          <time>{formatInquiryDateTime(gmailMessage.receivedAt)}</time>
                         </div>
-                        <p className="mt-1 break-all text-xs text-[var(--muted)]">
+                        <small style={{ display: 'block', overflowWrap: 'anywhere' }}>
                           From {gmailMessage.senderEmail}
-                        </p>
+                        </small>
                         {gmailMessage.ambiguous && (
-                          <p className="mt-2 text-xs text-[var(--brown)]">
+                          <p className="warn">
                             Multiple inquiries may match. Select the destination
                             explicitly; this suggestion will not assign the message.
                           </p>
                         )}
                         {gmailMessage.candidates.length > 0 && (
-                          <ul className="mt-2 space-y-1 text-xs text-[var(--muted)]">
+                          <ul className="cands">
                             {gmailMessage.candidates.map((candidate) => (
                               <li key={candidate.id}>
                                 Possible match: {candidate.name || candidate.subject ||
@@ -1041,14 +985,15 @@ function InquiryDetails({
                           </ul>
                         )}
                         {gmailMessage.importedToInquiryId ? (
-                          <p className="mt-3 text-xs text-[var(--muted)]">
+                          <p className="adm-help">
                             Already imported to an inquiry.
                           </p>
                         ) : (
                           <button
-                            className="mt-3 text-xs font-medium text-[var(--brown)] underline underline-offset-2 disabled:opacity-60"
+                            className="adm-link"
                             disabled={Boolean(importingGmailMessageId)}
                             onClick={() => handleImportGmailMessage(gmailMessage)}
+                            style={{ marginTop: '8px' }}
                             type="button"
                           >
                             {importingGmailMessageId === gmailMessage.gmailMessageId
@@ -1062,9 +1007,10 @@ function InquiryDetails({
                 )}
                 {gmailNextPageToken && (
                   <button
-                    className="mt-3 text-xs font-medium text-[var(--brown)] underline underline-offset-2 disabled:opacity-60"
+                    className="adm-link"
                     disabled={isLoadingGmail}
                     onClick={() => handleLoadGmailMessages(gmailNextPageToken)}
+                    style={{ marginTop: '12px' }}
                     type="button"
                   >
                     Load more messages
@@ -1075,148 +1021,139 @@ function InquiryDetails({
           </CollapsibleSection>
 
           <CollapsibleSection
-            count={inquiry.follow_up_at ? 1 : 0}
-            title="Follow-ups"
+            count={internalNotes.length}
+            defaultExpanded
+            emphasized
+            icon="lock"
+            title="Internal Notes"
           >
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-              <div>
-                <h3 className="text-sm font-semibold">Scheduled follow-up</h3>
-                {inquiry.follow_up_at ? (
-                  <>
-                    <p className="mt-2 text-sm">
-                      {formatInquiryDateTime(inquiry.follow_up_at)}
-                    </p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--muted)] [overflow-wrap:anywhere]">
-                      {inquiry.follow_up_note}
-                    </p>
-                  </>
-                ) : (
-                  <p className="mt-2 text-sm text-[var(--muted)]">
-                    No follow-up is scheduled.
+            <p className="adm-private">
+              Private to your team; never sent to the customer.
+            </p>
+            {internalNotes.length === 0 ? (
+              <p className="adm-help" style={{ marginTop: '14px' }}>
+                No internal notes yet.
+              </p>
+            ) : (
+              <ol className="adm-notes">
+                {internalNotes.map((message) => (
+                  <InternalNoteEntry
+                    author={getMessageAuthor(
+                      message,
+                      assignees,
+                      currentUserId,
+                      true,
+                      currentUserName,
+                    )}
+                    key={message.id}
+                    message={message}
+                  />
+                ))}
+              </ol>
+            )}
+            <form
+              className="adm-add"
+              onSubmit={handleSubmitNote}
+            >
+              <label htmlFor="inquiry-internal-note">
+                Add an internal note
+              </label>
+              <textarea
+                className="adm-textarea"
+                disabled={isSubmittingNote}
+                id="inquiry-internal-note"
+                maxLength={10000}
+                onChange={(event) => {
+                  setNoteBody(event.target.value)
+                  setNoteError('')
+                }}
+                placeholder="Write a note…"
+                value={noteBody}
+              />
+              <div className="adm-ff">
+                {noteError ? (
+                  <p className="err" role="alert" style={{ margin: 0 }}>
+                    {noteError}
                   </p>
+                ) : (
+                  <span>
+                    {noteBody.length}/10000
+                  </span>
                 )}
+                <button
+                  className="adm-btn adm-btn-dark adm-btn-sm"
+                  disabled={isSubmittingNote || !noteBody.trim()}
+                  type="submit"
+                >
+                  <Icon name="plus" />
+                  {isSubmittingNote ? 'Saving…' : 'Add note'}
+                </button>
               </div>
-              {!isEditingFollowUp && (
-                <div className="flex shrink-0 gap-2">
-                  <button
-                    className="min-h-10 border border-[var(--line)] px-3 text-xs font-medium hover:bg-[var(--bg-warm)]"
-                    onClick={openFollowUpForm}
-                    type="button"
-                  >
-                    {inquiry.follow_up_at ? 'Edit reminder' : 'Add reminder'}
-                  </button>
-                  {inquiry.follow_up_at && (
+            </form>
+          </CollapsibleSection>
+
+          <CollapsibleSection
+            count={attachments.length}
+            defaultExpanded={attachments.length > 0}
+            icon="clip"
+            title="Attachments"
+          >
+            {attachmentError && (
+              <p className="adm-alert is-error" role="alert" style={{ marginTop: 0, marginBottom: '12px' }}>
+                {attachmentError}
+              </p>
+            )}
+            {attachments.length === 0 ? (
+              <p className="adm-help" style={{ marginTop: 0 }}>
+                No imported attachments.
+              </p>
+            ) : (
+              <ul className="adm-files">
+                {attachments.map(({ message, ...attachment }) => (
+                  <li key={attachment.id}>
+                    <span className="fi"><Icon name="file" /></span>
+                    <div className="txt">
+                      <b>{attachment.file_name}</b>
+                      <small>
+                        {message.subject || message.sender_email || 'Customer email'}
+                        {' · '}
+                        {formatInquiryDateTime(
+                          message.received_at ?? message.created_at,
+                        )}
+                      </small>
+                    </div>
                     <button
-                      className="min-h-10 px-2 text-xs text-[var(--muted)] hover:text-[var(--charcoal)] disabled:opacity-50"
-                      disabled={isSavingFollowUp}
-                      onClick={openFollowUpRemovalConfirmation}
+                      className="adm-link"
+                      disabled={Boolean(downloadingAttachmentId)}
+                      onClick={() => handleDownloadAttachment(attachment)}
                       type="button"
                     >
-                      Remove
+                      {downloadingAttachmentId === attachment.id
+                        ? 'Downloading…'
+                        : 'Download'}
                     </button>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {followUpNotice && (
-              <p className="mt-4 text-sm text-[var(--brown)]" role="status">
-                {followUpNotice}
-              </p>
-            )}
-            {followUpError &&
-              !isEditingFollowUp &&
-              !isConfirmingFollowUpRemoval && (
-              <p className="mt-4 text-sm text-[var(--brown)]" role="alert">
-                {followUpError}
-              </p>
-            )}
-
-            {isEditingFollowUp && (
-              <form className="mt-5 max-w-xl" onSubmit={handleSaveFollowUp}>
-                <h3 className="text-sm font-semibold">
-                  {inquiry.follow_up_at ? 'Edit reminder' : 'New reminder'}
-                </h3>
-                <label className="mt-4 block text-xs text-[var(--muted)]">
-                  Date and time
-                  <input
-                    className="mt-1 min-h-11 w-full border border-[var(--line)] bg-[var(--panel)] px-3 text-sm text-[var(--charcoal)]"
-                    disabled={isSavingFollowUp}
-                    onChange={(event) => setFollowUpAt(event.target.value)}
-                    required
-                    type="datetime-local"
-                    value={followUpAt}
-                  />
-                </label>
-                <label className="mt-3 block text-xs text-[var(--muted)]">
-                  Private reminder note
-                  <textarea
-                    className="mt-1 min-h-24 w-full border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-sm text-[var(--charcoal)]"
-                    disabled={isSavingFollowUp}
-                    maxLength={500}
-                    onChange={(event) => setFollowUpNote(event.target.value)}
-                    required
-                    value={followUpNote}
-                  />
-                  <span className="mt-1 block text-right">
-                    {followUpNote.length}/500
-                  </span>
-                </label>
-                {followUpError && (
-                  <p className="mt-3 text-sm text-[var(--brown)]" role="alert">
-                    {followUpError}
-                  </p>
-                )}
-                <div className="mt-4 flex gap-2">
-                  <button
-                    className="min-h-10 bg-[var(--charcoal)] px-4 text-xs font-medium text-white hover:bg-[var(--brown)] disabled:opacity-50"
-                    disabled={
-                      isSavingFollowUp ||
-                      !followUpAt ||
-                      !followUpNote.trim() ||
-                      followUpNote.trim().length > 500
-                    }
-                    type="submit"
-                  >
-                    {isSavingFollowUp ? 'Saving…' : 'Save reminder'}
-                  </button>
-                  <button
-                    className="min-h-10 px-3 text-xs text-[var(--muted)]"
-                    disabled={isSavingFollowUp}
-                    onClick={() => {
-                      setIsEditingFollowUp(false)
-                      setFollowUpError('')
-                    }}
-                    type="button"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
+                  </li>
+                ))}
+              </ul>
             )}
           </CollapsibleSection>
 
-          <CollapsibleSection count={activities.length} title="Activity History">
+          <CollapsibleSection count={activities.length} icon="refresh" title="Activity History">
             {activities.length === 0 ? (
-              <p className="py-3 text-sm text-[var(--muted)]">
+              <p className="adm-help" style={{ marginTop: 0 }}>
                 No status, assignment, or follow-up changes recorded.
               </p>
             ) : (
-              <ol className="divide-y divide-[var(--line)]">
+              <ol className="adm-acts">
                 {activities.map((activity) => (
-                  <li className="py-4" key={activity.id}>
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <p className="text-sm font-medium">
-                        {formatActivityTitle(activity.activity_type)}
-                      </p>
-                      <time
-                        className="text-xs text-[var(--muted)]"
-                        dateTime={activity.created_at}
-                      >
+                  <li key={activity.id}>
+                    <div className="r1">
+                      <b>{formatActivityTitle(activity.activity_type)}</b>
+                      <time dateTime={activity.created_at}>
                         {formatInquiryDateTime(activity.created_at)}
                       </time>
                     </div>
-                    <p className="mt-1 text-xs text-[var(--muted)]">
+                    <p>
                       {activity.actor_name || 'System'} ·{' '}
                       {formatActivityValue(
                         activity,
@@ -1235,135 +1172,15 @@ function InquiryDetails({
               </ol>
             )}
           </CollapsibleSection>
-
-          <CollapsibleSection
-            count={internalNotes.length}
-            emphasized
-            title="Internal Notes"
-          >
-            <p className="text-xs text-[var(--muted)]">
-              Private to your team; never sent to the customer.
-            </p>
-            {internalNotes.length === 0 ? (
-              <p className="mt-4 text-sm text-[var(--muted)]">
-                No internal notes yet.
-              </p>
-            ) : (
-              <ol className="mt-4 space-y-3">
-                {internalNotes.map((message) => (
-                  <InternalNoteEntry
-                    author={getMessageAuthor(
-                      message,
-                      assignees,
-                      currentUserId,
-                      true,
-                      currentUserName,
-                    )}
-                    key={message.id}
-                    message={message}
-                  />
-                ))}
-              </ol>
-            )}
-            <form
-              className="mt-5 border-t border-[var(--line)] pt-5"
-              onSubmit={handleSubmitNote}
-            >
-              <label
-                className="block text-sm font-medium"
-                htmlFor="inquiry-internal-note"
-              >
-                Add an internal note
-              </label>
-              <textarea
-                className="mt-3 min-h-24 w-full resize-y rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-sm leading-6 placeholder:text-[var(--muted)] [overflow-wrap:anywhere]"
-                disabled={isSubmittingNote}
-                id="inquiry-internal-note"
-                maxLength={10000}
-                onChange={(event) => {
-                  setNoteBody(event.target.value)
-                  setNoteError('')
-                }}
-                placeholder="Write a note…"
-                value={noteBody}
-              />
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-                {noteError ? (
-                  <p className="text-xs text-[var(--brown)]" role="alert">
-                    {noteError}
-                  </p>
-                ) : (
-                  <span className="text-xs text-[var(--muted)]">
-                    {noteBody.length}/10000
-                  </span>
-                )}
-                <button
-                  className="min-h-10 rounded-lg bg-[var(--charcoal)] px-4 text-xs font-medium text-white hover:bg-[var(--brown)] disabled:opacity-50"
-                  disabled={isSubmittingNote || !noteBody.trim()}
-                  type="submit"
-                >
-                  {isSubmittingNote ? 'Saving…' : 'Add note'}
-                </button>
-              </div>
-            </form>
-          </CollapsibleSection>
-
-          <CollapsibleSection count={attachments.length} title="Attachments">
-            {attachmentError && (
-              <p className="mb-3 text-xs text-[var(--brown)]" role="alert">
-                {attachmentError}
-              </p>
-            )}
-            {attachments.length === 0 ? (
-              <p className="text-sm text-[var(--muted)]">
-                No imported attachments.
-              </p>
-            ) : (
-              <ul className="divide-y divide-[var(--line)]">
-                {attachments.map(({ message, ...attachment }) => (
-                  <li
-                    className="flex flex-wrap items-center justify-between gap-3 py-3"
-                    key={attachment.id}
-                  >
-                    <div className="min-w-0">
-                      <p className="break-all text-sm font-medium">
-                        {attachment.file_name}
-                      </p>
-                      <p className="mt-1 text-xs text-[var(--muted)]">
-                        {message.subject || message.sender_email || 'Customer email'}
-                        {' · '}
-                        {formatInquiryDateTime(
-                          message.received_at ?? message.created_at,
-                        )}
-                      </p>
-                    </div>
-                    <button
-                      className="min-h-9 shrink-0 text-xs font-medium text-[var(--brown)] underline underline-offset-2 disabled:opacity-60"
-                      disabled={Boolean(downloadingAttachmentId)}
-                      onClick={() => handleDownloadAttachment(attachment)}
-                      type="button"
-                    >
-                      {downloadingAttachmentId === attachment.id
-                        ? 'Downloading…'
-                        : 'Download'}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CollapsibleSection>
         </div>
 
-        <aside className="border-t border-[var(--line)] pt-5 lg:border-l lg:border-t-0 lg:pl-7 lg:pt-0">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-            Inquiry actions
-          </h2>
-          <div className="mt-4">
-            <h3 className="text-xs text-[var(--muted)]">Status</h3>
-            <form className="mt-2" onSubmit={handleSaveStatus}>
-              <label className="sr-only" htmlFor="inquiry-status">Status</label>
+        <aside className="adm-aside" aria-label="Inquiry actions">
+          <div className="adm-card">
+            <h2>Inquiry actions</h2>
+            <form onSubmit={handleSaveStatus}>
+              <label className="adm-label" htmlFor="inquiry-status">Status</label>
               <select
-                className="min-h-10 w-full border border-[var(--line)] bg-[var(--panel)] px-3 text-sm"
+                className="adm-select"
                 disabled={isSavingStatus}
                 id="inquiry-status"
                 onChange={(event) => {
@@ -1380,7 +1197,7 @@ function InquiryDetails({
               </select>
               {selectedStatus !== inquiry.status && (
                 <button
-                  className="mt-2 min-h-10 w-full bg-[var(--charcoal)] px-3 text-xs font-medium text-white hover:bg-[var(--brown)] disabled:opacity-50"
+                  className="adm-btn adm-btn-dark adm-btn-sm"
                   disabled={isSavingStatus}
                   type="submit"
                 >
@@ -1388,21 +1205,20 @@ function InquiryDetails({
                 </button>
               )}
               {statusError && (
-                <p className="mt-2 text-xs text-[var(--brown)]" role="alert">
+                <p className="err" role="alert">
                   {statusError}
                 </p>
               )}
             </form>
-          </div>
 
-          <div className="mt-6 border-t border-[var(--line)] pt-5">
-            <h3 className="text-xs text-[var(--muted)]">Assigned to</h3>
-            <form className="mt-2" onSubmit={handleAssignment}>
-              <label className="sr-only" htmlFor="inquiry-assignee">
-                Assignee
+            <div className="gap" />
+
+            <form onSubmit={handleAssignment}>
+              <label className="adm-label" htmlFor="inquiry-assignee">
+                Assigned to
               </label>
               <select
-                className="min-h-10 w-full border border-[var(--line)] bg-[var(--panel)] px-3 text-sm"
+                className="adm-select"
                 disabled={isUpdatingAssignment}
                 id="inquiry-assignee"
                 onChange={(event) => {
@@ -1427,7 +1243,7 @@ function InquiryDetails({
               {(selectedAssigneeId || null) !==
                 (inquiry.assigned_to ?? null) && (
                 <button
-                  className="mt-2 min-h-10 w-full border border-[var(--line)] px-3 text-xs font-medium hover:bg-[var(--bg-warm)] disabled:opacity-50"
+                  className="adm-btn adm-btn-soft adm-btn-sm"
                   disabled={isUpdatingAssignment}
                   type="submit"
                 >
@@ -1435,11 +1251,12 @@ function InquiryDetails({
                 </button>
               )}
               {assignmentError && (
-                <div className="mt-2 text-xs text-[var(--brown)]" role="alert">
-                  <p>{assignmentError}</p>
+                <div className="err" role="alert">
+                  <p style={{ margin: 0 }}>{assignmentError}</p>
                   <button
-                    className="mt-1 underline"
+                    className="adm-link"
                     onClick={onRefresh}
+                    style={{ marginTop: '4px' }}
                     type="button"
                   >
                     Refresh inquiry
@@ -1447,6 +1264,160 @@ function InquiryDetails({
                 </div>
               )}
             </form>
+          </div>
+
+          <div className="adm-card adm-fup">
+            <h2>
+              Follow-ups
+              <small>{inquiry.follow_up_at ? 1 : 0}</small>
+            </h2>
+            <span className="adm-label">Scheduled follow-up</span>
+            {inquiry.follow_up_at ? (
+              <>
+                <b>{formatInquiryDateTime(inquiry.follow_up_at)}</b>
+                <p>{inquiry.follow_up_note}</p>
+              </>
+            ) : (
+              <p>No follow-up is scheduled.</p>
+            )}
+            {!isEditingFollowUp && (
+              <div className="b2">
+                <button
+                  className="adm-btn adm-btn-soft adm-btn-sm"
+                  onClick={openFollowUpForm}
+                  type="button"
+                >
+                  {inquiry.follow_up_at ? 'Edit reminder' : 'Add reminder'}
+                </button>
+                {inquiry.follow_up_at && (
+                  <button
+                    className="adm-btn adm-btn-text adm-btn-sm"
+                    disabled={isSavingFollowUp}
+                    onClick={openFollowUpRemovalConfirmation}
+                    type="button"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            )}
+
+            {followUpNotice && (
+              <p className="adm-alert is-success" role="status">
+                {followUpNotice}
+              </p>
+            )}
+            {followUpError &&
+              !isEditingFollowUp &&
+              !isConfirmingFollowUpRemoval && (
+              <p className="adm-alert is-error" role="alert">
+                {followUpError}
+              </p>
+            )}
+
+            {isEditingFollowUp && (
+              <form onSubmit={handleSaveFollowUp}>
+                <h3 className="adm-label" style={{ margin: '4px 0 0' }}>
+                  {inquiry.follow_up_at ? 'Edit reminder' : 'New reminder'}
+                </h3>
+                <label>
+                  <span className="adm-label">Date and time</span>
+                  <input
+                    className="adm-input"
+                    disabled={isSavingFollowUp}
+                    onChange={(event) => setFollowUpAt(event.target.value)}
+                    required
+                    type="datetime-local"
+                    value={followUpAt}
+                  />
+                </label>
+                <label>
+                  <span className="adm-label">Private reminder note</span>
+                  <textarea
+                    className="adm-textarea"
+                    disabled={isSavingFollowUp}
+                    maxLength={500}
+                    onChange={(event) => setFollowUpNote(event.target.value)}
+                    required
+                    value={followUpNote}
+                  />
+                </label>
+                <span className="count">
+                  {followUpNote.length}/500
+                </span>
+                {followUpError && (
+                  <p className="adm-alert is-error" role="alert" style={{ marginTop: 0 }}>
+                    {followUpError}
+                  </p>
+                )}
+                <div className="b2" style={{ marginTop: 0 }}>
+                  <button
+                    className="adm-btn adm-btn-dark adm-btn-sm"
+                    disabled={
+                      isSavingFollowUp ||
+                      !followUpAt ||
+                      !followUpNote.trim() ||
+                      followUpNote.trim().length > 500
+                    }
+                    type="submit"
+                  >
+                    {isSavingFollowUp ? 'Saving…' : 'Save reminder'}
+                  </button>
+                  <button
+                    className="adm-btn adm-btn-text adm-btn-sm"
+                    disabled={isSavingFollowUp}
+                    onClick={() => {
+                      setIsEditingFollowUp(false)
+                      setFollowUpError('')
+                    }}
+                    type="button"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          <div className="adm-card">
+            <h2>Customer Information</h2>
+            <dl className="adm-kv">
+              <div>
+                <dt>Customer</dt>
+                <dd>{inquiry.name}</dd>
+              </div>
+              <div>
+                <dt>Email</dt>
+                <dd>
+                  <a href={`mailto:${inquiry.email}`}>{inquiry.email}</a>
+                </dd>
+              </div>
+              {inquiry.phone && (
+                <div>
+                  <dt>Phone</dt>
+                  <dd>
+                    <a href={`tel:${inquiry.phone}`}>{inquiry.phone}</a>
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>Category</dt>
+                <dd>{inquiry.category}</dd>
+              </div>
+              <div>
+                <dt>Received</dt>
+                <dd>{formatInquiryDateTime(inquiry.created_at)}</dd>
+              </div>
+              <div>
+                <dt>Customer confirmation email</dt>
+                <dd>
+                  {confirmationView.label}
+                  {confirmationView.detail && (
+                    <small>{confirmationView.detail}</small>
+                  )}
+                </dd>
+              </div>
+            </dl>
           </div>
         </aside>
       </div>
