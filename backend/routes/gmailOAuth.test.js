@@ -55,6 +55,9 @@ function createContext(options = {}) {
   const tokenStore = {
     async save(value) {
       calls.tokenSave.push(value);
+      if (options.tokenSaveError) {
+        throw new Error('Sensitive test token storage error.');
+      }
       return { reference: 'mock-reference', version: 'mock-version-new' };
     },
     async get(reference, version) {
@@ -562,6 +565,178 @@ test('reconnection preserves the existing refresh token when Google omits one', 
       context.calls.credentials[0].refresh_token,
       'existing-refresh-token',
     );
+  });
+});
+
+const storedConnection = Object.freeze({
+  mailbox_email: config.allowedMailbox,
+  secret_reference: 'mock-reference',
+  secret_version: 'mock-version-old',
+  connected_by: adminId,
+  connected_at: '2026-01-01T00:00:00.000Z',
+});
+const keptConnectionLog = /existing connection was kept/;
+
+function assertNoTokensExposed(context, body) {
+  const logs = JSON.stringify(context.calls.logs);
+  for (const token of [refreshToken, accessToken, 'existing-refresh-token']) {
+    assert.doesNotMatch(body, new RegExp(token));
+    assert.doesNotMatch(logs, new RegExp(token));
+  }
+  assert.doesNotMatch(logs, /Sensitive test/);
+}
+
+test('first connection failure while storing the token still revokes the new token', async () => {
+  const context = createContext({ tokenSaveError: true });
+
+  await context.withServer(async (baseUrl) => {
+    const response = await requestCallback(baseUrl);
+    const body = await response.text();
+    assert.equal(response.status, 503);
+    assert.deepEqual(context.calls.tokenRevocations, [refreshToken]);
+    assert.deepEqual(context.calls.connectionSave, []);
+    assert.equal(context.connection, null);
+    assert.doesNotMatch(JSON.stringify(context.calls.logs), keptConnectionLog);
+    assertNoTokensExposed(context, body);
+  });
+});
+
+test('reconnect failure during mailbox verification keeps the existing connection without revoking', async () => {
+  const context = createContext({
+    connection: { ...storedConnection },
+    existingRefreshToken: 'existing-refresh-token',
+    profileError: true,
+  });
+
+  await context.withServer(async (baseUrl) => {
+    const response = await requestCallback(baseUrl);
+    const body = await response.text();
+    assert.equal(response.status, 503);
+    assert.match(body, /success: false/);
+    assert.deepEqual(context.calls.tokenRevocations, []);
+    assert.deepEqual(context.calls.tokenSave, []);
+    assert.deepEqual(context.calls.tokenDelete, []);
+    assert.deepEqual(context.calls.connectionSave, []);
+    assert.deepEqual(context.connection, storedConnection);
+    assert.match(JSON.stringify(context.calls.logs), keptConnectionLog);
+    assertNoTokensExposed(context, body);
+  });
+});
+
+test('reconnect verification failure without a new refresh token does not revoke the access token', async () => {
+  const context = createContext({
+    connection: { ...storedConnection },
+    existingRefreshToken: 'existing-refresh-token',
+    tokens: { access_token: accessToken },
+    profileError: true,
+  });
+
+  await context.withServer(async (baseUrl) => {
+    const response = await requestCallback(baseUrl);
+    const body = await response.text();
+    assert.equal(response.status, 503);
+    assert.deepEqual(context.calls.tokenRevocations, []);
+    assert.deepEqual(context.connection, storedConnection);
+    assert.match(JSON.stringify(context.calls.logs), keptConnectionLog);
+    assertNoTokensExposed(context, body);
+  });
+});
+
+test('same-mailbox reconnect failure while saving the connection keeps the existing connection without revoking', async () => {
+  const context = createContext({
+    connection: { ...storedConnection },
+    existingRefreshToken: 'existing-refresh-token',
+    connectionSaveError: true,
+  });
+
+  await context.withServer(async (baseUrl) => {
+    const response = await requestCallback(baseUrl);
+    const body = await response.text();
+    assert.equal(response.status, 503);
+    assert.deepEqual(context.calls.tokenRevocations, []);
+    // Only the newly stored secret is removed; the existing one is kept.
+    assert.deepEqual(context.calls.tokenDelete, [{
+      reference: 'mock-reference',
+      version: 'mock-version-new',
+    }]);
+    assert.deepEqual(context.connection, storedConnection);
+    assert.match(JSON.stringify(context.calls.logs), keptConnectionLog);
+    assertNoTokensExposed(context, body);
+  });
+});
+
+test('same-mailbox reconnect failure while storing the token keeps the existing connection without revoking', async () => {
+  const context = createContext({
+    connection: { ...storedConnection },
+    existingRefreshToken: 'existing-refresh-token',
+    tokenSaveError: true,
+  });
+
+  await context.withServer(async (baseUrl) => {
+    const response = await requestCallback(baseUrl);
+    const body = await response.text();
+    assert.equal(response.status, 503);
+    assert.deepEqual(context.calls.tokenRevocations, []);
+    assert.deepEqual(context.calls.tokenDelete, []);
+    assert.deepEqual(context.calls.connectionSave, []);
+    assert.deepEqual(context.connection, storedConnection);
+    assertNoTokensExposed(context, body);
+  });
+});
+
+test('reconnect failure while reading the stored token keeps the existing connection without revoking', async () => {
+  const context = createContext({
+    connection: { ...storedConnection },
+    tokenGetError: true,
+  });
+
+  await context.withServer(async (baseUrl) => {
+    const response = await requestCallback(baseUrl);
+    const body = await response.text();
+    assert.equal(response.status, 503);
+    assert.deepEqual(context.calls.tokenRevocations, []);
+    assert.deepEqual(context.calls.tokenDelete, []);
+    assert.deepEqual(context.connection, storedConnection);
+    assertNoTokensExposed(context, body);
+  });
+});
+
+test('wrong-mailbox reconnect still revokes the new token and keeps the existing connection', async () => {
+  const context = createContext({
+    connection: { ...storedConnection },
+    existingRefreshToken: 'existing-refresh-token',
+    mailboxEmail: 'someone-else@example.com',
+  });
+
+  await context.withServer(async (baseUrl) => {
+    const response = await requestCallback(baseUrl);
+    const body = await response.text();
+    assert.equal(response.status, 403);
+    assert.deepEqual(context.calls.tokenRevocations, [refreshToken]);
+    assert.deepEqual(context.calls.tokenSave, []);
+    assert.deepEqual(context.calls.tokenDelete, []);
+    assert.deepEqual(context.calls.connectionSave, []);
+    assert.deepEqual(context.connection, storedConnection);
+    assertNoTokensExposed(context, body);
+  });
+});
+
+test('successful same-mailbox reconnect still replaces the connection and removes the old secret', async () => {
+  const context = createContext({
+    connection: { ...storedConnection },
+    existingRefreshToken: 'existing-refresh-token',
+  });
+
+  await context.withServer(async (baseUrl) => {
+    const response = await requestCallback(baseUrl);
+    assert.equal(response.status, 200);
+    assert.deepEqual(context.calls.tokenRevocations, []);
+    assert.deepEqual(context.calls.tokenSave, [refreshToken]);
+    assert.equal(context.connection.secret_version, 'mock-version-new');
+    assert.deepEqual(context.calls.tokenDelete, [{
+      reference: 'mock-reference',
+      version: 'mock-version-old',
+    }]);
   });
 });
 

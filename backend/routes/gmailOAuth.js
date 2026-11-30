@@ -310,6 +310,20 @@ export function createGmailOAuthRouter({
     let callbackOAuthClient;
     let unpersistedRefreshToken;
     let unpersistedAccessToken;
+    // Set once a stored connection is found. Reconnects request incremental
+    // authorization, so the new token represents the account's combined
+    // authorization for this app, and Google documents that revoking such a
+    // token revokes access to all of its scopes. Revoking it could therefore
+    // break the stored connection. When a reconnect fails, the new token is
+    // discarded (never stored or logged) instead of revoked.
+    let preserveExistingConnection = false;
+    const discardWithoutRevoking = () => {
+      unpersistedRefreshToken = null;
+      unpersistedAccessToken = null;
+      logger.error(
+        'Google OAuth reconnect failed; the new authorization was discarded and the existing connection was kept.',
+      );
+    };
 
     try {
       const state = typeof req.query.state === 'string'
@@ -355,7 +369,10 @@ export function createGmailOAuthRouter({
       }
 
       const store = getTokenStore(tokenStore, createTokenStore);
+      // Read before the code exchange, so the flag is known before any new
+      // token exists.
       const existingConnection = await connectionStore.get();
+      preserveExistingConnection = Boolean(existingConnection);
       callbackOAuthClient = oauthClientFactory(oauthConfig);
       const exchange = await callbackOAuthClient.getToken(code);
       const tokens = exchange?.tokens ?? exchange;
@@ -435,16 +452,20 @@ export function createGmailOAuthRouter({
           } catch {
             logFailure(logger, 'orphaned secret cleanup');
           }
-          try {
-            await revokeToken(
-              callbackOAuthClient,
-              unpersistedRefreshToken,
-            );
-          } catch {
-            logFailure(logger, 'authorization rollback');
+          if (preserveExistingConnection) {
+            discardWithoutRevoking();
+          } else {
+            try {
+              await revokeToken(
+                callbackOAuthClient,
+                unpersistedRefreshToken,
+              );
+            } catch {
+              logFailure(logger, 'authorization rollback');
+            }
+            unpersistedRefreshToken = null;
+            unpersistedAccessToken = null;
           }
-          unpersistedRefreshToken = null;
-          unpersistedAccessToken = null;
         }
         throw error;
       }
@@ -470,7 +491,9 @@ export function createGmailOAuthRouter({
     } catch {
       const cleanupToken =
         unpersistedRefreshToken ?? unpersistedAccessToken;
-      if (cleanupToken && callbackOAuthClient) {
+      if (cleanupToken && preserveExistingConnection) {
+        discardWithoutRevoking();
+      } else if (cleanupToken && callbackOAuthClient) {
         try {
           await revokeToken(callbackOAuthClient, cleanupToken);
         } catch {
