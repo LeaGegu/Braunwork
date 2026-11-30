@@ -2,15 +2,18 @@
 
 **Snapshot date:** 2026-11-18 (the "Public inquiry idempotency and
 confirmation queue" section was added 2026-11-26 and the "Design refresh"
-section 2026-11-27; other sections were not re-inspected then)
+section 2026-11-27). **Updated 2026-11-30:** Git checkpoint, Gmail
+implementation status, validation record and next steps were re-checked
+against the repository; the W1 section was added.
 **Status basis:** Repository inspection on the current `arvin` worktree. This
 document distinguishes code present in the repository from runtime or
 production state that could not be verified.
 
 ## Design refresh: Contemporary Luxury — Warm & Premium — 2026-11-27
 
-Implemented and verified locally; **not committed, not deployed**. Frontend
-only: no backend, database, SQL, or API changes.
+Implemented and verified locally; committed as `959019e` and pushed to
+`origin/arvin`; **not deployed**. Frontend only: no backend, database, SQL,
+or API changes.
 
 - **Direction:** approved by the user on 2026-11-27. The previews and the
   earlier A/B/C concepts are kept in `docs/design-concepts/`; the
@@ -162,13 +165,16 @@ been applied only to the local Docker test database.
 
 ## Git and working-tree checkpoint
 
+Verified 2026-11-30:
+
 - **Branch:** `arvin`.
-- **Latest verified commit:** `9e23b9f` — `WIP: checkpoint staff, inquiry, and Gmail integration`.
-- **Working tree:** The inspection found uncommitted modifications to
-  `backend/routes/gmailOAuth.js` and `backend/routes/gmailOAuth.test.js` from
-  the Gmail disconnect work. This documentation task does not commit or push
-  them.
-- Do not treat the commit message as a release or production deployment.
+- **Pushed:** all commits up to `959019e` (`Implement contemporary luxury
+  website and admin redesign`) are on `origin/arvin`.
+- **Local, not pushed:** `cf7996e` — `Add Reconnect Gmail action to inquiry
+  details` (frontend only; frontend/shared tests 82/82, lint and build passed
+  before the commit).
+- **Working tree:** clean apart from this documentation update.
+- Do not treat a commit message as a release or production deployment.
 
 ## Implemented
 
@@ -210,7 +216,7 @@ been applied only to the local Docker test database.
 - The dashboard displays basic inquiry counts by status. This is not a
   complete analytics/reporting module.
 
-### Gmail OAuth foundation and disconnect behavior
+### Gmail integration (connection, import, replies)
 
 - Backend endpoints provide an admin-protected OAuth start flow, callback,
   connection status, and disconnect. The callback validates OAuth state,
@@ -225,9 +231,19 @@ been applied only to the local Docker test database.
   success, and removes connection metadata only after local deletion succeeds.
   It reports HTTP 503 for local deletion or metadata-removal failure and HTTP
   502 when revocation cannot be confirmed after local cleanup.
-- OAuth functionality is backend foundation only. No React Gmail connection
-  control or complete Gmail message/reply synchronization workflow was found
-  during this inspection.
+- The inquiry detail page has Gmail controls: Connect Gmail, Check inbox and
+  (since `cf7996e`) Reconnect Gmail. Reconnecting reuses the authorization
+  flow; the backend replaces the stored connection only after the new
+  authorization has been saved.
+- Staff can list mailbox messages (`GET /api/admin/gmail/messages`) and import
+  a selected message into an inquiry
+  (`POST /api/admin/gmail/messages/:messageId/import`), with attachments in
+  private Storage under the limits in `CLAUDE.md`.
+- Staff replies are sent through `POST /api/admin/inquiries/:inquiryId/replies`
+  with thread headers, request-ID idempotency and the Sent-folder delivery
+  check (details in `CLAUDE.md`).
+- Customer confirmation emails use the Migration A queue and worker (see the
+  Migration A section); this requires Migration A on the target database.
 
 ## Partially implemented
 
@@ -240,16 +256,18 @@ been applied only to the local Docker test database.
   present. The repository README says inquiry-management scripts are applied
   manually; the actual migration state and permissions of a live Supabase
   environment cannot be verified from this checkout.
-- **Gmail integration:** OAuth connection/status/disconnect foundations exist,
-  but there is no verified mailbox connection in the target environment,
-  production Secret Manager provider, Gmail ingestion/sending UI, Pub/Sub
-  subscription, or automatic message sync.
+- **Gmail integration:** connection, manual import and staff replies are
+  implemented (see above). Not done: a verified mailbox connection in the
+  target environment, the production Secret Manager provider, the production
+  Message-ID domain, a Pub/Sub subscription and automatic message sync, and a
+  live test of the staff-reply delivery check.
 - **Dashboard:** Inquiry status counts exist; customer/project analytics and
   business reporting do not.
-- **Inquiry conversation:** The detail view can read message rows and includes
-  an internal-note path. The current backend write route creates internal
-  notes only; outbound customer replies and Gmail thread synchronization are
-  not implemented.
+- **Inquiry conversation:** The detail view shows inbound, outbound and
+  internal-note messages. Internal notes use
+  `POST /api/admin/inquiries/:inquiryId/messages`; customer replies use the
+  replies route. Messages enter an inquiry only by manual import; there is no
+  automatic synchronization.
 
 ## Planned, not implemented
 
@@ -258,9 +276,10 @@ No implementation was found for the following roadmap areas:
 - Customer Management as a distinct customer relationship module.
 - Project Management and a shared project record used by the CMS.
 - CMS workflows for editing, approving, and publishing project content.
-- Full Gmail email synchronization, customer reply sending, Gmail Sent
-  synchronization, Gmail threading, duplicate prevention, retry processing,
-  and the intended Pub/Sub flow.
+- Automatic Gmail synchronization through the intended Pub/Sub flow (manual
+  import, replies, threading and delivery checks already exist).
+- Website Management (W1) — design accepted, not implemented; see the W1
+  section below.
 - Expanded Dashboard and Analytics beyond inquiry counts.
 - Settings, audit logs, and broader system administration.
 - Production integration with Google Secret Manager and verified production
@@ -281,34 +300,56 @@ that retry, so it may return HTTP 502 even though local cleanup succeeds.
 
 ## Validation record
 
-The latest validation results available from the preceding Copilot coding task
-were reported as:
+Run on 2026-11-30 on the `arvin` worktree (no database, no Supabase, no
+Gmail):
 
-- **Focused Gmail OAuth tests:** 20/20 passed.
-- **Full backend test suite:** 135/135 passed.
-- **`git diff --check`:** passed.
+- **Frontend/shared tests** (`node --test src shared`): 82/82 passed.
+- **Backend tests** (`cd backend && npm test`, mocked): 234/234 passed. (The
+  earlier 247 count dropped when the obsolete confirmation code and its tests
+  were removed on 2026-11-27.)
+- **Lint** and **build**: passed. **`git diff --check`**: passed for the
+  committed Gmail change.
 
-These are **Copilot-reported results**, not tests independently rerun during
-this documentation task. They are not evidence of production deployment or
-live-service verification.
+The local database tests (`npm run test:db`) were not run on 2026-11-30; the
+last recorded result is 23/23 (Migration A section). These results are not
+evidence of production deployment or live-service verification.
 
-## Next task — Phase 5: Gmail Integration and Communication
+## Website Management CMS (W1) — status 2026-11-30
 
-The Gmail OAuth connection, status, and disconnect foundations are
-implemented, but the full Gmail communication workflow is not. Continue Phase
-5 one task at a time, reviewing the existing implementation before each
-change. Do not begin Customer Management until Phase 5 is sufficiently
-complete or its remaining work is explicitly deferred.
+- **Design:** the W1 design for Contact and Footer content (Option A,
+  Revisions 7 to 8.7) was accepted by the user and the security reviewer as
+  the design baseline on 2026-11-30. The design text was exchanged in the
+  review conversation; it is not stored in this repository.
+- **Implementation:** none. No W1 SQL, backend, frontend or tests exist.
+- **Local feasibility (2026-11-30, local database only):** PostgreSQL's plan
+  trees can be read for PL/pgSQL statements (the method works; plans are
+  cached per session, so each check needs a fresh session). plpgsql_check 2.8
+  is preloaded and allowed but was not installed, so its coverage could not be
+  verified. The remaining feasibility checks are paused (see the next item).
+- **Blocker — local ports:** the local Supabase stack publishes ports 54321,
+  54322, 54323, 54324 and 54327 on all network interfaces. The pinned Supabase
+  CLI (v2.122.1) has no setting to bind them to localhost, and Docker's
+  engine options `ip` and `default-network-opts` did not change this. The two
+  Docker inbound firewall rules on the Public profile were set to Block. Keep
+  the local stack stopped unless a session needs it.
+- **Prerequisites:** Migration A must be approved and applied on the shared
+  database before W1 (each with its own approval); company confirmation of
+  the Contact and Footer values.
 
-Remaining Gmail work:
+## Next steps
 
-- Implement incoming Gmail message synchronization and associate messages
-  with the correct inquiry and customer context.
-- Implement authorized customer replies from Braunwork.
-- Synchronize outgoing replies with Gmail Sent and preserve Gmail thread IDs.
-- Add duplicate prevention and retry handling.
-- Implement automatic synchronization using Google Pub/Sub.
-- Prepare the production Google Secret Manager token provider.
+- Decide how the local database may be run safely; until then, local
+  database tests (W1 feasibility, `npm run test:db`) stay on hold.
+- W1 work that needs no database (backend routes and frontend with mocked
+  data, and drafting the migration SQL for review) can start only after
+  implementation is authorized.
+- Migration A: review, approval and application on the shared database by
+  the user.
+- Remaining Gmail work: automatic synchronization (Pub/Sub), the production
+  Secret Manager token provider, the production Message-ID domain, and a live
+  test of the staff-reply delivery check. Do not begin Customer Management
+  until Phase 5 is sufficiently complete or its remaining work is explicitly
+  deferred.
 
 ## Verification limits
 

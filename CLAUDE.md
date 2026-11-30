@@ -238,6 +238,15 @@ functions and privileges. **Never run `supabase link` or `supabase db push`
 against the shared project.** Shared-DB SQL is applied manually by the user,
 only after review and approval.
 
+**Local port exposure (verified 2026-11-30):** the local stack publishes ports
+54321, 54322, 54323, 54324 and 54327 on all network interfaces, not only
+localhost. CLI 2.122.1 has no bind-address setting, and Docker's engine
+options `ip` and `default-network-opts` (in `%USERPROFILE%\.docker\daemon.json`)
+did not change this. The Docker inbound firewall rules on the Windows Public
+profile are set to Block. Do not start the stack without the user's approval,
+and stop it straight after the work that needs it. Never print the keys that
+`supabase start` and `supabase status` output.
+
 ## Security requirements
 
 Always validate input on the backend, enforce auth and permissions, keep
@@ -303,5 +312,12 @@ only for work that is implemented and verified.
 8. Public content (reviews, services copy) not yet verified with the company;
    no real project photos (the site uses labelled sample stock photos);
    `src/data/projects.js` is empty.
-9. `arvin` has local commits that are not pushed (Gmail work, Migration A
-   support, redesign); they exist only on this machine until pushed.
+9. Commits up to `959019e` (Gmail work, Migration A support, redesign) are
+   pushed to `origin/arvin` (verified 2026-11-30). Newer local commits (from
+   `cf7996e`, Reconnect Gmail) are not pushed until the user asks.
+10. **Website Management (W1):** the design baseline (Contact and Footer,
+    Option A, Revisions 7–8.7) was accepted on 2026-11-30 and is not
+    implemented. Implementation needs the user's explicit authorization;
+    local database tests are on hold until the local port exposure above is
+    resolved or the user decides how to run the stack. Migration A goes to the
+    shared database before W1, each with its own approval.
