@@ -170,10 +170,16 @@ Verified 2026-11-30:
 - **Branch:** `arvin`.
 - **Pushed:** all commits up to `959019e` (`Implement contemporary luxury
   website and admin redesign`) are on `origin/arvin`.
-- **Local, not pushed:** `cf7996e` — `Add Reconnect Gmail action to inquiry
-  details` (frontend only; frontend/shared tests 82/82, lint and build passed
-  before the commit).
-- **Working tree:** clean apart from this documentation update.
+- **Local, not pushed** (3 commits ahead of `origin/arvin`):
+  - `cf7996e` — `Add Reconnect Gmail action to inquiry details` (frontend
+    only; frontend/shared tests 82/82, lint and build passed before the
+    commit).
+  - `db035a2` — `Preserve existing Gmail connection on failed reconnect`
+    (backend; a failed reconnect for the already connected mailbox discards
+    the new token instead of revoking it; Gmail OAuth tests 31/31, full
+    backend suite 242/242).
+  - `beae35f` — `Update Braunwork project status and documentation`.
+- **Working tree:** clean apart from this checkpoint correction.
 - Do not treat a commit message as a release or production deployment.
 
 ## Implemented
@@ -304,11 +310,12 @@ Run on 2026-11-30 on the `arvin` worktree (no database, no Supabase, no
 Gmail):
 
 - **Frontend/shared tests** (`node --test src shared`): 82/82 passed.
-- **Backend tests** (`cd backend && npm test`, mocked): 234/234 passed. (The
-  earlier 247 count dropped when the obsolete confirmation code and its tests
-  were removed on 2026-11-27.)
+- **Backend tests** (`cd backend && npm test`, mocked): 242/242 passed after
+  the Gmail reconnect safety fix (`db035a2`, which added 8 tests; 234/234
+  before it). (The earlier 247 count dropped when the obsolete confirmation
+  code and its tests were removed on 2026-11-27.)
 - **Lint** and **build**: passed. **`git diff --check`**: passed for the
-  committed Gmail change.
+  committed Gmail changes.
 
 The local database tests (`npm run test:db`) were not run on 2026-11-30; the
 last recorded result is 23/23 (Migration A section). These results are not
