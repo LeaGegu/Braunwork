@@ -365,21 +365,29 @@ function InquiryDetails({
     }
   }
 
-  const handleConnectGmail = async () => {
-    if (isConnectingGmail) return
+  // Reconnecting reuses the same authorization flow. The backend keeps the
+  // existing connection until the new authorization has been saved.
+  const handleConnectGmail = async ({ reconnect = false } = {}) => {
+    if (isConnectingGmail || isLoadingGmail) return
+    const unchanged = reconnect
+      ? ' The existing Gmail connection was not changed.'
+      : ''
     const popup = window.open(
       'about:blank',
       'braunwork-google-oauth',
       'popup,width=520,height=700',
     )
     if (!popup) {
-      setGmailConnectionError('Allow pop-ups to connect Gmail, then try again.')
+      setGmailConnectionError(
+        `Allow pop-ups to ${reconnect ? 'reconnect' : 'connect'} Gmail, then try again.`,
+      )
       return
     }
 
     setIsConnectingGmail(true)
     setGmailConnectionError('')
     setGmailConnectionNotice('')
+    if (reconnect) setGmailError('')
     try {
       const { authorizationUrl, callbackOrigin } =
         await startGmailOAuth(request)
@@ -390,17 +398,19 @@ function InquiryDetails({
       const result = await oauthResult
       if (result.closed) {
         setGmailConnectionError(
-          'The Google authorization window closed before connecting Gmail.',
+          `The Google authorization window closed before ${reconnect ? 'reconnecting' : 'connecting'} Gmail.${unchanged}`,
         )
         return
       }
       if (result.timedOut) {
-        setGmailConnectionError('Google authorization timed out. Please try again.')
+        setGmailConnectionError(`Google authorization timed out. Please try again.${unchanged}`)
         return
       }
       if (!result.success) {
         setGmailConnectionError(
-          'Google authorization was cancelled or could not be completed. No Gmail connection was made.',
+          reconnect
+            ? `Google authorization was cancelled or could not be completed.${unchanged}`
+            : 'Google authorization was cancelled or could not be completed. No Gmail connection was made.',
         )
         return
       }
@@ -416,9 +426,11 @@ function InquiryDetails({
       setGmailConnection(connection)
       setGmailMessages([])
       setGmailNextPageToken(null)
-      setGmailConnectionNotice(`Connected to ${connection.mailboxEmail}.`)
+      setGmailConnectionNotice(
+        `${reconnect ? 'Reconnected' : 'Connected'} to ${connection.mailboxEmail}.`,
+      )
     } catch (error) {
-      setGmailConnectionError(error.message)
+      setGmailConnectionError(`${error.message}${unchanged}`)
     } finally {
       if (!popup.closed) popup.close()
       setIsConnectingGmail(false)
@@ -923,19 +935,30 @@ function InquiryDetails({
                       Retry connection check
                     </button>
                   ) : gmailConnection?.connected ? (
-                    <button
-                      className="adm-btn adm-btn-soft adm-btn-sm"
-                      disabled={isLoadingGmail}
-                      onClick={() => handleLoadGmailMessages()}
-                      type="button"
-                    >
-                      {isLoadingGmail ? 'Checking…' : 'Check inbox'}
-                    </button>
+                    <div className="adm-gmail-actions">
+                      <button
+                        className="adm-btn adm-btn-soft adm-btn-sm"
+                        disabled={isLoadingGmail || isConnectingGmail}
+                        onClick={() => handleLoadGmailMessages()}
+                        type="button"
+                      >
+                        {isLoadingGmail ? 'Checking…' : 'Check inbox'}
+                      </button>
+                      <button
+                        className="adm-btn adm-btn-soft adm-btn-sm"
+                        disabled={isLoadingGmail || isConnectingGmail}
+                        onClick={() => handleConnectGmail({ reconnect: true })}
+                        title="Sign in to Google again if Gmail stopped working. The current connection stays until the new one succeeds."
+                        type="button"
+                      >
+                        {isConnectingGmail ? 'Reconnecting…' : 'Reconnect Gmail'}
+                      </button>
+                    </div>
                   ) : (
                     <button
                       className="adm-btn adm-btn-soft adm-btn-sm"
                       disabled={isConnectingGmail}
-                      onClick={handleConnectGmail}
+                      onClick={() => handleConnectGmail()}
                       type="button"
                     >
                       {isConnectingGmail ? 'Connecting…' : 'Connect Gmail'}
