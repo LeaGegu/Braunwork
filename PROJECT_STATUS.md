@@ -386,7 +386,8 @@ evidence of production deployment or live-service verification.
   never retried; the list is reloaded after every change. Shown only when the
   server sends `can_manage_website` (W1 on); otherwise the page is unchanged.
   Frontend tests 121/121; browser check 21/21.
-- **W1 database tests (2026-12-02, written, NOT RUN):** `backend/test-db/w1/`
+- **W1 database tests (written 2026-12-02; first run 2026-12-09, see
+  Session 1 below):** `backend/test-db/w1/`
   with `npm run test:db:w1` (separate from `test:db`): catalog, content,
   transaction, operation, staff/guard, concurrency and paging tests, the
   harness, inventory and probe scripts, and the remaining 187 design test
@@ -412,10 +413,52 @@ evidence of production deployment or live-service verification.
     containers, or watchdog/session processes remained.
   - SQL file hashes unchanged (`4b37c519…`, `7166d932…`). Not run: the W1
     database tests; nothing on the shared database.
-- **Not yet verified against a real database:** every W1 function call, the
-  real JSON shapes, permission refusals, the access reset by the database
-  guards, and the end-to-end publish to the public site (the W1 database
-  tests).
+- **Session 1 (2026-12-09, local database only, online two-layer
+  protection):** `node tools/offline-db-session/run.mjs --online --w1-tests`
+  on migration `4b37c519…`; report in
+  `tools/offline-db-session/.out/2026-12-09T09-16-59-072Z-w1tests/`
+  (git-ignored). Result **TESTS FAILED: 46 of 47 tests passed**, no
+  blockers.
+  - Full MG-2 sequence passed (diagnostic dry run 0 errors, dry run, W1
+    applied, V1–V5, rollback dry run). Harness gate, inventory and probes
+    passed; catalog 14/14, content 2/2, transactions 9/10, operations 10/10,
+    staffAndGuards 7/7, concurrency 2/2, paging 2/2. No step skipped.
+  - Cleanup: test sessions closed, 0 fake logins left, W1 rollback applied,
+    E3 = E0 and D4 = D0 (W1 not left applied). Supabase stopped; no
+    listeners, containers or session processes left.
+  - Two earlier attempts the same day were BLOCKED before any SQL (first
+    connection cut off after 74 s; watchdog heartbeat 16 s old, limit 15 s).
+    A read-only check found RAM 98% full with heavy paging; after a restart
+    and closing heavy apps (about 5.5 GB free) the session ran normally.
+    No protection was changed.
+  - The 13 E1 checks that were written but not yet run all passed.
+- **TX-1 finding and G5b correction (2026-12-09; implemented, not yet
+  verified on a database):**
+  - TX-1's preparation step, a direct name-only `UPDATE` of
+    `public.staff_profiles` through service_role, failed with `42501
+    permission denied for schema braunwork_private`; its BWTXN check was not
+    reached. G5b (`staff_website_identity_guard`, SECURITY INVOKER) declared
+    a variable of type `braunwork_private.website_requests`, which PL/pgSQL
+    resolves with the caller's rights when it first prepares the function in
+    a database session; service_role has no USAGE on that schema. TX-6 (same
+    UPDATE) passed only because TX-5 had prepared G5b as `postgres` on the
+    same connection.
+  - Fail closed, not a security weakness, but order-dependent; it could also
+    have made the staff-invitation upsert fail on its conflict path.
+  - Correction (approved after a read-only SQL review): G5b has no typed
+    DECLARE and calls `PERFORM braunwork_private.website_require_registration(...)`
+    instead of assigning its unused result. Still SECURITY INVOKER; no grant
+    changes; G5a and the registration check still refuse direct
+    website-access changes. Rollback unchanged (`7166d932…`).
+  - New migration SHA-256 `114ea0a9…016da7b`, final `COMMIT` on line 2815
+    (pins in `mg2.mjs` and `w1tests.test.mjs` updated). New regression test
+    G5B-1 in `staffAndGuards.w1db.js` (fresh service_role connection; outside
+    the 187-ID register); its file pin updated in `w1tests.mjs`.
+    Database-free checks only so far.
+- **Not yet verified against a real database:** the corrected migration
+  (TX-1, TX-6 and G5B-1 on the new hash), the remaining W1 test groups, the
+  full-stack (PostgREST/Auth) path and the end-to-end publish to the public
+  site.
 - **Static review of the two SQL drafts (accepted 2026-11-30):** no critical
   blockers; run only on the local database so far (MG-2, 2026-12-09).
   Findings recorded:
@@ -464,8 +507,8 @@ evidence of production deployment or live-service verification.
   improvements → Production readiness.
 - Local database sessions run through the `offline-db-session` skill
   (verified 2026-12-09), each with its own approval. Next W1 database step
-  (Step B, needs approval): Session 1, `node tools/offline-db-session/run.mjs
-  --online --w1-tests`, running the existing W1 tests only.
+  (needs approval): a new `node tools/offline-db-session/run.mjs --online
+  --w1-tests` session on the corrected migration (check free RAM first).
 - W1 test preparation (2026-12-09, no database used):
   - Review: the catalog tests CI-1 and FK-1 would both have failed on the
     first run, because Migration A, a prerequisite, also lives in
@@ -480,7 +523,8 @@ evidence of production deployment or live-service verification.
     acceptance status needs clarification from the source design (§9.3
     names only WP-0 and WP-1).
   - E1 status (reconciled 2026-12-09, one status per check): 3 written and
-    run (MG-2 to MG-4); 13 written, not yet run (Session 1); 11 unwritten
+    run (MG-2 to MG-4); 13 written and run in Session 1 (all passed, old
+    migration hash); 11 unwritten
     (Step D: 9 tests; RA-1 and LK-2 are satisfied only by W-RA-c and W-L-d);
     4 need the local full stack (W-T1-a, W-C-b, AR-6, RE-8; the same
     PostgREST calls also serve TX-4); 8 need a dedicated fixture session
@@ -494,19 +538,20 @@ evidence of production deployment or live-service verification.
     in Step D and run once in Session 2).
   - The W-T1-e, W-T1-h and W-T1-i texts were restored from the R8.1–R8.7
     design record.
-  - Step A implemented (approved 2026-12-09; not yet run against a
-    database): CI-1 and FK-1 scoped to the W1 tables with added safeguards;
+  - Step A implemented (approved 2026-12-09; first run in Session 1):
+    CI-1 and FK-1 scoped to the W1 tables with added safeguards;
     the protected `--w1-tests` session (`tools/offline-db-session/w1tests.mjs`;
     explicit SHA-256-pinned plan, cleaned child environment, cleanup by the
     reviewed W1 rollback with E3 = E0 and D4 = D0, `db reset` only as a
     separately approved fallback); stricter argument checks in `run.mjs`;
     an optional hook in `mg2.mjs` (plain `--mg2` unchanged). Database-free
     unit tests, lint and syntax checks passed.
-  - Next, each with its own approval: Stage 0 (commit), Step B (Session 1),
-    Step C (fix test-code problems it finds), Step D (9 tests covering 11
-    E1 IDs, plus W-T1-j if approved), Session 2, then STACK work and
-    dedicated fixture sessions. A Session 1 or Session 2 pass is **not** W1
-    acceptance.
+  - Done: Stage 0 (`be4a26e`), Step B (Session 1: 46 of 47), Step C (TX-1
+    finding → G5b correction and G5B-1, implemented, not yet verified on a
+    database). Next, each with its own approval: commit, a new Session 1 run
+    on the corrected migration, Step D (9 tests covering 11 E1 IDs, plus
+    W-T1-j if approved), Session 2, then STACK work and dedicated fixture
+    sessions. A Session 1 or Session 2 pass is **not** W1 acceptance.
 - Migration A: review, approval and application on the shared database by
   the user.
 - Remaining Gmail work: automatic synchronization (Pub/Sub), the production

@@ -1,8 +1,9 @@
-# W1 local database tests — NOT YET RUN
+# W1 local database tests — first run 2026-12-09 (Session 1)
 
 Written 2026-12-02 for the W1 Website CMS (`backend/sql/w1_website_cms.sql`).
-**Nothing in this folder has been executed against a database.** Since
-2026-12-09 the tests run only through the protected session
+**First run against the local database on 2026-12-09 (Session 1, 46 of 47
+tests passed, on the earlier migration hash; see "Session 1 and the TX-1
+finding" below).** The tests run only through the protected session
 `node tools/offline-db-session/run.mjs --online --w1-tests` (each run needs
 the owner's approval; see "Protected session" below).
 
@@ -33,7 +34,7 @@ the owner's approval; see "Protected session" below).
 - If a check can't run or can't prove its requirement, stop and report.
   Don't weaken a test to make it pass.
 
-## Protected session (`--w1-tests`, added 2026-12-09, not yet run)
+## Protected session (`--w1-tests`, added 2026-12-09, first run in Session 1)
 
 `tools/offline-db-session/w1tests.mjs`, started by
 `node tools/offline-db-session/run.mjs --online --w1-tests`:
@@ -105,7 +106,7 @@ files, 5. cleanup — exactly what the session does.
 | `content.w1db.js` | CT-2, plus backend rules = database rules | No |
 | `transactions.w1db.js` | TX-1/2/3/5 (part)/6/7/10, SP-2, CK-9, W-T1-b | TX-3 only |
 | `operations.w1db.js` | OK-1..OK-6, SV-6..9, RS-2, RS-4, DC-1, W-L-e, W-R-a/b/g/k, GL-1, W-RA-a (part), token hashing | Yes |
-| `staffAndGuards.w1db.js` | AR-1..AR-5, AR-9, AD-5, FE-1, FE-9, EV-8, W-R-i, FK-5, RE-2/4/7 (database side) | Yes |
+| `staffAndGuards.w1db.js` | AR-1..AR-5, AR-9, AD-5, FE-1, FE-9, EV-8, W-R-i, FK-5, RE-2/4/7 (database side); G5B-1 (regression test, outside the 187-ID register) | Yes |
 | `concurrency.w1db.js` | EV-3, S5 | Yes |
 | `paging.w1db.js` | W-R-c, W-R-j | Yes |
 | `pending.w1db.js` | Every other design test ID (187) as a TODO with its pass rule, plus its classification (E1/E2/I/O) and coverage notes (2026-12-09). Register only, never in the session plan | No |
@@ -118,6 +119,47 @@ files, 5. cleanup — exactly what the session does.
 OK-*, SV-*, RS-*, DC-1, AR-1..3 and RE-* are tested here at database level
 (the authenticator → service_role path). Their STACK runs (PostgREST over HTTP)
 remain pending in `pending.w1db.js`.
+
+## Session 1 and the TX-1 finding (2026-12-09)
+
+**Session 1** (`--online --w1-tests`, local database only, migration
+`4b37c519…`): **TESTS FAILED, 46 of 47 tests passed**, no blockers. MG-2
+sequence passed; harness gate, inventory and probes passed; catalog 14/14,
+content 2/2, transactions 9/10, operations 10/10, staffAndGuards 7/7,
+concurrency 2/2, paging 2/2; nothing skipped. Cleanup verified: 0 test
+sessions, 0 fake logins, W1 rollback applied, E3 = E0 and D4 = D0. Two
+earlier attempts that day were BLOCKED before any SQL, most likely because
+the PC's RAM was 98% full; start a session only with enough free memory
+(the passing run had about 5.5 GB). Report (git-ignored):
+`tools/offline-db-session/.out/2026-12-09T09-16-59-072Z-w1tests/`.
+
+**TX-1 finding:** TX-1's preparation step (a direct name-only `UPDATE` of
+`staff_profiles` through service_role) failed with `42501 permission denied
+for schema braunwork_private`, so its BWTXN check was **not** reached. G5b
+(`staff_website_identity_guard`, SECURITY INVOKER) declared a variable of
+type `braunwork_private.website_requests`; PL/pgSQL resolves that type with
+the caller's rights when it first prepares the function in a database
+session, and service_role has no USAGE on the schema. TX-6 (same UPDATE)
+passed only because TX-5 had already prepared G5b as `postgres` on the same
+connection. Fail closed, not a security weakness, but order-dependent.
+
+**Correction (approved 2026-12-09; database-free checks only so far):** G5b
+has no typed DECLARE and uses `PERFORM
+braunwork_private.website_require_registration(...)`. Still SECURITY INVOKER;
+no grant changes; direct website-access changes are still refused (G5a and
+the registration check). New migration SHA-256 `114ea0a9…016da7b` (final
+`COMMIT` on line 2815); rollback unchanged. TX-1 is unchanged.
+
+**G5B-1** (new regression test in `staffAndGuards.w1db.js`): on a new
+service_role connection, a name-only staff update succeeds (no earlier
+preparation of G5b), a direct `can_manage_website` change is refused with
+`42501`, and the staff row is unchanged after the rollbacks. **Register
+classification:** G5B-1 is a project regression test for a finding, not one
+of the design's test IDs, so it is **not** added to `pending.w1db.js`; the
+187-ID count and the E1 accounting are unchanged.
+
+**Next (needs approval):** a new `--w1-tests` session on the corrected
+migration; expected: TX-1, TX-6 and G5B-1 pass.
 
 ## Still pending (in `pending.w1db.js`)
 
@@ -132,13 +174,13 @@ listed group. **Open:** WP-2 is defined with WP-0/WP-1 (R8.6 §4.2), but §9.3
 names only WP-0 and WP-1; its acceptance status needs clarification from the
 source design and is not decided here.
 
-**E1 status (reconciled 2026-12-09; one status per check; 16 covered,
-24 outstanding):**
+**E1 status (reconciled 2026-12-09; one status per check; 16 covered, all
+16 run; 24 outstanding):**
 
 | Status | Checks | Count |
 |---|---|---|
 | Written and run | MG-2, MG-3, MG-4 (MG-2 local run) | 3 |
-| Written, not yet run | MG-5, WK-0c, WM-0..WM-4, W-T1-e/f/g, P-T1-d, FP-4, W-L-a (Session 1) | 13 |
+| Written and run in Session 1 (all passed; migration `4b37c519…`) | MG-5, WK-0c, WM-0..WM-4, W-T1-e/f/g, P-T1-d, FP-4, W-L-a | 13 |
 | Unwritten | W-RA-c, RA-1, RA-6, RA-9, W-T1-c (cases 1 and 3), AR-7, W-L-b, W-L-d, LK-2, LK-5, S1 | 11 |
 | Requires STACK | W-T1-a, W-C-b, AR-6, RE-8 | 4 |
 | Requires a dedicated fixture session with a mandatory rebuild | W-T1-i, W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c, W-C-d, W-C-e | 8 |
@@ -285,13 +327,17 @@ not in the 187-entry register.
 | Any user function not in the inventory | Design (R8.1 §2.1 rule 3), enforced by the allowlist |
 | `pg_advisory_lock`, `pg_advisory_xact_lock`, `set_config`, `pg_notify`, `dblink`, `lo_import`, `lo_export` | **Additional safeguards** added for these scripts, not original design requirements (kept by the owner's decision) |
 
-## Assumptions to verify on the first run
+## Assumptions checked on the first run (Session 1, 2026-12-09)
 
 - The local `authenticator` password is the CLI default (`postgres`);
-  override with `TEST_DB_AUTHENTICATOR_URL` if not.
+  override with `TEST_DB_AUTHENTICATOR_URL` if not. **Held.**
 - `service_role` can run the plain `staff_profiles` writes that TX-1/TX-6
-  use (the design states them as `service_role` writes).
+  use (the design states them as `service_role` writes). **Did not hold on
+  a fresh connection** (TX-1 finding above); corrected in G5b, not yet
+  re-run.
 - `postgres` can insert and delete fake `auth.users` rows (the seed does).
-- P-A process names and P-B migration rows, as above.
+  **Held** (0 fake logins left).
+- P-A process names and P-B migration rows, as above. **Held.**
 - The candidate signatures in `scripts/inventorySpec.mjs` match PostgreSQL 17
-  (the run records the actual ones and fails on any mismatch).
+  (the run records the actual ones and fails on any mismatch). **Held**
+  (inventory passed).

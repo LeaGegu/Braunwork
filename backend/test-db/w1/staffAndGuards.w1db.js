@@ -1,7 +1,8 @@
 // W1 local database tests: automatic access reset, staff deletion, and the
 // guards that refuse direct writes. NOT YET RUN.
 // Covers AR-1..AR-5, AR-9, AD-5, FE-1, FE-9, EV-8, W-R-i, FK-5, plus the
-// database side of RE-2, RE-4 and RE-7 (direct website-column writes).
+// database side of RE-2, RE-4 and RE-7 (direct website-column writes), and
+// the G5B-1 regression test (project test, not one of the 187 design IDs).
 // Resets and deletions COMMIT (append-only events); guard tests roll back.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -109,6 +110,34 @@ test('RE-2 / RE-4 / RE-7 (database side): website columns cannot be written dire
       `INSERT INTO public.staff_profiles (id, full_name, role, can_manage_inquiries, is_active, can_manage_website)
        VALUES ($1, 'x', 'staff', false, true, true)`, [newId]), '42501', 'new staff with flag');
   });
+});
+
+// G5B-1 (regression, Session 1 of 2026-12-09, TX-1 finding): G5b is SECURITY
+// INVOKER and must not need USAGE on braunwork_private for a staff update
+// that leaves website access alone. A NEW service_role connection is used, so
+// nothing earlier in this file can have prepared G5b in it first.
+test('G5B-1: a name-only staff update works on a fresh service_role connection; a direct access change is still refused', async () => {
+  const id = await createStaff(db);
+  createdStaff.push(id);
+  const fullName = async () => (await db.query('SELECT full_name FROM public.staff_profiles WHERE id = $1', [id])).rows[0].full_name;
+  const staffBefore = await staffRow(db, id);
+  const nameBefore = await fullName();
+  const fresh = await api();
+  try {
+    const pid = async (client) => (await client.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+    assert.notEqual(await pid(fresh), await pid(c), 'a separate database session');
+    await inRolledBackTransaction(fresh, async () => {
+      const { rows } = await fresh.query(
+        "UPDATE public.staff_profiles SET full_name = 'G5B-1 check' WHERE id = $1 RETURNING full_name", [id]);
+      assert.deepEqual(rows, [{ full_name: 'G5B-1 check' }], 'name-only update');
+    });
+    await inRolledBackTransaction(fresh, () => expectCode(fresh.query(
+      'UPDATE public.staff_profiles SET can_manage_website = true WHERE id = $1', [id]), '42501', 'direct access change'));
+  } finally {
+    await fresh.end();
+  }
+  assert.deepEqual(await staffRow(db, id), staffBefore, 'staff unchanged after rollback');
+  assert.equal(await fullName(), nameBefore, 'name unchanged after rollback');
 });
 
 test('FE-1 / FE-9 / EV-8: events cannot be inserted, changed, deleted or truncated directly', async () => {

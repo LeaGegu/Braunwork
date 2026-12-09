@@ -27,10 +27,12 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-// Migration hash after the approved REG-6 bracket fix (lines 520/525, 2026-12-08;
-// previously 6a529add…8ff47f). Exported (frozen) so other session modules
-// reuse these reviewed pins instead of copying them.
-export const MIGRATION = Object.freeze({ file: 'backend/sql/w1_website_cms.sql', sha256: '4b37c519d4cd8b722930101fdcec99a567abe5adb5d8ae3c0dbe7391b1664f60', commitLine: 2817 });
+// Migration hash after the approved G5b correction (2026-12-09: no typed
+// DECLARE, PERFORM instead of an assignment; TX-1 finding of Session 1).
+// Earlier: 4b37c519…1664f60 (REG-6 bracket fix, 2026-12-08), before that
+// 6a529add…8ff47f. Exported (frozen) so other session modules reuse these
+// reviewed pins instead of copying them.
+export const MIGRATION = Object.freeze({ file: 'backend/sql/w1_website_cms.sql', sha256: '114ea0a9f99702f749320d77992258bd39a8eb82d707d10f8c4f9e093016da7b', commitLine: 2815 });
 export const ROLLBACK = Object.freeze({ file: 'backend/sql/w1_website_cms_rollback.sql', sha256: '7166d9322cbefc3276f3eb328d83be769023e2c0501038ab94282f2d89031b78', commitLine: 288 });
 const CONTAINER = 'supabase_db_Braunwork';
 const OWNER_ROLES = ['braunwork_website_access_admin', 'braunwork_website_editor', 'braunwork_website_publisher'];

@@ -1257,14 +1257,12 @@ $$;
 CREATE FUNCTION braunwork_private.staff_website_identity_guard()
 RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = ''
 AS $$
-DECLARE
-  q braunwork_private.website_requests;
 BEGIN
   IF NEW.can_manage_website IS DISTINCT FROM OLD.can_manage_website
      AND NOT (OLD.can_manage_website
               AND (NEW.role IS DISTINCT FROM OLD.role OR (OLD.is_active AND NOT NEW.is_active))) THEN
-    q := braunwork_private.website_require_registration(
-           'staff', 'access', NULL, NEW.id, NEW.website_access_changed_by, NEW.website_access_request_id);
+    PERFORM braunwork_private.website_require_registration(
+      'staff', 'access', NULL, NEW.id, NEW.website_access_changed_by, NEW.website_access_request_id);
   END IF;
   RETURN NEW;
 END

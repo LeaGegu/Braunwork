@@ -121,7 +121,8 @@ test('SQL pins are the mg2.mjs exports (reused, not copied) and cannot be change
   assert.equal(SQL_PINS.migration, MIGRATION);
   assert.equal(SQL_PINS.rollback, ROLLBACK);
   assert.ok(Object.isFrozen(MIGRATION) && Object.isFrozen(ROLLBACK));
-  assert.match(MIGRATION.sha256, /^4b37c519/);
+  assert.match(MIGRATION.sha256, /^114ea0a9/);
+  assert.equal(MIGRATION.commitLine, 2815);
   assert.match(ROLLBACK.sha256, /^7166d932/);
   const src = fs.readFileSync(path.join(REPO, 'tools/offline-db-session/w1tests.mjs'), 'utf8');
   assert.ok(!src.includes(MIGRATION.sha256) && !src.includes(ROLLBACK.sha256), 'w1tests.mjs does not copy the SQL hashes');

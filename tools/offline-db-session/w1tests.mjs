@@ -66,7 +66,7 @@ export const PINNED_FILES = Object.freeze({
   'backend/test-db/w1/content.w1db.js': '491dedf6caed10d5202cc8cdf55a07ed22d804101ff1ed00be251291fcb96c08',
   'backend/test-db/w1/transactions.w1db.js': '108a1b50e8a13b0bc4a0f7bf510a4ddef24171811daf9fe14e2dc70a64d5b71f',
   'backend/test-db/w1/operations.w1db.js': '771cf26270c955f22d23d25a7e0e475541148dd30ae09cd80d360eb74449b4be',
-  'backend/test-db/w1/staffAndGuards.w1db.js': '163e6baa8754a464c85f77b350b31886c227249ff68559672bb4e741d17b6062',
+  'backend/test-db/w1/staffAndGuards.w1db.js': '615dd5c267770d7668b6bf5cb85ede32bf142f1351487b17aaa4c38460323ff4',
   'backend/test-db/w1/concurrency.w1db.js': 'e40693fd02b0badf8c55c54e99a49b2e1ffe4335809b96ca471ccb1483206a84',
   'backend/test-db/w1/paging.w1db.js': '398bb6e4120047fedd4cf96e0639d157b41ccd9cea8fdea4f7684f8a9046f825',
   // Imported by the files above.
