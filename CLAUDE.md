@@ -95,11 +95,16 @@ one project record.
   unless the port-54322 listener belongs to Docker only (P-A) and the session
   finds the local seed login and local-only migration markers (P-B); see
   `backend/test-db/localTarget.js`.
-- W1 local DB tests (**not yet run**): `cd backend && npm run test:db:w1`
-  (files in `backend/test-db/w1/`; need Migration A **and** W1 applied
-  locally; destructive to local W1 data, so rebuild afterwards). Run
-  `backend/test-db/w1/scripts/harness.mjs`, then `inventory.mjs` and
-  `probes.mjs` first. See `backend/test-db/w1/README.md`.
+- W1 local DB tests (**not yet run**): only through the protected session
+  `node tools/offline-db-session/run.mjs --online --w1-tests` (added
+  2026-12-09; each run needs approval). It runs the MG-2 sequence and, while
+  W1 is applied, an explicit SHA-256-pinned plan: `harness.mjs` (gate),
+  `inventory.mjs`, `probes.mjs`, then 7 `*.w1db.js` files; never
+  `pending.w1db.js` or the Migration A tests. Cleanup: the reviewed W1
+  rollback with E3 = E0 and D4 = D0 (`db reset` only as a separately
+  approved fallback). Don't use `npm run test:db:w1` (it globs). Unit tests
+  of the session module (no database): `node --test tools/offline-db-session/`.
+  See `backend/test-db/w1/README.md`.
 - Frontend/shared tests: `node --test src shared` (from repo root).
 - Lint: `npm run lint`. Build: `npm run build`. Whitespace: `git diff --check`.
 - Dev: `npm run dev` (frontend), `cd backend && npm run dev` (backend, port 5000).
@@ -301,7 +306,26 @@ not in the repository; the SQL drafts are the authoritative database contract.
   checks against a fake API (`tools/browser-checks/`, `npm run check:browser`;
   fake API only, not the real backend or database). The W1 database tests in
   `backend/test-db/w1/` are written but **not
-  run**; 187 design test IDs are listed there as TODOs.
+  run**; 187 design test IDs are listed there as TODOs, classified by
+  priority on 2026-12-09 (40 E1 essential for the first local verification,
+  4 E2 before the shared database, 98 important, 45 optional). Priority is
+  not acceptance: the design's §9.3 lists the test groups as mandatory
+  regardless of priority (WP-2's status needs clarification from the source
+  design). E1 status (reconciled 2026-12-09): 16 covered (3 written and run,
+  13 written but not yet run), 24 outstanding (11 unwritten = 9 Step D tests,
+  4 need STACK, 8 need a dedicated fixture session with a mandatory rebuild,
+  1 blocked: W-T1-h). Details in `backend/test-db/w1/README.md`. The W-T1-h
+  acceptance checklist (WK-0a/b, WC-1..3, WI-0/1/1h/2, E1–E9, WP-0) is kept
+  separate from the register; W-T1-j is proposed, not approved. The W-T1-e,
+  W-T1-h and W-T1-i texts were restored from the R8.1–R8.7 design record.
+- **W1 test preparation, Step A (2026-12-09, no database used):** two
+  catalog tests would have failed on the first run because Migration A also
+  lives in `braunwork_private`: CI-1 (two unrelated deferrable foreign keys)
+  and FK-1 (three more foreign keys). Both are now scoped to the W1 tables,
+  with added safeguards (name and checker-function checks; no foreign key
+  into W1 tables). The protected `--w1-tests` session was added
+  (`tools/offline-db-session/w1tests.mjs`); its database-free unit tests
+  pass. Not yet run against a database.
 - **MG-2 local run (2026-12-09, offline, local DB only): PASS**, 67 steps, 0
   failed, 0 blockers. Diagnostic dry run 0 SQL errors; W1 migration applied
   locally; V1–V5 passed (V1: the PostgreSQL membership assumption held,
@@ -382,8 +406,9 @@ only for work that is implemented and verified.
 8. Public content (reviews, services copy) not yet verified with the company;
    no real project photos (the site uses labelled sample stock photos);
    `src/data/projects.js` is empty.
-9. All commits up to `f1ec350` (Gmail work, Migration A support, redesign,
-   Reconnect Gmail, W1, offline session tool, docs) are pushed to
+9. All commits up to `958471f` (Gmail work, Migration A support, redesign,
+   Reconnect Gmail, W1, offline session tool, docs, including `832dfb8` and
+   `958471f`, the roadmap documentation alignment) are pushed to
    `origin/arvin` (verified 2026-12-09). Push new commits only when the user
    asks.
 10. **Website Management (W1):** backend and frontend are implemented and

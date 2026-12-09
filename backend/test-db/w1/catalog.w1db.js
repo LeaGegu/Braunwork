@@ -138,19 +138,50 @@ test('RA-2 / RA-3: staff_profiles column privileges of the owner roles', async (
   ]);
 });
 
-test('CI-1 / W-C-a: the only deferrable objects are the 4 website_operation_complete triggers, all ENABLE ALWAYS', async () => {
+// The 5 W1 tables plus staff_profiles (the only existing table W1 changes).
+const W1_RELATIONS = [...W1_TABLES.map((t) => `braunwork_private.${t}`), 'public.staff_profiles'];
+
+// CI-1 scope (corrected 2026-12-09, before the first run): Migration A, a W1
+// prerequisite, also lives in braunwork_private and adds two unrelated
+// DEFERRABLE INITIALLY DEFERRED foreign keys (public_inquiry_submissions_inquiry_fk,
+// inquiry_confirmation_emails_inquiry_fk), so a schema-wide count would fail.
+// W1 only ever switches its checker by name (SET CONSTRAINTS
+// braunwork_private.website_operation_complete ...; never ALL), so the check
+// is scoped to the W1 relations (A) and guarded by name (B) and by checker
+// function (C), the same name-based rule as the migration's own post-check.
+test('CI-1 / W-C-a: the only deferrable objects on W1 relations are the 4 website_operation_complete triggers, all ENABLE ALWAYS', async () => {
+  // A: deferrable constraints on, or pointing at, a W1 relation. Trigger rows
+  // are joined only for constraint triggers (foreign keys have RI triggers too).
   const { rows } = await db.query(`
     SELECT n.nspname, c.conname, c.contype, c.condeferrable, c.condeferred, t.tgenabled,
            t.tgfoid::regprocedure::text AS fn
       FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace
-      LEFT JOIN pg_trigger t ON t.tgconstraint = c.oid
-     WHERE c.condeferrable AND n.nspname IN ('public', 'braunwork_private')`);
+      LEFT JOIN pg_trigger t ON t.tgconstraint = c.oid AND c.contype = 't'
+     WHERE c.condeferrable
+       AND (c.conrelid = ANY($1::regclass[]) OR c.confrelid = ANY($1::regclass[]))`, [W1_RELATIONS]);
   assert.equal(rows.length, 4, JSON.stringify(rows));
   for (const r of rows) {
     assert.deepEqual(
       [r.nspname, r.conname, r.contype, r.condeferred, r.tgenabled, r.fn],
       ['braunwork_private', 'website_operation_complete', 't', false, 'A', 'braunwork_private.website_operation_checker()']);
   }
+  // B: nothing else, in any schema, carries the name the W1 functions use in
+  // SET CONSTRAINTS; all 4 are on W1 tables.
+  const named = await db.query(`
+    SELECT n.nspname, c.conrelid::regclass::text AS rel, c.contype
+      FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace
+     WHERE c.conname = 'website_operation_complete' ORDER BY 2`);
+  assert.equal(named.rows.length, 4, JSON.stringify(named.rows));
+  assert.deepEqual(named.rows.map((r) => r.rel).sort(), [
+    'braunwork_private.website_document_versions', 'braunwork_private.website_documents',
+    'braunwork_private.website_preview_grants', 'braunwork_private.website_requests']);
+  for (const r of named.rows) assert.deepEqual([r.nspname, r.contype], ['braunwork_private', 't'], r.rel);
+  // C: the checker function is attached to exactly those 4 triggers.
+  const attached = await db.query(`
+    SELECT t.tgrelid::regclass::text AS rel, t.tgname
+      FROM pg_trigger t WHERE t.tgfoid = 'braunwork_private.website_operation_checker()'::regprocedure`);
+  assert.equal(attached.rows.length, 4, JSON.stringify(attached.rows));
+  assert.ok(attached.rows.every((r) => r.tgname === 'website_operation_complete'), JSON.stringify(attached.rows));
 });
 
 test('RP-1: all 22 W1 triggers are ENABLE ALWAYS; foreign-key triggers stay origin-only', async () => {
@@ -180,17 +211,27 @@ test('FK-1: the 13 W1 foreign keys have the designed columns, match type and tar
     website_grants_revoked_request_fkey: ['f', 'website_requests_request_txid_key'],
     website_events_request_fkey: ['s', 'website_requests_request_txid_key'],
   };
+  // FK-1 scope (corrected 2026-12-09, before the first run): Migration A adds
+  // three foreign keys of its own tables in braunwork_private, so the check
+  // covers the foreign keys OF the 5 W1 tables (exactly these 13), and
+  // separately requires that no other table has a foreign key INTO them.
+  const w1Tables = W1_TABLES.map((t) => `braunwork_private.${t}`);
   const { rows } = await db.query(`
     SELECT c.conname, c.confmatchtype, c.condeferrable, c.confupdtype, c.confdeltype,
            (SELECT conname FROM pg_constraint u WHERE u.conindid = c.conindid AND u.contype IN ('u', 'p')) AS target
       FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace
-     WHERE n.nspname = 'braunwork_private' AND c.contype = 'f'`);
-  assert.equal(rows.length, 13);
+     WHERE c.contype = 'f' AND c.conrelid = ANY($1::regclass[])`, [w1Tables]);
+  assert.equal(rows.length, 13, JSON.stringify(rows.map((r) => r.conname)));
   for (const r of rows) {
     assert.ok(expected[r.conname], `unexpected FK ${r.conname}`);
     assert.deepEqual([r.confmatchtype, r.target, r.condeferrable, r.confupdtype, r.confdeltype],
       [...expected[r.conname], false, 'a', 'a'], r.conname);
   }
+  const inbound = await db.query(`
+    SELECT c.conrelid::regclass::text AS from_table, c.conname
+      FROM pg_constraint c
+     WHERE c.contype = 'f' AND c.confrelid = ANY($1::regclass[]) AND NOT (c.conrelid = ANY($1::regclass[]))`, [w1Tables]);
+  assert.deepEqual(inbound.rows, [], 'no foreign key from another table may point into a W1 table');
 });
 
 test('W-R-h: doc_key checks and exactly the two documents', async () => {

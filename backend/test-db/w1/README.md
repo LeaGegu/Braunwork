@@ -1,8 +1,10 @@
 # W1 local database tests — NOT YET RUN
 
 Written 2026-12-02 for the W1 Website CMS (`backend/sql/w1_website_cms.sql`).
-**Nothing in this folder has been executed.** The local database is on hold
-until the owner decides how it may run (local port exposure, see `CLAUDE.md`).
+**Nothing in this folder has been executed against a database.** Since
+2026-12-09 the tests run only through the protected session
+`node tools/offline-db-session/run.mjs --online --w1-tests` (each run needs
+the owner's approval; see "Protected session" below).
 
 ## Rules
 
@@ -12,28 +14,87 @@ until the owner decides how it may run (local port exposure, see `CLAUDE.md`).
   message if either is missing.
 - **Destructive to local W1 data.** W1 versions, events and the registry are
   append-only by design, so a run leaves rows behind and changes the local
-  Contact/Footer drafts and published content. After every run, do the
-  design's mandatory local rebuild: `db reset` → reapply Migration A → apply W1
-  → MG-3 post-checks.
-- One file at a time: `npm run test:db:w1` (separate from `npm run test:db`,
-  which keeps running only the Migration A tests).
+  Contact/Footer drafts and published content. Cleanup for the tests in the
+  `--w1-tests` plan (decided 2026-12-09; these tests use no fixtures and
+  change no triggers): the session applies the reviewed W1 rollback and
+  requires E3 = E0 and D4 = D0 (schema, roles and data back at the session's
+  own baseline) and no fake `w1-test-…` logins left. `db reset` (then
+  reapply Migration A) is a fallback only, with its own approval. **Fixture
+  sessions are different:** tests that use fixtures or change triggers
+  (W-T1-h, W-T1-i, CK-4, CK-6, W-C-c to W-C-e and the other fixture groups)
+  keep the design's mandatory rebuild (`db reset` → Migration A → W1 →
+  post-checks); the rollback cleanup does not replace it.
+- One file at a time, through the session only. `npm run test:db:w1` still
+  exists but globs every `*.w1db.js` file including `pending.w1db.js`; it is
+  not the approved way to run these tests.
 - W1 calls must use the `api()` connection: it logs in as `authenticator` and
   switches to `service_role`, the same path as PostgREST. The registration
   check refuses every other path, by design.
 - If a check can't run or can't prove its requirement, stop and report.
   Don't weaken a test to make it pass.
 
-## Order
+## Protected session (`--w1-tests`, added 2026-12-09, not yet run)
 
-1. `node backend/test-db/w1/scripts/harness.mjs` — preflight (P-A port
-   owner before connecting, P-B local markers, W1 present, BYPASSRLS,
-   monitoring rights, timeouts, no leftovers). FAIL = stop.
-2. `node backend/test-db/w1/scripts/inventory.mjs inventory.json` — the
-   R8.1 §2.2 inventory (W-T1-e/f/g). Then review it by hand.
-3. `node backend/test-db/w1/scripts/probes.mjs inventory.json` — the R8.2
-   §2.2 probe classes F, E, S with the R8.3 controls.
-4. `cd backend && npm run test:db:w1`.
-5. Mandatory local rebuild.
+`tools/offline-db-session/w1tests.mjs`, started by
+`node tools/offline-db-session/run.mjs --online --w1-tests`:
+
+1. All existing session protections first: firewall Block rules and Docker
+   "Localhost only" (online only; `--offline`, `--mg2` together, unknown or
+   repeated flags are refused), watchdog start gate, in-process guard,
+   listener checks, P-A, P-B, the read-only preflight (W1 must not be
+   applied yet) and the `authenticator` → `service_role` check.
+2. Before Docker starts: the reviewed SQL hashes (from `mg2.mjs`) and the
+   SHA-256 pins of every plan file and every repository file they import
+   (`PINNED_FILES` in `w1tests.mjs`). Pins are checked again right before the
+   first step. Any change to these files needs a new review and new pins.
+3. The MG-2 sequence (diagnostic dry run, dry run, apply = MG-5, V1–V5, D2
+   rules, rollback dry run), then the **explicit plan**, in this order:
+   `scripts/harness.mjs` (gate: FAIL = no other step runs) →
+   `scripts/inventory.mjs` → `scripts/probes.mjs` (skipped if the inventory
+   fails) → `catalog` → `content` → `transactions` → `operations` →
+   `staffAndGuards` → `concurrency` → `paging` (`*.w1db.js`, one
+   `node --test` process each, TAP output). Nothing is globbed;
+   `pending.w1db.js` and the Migration A `*.localdb.js` tests can never run.
+4. Each step is a child process with a cleaned environment (only PATH,
+   PATHEXT, SystemRoot, SystemDrive, windir, ComSpec, TEMP, TMP and
+   `W1_TEST_RUN`), so the helpers use their local-only defaults. Output:
+   `<outDir>/w1tests/<step>.log` and the scripts' JSON files (git-ignored).
+5. Then: no test sessions or open transactions (waits up to 90 s), a count
+   of leftover fake logins, and step 4 of MG-2 (W1 rollback, E3 = E0,
+   D4 = D0) as the cleanup.
+
+Results: **PASS** (all steps passed, cleanup verified), **TESTS FAILED**
+(failing tests are findings; cleanup verified), **BLOCKED** (a safety or
+cleanup problem). A safety stop (Supabase stopped, guard or watchdog trip,
+sessions left before the rollback) never triggers a rollback or reset:
+evidence only, and the owner decides the next step.
+
+The inventory (`inventory.json`) still needs the manual review the design
+requires; the session saves it for that.
+
+## Catalog test corrections (2026-12-09, before the first run)
+
+Migration A, a prerequisite, creates its two tables in `braunwork_private`
+too. Two catalog tests counted schema-wide and would have failed:
+
+- **CI-1 / W-C-a:** two unrelated `DEFERRABLE INITIALLY DEFERRED` foreign
+  keys (`public_inquiry_submissions_inquiry_fk`,
+  `inquiry_confirmation_emails_inquiry_fk`). Now: (A) deferrable
+  constraints on, or pointing at, the 5 W1 tables and `staff_profiles` are
+  exactly the 4 `website_operation_complete` triggers (same per-row
+  assertions); (B) nothing else in any schema has that name; (C) the checker
+  function is attached to exactly those 4 triggers. W1 only ever uses the
+  named `SET CONSTRAINTS braunwork_private.website_operation_complete`, never
+  `ALL`, so other deferrable objects cannot interact with it.
+- **FK-1:** three more foreign keys in `braunwork_private`. Now: the
+  foreign keys of the 5 W1 tables are exactly the 13 designed ones (same
+  per-row assertions), and no other table has a foreign key into a W1 table.
+
+## Manual order (reference only; use the session)
+
+1. `scripts/harness.mjs`, 2. `scripts/inventory.mjs inventory.json` (then
+review it by hand), 3. `scripts/probes.mjs inventory.json`, 4. the test
+files, 5. cleanup — exactly what the session does.
 
 ## Files
 
@@ -47,7 +108,7 @@ until the owner decides how it may run (local port exposure, see `CLAUDE.md`).
 | `staffAndGuards.w1db.js` | AR-1..AR-5, AR-9, AD-5, FE-1, FE-9, EV-8, W-R-i, FK-5, RE-2/4/7 (database side) | Yes |
 | `concurrency.w1db.js` | EV-3, S5 | Yes |
 | `paging.w1db.js` | W-R-c, W-R-j | Yes |
-| `pending.w1db.js` | Every other design test ID (187) as a TODO with its pass rule | No |
+| `pending.w1db.js` | Every other design test ID (187) as a TODO with its pass rule, plus its classification (E1/E2/I/O) and coverage notes (2026-12-09). Register only, never in the session plan | No |
 | `../localTarget.js` | P-A port owner, P-B local markers (shared with the Migration A helper) | No |
 | `scripts/harness.mjs` | P-A, P-B, WK-0c, WM-0..WM-4, preflight | No |
 | `scripts/inventorySpec.mjs` | The accepted R8.1 §2.1–2.2 inventory, allowlist and never-allowed list | — |
@@ -59,6 +120,43 @@ OK-*, SV-*, RS-*, DC-1, AR-1..3 and RE-* are tested here at database level
 remain pending in `pending.w1db.js`.
 
 ## Still pending (in `pending.w1db.js`)
+
+Classification (2026-12-09), **by priority**: 40 E1 (essential for the first
+local verification), 4 E2 (essential before the shared database: MG-1,
+MG-6, EX-2, TX-4), 98 Important, 45 Optional, 187 IDs in total.
+
+**Priority is not acceptance.** The labels set the order of work. The
+consolidated design's §9.3 "Mandatory checklist" lists whole test groups as
+mandatory regardless of these labels, and every Optional entry falls inside a
+listed group. **Open:** WP-2 is defined with WP-0/WP-1 (R8.6 §4.2), but §9.3
+names only WP-0 and WP-1; its acceptance status needs clarification from the
+source design and is not decided here.
+
+**E1 status (reconciled 2026-12-09; one status per check; 16 covered,
+24 outstanding):**
+
+| Status | Checks | Count |
+|---|---|---|
+| Written and run | MG-2, MG-3, MG-4 (MG-2 local run) | 3 |
+| Written, not yet run | MG-5, WK-0c, WM-0..WM-4, W-T1-e/f/g, P-T1-d, FP-4, W-L-a (Session 1) | 13 |
+| Unwritten | W-RA-c, RA-1, RA-6, RA-9, W-T1-c (cases 1 and 3), AR-7, W-L-b, W-L-d, LK-2, LK-5, S1 | 11 |
+| Requires STACK | W-T1-a, W-C-b, AR-6, RE-8 | 4 |
+| Requires a dedicated fixture session with a mandatory rebuild | W-T1-i, W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c, W-C-d, W-C-e | 8 |
+| Blocked by an unresolved prerequisite | W-T1-h (plpgsql_check and `supabase_admin` feasibility unverified; also needs STACK, the W-T1-i fixtures and the checklist below) | 1 |
+
+- **Merged checks** take the status of their target: RA-1 is satisfied only
+  when W-RA-c is written and passes; LK-2 only when W-L-d is written with
+  the LK-2 rollback run added and passes.
+- **Step D** (separate approval): 9 tests covering the 11 unwritten IDs. It
+  contains no STACK or fixture checks.
+- **One set of PostgREST calls** (the six data-changing calls) serves W-T1-a,
+  W-C-b (E1) and TX-4 (E2); each ID is counted under its own class.
+- **Separate from the register:** the W-T1-h acceptance checklist (WK-0a,
+  WK-0b, WC-1 to WC-3, WI-0, WI-1, WI-1h, WI-2 with E1–E9, WP-0), the
+  conditions W-T1-h needs before it can pass. **Proposed, not approved:**
+  W-T1-j (no `EXCEPTION` handlers) as a new E1 register entry, written in
+  Step D and run once in Session 2.
+- A Session 1 or Session 2 pass is **not** W1 acceptance.
 
 - **Fixture tests** that need deliberately broken helper functions or
   temporary owner-role membership (CK-2..CK-6, SV-1..SV-5, RS-1/3/5, DC-2/3,
@@ -126,6 +224,20 @@ allowlist, and the never-allowed list. `scripts/inventory.mjs` checks:
 pre-registration expression, with parameters and with literals), class S (H6
 with valid Contact, valid Footer and invalid content; P1 `SET CONSTRAINTS`)
 and the R8.3 controls.
+
+**W-T1-h and W-T1-i are not covered by these scripts** (text restored and
+coverage corrected 2026-12-09; see the entries in `pending.w1db.js`). The
+probes' C+1 and C+2 are positive controls of the probe method: a bare
+transaction must get a transaction ID. W-T1-i-1 and W-T1-i-2 are different:
+fixture copies of `website_save_draft` with that step at the start of P0,
+which must end with exactly `BWTXN`. W-T1-h is the lock-witness proof
+(R8.4 §1 as amended by R8.5–R8.7): witness controls WC-1 to WC-3, conditions
+W1–W4, W6, W7 (W5 is supporting evidence only), proof links L1–L7. It needs
+the witness harness, calibration (WK-0a/WK-0b), the inventory and runtime
+controls WI-0 to WI-2 with E1–E9, the no-`EXCEPTION`-handler check W-T1-j,
+the fixtures, and the mandatory rebuild after the fixture window. None of
+these exists yet, and WK-0a/WK-0b, WC-1..3, WI-*, E1–E9, W-T1-j and WP-0 are
+not in the 187-entry register.
 
 **Not claimed / still unverified:**
 

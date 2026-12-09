@@ -5,6 +5,24 @@
 // none is silently dropped. Layers: PG = local database, STACK = local full
 // stack (PostgREST over HTTP), HOSTED = read-only checks run by the owner.
 // "note" marks items already done in part elsewhere.
+//
+// Classification and coverage (W1 test preparation, 2026-12-09, approved
+// Step A): see CLASSIFICATION and COVERAGE below the list. E1 = essential for
+// the first local W1 verification, E2 = essential before W1 goes onto the
+// shared database, I = important before production, O = optional. Every ID
+// is classified exactly once (checked when this file loads). This file is a
+// register only: it is never part of the --w1-tests session plan.
+//
+// Priority is not acceptance (recorded 2026-12-09): E1/E2/I/O set the order of
+// work. The consolidated design's §9.3 "Mandatory checklist" lists whole test
+// groups as mandatory regardless of these labels, and every O entry falls
+// inside a listed group. Open: WP-2 is defined with WP-0/WP-1 (R8.6 §4.2) but
+// §9.3 names only WP-0 and WP-1; its acceptance status needs clarification
+// from the source design and is not decided here.
+// The W-T1-h acceptance checklist (WK-0a, WK-0b, WC-1 to WC-3, WI-0, WI-1,
+// WI-1h, WI-2 with E1-E9, WP-0) is kept separate from this register; see the
+// W-T1-h entry and backend/test-db/w1/README.md. W-T1-j (no EXCEPTION
+// handlers) is a proposed new entry, not yet approved and not in this file.
 import { test } from 'node:test';
 
 const pending = [
@@ -1187,9 +1205,9 @@ const pending = [
   {
     "id": "W-T1-e",
     "layer": "PG",
-    "method": "Catalog: look up every",
-    "pass": "",
-    "note": null
+    "method": "Catalog: look up every 'Resolves to' entry by exact signature ('…'::regprocedure) and record provolatile. Check that H6 has provolatile = 's' and every other entry has i, s, or (only gen_random_uuid) v.",
+    "pass": "Exact, with the recorded values attached to the report",
+    "note": "Text restored 2026-12-09 from R8.1 §2.3 (the design session record); R8.2 kept it unchanged as 'catalog volatility of every inventory entry'. The inventory is R8.1 §2.2 plus the approved N1 erratum row (int4gt)."
   },
   {
     "id": "W-T1-f",
@@ -1208,30 +1226,30 @@ const pending = [
   {
     "id": "W-T1-h",
     "layer": "PG",
-    "method": "New, §2.3",
-    "pass": "",
-    "note": null
+    "method": "Lock-witness proof that G0 passed (R8.4 §1, which replaced R8.2 §2.3 and R8.3 §2; amended by R8.5 §1-§4, R8.6 §1, §3, §4 and R8.7 §3-§4). Before each call, a separate local witness session takes, and confirms it holds, a lock that conflicts only with the function's first P3 lock: FOR UPDATE on the actor's staff row, by primary key (save, restore, discard, preview, publish; their first P3 lock is H1's FOR SHARE on that row), or the transaction-level advisory lock (710249834, 1) (access). The call can wait there only after the P2 INSERT, and so G0, returned normally. Every R8.4 §1.3 variant runs under the witness, one call at a time, on the direct identity session (authenticator, then service_role) and on the API path (PostgREST with the local service-role key): save Contact, Footer, empty confirm list, non-empty confirm list (admin), flagged-staff actor -> success; save stale revision -> BW409; restore valid source -> success; restore missing source -> 22023; restore stale revision -> BW409; discard draft differs from published -> success; discard draft equals published -> 22023; discard stale revision -> BW409; preview valid -> success; preview stale revision -> BW409; publish valid token -> success; publish unknown well-formed token -> BW410; access grant, revoke -> success; access target already in the requested state -> 22023; access by a non-admin staff actor -> 42501.",
+    "pass": "L1 and L3 are established (L1: nothing before the first P3 lock can lock or wait on the witness's resource, by the R8.5 §3 inventory and runtime control WI-2; L3: the six functions have no EXCEPTION handlers, check W-T1-j), and all of: W1 the witness lock is granted before the call starts; W2 within 5 s of the call starting, its backend waits on a lock (wait_event_type = 'Lock'); W3 pg_blocking_pids() for the call is exactly the witness; W4 the wait matches the WK-0 calibrated signature exactly (row witness: a wait on the witness's transaction ID, or on the tuple lock at its recorded relation, page and tuple; advisory witness: the calibrated key fields for (710249834, 1) and mode); W6 the call does not finish before the witness releases; W7 within 10 s of the release the call ends with exactly the expected outcome. Success: no error, exactly the expected keys and values, and after COMMIT exactly one registry row with this request ID, the expected rows and events, CS-1 clean. Expected error: exactly the listed SQLSTATE (messages not compared), no registry row with this request ID, all W1 row counts unchanged. W5 (the call holds RowExclusiveLock on website_requests) and a non-NULL backend_xid are recorded as supporting evidence only, never as a pass condition (R8.5 §2.1). Anything else fails: another SQLSTATE, a wrong shape, a timeout, finishing before the release. Valid only if the witness controls WC-1 to WC-3 pass.",
+    "note": "Text restored 2026-12-09 from the design session record (R8.4-R8.7). Witness controls (R8.4 §1.5): WC-1 the witness with a known-good save variant blocks (W2-W6), then succeeds (W7); WC-2 the witness with fixtures W-T1-i-1 and W-T1-i-2 never blocks and ends with exactly BWTXN; WC-3 a witness on an unrelated staff row does not block the call. If any control fails, every W-T1-h result in that run is invalid. Also required, and NOT in this 187-entry register: calibration WK-0a and WK-0b (WK-0c is here), WI-0, the call-path inventory WI-1 (R8.5 §3.2 as replaced by R8.6 §2 and R8.7 §1-§2), WI-1h, WI-2 with fixture equivalence E1-E9, W-T1-j, WP-0. Also: preconditions WM-0 to WM-4, the fail-closed WT_* codes (R8.5 §4.2), cleanup C1-C6 after every variant (R8.5 §4.3; C2 as replaced by R8.6 §4) and WP-1 on the API path. The row witness runs no application INSERT, UPDATE, DELETE or DDL and holds exactly one row lock (R8.6 §3). Fixtures follow D8-2 and the integrity pattern, which ends with a mandatory rebuild (db reset -> Migration A -> W1 -> post-checks)."
   },
   {
     "id": "W-T1-i",
     "layer": "PG",
-    "method": "New, §2.3",
-    "pass": "",
-    "note": null
+    "method": "Fault-injection control (R8.3 §1.3, which replaced the R8.2 nextval fixture): two local fixture copies of website_save_draft, owned by the editor role and created and removed under D8-2 and the R8.2 §3 integrity pattern. Each is identical to the real function except for one extra step at the very start of P0: W-T1-i-1 calls pg_current_xact_id(); W-T1-i-2 runs one INSERT into a throwaway table created earlier in its own committed transaction.",
+    "pass": "Both W-T1-i-1 and W-T1-i-2 give SQLSTATE exactly BWTXN, with no rows remaining. Any other result means W-T1-h is unproven, and implementation isn't accepted.",
+    "note": "Text restored 2026-12-09 from R8.3 §1.3. Under the lock witness the same fixtures are control WC-2 (R8.4 §1.5): never blocks, ends with exactly BWTXN. Not specified in the recovered design text: the fixture names, the exact call arguments, and how the fixtures' equivalence to the real function is verified (E1-E9 in R8.6 §1 is defined for the WI-2 fixtures, not for these)."
   },
   {
     "id": "W-T1-i-1",
     "layer": "PG",
-    "method": "Calls pg_current_xact_id() (as C+1)",
+    "method": "Fixture copy of website_save_draft (see W-T1-i) whose P0 starts with a call to pg_current_xact_id() (as C+1)",
     "pass": "SQLSTATE exactly BWTXN, with no rows remaining",
-    "note": null
+    "note": "Not the same as the probes.mjs positive control C+1, which runs pg_current_xact_id() in a bare transaction and expects an ID (R8.3 §1.2, R8.4 §2)."
   },
   {
     "id": "W-T1-i-2",
     "layer": "PG",
-    "method": "One INSERT into the throwaway table (as C+2)",
+    "method": "Fixture copy of website_save_draft (see W-T1-i) whose P0 starts with one INSERT into the throwaway table (as C+2)",
     "pass": "SQLSTATE exactly BWTXN, with no rows remaining",
-    "note": null
+    "note": "Not the same as the probes.mjs positive control C+2, which runs the INSERT in a bare transaction and expects an ID (R8.3 §1.2, R8.4 §2)."
   },
   {
     "id": "WK-0c",
@@ -1319,9 +1337,89 @@ const pending = [
   }
 ];
 
+// Classification (2026-12-09). 40 E1 + 4 E2 + 98 I + 45 O = 187.
+export const CLASSIFICATION = Object.freeze({
+  E1: ['WK-0c', 'WM-0', 'WM-1', 'WM-2', 'WM-3', 'WM-4',
+    'W-T1-e', 'W-T1-f', 'W-T1-g', 'W-T1-h', 'W-T1-i', 'W-T1-i-1', 'W-T1-i-2', 'P-T1-d',
+    'FP-4', 'W-C-b', 'W-T1-a', 'W-L-a', 'MG-2', 'MG-3', 'MG-4', 'MG-5',
+    'RA-1', 'W-RA-c', 'RA-6', 'RA-9', 'W-T1-c',
+    'CK-4', 'CK-6', 'W-C-c', 'W-C-d', 'W-C-e',
+    'AR-6', 'AR-7', 'RE-8', 'W-L-b', 'W-L-d', 'LK-2', 'LK-5', 'S1'],
+  E2: ['MG-1', 'MG-6', 'EX-2', 'TX-4'],
+  I: ['AD-1', 'AD-3', 'AD-4', 'AD-7', 'AR-1', 'AR-2', 'AR-3', 'AR-8', 'CK-1', 'CK-2', 'CK-3', 'CK-5', 'CT-3',
+    'DC-1', 'DC-2', 'DC-3', 'EV-1', 'EV-2', 'EV-5', 'EV-9', 'EX-1', 'EX-3', 'EX-4',
+    'FE-2', 'FE-3', 'FE-4', 'FE-5', 'FE-6', 'FE-7', 'FK-3',
+    'LK-1', 'LK-3', 'LK-4', 'LK-6', 'LK-7', 'LK-8', 'LK-9', 'LK-11', 'LK-12', 'LK-13', 'LK-14',
+    'LOG-1', 'LOG-2', 'OK-1', 'OK-2', 'OK-3', 'OK-4', 'OK-5', 'OK-6', 'RA-10',
+    'RE-1', 'RE-2', 'RE-3', 'RE-4', 'RE-5', 'RE-7', 'RE-9', 'RE-10', 'RE-11',
+    'RP-2', 'RP-4', 'RP-5', 'RP-7', 'RS-1', 'RS-2', 'RS-3', 'RS-4', 'RS-5',
+    'S2', 'S3', 'S4', 'S6', 'S7', 'S8', 'SP-1',
+    'SV-1', 'SV-2', 'SV-3', 'SV-4', 'SV-5', 'SV-6', 'SV-7', 'SV-8', 'SV-9',
+    'TX-5', 'TX-8', 'TX-9', 'W-C-f', 'W-C-g', 'W-C-h',
+    'W-L-c', 'W-L-f', 'W-L-g', 'W-L-h', 'W-R-d', 'W-R-f', 'W-RA-a', 'W-RA-d'],
+  O: ['AD-2', 'AD-6', 'CK-7', 'CK-8', 'EV-4', 'EV-6', 'EV-7', 'EX-5', 'FE-8', 'FK-2', 'FK-4', 'FP-6', 'LK-10',
+    'MC-1', 'MC-2', 'MC-3', 'MC-4', 'MC-5', 'MC-6', 'MC-7', 'MC-8', 'MC-9', 'MC-10', 'MC-11', 'MC-12',
+    'P-C-a', 'P-L-a', 'P-RA-a', 'P-RA-b', 'P-T1-a', 'P-T1-b', 'P-T1-c', 'RA-7', 'RE-6',
+    'RP-3', 'RP-6', 'RP-8', 'SP-3', 'SP-4', 'WP-1a', 'WP-1b', 'WP-1c', 'WP-1d', 'WP-1e', 'WP-2'],
+});
+
+// E1 status (reconciled 2026-12-09; one status per check, 16 covered / 24
+// outstanding): 3 written and run (MG-2, MG-3, MG-4); 13 written, not yet run
+// (MG-5, WK-0c, WM-0 to WM-4, W-T1-e, W-T1-f, W-T1-g, P-T1-d, FP-4, W-L-a);
+// 11 unwritten (W-RA-c, RA-1, RA-6, RA-9, W-T1-c, AR-7, W-L-b, W-L-d, LK-2,
+// LK-5, S1: 9 tests in Step D); 4 require STACK (W-T1-a, W-C-b, AR-6, RE-8);
+// 8 require a dedicated fixture session with a mandatory rebuild (W-T1-i,
+// W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c, W-C-d, W-C-e); 1 blocked (W-T1-h).
+//
+// Where an ID is already covered, done, or merged (so nothing is tested twice).
+export const COVERAGE = Object.freeze({
+  'WK-0c': 'implemented in scripts/harness.mjs', 'WM-0': 'implemented in scripts/harness.mjs',
+  'WM-1': 'implemented in scripts/harness.mjs', 'WM-2': 'implemented in scripts/harness.mjs',
+  'WM-3': 'implemented in scripts/harness.mjs', 'WM-4': 'implemented in scripts/harness.mjs',
+  'W-T1-e': 'implemented in scripts/inventory.mjs (signatures, operators via pg_operator.oprcode, provolatile recorded in inventory.json); stricter than the design for gen_random_uuid only: it requires v, the design also allows i or s',
+  'W-T1-f': 'implemented in scripts/inventory.mjs', 'W-T1-g': 'implemented in scripts/inventory.mjs',
+  'W-T1-h': 'NOT covered (corrected 2026-12-09): no script takes a witness lock or runs a W1 function under one; needs the witness harness, WK-0a/WK-0b calibration, WI-0 to WI-2 with E1-E9, W-T1-j, the W-T1-i fixtures and the mandatory rebuild',
+  'W-T1-i': 'NOT covered (corrected 2026-12-09): the two fault fixtures do not exist yet; they need a local fixture window and the mandatory rebuild',
+  'W-T1-i-1': 'NOT covered (corrected 2026-12-09): probes.mjs C+1 is the probe-method positive control (bare transaction, expects an ID); it never runs a W1 function and never expects BWTXN',
+  'W-T1-i-2': 'NOT covered (corrected 2026-12-09): probes.mjs C+2 is the probe-method positive control (bare transaction, expects an ID); it never runs a W1 function and never expects BWTXN',
+  'P-T1-d': 'implemented in scripts/probes.mjs (classes F, E, S)',
+  'W-L-a': 'same check as FP-1 (catalog.w1db.js)',
+  'W-C-b': 'requires STACK (decided 2026-12-09): the design requires the PostgREST API path; operations.w1db.js runs the six operations only on a direct authenticator -> service_role session. Same six PostgREST calls as W-T1-a and TX-4',
+  'W-T1-a': 'partly covered (corrected 2026-12-09): operations.w1db.js runs all six operations on a direct authenticator -> service_role session; the design requires the PostgREST API path (it proves PostgREST assigns no ID before G0), which is a STACK run',
+  'FP-4': 'covered by W-RA-b (catalog.w1db.js) plus the successful operations in operations.w1db.js',
+  'MG-2': 'done in the MG-2 local run (2026-12-09)', 'MG-3': 'done in the MG-2 local run (2026-12-09)',
+  'MG-4': 'done in the MG-2 local run (2026-12-09)',
+  'MG-5': 'done by every --w1-tests session (W1 applied again after the MG-2 rollback)',
+  'W-T1-c': 'cases 2, 4 and 5 covered by TX-5, TX-6 and TX-10 (transactions.w1db.js); cases 1 and 3 still to add',
+  'RA-1': 'merged into W-RA-c; unwritten: satisfied only when W-RA-c is written and passes', 'RA-10': 'merged into W-RA-a',
+  'LK-2': 'merged into W-L-d; unwritten: satisfied only when W-L-d is written with the LK-2 rollback run added and passes', 'LK-3': 'merged into W-L-b', 'LK-4': 'merged into W-L-c',
+  'TX-4': 'requires STACK: the same six PostgREST calls as W-T1-a and W-C-b (one run, each ID counted under its own class)',
+  'LK-12': 'merged into W-L-g', 'LK-9': 'one random concurrent run with W-L-h and S8',
+  'S8': 'one random concurrent run with W-L-h and LK-9', 'S2': 'merged into W-L-f',
+  'AD-7': 'merged into TX-9 (c)', 'FE-4': 'merged into TX-9 (d)', 'EV-4': 'covered by FE-7', 'FE-8': 'covered by FK-3',
+  'CK-2': 'merged into W-C-e', 'CK-3': 'merged into W-C-d', 'EV-1': 'with the OK-1..OK-6 STACK run',
+  'EV-7': 'subsumed by S8 / W-L-h and the CS-1 scan', 'FK-4': 'FK-1 already checks the exact foreign-key definitions',
+  'P-C-a': 'same mechanism as MC-1',
+  'RS-1': 'also add the API-level case to OK-3: a version of the other document gives 22023',
+});
+
+const classOf = new Map();
+for (const [cls, ids] of Object.entries(CLASSIFICATION)) {
+  for (const id of ids) {
+    if (classOf.has(id)) throw new Error(`pending.w1db.js: ${id} is classified twice`);
+    classOf.set(id, cls);
+  }
+}
+const unclassified = pending.filter((p) => !classOf.has(p.id)).map((p) => p.id);
+const unknown = [...classOf.keys()].filter((id) => !pending.some((p) => p.id === id));
+if (unclassified.length || unknown.length || classOf.size !== pending.length) {
+  throw new Error(`pending.w1db.js: classification mismatch (unclassified ${unclassified.join(',')}; unknown ${unknown.join(',')})`);
+}
+
 for (const item of pending) {
-  const label = `${item.id} [${item.layer}] ${item.method}`.slice(0, 160);
-  test(label, { todo: item.note ?? `pass: ${item.pass}` }, () => {});
+  const label = `${item.id} [${classOf.get(item.id)}] [${item.layer}] ${item.method}`.slice(0, 160);
+  const coverage = COVERAGE[item.id] ? ` | ${COVERAGE[item.id]}` : '';
+  test(label, { todo: `${item.note ?? `pass: ${item.pass}`}${coverage}` }, () => {});
 }
 
 export default pending;

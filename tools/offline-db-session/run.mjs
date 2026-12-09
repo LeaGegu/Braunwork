@@ -48,16 +48,25 @@
 // session asks its watchdog to exit, terminates it (that PID only, with its
 // child processes) if it does not, and reports BLOCKED unless its exit is
 // confirmed.
-// Without exactly one of --online / --offline it starts nothing and reports
-// BLOCKED. Without --mg2 it runs the read-only preflight only. With --mg2 it
-// then runs the W1 local migration session in mg2.mjs (approved by the owner
-// on 2026-12-08: dry run, local apply, rollback dry run, local rollback apply).
-// NEVER done here: db reset, Migration A, the W1 database tests, anything on
-// the shared project. Any further task needs the user's explicit approval and
-// its own addition. Never prints keys: the CLI's standard output is discarded.
+// Arguments are checked first (sessionArgProblems in w1tests.mjs): an unknown
+// or repeated flag, more than one output folder, or an unsafe combination
+// starts nothing and reports BLOCKED. Without exactly one of --online /
+// --offline it starts nothing and reports BLOCKED. Without --mg2 or
+// --w1-tests it runs the read-only preflight only. With --mg2 it then runs
+// the W1 local migration session in mg2.mjs (approved by the owner on
+// 2026-12-08: dry run, local apply, rollback dry run, local rollback apply).
+// With --w1-tests (online only; never together with --mg2; added 2026-12-09)
+// it runs the same MG-2 sequence and, through mg2's afterRollbackDryRun hook,
+// the explicit, SHA-256-pinned W1 test plan in w1tests.mjs while W1 is
+// applied; step 4 (reviewed W1 rollback, E3 = E0, D4 = D0) is the cleanup.
+// NEVER done here: db reset, Migration A, the Migration A database tests,
+// pending.w1db.js, anything on the shared project. Any further task needs the
+// user's explicit approval and its own addition. Never prints keys: the CLI's
+// standard output is discarded.
 //
 // Usage (from the repository root, started in the background):
 //   node tools/offline-db-session/run.mjs --online|--offline [--mg2] [outDir]
+//   node tools/offline-db-session/run.mjs --online --w1-tests [outDir]
 // Default outDir: tools/offline-db-session/.out/<timestamp> (git-ignored);
 // read progress.txt and report.json there afterwards.
 import { spawn, spawnSync } from 'node:child_process';
@@ -67,17 +76,23 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { prepareMg2, runMg2 } from './mg2.mjs';
 import { cliHashProblems, resolvePaths, verifyCli } from './localPaths.mjs';
+import { prepareW1Tests, runW1Tests, sessionArgProblems } from './w1tests.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
 const ARGS = process.argv.slice(2);
+// Checked before anything else in every mode (fails closed).
+const ARG_PROBLEMS = sessionArgProblems(ARGS);
 const MG2 = ARGS.includes('--mg2');
+const W1_TESTS = ARGS.includes('--w1-tests');
+// Run tag for the W1 test processes (application_name w1-test-<tag>-<role>).
+const W1_RUN_TAG = randomUUID().slice(0, 8);
 const ONLINE = ARGS.includes('--online');
 const OFFLINE = ARGS.includes('--offline');
 const WATCHDOG = ARGS.includes('--watchdog');
 const RUN_ID_ARG = ARGS.find((a) => a.startsWith('--run-id='))?.slice('--run-id='.length);
 const OUT_ARG = ARGS.find((a) => !a.startsWith('--'));
-const OUT = path.resolve(OUT_ARG ?? path.join(HERE, '.out', `${new Date().toISOString().replace(/[:.]/g, '-')}${MG2 ? '-mg2' : ''}`));
+const OUT = path.resolve(OUT_ARG ?? path.join(HERE, '.out', `${new Date().toISOString().replace(/[:.]/g, '-')}${MG2 ? '-mg2' : W1_TESTS ? '-w1tests' : ''}`));
 fs.mkdirSync(OUT, { recursive: true });
 // Machine paths from LOCALAPPDATA/APPDATA (full local paths only) and the
 // pinned CLI; see localPaths.mjs. Missing or invalid: BLOCKED, nothing runs.
@@ -113,7 +128,7 @@ const DOCKER_SETTINGS = PATHS.dockerSettings; // never a relative fallback
 const report = {
   started: new Date().toISOString(),
   protection: ONLINE && !OFFLINE ? 'online (firewall rules + Docker Localhost only)' : OFFLINE && !ONLINE ? 'offline (network isolation)' : 'not chosen',
-  mode: MG2 ? 'preflight + MG-2' : 'preflight only',
+  mode: MG2 ? 'preflight + MG-2' : W1_TESTS ? 'preflight + W1 tests (MG-2 sequence, tests before the rollback)' : 'preflight only',
   steps: [], result: 'RUNNING', blockers: [],
 };
 const log = (step, ok, detail) => {
@@ -568,6 +583,11 @@ async function finishSession() {
 }
 
 async function main() {
+  if (ARG_PROBLEMS.length) {
+    report.blockers.push(...ARG_PROBLEMS.map((p) => `arguments: ${p}`));
+    log('arguments', false, ARG_PROBLEMS);
+    return;
+  }
   if (ONLINE === OFFLINE) {
     report.blockers.push('choose exactly one protection mode: --online or --offline');
     log('protection mode', false, 'give exactly one of --online / --offline');
@@ -585,14 +605,23 @@ async function main() {
   });
   log('cached CLI (package, SHA-256 pins, version)', cli.ok, cli.ok ? cli.version : cli.problems);
   if (!cli.ok) { report.blockers.push(...cli.problems.map((p) => `CLI: ${p}`)); return; }
-  // MG-2 only: SQL hashes (P1) and the dry-run copies, checked while still online.
+  // MG-2 and W1 tests: SQL hashes (P1) and the dry-run copies, checked while still online.
   let mg2Files = null;
-  if (MG2) {
+  if (MG2 || W1_TESTS) {
     try {
       mg2Files = prepareMg2(REPO, OUT);
       log('P1 SQL hashes and dry-run copies', true, { migration: mg2Files.migration.sha256.slice(0, 16), rollback: mg2Files.rollback.sha256.slice(0, 16) });
     } catch (e) {
       log('P1 SQL hashes and dry-run copies', false, e.message); report.blockers.push(e.message); return;
+    }
+  }
+  // W1 tests only: the explicit plan and the SHA-256 pins of every test file.
+  if (W1_TESTS) {
+    try {
+      const plan = prepareW1Tests(REPO);
+      log('W1 test plan and SHA-256 pins', true, plan);
+    } catch (e) {
+      log('W1 test plan and SHA-256 pins', false, e.message); report.blockers.push(e.message); return;
     }
   }
 
@@ -809,12 +838,30 @@ async function main() {
     await runMg2({ h, out: OUT, log, report, docker: DOCKER, isRunning: () => supabaseStarted && !stopRequested,
       bootstrap: report.facts.bootstrap_superuser, files: mg2Files });
   }
+  // 7b. W1 tests (only with --w1-tests, and only if everything above passed):
+  // the MG-2 sequence with the explicit test plan before the rollback.
+  if (W1_TESTS) {
+    if (report.blockers.length) { log('W1 tests not started', false, 'an earlier check failed'); return; }
+    const isRunning = () => supabaseStarted && !stopRequested;
+    await runMg2({ h, out: OUT, log, report, docker: DOCKER, isRunning,
+      bootstrap: report.facts.bootstrap_superuser, files: mg2Files,
+      afterRollbackDryRun: ({ alive, readOnly }) => runW1Tests({
+        repo: REPO, out: OUT, log, report, isRunning, alive, readOnly, runTag: W1_RUN_TAG }) });
+    if (!report.blockers.length && !(report.w1Tests?.completed === true && report.mg2?.localDatabaseClean === true)) {
+      report.blockers.push('W1 test session did not complete (tests and verified rollback cleanup)');
+    }
+  }
 }
 
 // Read-only: `--check-protection` only reports the online protection state
 // (firewall rules, Docker setting, current listeners) and exits. It starts
 // nothing and writes no report.
 if (ARGS.includes('--check-protection')) {
+  if (ARG_PROBLEMS.length) {
+    console.log(JSON.stringify({ ok: false, argumentProblems: ARG_PROBLEMS }, null, 2));
+    if (!OUT_ARG) { try { fs.rmdirSync(OUT); } catch { /* keep it */ } }
+    process.exit(1);
+  }
   const fw = firewallCheck();
   const ds = dockerSettingCheck();
   const lc = listenerCheck(false);
@@ -829,7 +876,7 @@ if (ARGS.includes('--check-protection')) {
 // Any error that escapes the loop also leads to a stop attempt and a record.
 if (WATCHDOG) {
   // Invalid machine paths: no heartbeat, so the start gate fails closed.
-  if (ONLINE === OFFLINE || !OUT_ARG || !RUN_ID_ARG || !MACHINE.ok) process.exit(2);
+  if (ARG_PROBLEMS.length || ONLINE === OFFLINE || !OUT_ARG || !RUN_ID_ARG || !MACHINE.ok) process.exit(2);
   let code;
   try {
     code = await watchdogMain();
@@ -852,7 +899,9 @@ try {
     log('cleanup error', false, e.message);
     report.blockers.push(`cleanup error: ${e.message}`);
   }
-  report.result = report.blockers.length ? 'BLOCKED' : 'PASS';
+  // W1 tests: failing tests are findings (cleanup verified), not a safety stop.
+  report.result = report.blockers.length ? 'BLOCKED'
+    : W1_TESTS && report.w1Tests?.failed?.length ? 'TESTS FAILED' : 'PASS';
   report.finished = new Date().toISOString();
   fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
   console.log(`RESULT ${report.result} (report: ${path.join(OUT, 'report.json')})`);

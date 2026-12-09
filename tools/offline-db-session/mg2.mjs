@@ -15,15 +15,23 @@
 // L2, W1 role count, V1) and nothing else runs. No retries, no db reset.
 // Outputs: exports, fingerprints and psql logs in OUT. Fingerprints and logs
 // hold names, counts, hashes and command tags only, never row contents.
+//
+// Optional hook (added 2026-12-09 for run.mjs --w1-tests, see w1tests.mjs):
+// `afterRollbackDryRun` runs after step 3 and before step 4, while W1 is
+// applied. Without it (plain --mg2) the sequence is exactly as before. A
+// StepError from the hook is a safety stop: evidence only, no rollback, no
+// reset. When the hook returns, step 4 (rollback apply, E3 = E0, D4 = D0)
+// runs as usual and is the normal cleanup after the W1 tests.
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
 // Migration hash after the approved REG-6 bracket fix (lines 520/525, 2026-12-08;
-// previously 6a529add…8ff47f).
-const MIGRATION = { file: 'backend/sql/w1_website_cms.sql', sha256: '4b37c519d4cd8b722930101fdcec99a567abe5adb5d8ae3c0dbe7391b1664f60', commitLine: 2817 };
-const ROLLBACK = { file: 'backend/sql/w1_website_cms_rollback.sql', sha256: '7166d9322cbefc3276f3eb328d83be769023e2c0501038ab94282f2d89031b78', commitLine: 288 };
+// previously 6a529add…8ff47f). Exported (frozen) so other session modules
+// reuse these reviewed pins instead of copying them.
+export const MIGRATION = Object.freeze({ file: 'backend/sql/w1_website_cms.sql', sha256: '4b37c519d4cd8b722930101fdcec99a567abe5adb5d8ae3c0dbe7391b1664f60', commitLine: 2817 });
+export const ROLLBACK = Object.freeze({ file: 'backend/sql/w1_website_cms_rollback.sql', sha256: '7166d9322cbefc3276f3eb328d83be769023e2c0501038ab94282f2d89031b78', commitLine: 288 });
 const CONTAINER = 'supabase_db_Braunwork';
 const OWNER_ROLES = ['braunwork_website_access_admin', 'braunwork_website_editor', 'braunwork_website_publisher'];
 const W1_TABLES = ['website_document_versions', 'website_documents', 'website_preview_grants', 'website_requests', 'website_security_events']
@@ -111,7 +119,10 @@ export function prepareMg2(repo, out) {
   return files;
 }
 
-export async function runMg2({ h, out, log, report, docker, isRunning, bootstrap, files }) {
+export async function runMg2({ h, out, log, report, docker, isRunning, bootstrap, files, afterRollbackDryRun = null }) {
+  if (afterRollbackDryRun !== null && typeof afterRollbackDryRun !== 'function') {
+    throw new StepError('afterRollbackDryRun must be a function or omitted');
+  }
   const mg2 = { exports: {}, fingerprints: {}, verification: {}, comparisons: {} };
   report.mg2 = mg2;
 
@@ -376,6 +387,14 @@ export async function runMg2({ h, out, log, report, docker, isRunning, bootstrap
     const D3 = fingerprint('D3');
     check('D3 = D2 (incl. W1 seed hashes)', sameLines(D3, D2), sameLines(D3, D2) ? 'identical' : lineDiff(D2, D3));
     check('W1 still present after rollback dry run (3 owner roles)', (await w1Roles()) === 3, 'w1_roles = 3');
+
+    // Optional hook (run.mjs --w1-tests only): W1 is applied here.
+    if (afterRollbackDryRun) {
+      lastGood = 'E2/D2 (W1 applied; the W1 tests ran or were running)';
+      await afterRollbackDryRun({ alive, readOnly });
+      alive();
+      check('W1 still present after the hook (3 owner roles)', (await w1Roles()) === 3, 'w1_roles = 3');
+    }
 
     // Step 4: local rollback apply (A4).
     await lockCheck('step 4 (W1 rollback local apply)');

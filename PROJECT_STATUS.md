@@ -171,8 +171,9 @@ been applied only to the local Docker test database.
 Verified 2026-12-09:
 
 - **Branch:** `arvin`.
-- **Pushed:** all commits up to `832dfb8` (`docs: update GitHub push status`)
-  are on `origin/arvin`. Pushed since the previous checkpoint (`959019e`):
+- **Pushed:** all commits up to `958471f` (`docs: align project docs with the
+  approved roadmap`) are on `origin/arvin`. Pushed since the previous
+  checkpoint (`959019e`):
   - `cf7996e` — `Add Reconnect Gmail action to inquiry details`.
   - `db035a2` — `Preserve existing Gmail connection on failed reconnect`.
   - `beae35f`, `4cba519` — project status and documentation updates.
@@ -181,13 +182,18 @@ Verified 2026-12-09:
     database tests, the offline database session tool (MG-2 version and
     portability fix), and the W1/MG-2 documentation.
   - `832dfb8` — `docs: update GitHub push status`.
-- **Local, not pushed:** none when this was checked (0 commits ahead of
-  `origin/arvin`).
-- **Working tree:** clean apart from the roadmap alignment documentation
-  updates (`PROJECT_ROADMAP.md`, `PROJECT_STATUS.md`,
-  `PROJECT_DECISIONS.md`). They are committed directly after `832dfb8`, in
-  the same commit as this checkpoint; use `git status` to see whether that
-  commit has been pushed.
+  - `958471f` — `docs: align project docs with the approved roadmap`.
+- **HEAD:** `958471f`, the same as `origin/arvin` (0 commits ahead) when
+  this was checked.
+- **Working tree: not committed.** The W1 test preparation Step A changes
+  and the W1 test accounting documentation update are uncommitted:
+  modified `.claude/skills/offline-db-session/SKILL.md`, `CLAUDE.md`,
+  `PROJECT_STATUS.md`, `backend/test-db/w1/README.md`,
+  `backend/test-db/w1/catalog.w1db.js`, `backend/test-db/w1/pending.w1db.js`,
+  `tools/offline-db-session/mg2.mjs`, `tools/offline-db-session/run.mjs`;
+  new, untracked `tools/offline-db-session/w1tests.mjs` and
+  `tools/offline-db-session/w1tests.test.mjs`. Committing them is Stage 0
+  (separate approval); use `git status` and `git log` for the current state.
 - Do not treat a commit message as a release or production deployment.
 
 ## Implemented
@@ -460,17 +466,49 @@ evidence of production deployment or live-service verification.
   improvements → Production readiness.
 - Local database sessions run through the `offline-db-session` skill
   (verified 2026-12-09), each with its own approval. Next W1 database step
-  (needs approval): the W1 database tests (`npm run test:db:w1`; need W1
-  applied locally and a rebuild afterwards).
-- W1 test preparation review (2026-12-09, no database used): two changes are
-  needed before a run, each needing approval. (1) The catalog test CI-1
-  expects exactly 4 deferrable objects in `public` and `braunwork_private`,
-  but Migration A, a prerequisite, adds two deferrable foreign keys there,
-  so CI-1 would fail. (2) `tools/offline-db-session/run.mjs` supports only
-  the preflight and `--mg2`, so a protected W1 test session needs its own
-  module. The 187 pending design checks (`backend/test-db/w1/pending.w1db.js`)
-  have been reviewed; the next step is to classify each one as essential,
-  important or optional, with its risks documented.
+  (Step B, needs approval): Session 1, `node tools/offline-db-session/run.mjs
+  --online --w1-tests`, running the existing W1 tests only.
+- W1 test preparation (2026-12-09, no database used):
+  - Review: the catalog tests CI-1 and FK-1 would both have failed on the
+    first run, because Migration A, a prerequisite, also lives in
+    `braunwork_private` (two unrelated deferrable foreign keys; three more
+    foreign keys). The earlier review had found only CI-1.
+  - W1 test register (`backend/test-db/w1/pending.w1db.js`, 187 IDs): each
+    design check is classified once **by priority**: 40 E1 (first local
+    verification), 4 E2 (before the shared database: MG-1, MG-6, EX-2,
+    TX-4), 98 important, 45 optional. Priorities set the order of work, not
+    what acceptance requires: the design's §9.3 "Mandatory checklist" lists
+    the test groups as mandatory regardless of priority. Open: WP-2's
+    acceptance status needs clarification from the source design (§9.3
+    names only WP-0 and WP-1).
+  - E1 status (reconciled 2026-12-09, one status per check): 3 written and
+    run (MG-2 to MG-4); 13 written, not yet run (Session 1); 11 unwritten
+    (Step D: 9 tests; RA-1 and LK-2 are satisfied only by W-RA-c and W-L-d);
+    4 need the local full stack (W-T1-a, W-C-b, AR-6, RE-8; the same
+    PostgREST calls also serve TX-4); 8 need a dedicated fixture session
+    with a mandatory rebuild (W-T1-i, W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c
+    to W-C-e); 1 blocked (W-T1-h: plpgsql_check and `supabase_admin`
+    feasibility unverified). **16 covered, 24 outstanding.**
+  - Separate from the register: the W-T1-h acceptance checklist (WK-0a,
+    WK-0b, WC-1 to WC-3, WI-0, WI-1, WI-1h, WI-2 with E1–E9, WP-0), the
+    conditions W-T1-h needs before it can pass. Proposed new register entry
+    W-T1-j (no `EXCEPTION` handlers; E1; not yet approved; would be written
+    in Step D and run once in Session 2).
+  - The W-T1-e, W-T1-h and W-T1-i texts were restored from the R8.1–R8.7
+    design record.
+  - Step A implemented (approved 2026-12-09; not yet run against a
+    database): CI-1 and FK-1 scoped to the W1 tables with added safeguards;
+    the protected `--w1-tests` session (`tools/offline-db-session/w1tests.mjs`;
+    explicit SHA-256-pinned plan, cleaned child environment, cleanup by the
+    reviewed W1 rollback with E3 = E0 and D4 = D0, `db reset` only as a
+    separately approved fallback); stricter argument checks in `run.mjs`;
+    an optional hook in `mg2.mjs` (plain `--mg2` unchanged). Database-free
+    unit tests, lint and syntax checks passed.
+  - Next, each with its own approval: Stage 0 (commit), Step B (Session 1),
+    Step C (fix test-code problems it finds), Step D (9 tests covering 11
+    E1 IDs, plus W-T1-j if approved), Session 2, then STACK work and
+    dedicated fixture sessions. A Session 1 or Session 2 pass is **not** W1
+    acceptance.
 - Migration A: review, approval and application on the shared database by
   the user.
 - Remaining Gmail work: automatic synchronization (Pub/Sub), the production

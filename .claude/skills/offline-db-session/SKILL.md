@@ -81,9 +81,13 @@ the independent protection during that time.
 - Never touch the shared Supabase project: no `supabase link`, no `db push`,
   no hosted connection strings. Local target `127.0.0.1:54322` only.
 - Never do more than the user approved **for this session**, in writing. The
-  script without `--mg2` runs the read-only preflight only. `db reset`,
-  Migration A, W1 apply, W1 rollback or any write each need explicit approval
-  and code added for that session (see "Extending").
+  script without `--mg2` or `--w1-tests` runs the read-only preflight only.
+  `db reset`, Migration A, W1 apply, W1 rollback or any write each need
+  explicit approval and code added for that session (see "Extending").
+  `--mg2` and `--w1-tests` each need their own approval for each run.
+- Unknown or repeated flags, more than one output folder, `--mg2` together
+  with `--w1-tests`, and `--w1-tests` with `--offline` are refused by the
+  script (BLOCKED, nothing starts).
 - Never create, change, disable or remove firewall rules, change firewall
   logging, or change Docker settings without the user's explicit approval.
   Never add an Allow rule for ports 54321-54327.
@@ -120,7 +124,9 @@ the independent protection during that time.
    `node tools/offline-db-session/run.mjs --online --mg2` (preflight + the W1
    MG-2 session in `mg2.mjs`: diagnostic dry run, migration dry run, local
    apply + V1–V5, rollback dry run, local rollback apply, E3 = E0 / D4 = D0).
-   Use `--mg2` only when the user has approved that exact scope again.
+   Use `--mg2` only when the user has approved that exact scope again. Or
+   `node tools/offline-db-session/run.mjs --online --w1-tests` (the W1
+   database tests; see "W1 tests session" below), only when approved.
    Output: `tools/offline-db-session/.out/<timestamp>/` (git-ignored).
 4. **Tell the user** (plain words, PHT): the PC stays online; no action is
    needed; please don't change Docker or firewall settings or restart the PC
@@ -263,6 +269,39 @@ online run checks the real addresses, and it still does.
   package version, the SHA-256 of both executables and `--version` before using it; anything else is a blocker.
   Plain `npx supabase` would download a newer CLI and images.
 
+## W1 tests session (`--w1-tests`, added 2026-12-09, not yet run)
+
+`node tools/offline-db-session/run.mjs --online --w1-tests`, online only.
+Code: `w1tests.mjs` (unit tests: `w1tests.test.mjs`, no database).
+
+- Same protections as every session (firewall + Docker check, watchdog start
+  gate, guard, listeners, P-A, P-B, read-only preflight with W1 not yet
+  applied, `authenticator` → `service_role` check).
+- Before Docker starts: the reviewed W1 SQL hashes (pins exported by
+  `mg2.mjs`) and the SHA-256 pins of every test file and every repository
+  file they import (`PINNED_FILES`); re-checked before the first step. A
+  mismatch is BLOCKED. Changing any pinned file needs a new review and pins.
+- Runs the MG-2 sequence; between step 3 (rollback dry run) and step 4 (W1
+  rollback apply) mg2's `afterRollbackDryRun` hook runs the explicit plan:
+  `harness.mjs` (gate) → `inventory.mjs` → `probes.mjs` → `catalog`,
+  `content`, `transactions`, `operations`, `staffAndGuards`, `concurrency`,
+  `paging` (`*.w1db.js`). No globbing; `pending.w1db.js` and the Migration A
+  `*.localdb.js` tests can never run.
+- Each step is a separate, asynchronous child process (the guard keeps
+  running) with a cleaned environment (no `TEST_DB_*`, `DATABASE_URL`, `PG*`,
+  `SUPABASE_*`, `NODE_OPTIONS`); killed at its time limit or as soon as
+  Supabase stops.
+- Cleanup: wait (max 90 s) until no test sessions or open transactions
+  remain, count leftover fake `w1-test-…` logins, then step 4: the reviewed
+  W1 rollback with E3 = E0 and D4 = D0. `db reset` is never run; it is a
+  fallback with its own approval.
+- Result: PASS, TESTS FAILED (findings; cleanup verified) or BLOCKED. A
+  safety stop (Supabase stopped, trip, sessions left, or the pin re-check
+  before the first step fails) is evidence only: no rollback, no reset; tell
+  the user W1 may still be applied locally.
+- Tell the user it takes longer than MG-2 (tests run between apply and
+  rollback). Report per step: pass/fail counts and the log file name.
+
 ## Extending for an approved task
 
 Add the approved steps to `mg2.mjs` (or a new module run by `run.mjs` behind
@@ -277,8 +316,13 @@ error → stop Supabase → BLOCKED). Keep the guard running. For SQL:
   `ON_ERROR_ROLLBACK=on` and `ON_ERROR_STOP=0` to list every error at once.
 - Take before/after exports and data fingerprints and compare them where the
   plan requires it (e.g. MG-2: E3 = E0, D4 = D0 after rollback).
-- Destructive runs (W1 database tests) need the rebuild afterwards:
-  `db reset` → reapply Migration A → apply W1 → post-checks, only if approved.
+- Destructive runs need a verified cleanup. For the tests in the
+  `--w1-tests` plan (no fixtures, no trigger changes) this is built into
+  `--w1-tests` (W1 rollback, E3 = E0, D4 = D0, decided 2026-12-09);
+  `db reset` → reapply Migration A is a separately approved fallback only.
+  Fixture sessions (tests that use fixtures or change triggers) keep the
+  design's mandatory rebuild afterwards (`db reset` → Migration A → W1 →
+  post-checks); each needs its own design and approval.
 
 Lint, syntax-check and test after every change: `npx eslint tools/offline-db-session`,
 `node --check tools/offline-db-session/run.mjs` and
