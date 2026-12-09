@@ -50,17 +50,21 @@ one project record.
 
 - `src/pages/` public sections (rendered together on `/` by `src/App.jsx`);
   `src/components/` Navbar, Footer, shared UI (`Icon`, `PlanLines`,
-  `SampleTag`); `src/data/` static data (`projects.js` is empty;
-  `sitePhotos.js` registers the sample photos).
+  `SampleTag`), and the W1 content provider (`SiteContentProvider.jsx`,
+  `siteContentContext.js`, `useSiteContent.js`); `src/data/` static data
+  (`projects.js` is empty; `sitePhotos.js` registers the sample photos;
+  `siteContent.js` holds the built-in Contact/Footer content and the loader).
 - `src/styles/` design system: `site.css` (`bw-` classes) and `admin.css`
   (`adm-` classes); palette tokens in `src/index.css`.
 - `src/admin/` admin UI. Shared shell `AdminLayout.jsx` with the grouped
   sidebar from `dashboardNavigation.js`. Routes in `src/main.jsx`:
   `/admin/login`, `/admin/invite`, `/admin` (dashboard),
-  `/admin/inquiries/:inquiryId?`, `/admin/staff`, and the planned
-  placeholders `/admin/customers`, `/admin/projects`, `/admin/website`,
-  `/admin/settings` (`PlannedModule.jsx` + `plannedModules.js`; no data, no
-  API). API client logic in `inquiryList.js`, `staffManagementApi.js`.
+  `/admin/inquiries/:inquiryId?`, `/admin/staff`, `/admin/website` (W1
+  `WebsiteManagement.jsx`), and the planned placeholders `/admin/customers`,
+  `/admin/projects`, `/admin/settings` (`PlannedModule.jsx` +
+  `plannedModules.js`; no data, no API). API client logic in
+  `inquiryList.js`, `staffManagementApi.js`, `websiteManagementApi.js`;
+  page logic in `websiteManagement.js`, `staffWebsiteAccess.js`.
 - `src/auth/` Supabase session handling and protected-route policy.
 - `shared/` code used by both sides (password policy).
 - `backend/server.js` wires routers and services.
@@ -68,11 +72,16 @@ one project record.
   (`/api/admin/inquiries`: list, summary, assignees, detail, attachment
   download, status, assignment, follow-up, replies, internal-note messages),
   `publicInquiries` (`POST /api/inquiries`), `gmailOAuth` (OAuth start/
-  callback, connection status/disconnect, Gmail message list, import).
+  callback, connection status/disconnect, Gmail message list, import),
+  W1 `websiteAdmin` (`/api/admin/website`) and `websitePublic`
+  (`GET /api/website/content`); `staff` also has the W1
+  `PUT /api/admin/staff/:userId/website-access`.
 - `backend/services/`: Gmail importer, inbound import + attachments, reply
   service, delivery-reference helper, customer confirmation queue store and
   worker (Migration A), OAuth state store, mailbox connection store,
-  refresh-token store.
+  refresh-token store; W1 `websiteCms` (switch, content rules, error
+  mapping), `websiteContentStore` (the 11 W1 functions, server request IDs,
+  creator lookup), `websiteCreatorLabels` (D8-1 labels, field allowlists).
 - `backend/sql/`: manual SQL scripts. **Never run by the app.**
 - `supabase/`: local-only test database (config, roles, baseline + local
   helper migrations, fake seed). See "Local test database" below.
@@ -82,7 +91,15 @@ one project record.
 - Backend tests: `cd backend && npm test` (Node built-in test runner).
 - Local DB tests: `cd backend && npm run test:db` (files in `backend/test-db/`,
   one at a time; refuse any database except `127.0.0.1:54322`; need the local
-  stack running with Migration A applied).
+  stack running with Migration A applied). Both test helpers also fail closed
+  unless the port-54322 listener belongs to Docker only (P-A) and the session
+  finds the local seed login and local-only migration markers (P-B); see
+  `backend/test-db/localTarget.js`.
+- W1 local DB tests (**not yet run**): `cd backend && npm run test:db:w1`
+  (files in `backend/test-db/w1/`; need Migration A **and** W1 applied
+  locally; destructive to local W1 data, so rebuild afterwards). Run
+  `backend/test-db/w1/scripts/harness.mjs`, then `inventory.mjs` and
+  `probes.mjs` first. See `backend/test-db/w1/README.md`.
 - Frontend/shared tests: `node --test src shared` (from repo root).
 - Lint: `npm run lint`. Build: `npm run build`. Whitespace: `git diff --check`.
 - Dev: `npm run dev` (frontend), `cd backend && npm run dev` (backend, port 5000).
@@ -246,6 +263,59 @@ did not change this. The Docker inbound firewall rules on the Windows Public
 profile are set to Block. Do not start the stack without the user's approval,
 and stop it straight after the work that needs it. Never print the keys that
 `supabase start` and `supabase status` output.
+Local sessions run only through the `offline-db-session` skill (two-layer
+protection online, or offline). In the offline MG-2 run of 2026-12-09, with
+Docker "Localhost only" on, all five ports listened only on 127.0.0.1 and ::1.
+
+## Website CMS (W1) — implemented with mocks; migration and rollback verified locally (2026-12-09)
+
+Contact and Footer content only (Option A, design Revisions 7–8.7 accepted
+2026-11-30; decisions in `PROJECT_DECISIONS.md`). The design text itself is
+not in the repository; the SQL drafts are the authoritative database contract.
+
+- **SQL drafts:** `backend/sql/w1_website_cms.sql` (migration) and
+  `backend/sql/w1_website_cms_rollback.sql`: NOT APPROVED and NOT APPLIED on
+  the shared DB; tested on the local DB only (MG-2, 2026-12-09, see "Tests so
+  far"). Never edit them without a new review; never apply them
+  to the shared DB (the user does, after approval, after Migration A).
+  Reviewed SHA-256: migration `4b37c519…1664f60` (2026-12-08: approved
+  REG-6 bracket fix, lines 520/525, after the first local dry run failed on
+  it; previously `6a529add…8ff47f`), rollback `7166d932…031b78`.
+- **Safety switch:** `WEBSITE_CMS_ENABLED` (backend env) must be exactly
+  `"true"` to enable W1; anything else keeps it off. While off, no W1 column
+  or function is touched: the public endpoint returns `data: null` (the site
+  shows its built-in content), admin website routes answer 503
+  `WEBSITE_CMS_DISABLED`, and Staff Management shows no website access. Keep
+  it off on any database where W1 is not applied.
+- **Backend:** server-generated request IDs; the actor always comes from the
+  verified session; strict input checks; the database repeats every
+  permission and validation check. Changes are never retried; an unknown
+  outcome tells the user to reload. Version history follows D8-1 (staff get
+  fixed creator labels only; only role exactly `admin` gets names and IDs).
+  Preview tokens appear only in request/response bodies, never in logs.
+- **Frontend:** public Contact/Footer load published content and fall back to
+  the built-in content; `/admin/website` (forms, unconfirmed markers,
+  admin-only confirm/restore/preview/publish, history, conflicts); the staff
+  website-access switch in Staff Management (admin only).
+- **Tests so far:** backend and frontend tests with mocks; headless browser
+  checks against a fake API (`tools/browser-checks/`, `npm run check:browser`;
+  fake API only, not the real backend or database). The W1 database tests in
+  `backend/test-db/w1/` are written but **not
+  run**; 187 design test IDs are listed there as TODOs.
+- **MG-2 local run (2026-12-09, offline, local DB only): PASS**, 67 steps, 0
+  failed, 0 blockers. Diagnostic dry run 0 SQL errors; W1 migration applied
+  locally; V1–V5 passed (V1: the PostgreSQL membership assumption held,
+  granted by `supabase_admin`, admin option only; V5: `postgres` has
+  BYPASSRLS); rollback applied; E3 = E0 and D4 = D0, so schema, roles and data
+  are back at the baseline (W1 is **not** left applied locally). Watchdog: 20
+  checks passed, no trip, clean exit. Supabase stopped afterwards; no
+  listeners, containers or session/watchdog processes left. Report:
+  `tools/offline-db-session/.out/2026-12-08T18-19-26-172Z-mg2/` (git-ignored).
+- **Still requires a real database:** the remaining MG-1..MG-5 items beyond
+  the local MG-2 run, all W1 database test groups, the plpgsql_check and
+  `supabase_admin` feasibility checks, the full-stack (PostgREST/Auth) tests,
+  the hosted read-only checks, and an end-to-end publish. W1 function
+  behaviour is still unverified against PostgreSQL.
 
 ## Security requirements
 
@@ -315,9 +385,11 @@ only for work that is implemented and verified.
 9. Commits up to `959019e` (Gmail work, Migration A support, redesign) are
    pushed to `origin/arvin` (verified 2026-11-30). Newer local commits (from
    `cf7996e`, Reconnect Gmail) are not pushed until the user asks.
-10. **Website Management (W1):** the design baseline (Contact and Footer,
-    Option A, Revisions 7–8.7) was accepted on 2026-11-30 and is not
-    implemented. Implementation needs the user's explicit authorization;
-    local database tests are on hold until the local port exposure above is
-    resolved or the user decides how to run the stack. Migration A goes to the
-    shared database before W1, each with its own approval.
+10. **Website Management (W1):** backend and frontend are implemented and
+    tested with mocks only (see "Website CMS (W1)"). On the local database
+    the migration and rollback passed MG-2 (2026-12-09); the W1 functions
+    and the W1 database tests are not yet run against a real database. Local
+    database sessions run through the `offline-db-session` skill, each with
+    its own approval. Migration A goes to the shared
+    database before W1, each with its own approval; `WEBSITE_CMS_ENABLED`
+    stays off until W1 is applied there.

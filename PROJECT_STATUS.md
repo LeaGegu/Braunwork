@@ -4,7 +4,8 @@
 confirmation queue" section was added 2026-11-26 and the "Design refresh"
 section 2026-11-27). **Updated 2026-11-30:** Git checkpoint, Gmail
 implementation status, validation record and next steps were re-checked
-against the repository; the W1 section was added.
+against the repository; the W1 section was added. **Updated 2026-12-09:** the
+W1 local MG-2 verification was recorded (W1 section, Next steps).
 **Status basis:** Repository inspection on the current `arvin` worktree. This
 document distinguishes code present in the repository from runtime or
 production state that could not be verified.
@@ -284,8 +285,6 @@ No implementation was found for the following roadmap areas:
 - CMS workflows for editing, approving, and publishing project content.
 - Automatic Gmail synchronization through the intended Pub/Sub flow (manual
   import, replies, threading and delivery checks already exist).
-- Website Management (W1) — design accepted, not implemented; see the W1
-  section below.
 - Expanded Dashboard and Analytics beyond inquiry counts.
 - Settings, audit logs, and broader system administration.
 - Production integration with Google Secret Manager and verified production
@@ -327,7 +326,99 @@ evidence of production deployment or live-service verification.
   Revisions 7 to 8.7) was accepted by the user and the security reviewer as
   the design baseline on 2026-11-30. The design text was exchanged in the
   review conversation; it is not stored in this repository.
-- **Implementation:** none. No W1 SQL, backend, frontend or tests exist.
+- **Implementation:** draft SQL only. `backend/sql/w1_website_cms.sql`
+  (migration) and `backend/sql/w1_website_cms_rollback.sql` (reference-only
+  rollback) keep their original PROPOSED / NOT APPROVED / NOT APPLIED / NOT
+  TESTED headers (the files are unchanged). Since then, the migration and the
+  rollback have been tested on the local database during MG-2 (2026-12-09,
+  see below). They have not been applied to the shared database.
+- **Backend (2026-11-30, mocked tests only, not run against any database):**
+  `services/websiteCms.js` (rules mirroring the SQL checks, error mapping),
+  `services/websiteContentStore.js` (the 11 W1 functions, server-generated
+  request IDs), `routes/websiteAdmin.js` (`/api/admin/website`),
+  `routes/websitePublic.js` (`GET /api/website/content`, published content
+  only) and an admin-only `PUT /api/admin/staff/:userId/website-access`.
+  Everything is behind `WEBSITE_CMS_ENABLED`, off unless exactly `"true"`;
+  while off no W1 column or function is used. Version history follows D8-1
+  (`services/websiteCreatorLabels.js`): staff see fixed creator labels only,
+  admins also see names and IDs; document and version responses are
+  allowlisted field by field. 68 new tests; backend suite 310/310.
+- **Frontend Step 1 (2026-11-30, mock data only):** the public Contact
+  section and Footer read published content through one loader
+  (`src/data/siteContent.js`, `SiteContentProvider`) and keep the built-in
+  content (the W1 seed values) when W1 is off or the request fails. Phone
+  shown everywhere as `+63 905 452 8100` (accepted shared format); footer
+  bottom line built from the Contact location; tagline and Home/About text
+  static.
+- **Frontend Step 2 (2026-12-02, mock data only):** `/admin/website` is now
+  the Website page (`WebsiteManagement.jsx`, `websiteManagement.js`,
+  `websiteManagementApi.js`): Contact/Footer forms, unconfirmed markers with
+  admin-only confirmation, save/undo/discard, version history with D8-1
+  labels (names for admins only), admin-only restore, preview through the
+  real public Contact and Footer components (non-interactive), publish only
+  from a preview with an unconfirmed-values warning, and clear conflict,
+  expired-preview and unknown-outcome messages. Shows a notice when W1 is
+  off or the user has no website access. Frontend tests 110/110; a headless
+  browser check against a fake API passed 36/36.
+- **Frontend Step 3 (2026-12-02, mock data only):** Staff Management shows
+  each member's website access and lets admins give or remove it
+  (`staffWebsiteAccess.js`, `setStaffWebsiteAccess` in
+  `staffManagementApi.js`); not offered for administrators, inactive staff or
+  yourself; removal asks first; unknown outcomes ask for a reload and are
+  never retried; the list is reloaded after every change. Shown only when the
+  server sends `can_manage_website` (W1 on); otherwise the page is unchanged.
+  Frontend tests 121/121; browser check 21/21.
+- **W1 database tests (2026-12-02, written, NOT RUN):** `backend/test-db/w1/`
+  with `npm run test:db:w1` (separate from `test:db`): catalog, content,
+  transaction, operation, staff/guard, concurrency and paging tests, the
+  harness, inventory and probe scripts, and the remaining 187 design test
+  IDs as TODOs. They need Migration A and W1 applied locally and change local
+  W1 data (rebuild afterwards). Syntax and lint checked only.
+- **MG-2 local verification (2026-12-09, local database only, offline):**
+  `node tools/offline-db-session/run.mjs --offline --mg2`; report in
+  `tools/offline-db-session/.out/2026-12-08T18-19-26-172Z-mg2/` (git-ignored).
+  Result **PASS**: 67 steps, 0 failed, 0 blockers.
+  - Diagnostic dry run (final COMMIT changed to ROLLBACK, all errors listed):
+    0 SQL errors. Migration dry run: E1 = E0, D1 = D0.
+  - W1 migration applied locally (COMMIT, 0 errors). V1–V5 passed: V1 three
+    W1 memberships of `postgres`, granted by `supabase_admin`, admin option
+    only; V2 W1 owner roles have every attribute false; V3 function owners
+    access_admin 1, editor 8, publisher 2, postgres 21; V4 seed rows
+    2/2/4/0/0/0; V5 `postgres` BYPASSRLS true, CREATEROLE true, not superuser.
+  - Rollback dry run (E2b = E2, D3 = D2), then rollback applied locally
+    (COMMIT, 0 errors). E3 = E0 and D4 = D0: schema, roles and data are back
+    at the baseline; W1 is not left applied on the local database.
+  - Watchdog: 20 checks passed, no trip, exited on request (exit confirmed).
+  - All five Supabase ports listened only on 127.0.0.1 and ::1 (Docker
+    "Localhost only"). Supabase stopped afterwards (exit 0); no listeners,
+    containers, or watchdog/session processes remained.
+  - SQL file hashes unchanged (`4b37c519…`, `7166d932…`). Not run: the W1
+    database tests; nothing on the shared database.
+- **Not yet verified against a real database:** every W1 function call, the
+  real JSON shapes, permission refusals, the access reset by the database
+  guards, and the end-to-end publish to the public site (the W1 database
+  tests).
+- **Static review of the two SQL drafts (accepted 2026-11-30):** no critical
+  blockers; run only on the local database so far (MG-2, 2026-12-09).
+  Findings recorded:
+  - To verify in the first local dry run: the PostgreSQL 16 automatic
+    membership a role's creator receives must be recorded as granted by the
+    bootstrap superuser, with no INHERIT or SET option. If not, the migration
+    (ownership-transfer step and post-check) and the rollback (step 4) stop
+    and roll back safely, and would need correction before use.
+    **Confirmed locally on 2026-12-09 (MG-2, V1).**
+  - Accepted for W1 (no permission change): signed-in staff can read the new
+    website-access columns of their own `staff_profiles` row through the
+    existing table-wide SELECT grant to `authenticated`.
+  - Minor, design unchanged: the post-check checks only PUBLIC execute rights
+    on helper and trigger functions (other API roles are covered by planned
+    test FP-5); `search_path = ''` lets session temporary objects precede
+    `pg_catalog` for type names (only reachable with a direct database login,
+    fails closed); a 5-second lock timeout can stop the migration on a busy
+    `staff_profiles` table (safe to re-run).
+  - Prerequisite checked by the migration: role `postgres` must have
+    BYPASSRLS (preflight and post-check; never granted by the script).
+    Present on the local database (MG-2, V5, 2026-12-09).
 - **Local feasibility (2026-11-30, local database only):** PostgreSQL's plan
   trees can be read for PL/pgSQL statements (the method works; plans are
   cached per session, so each check needs a fresh session). plpgsql_check 2.8
@@ -338,15 +429,20 @@ evidence of production deployment or live-service verification.
   CLI (v2.122.1) has no setting to bind them to localhost, and Docker's
   engine options `ip` and `default-network-opts` did not change this. The two
   Docker inbound firewall rules on the Public profile were set to Block. Keep
-  the local stack stopped unless a session needs it.
+  the local stack stopped unless a session needs it. **Resolved for local
+  sessions (2026-12-09):** sessions run only through the `offline-db-session`
+  skill (online two-layer protection, or offline); in the offline MG-2 run all
+  five ports listened only on 127.0.0.1 and ::1.
 - **Prerequisites:** Migration A must be approved and applied on the shared
   database before W1 (each with its own approval); company confirmation of
   the Contact and Footer values.
 
 ## Next steps
 
-- Decide how the local database may be run safely; until then, local
-  database tests (W1 feasibility, `npm run test:db`) stay on hold.
+- Local database sessions run through the `offline-db-session` skill
+  (verified 2026-12-09), each with its own approval. Next W1 database step
+  (needs approval): the W1 database tests (`npm run test:db:w1`; need W1
+  applied locally and a rebuild afterwards).
 - W1 work that needs no database (backend routes and frontend with mocked
   data, and drafting the migration SQL for review) can start only after
   implementation is authorized.

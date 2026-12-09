@@ -30,6 +30,12 @@ The following items are confirmed project direction:
 | Customer confirmation emails | Confirmations are queued with the inquiry and sent by a background worker; saving an inquiry never depends on Gmail. An uncertain send is never resent automatically; retries happen only when Gmail confirms nothing was sent. Unverifiable sends end as `unconfirmed` for staff review. |
 | Delivery verification | Gmail may replace the Message-ID, so outgoing confirmations and staff replies end with `Reference: BWC…`/`BWR…`; the Sent folder is searched for it and a copy only counts with the right recipient, subject (and thread for replies). Several verified copies → `sent` + `DUPLICATE_SENT`. |
 | Shared database changes | SQL is applied to the shared database only by the project owner, after review, a read-only preflight and a dry run. |
+| W1 staff metadata visibility | Accepted for W1 (2026-11-30): signed-in staff may read the new website-access columns of their own `staff_profiles` row through the existing SELECT grant. W1 does not change that grant. |
+| W1 API error mapping | Accepted (2026-11-30): database `22023` → 400 (safe known messages shown as is), except "Version not found." / "Document not found." → 404; `42501` → 403; `BW409` → 409 (changed meanwhile); `BW410` → 410 (preview no longer valid); any other code → 503 with a generic message. A failure without a database code during a change is an unknown outcome: 503 asking the user to reload; never retried. An unknown document key in the URL → 404. Logs carry codes only. |
+| W1 public content cache | Accepted (2026-11-30): `GET /api/website/content` is cached by browsers for 60 seconds (`Cache-Control: public, max-age=60`); errors and the switched-off response are not cached. |
+| W1 public rate limit | Accepted (2026-11-30): 60 requests per minute per client address on the public content endpoint (in-memory, per instance, like the other limiters). |
+| W1 Website menu | Accepted (2026-12-02): the Website Management menu item is visible to all signed-in staff. It is navigation only; the page checks website access with the server, and the backend and database authorize every operation. |
+| Phone display format | Accepted (W1 design): one shared formatter shows the phone everywhere on the public site as `+63 905 452 8100` (stored as `+639054528100`), subject to company confirmation. |
 | Git workflow | Continue work on the existing `arvin` branch. |
 | Repository operations | Do not commit or push without explicit permission. |
 
