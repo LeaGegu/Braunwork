@@ -5,7 +5,9 @@ confirmation queue" section was added 2026-11-26 and the "Design refresh"
 section 2026-11-27). **Updated 2026-11-30:** Git checkpoint, Gmail
 implementation status, validation record and next steps were re-checked
 against the repository; the W1 section was added. **Updated 2026-12-09:** the
-W1 local MG-2 verification was recorded (W1 section, Next steps).
+W1 local MG-2 verification was recorded (W1 section, Next steps); later the
+same day, "Planned, not implemented" and "Next steps" were aligned with the
+approved roadmap, and the Git checkpoint was re-verified.
 **Status basis:** Repository inspection on the current `arvin` worktree. This
 document distinguishes code present in the repository from runtime or
 production state that could not be verified.
@@ -166,29 +168,34 @@ been applied only to the local Docker test database.
 
 ## Git and working-tree checkpoint
 
-Verified 2026-11-30:
+Verified 2026-12-09:
 
 - **Branch:** `arvin`.
-- **Pushed:** all commits up to `959019e` (`Implement contemporary luxury
-  website and admin redesign`) are on `origin/arvin`.
-- **Local, not pushed** (3 commits ahead of `origin/arvin`):
-  - `cf7996e` — `Add Reconnect Gmail action to inquiry details` (frontend
-    only; frontend/shared tests 82/82, lint and build passed before the
-    commit).
-  - `db035a2` — `Preserve existing Gmail connection on failed reconnect`
-    (backend; a failed reconnect for the already connected mailbox discards
-    the new token instead of revoking it; Gmail OAuth tests 31/31, full
-    backend suite 242/242).
-  - `beae35f` — `Update Braunwork project status and documentation`.
-- **Working tree:** clean apart from this checkpoint correction.
+- **Pushed:** all commits up to `832dfb8` (`docs: update GitHub push status`)
+  are on `origin/arvin`. Pushed since the previous checkpoint (`959019e`):
+  - `cf7996e` — `Add Reconnect Gmail action to inquiry details`.
+  - `db035a2` — `Preserve existing Gmail connection on failed reconnect`.
+  - `beae35f`, `4cba519` — project status and documentation updates.
+  - `1e056f1`, `7f10658`, `a017fa1`, `53c6ea8`, `5e8d624`, `f1ec350` — the
+    W1 backend, W1 frontend and browser checks, W1 SQL drafts and local
+    database tests, the offline database session tool (MG-2 version and
+    portability fix), and the W1/MG-2 documentation.
+  - `832dfb8` — `docs: update GitHub push status`.
+- **Local, not pushed:** none when this was checked (0 commits ahead of
+  `origin/arvin`).
+- **Working tree:** clean apart from the roadmap alignment documentation
+  updates (`PROJECT_ROADMAP.md`, `PROJECT_STATUS.md`,
+  `PROJECT_DECISIONS.md`). They are committed directly after `832dfb8`, in
+  the same commit as this checkpoint; use `git status` to see whether that
+  commit has been pushed.
 - Do not treat a commit message as a release or production deployment.
 
 ## Implemented
 
 ### Public website and inquiry intake
 
-- The React application renders Home, About, Services, Process, Projects,
-  Reviews, and Contact sections.
+- The React application renders Home, About, Services, Materials, Process,
+  Projects, Reviews, and Contact sections.
 - The visual system uses ivory, warm neutrals, taupe, muted brown, and
   charcoal.
 - Contact details and a client-side validated inquiry form are present.
@@ -268,8 +275,9 @@ Verified 2026-11-30:
   target environment, the production Secret Manager provider, the production
   Message-ID domain, a Pub/Sub subscription and automatic message sync, and a
   live test of the staff-reply delivery check.
-- **Dashboard:** Inquiry status counts exist; customer/project analytics and
-  business reporting do not.
+- **Dashboard:** Inquiry status counts exist. The other planned items
+  (follow-ups, customer and project counts, recent inquiries and projects;
+  roadmap Phase 9) do not.
 - **Inquiry conversation:** The detail view shows inbound, outbound and
   internal-note messages. Internal notes use
   `POST /api/admin/inquiries/:inquiryId/messages`; customer replies use the
@@ -280,17 +288,23 @@ Verified 2026-11-30:
 
 No implementation was found for the following roadmap areas:
 
-- Customer Management as a distinct customer relationship module.
-- Project Management and a shared project record used by the CMS.
-- CMS workflows for editing, approving, and publishing project content.
+- Customer Management, simple scope (roadmap Phase 6).
+- Projects (Work → Projects, roadmap Phase 7), including each project's
+  Website tab; one shared project record for internal tracking and the
+  portfolio.
+- Website Management modules beyond W1 (roadmap Phase 8): Portfolio, Page
+  Content, Website Photos, and Reviews & Mentions.
+- Dashboard improvements (roadmap Phase 9): follow-ups, customer and project
+  counts, recent inquiries and projects.
 - Automatic Gmail synchronization through the intended Pub/Sub flow (manual
   import, replies, threading and delivery checks already exist).
-- Expanded Dashboard and Analytics beyond inquiry counts.
-- Settings, audit logs, and broader system administration.
+- Settings, audit logs, and broader system administration (roadmap Phase 10;
+  not in the current development sequence).
 - Production integration with Google Secret Manager and verified production
   launch/deployment operations.
 
-See [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) for phase goals and dependencies.
+See [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) for phase goals, dependencies
+and the approved development sequence.
 
 ## Gmail disconnect note
 
@@ -439,13 +453,24 @@ evidence of production deployment or live-service verification.
 
 ## Next steps
 
+- Development order (approved 2026-12-09, see the roadmap's "Development
+  sequence"): W1 test preparation and the approved W1 testing and database
+  work → Projects → Project Website tab and Portfolio → Customer Management →
+  Page Content CMS → Website Photos → Reviews & Mentions → Dashboard
+  improvements → Production readiness.
 - Local database sessions run through the `offline-db-session` skill
   (verified 2026-12-09), each with its own approval. Next W1 database step
   (needs approval): the W1 database tests (`npm run test:db:w1`; need W1
   applied locally and a rebuild afterwards).
-- W1 work that needs no database (backend routes and frontend with mocked
-  data, and drafting the migration SQL for review) can start only after
-  implementation is authorized.
+- W1 test preparation review (2026-12-09, no database used): two changes are
+  needed before a run, each needing approval. (1) The catalog test CI-1
+  expects exactly 4 deferrable objects in `public` and `braunwork_private`,
+  but Migration A, a prerequisite, adds two deferrable foreign keys there,
+  so CI-1 would fail. (2) `tools/offline-db-session/run.mjs` supports only
+  the preflight and `--mg2`, so a protected W1 test session needs its own
+  module. The 187 pending design checks (`backend/test-db/w1/pending.w1db.js`)
+  have been reviewed; the next step is to classify each one as essential,
+  important or optional, with its risks documented.
 - Migration A: review, approval and application on the shared database by
   the user.
 - Remaining Gmail work: automatic synchronization (Pub/Sub), the production

@@ -13,7 +13,7 @@ The following items are confirmed project direction:
 | --- | --- |
 | Technology | Use React, Tailwind CSS, Node.js, Express, and Supabase. |
 | Staff roles | There are only two staff roles: `admin` and `staff`. |
-| Team size | Plan for approximately 5–10 individual staff accounts. |
+| Team size | Plan for approximately 5–10 individual staff accounts. The approved roadmap (2026-12-09) expects about 1–3 people to actively manage the website and admin platform; these are different measures (accounts versus active managers), not conflicting figures. |
 | Administration | Admins manage staff and permissions. |
 | Authorization | Staff permissions must be enforced by the backend, not only hidden in the UI. |
 | Administrator safety | Protect the last active admin and prevent an admin from demoting or deactivating themself. |
@@ -25,7 +25,15 @@ The following items are confirmed project direction:
 | Duplicate and retry behavior | Prevent duplicate messages and support retries in message synchronization. |
 | Production token storage | Production Google refresh tokens must be stored using Google Secret Manager. |
 | Automatic email synchronization | Pub/Sub was deferred during OAuth foundation work but remains part of the intended automatic email synchronization. |
-| Project/CMS data | Project Management and CMS must share project data rather than maintain duplicate project records. |
+| Project/CMS data | Project Management and CMS must share project data rather than maintain duplicate project records. Approved 2026-12-09: Work → Projects holds the internal project information; each project's Website tab holds its public portfolio content and publishing; Website → Portfolio manages public visibility and order. |
+| Roadmap scope | Approved 2026-12-09 ([PROJECT_ROADMAP.md](PROJECT_ROADMAP.md)): build the simplest practical system. About 1–3 people are expected to manage the website and admin platform. No enterprise CRM, no construction ERP, no News and Announcements module. |
+| Admin structure | Approved 2026-12-09: Overview (Dashboard); Work (Inquiry Management, Customer Management, Projects); Website (Website Management); Administration (Staff Management, and Settings only once it is needed). |
+| Customer Management scope | Approved 2026-12-09: name, company (optional), phone, email, address (optional), creation date, and a single private internal notes field. Add manually or from an inquiry; connect inquiries to an existing customer with a warning for possible duplicates; view the customer's inquiries and projects; edit; search; archive. Inquiry records are preserved. Not included: advanced CRM, sales pipelines, lead scoring, automated follow-ups, automatic merging. |
+| Projects scope | Approved 2026-12-09: name, type, location, status (Planning, Ongoing, On Hold, Completed, Cancelled), optional customer, start/expected/actual completion dates, description, internal notes, private project photos, search and filter, related inquiries and the connected customer's information, plus the Website tab. Not included: task management, employee assignments, Gantt charts, complex scheduling, milestone tracking. |
+| Website Management scope | Approved 2026-12-09: form-based modules for Contact & Footer (W1), Portfolio, Page Content (existing text of Home, About, Mission, Vision, Values, Services, Materials and Process), Website Photos (existing fixed photo spots) and Reviews & Mentions. Developer-managed, never CMS-editable: website design and layout, navigation and menu structure, inquiry form fields and structure. |
+| Website publishing permissions | Approved 2026-12-09, for all Website Management modules: administrators can edit, preview, publish and restore; staff with Website access can prepare drafts but cannot publish or restore. |
+| Dashboard scope | Approved 2026-12-09: existing inquiry counts by status, upcoming, due and overdue follow-ups, total customers, active and completed projects, recent inquiries and recent projects. No advanced analytics until there is a demonstrated need. |
+| Development order | Approved 2026-12-09: follow the "Development sequence" in [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md). |
 | Public inquiry retries | A retried website submission (same submission ID) must never create a duplicate inquiry. Responses: created/duplicate → success; inquiry deleted → 410; same ID with different content → 409; rejected input → 400; anything else → 503 (the browser keeps its ID so a retry stays safe). |
 | Customer confirmation emails | Confirmations are queued with the inquiry and sent by a background worker; saving an inquiry never depends on Gmail. An uncertain send is never resent automatically; retries happen only when Gmail confirms nothing was sent. Unverifiable sends end as `unconfirmed` for staff review. |
 | Delivery verification | Gmail may replace the Message-ID, so outgoing confirmations and staff replies end with `Reference: BWC…`/`BWR…`; the Sent folder is searched for it and a copy only counts with the right recipient, subject (and thread for replies). Several verified copies → `sent` + `DUPLICATE_SENT`. |
@@ -44,22 +52,24 @@ The following items are confirmed project direction:
 The following details are not settled by the confirmed decisions above. Do not
 silently convert them into requirements or assume they are already implemented.
 
-- The detailed customer lifecycle, customer fields, identity matching, and
-  duplicate-customer merge behavior.
-- Project lifecycle states, required project fields, milestones, task
-  ownership, scheduling, financial tracking, and completion rules.
-- Who may create, review, approve, publish, unpublish, or edit public content;
-  whether publication requires an approval step; and how revisions are
-  handled.
-- The exact staff permission matrix beyond the two roles and inquiry-management
-  permission currently present in the code. In particular, access to Gmail,
-  customer, project, analytics, settings, and audit features needs definition.
+- How possible duplicate customers are detected for the duplicate warning.
+  (Customer fields and scope are decided; automatic merging is not
+  included.)
+- Whether Projects needs a manual progress percentage or document uploads,
+  and how a project's related inquiries are linked. (Statuses and scope are
+  decided; milestones, task ownership and scheduling are not included.)
+- How published photos are delivered publicly while storage stays private,
+  and how the Footer service labels and the Services section share one list.
+  (The general website publishing rule is decided.)
+- Detailed access rules for Customers and Projects. Access to Gmail,
+  settings and audit features also needs definition.
 - The Gmail synchronization architecture details: Pub/Sub subscription and
   callback design, initial/recovery synchronization, deduplication keys,
   retry/backoff policy, and handling of message edits/deletions.
 - The operational scope of Google Secret Manager integration, including
   service identity and rotation/recovery procedures.
-- The analytics metrics, report audiences, and data retention rules.
+- Advanced analytics is not planned. Any future reporting needs its metrics,
+  audiences and data retention rules defined first.
 - Audit event coverage, access, and retention requirements.
 - Production hosting, deployment, backup, disaster-recovery, and monitoring
   choices, including whether any host deploys automatically from `arvin`.

@@ -3,18 +3,61 @@
 This roadmap is the intended sequence of product development. A phase's
 description states its target outcome; it does not mean that functionality is
 already complete. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the current
-codebase assessment.
+codebase assessment and [PROJECT_DECISIONS.md](PROJECT_DECISIONS.md) for
+confirmed decisions and open questions.
+
+Last updated: 2026-12-09 (simplified scope; Work / Website structure; expanded
+Website Management).
+
+## Current priorities
+
+- Improve Braunwork's online presence through the public website and social
+  media.
+- Give the company a simple admin platform to manage its website content.
+- Give the company a practical way to track its daily work: inquiries,
+  customers and projects.
+
+Only about 1–3 people are expected to manage the website and admin platform.
+Braunwork does not need an enterprise CRM or a construction ERP: build the
+simplest practical system that meets the real needs, and keep later
+expansion possible without building it now.
+
+## Admin structure
+
+| Group | Items |
+| --- | --- |
+| Overview | Dashboard |
+| Work | Inquiry Management · Customer Management · Projects |
+| Website | Website Management: Contact & Footer · Portfolio · Reviews & Mentions · Website Photos · Page Content |
+| Administration | Staff Management (and Settings, only once it is needed) |
+
+- **One project record.** Work → Projects holds each project. Its **Website
+  tab** holds the project's public portfolio content and publishing. Website →
+  Portfolio manages which published projects are visible and in what order.
+  There are never duplicate project records.
+- Access rules for Customers and Projects still need confirmation (see "Open
+  questions").
 
 ## 1. Public website
 
 **Purpose:** Establish Braunwork's public presence and provide a clear path for
 prospective customers to make contact.
 
-**Functionality:** Home, About, Services, Process, Projects, Reviews, and
-Contact sections; responsive layouts; brand-consistent presentation; contact
-details; and a validated inquiry form. Use approved company content and real
-Braunwork project material for portfolio claims. Temporary stock images may be
-used during development only when they are not represented as company work.
+**Functionality:** Home, About, Services, Materials, Process, Projects,
+Reviews, and Contact sections; responsive layouts; brand-consistent
+presentation; contact details; and a validated inquiry form. Use approved
+company content and real Braunwork project material for portfolio claims.
+Temporary stock images may be used during development only when they are not
+represented as company work.
+
+**Developer-managed (never editable through the CMS):**
+
+- Website design and layout.
+- Navigation and menu structure.
+- Inquiry form fields and structure.
+
+Content inside the existing sections becomes editable through Website
+Management (Phase 8) without changing the design.
 
 **Dependencies:** Approved brand direction, accurate company/service/contact
 information, and verified project and review content before those items are
@@ -51,9 +94,9 @@ process is documented and repeatable.
 and its permissions.
 
 **Functionality:** Staff invitations, active/inactive status, the `admin` and
-`staff` roles, inquiry-management permission, and safe profile updates.
-Protect the last active administrator and prevent self-demotion or
-self-deactivation.
+`staff` roles, inquiry-management permission, website access (W1), and safe
+profile updates. Protect the last active administrator and prevent
+self-demotion or self-deactivation.
 
 **Dependencies:** Phase 2 authentication, staff profiles, and database-side
 permission and last-administrator protections.
@@ -62,7 +105,7 @@ permission and last-administrator protections.
 unauthorized staff cannot access administrative actions; and last-admin and
 self-change protections are enforced and tested.
 
-## 4. Inquiry Management
+## 4. Inquiry Management (Work)
 
 **Purpose:** Give staff a reliable workflow from initial customer request
 through follow-up and resolution.
@@ -70,7 +113,9 @@ through follow-up and resolution.
 **Functionality:** Inquiry search, filtering, sorting, pagination, status
 tracking, assignment, follow-up scheduling, activity history, customer
 conversation display, and private internal notes. Notes must remain
-staff-only, never be sent to customers, and remain readable when long.
+staff-only, never be sent to customers, and remain readable when long. Later,
+an inquiry can be connected to a customer (Phase 6); the original inquiry
+record is always preserved.
 
 **Dependencies:** Phases 2 and 3; inquiry schema and database access policies;
 staff/assignee directory and any required database functions.
@@ -103,77 +148,189 @@ and thread, sent/replied messages are reflected in Gmail Sent, retries do not
 create duplicates, and secrets are stored using the approved production
 provider.
 
-## 6. Customer Management
+## 6. Customer Management (Work) — simple scope
 
-**Purpose:** Maintain customer context across multiple inquiries and projects.
+**Purpose:** Keep customer information organized and connected to the
+customer's inquiries and projects, without duplicate customer records.
 
-**Functionality:** A customer record and useful relationship history linked to
-inquiries and projects. The exact fields, lifecycle, merge rules, and staff
-workflow require confirmation before implementation.
+**Functionality:**
 
-**Dependencies:** Phases 2 and 4, plus relevant message/customer identity
-linkage from Phase 5.
+- Customer details: name, company (optional), phone, email, address
+  (optional), and creation date.
+- A single private internal notes field in the customer record (staff-only,
+  never public).
+- Add a customer manually or create one from an inquiry; connect inquiries to
+  an existing customer. Warn when a matching customer may already exist, so
+  duplicates are avoided.
+- View the customer's inquiries and projects from the customer profile.
+- Edit customer details; search; archive old customers.
+- The original inquiry records are preserved; connecting an inquiry never
+  rewrites it.
 
-**Expected completion:** Staff can find a customer and understand the
-associated inquiry and project history without maintaining disconnected
-duplicate records.
+**Not included:** advanced CRM features, sales pipelines, lead scoring,
+automated follow-ups, automatic merging of customers, and unnecessary
+customer fields.
 
-## 7. Project Management
+**Dependencies:** Phases 2 and 4. Existing decision: do not begin Customer
+Management until Phase 5 is sufficiently complete or its remaining work is
+explicitly deferred.
 
-**Purpose:** Coordinate delivery work that results from customer engagements.
+**Expected completion:** Staff can find a customer and see the related
+inquiries and projects in one place, without disconnected duplicate records.
 
-**Functionality:** A shared project record and the project status and
-operational details the business confirms it needs. Specific milestones,
-ownership, scheduling, costing, and other fields are not yet confirmed and
-must not be assumed.
+## 7. Projects (Work)
 
-**Dependencies:** Phases 2 and 6, plus a confirmed project lifecycle and
-operating workflow.
+**Purpose:** Track Braunwork's construction and installation projects, and
+use the same record for the public portfolio.
 
-**Expected completion:** Staff can manage a project through its agreed business
-lifecycle using the shared project record that will also support publication.
+**Functionality (internal project information):**
 
-## 8. CMS / Website Content Management
+- Project name, type, location, and status: Planning, Ongoing, On Hold,
+  Completed, Cancelled.
+- Optional link to a customer (past projects may have none).
+- Start, expected completion and actual completion dates.
+- Project description and internal notes.
+- Project photos, private by default: upload, view and remove them.
+- Create and edit projects and update their status.
+- Search and filter projects.
+- View the project's related inquiries and the connected customer's
+  information.
 
-**Purpose:** Allow approved public content to be maintained without creating a
-second, conflicting project data store.
+**Website tab (on each project):** the project's public portfolio content
+and publishing, kept separate from the internal fields so internal
+information can never appear on the website by accident:
 
-**Functionality:** Manage and review publishable content, especially approved
-project descriptions and imagery, and control what is shown on the public
-website. Project Management and CMS must share project data. The publication
-roles, approval flow, and content model still need confirmation.
+- Show on the website: on/off.
+- Public title, public description, scope, general location (for example the
+  city) and completion date — the details the current portfolio layout shows.
+- Photos chosen for the website, and a cover photo.
+- Publishing: the public site shows only published, approved content.
+  Unpublished projects stay private.
 
-**Dependencies:** Phase 7's shared project model and Phase 1's public content
-requirements.
+**Not included now:** task management, employee assignments, Gantt charts,
+complex scheduling, and milestone tracking. Detailed tracking can be added
+later inside Projects without changing the Website tab.
 
-**Expected completion:** Authorized users can publish and update approved
-project content on the public site from the canonical project records, with
-unapproved or placeholder material kept out of the public portfolio.
+**To confirm before implementation:** whether a manual progress percentage
+and project document uploads are needed now.
 
-## 9. Dashboard and Analytics
+**Dependencies:** Phase 2; Phase 6 for the customer link (optional, so
+Projects can be built first); Phase 8 publishing rules and public photo
+delivery for the Website tab.
 
-**Purpose:** Help the business understand workload and operational outcomes.
+**Expected completion:** Staff can track projects through their status, and
+approved projects appear in the public portfolio from the same record.
 
-**Functionality:** Expand beyond basic inquiry counts to agreed reporting
-across inquiry handling, customer relationships, projects, and website
-publishing. Define metrics, time ranges, and access rules before building
-reports.
+## 8. Website Management (CMS)
 
-**Dependencies:** Reliable data from Phases 4, 6, 7, and 8, and agreement on
-useful metrics.
+**Purpose:** Let Braunwork's administrators manage the content of the actual
+public website themselves, without developer code changes for routine
+updates, while keeping the existing design intact.
 
-**Expected completion:** Authorized users can view accurate, explainable
-reports that support operational decisions without exposing information
-beyond their permissions.
+The CMS is form-based (not a page builder) and covers only content that
+exists on the public website. Website design and layout, navigation and menu
+structure, and inquiry form fields and structure remain developer-managed
+(see Phase 1). No News and Announcements module.
+
+### 8.1 Contact & Footer (W1 foundation)
+
+Contact details (email, phone, Instagram handle, location) and Footer content
+(company name, service labels), with drafts, preview, publishing and version
+history.
+
+- Backend and frontend are implemented and tested with mocks. The local
+  migration and rollback passed MG-2 (2026-12-09).
+- Remaining: the W1 database test preparation and the approved local testing
+  and database work (see PROJECT_STATUS.md), then applying W1 to the shared
+  database by the owner, after approval and after Migration A.
+- The 187 pending design checks have been reviewed; they are to be
+  classified as essential, important or optional, with their risks
+  documented.
+- `WEBSITE_CMS_ENABLED` stays off on any database where W1 is not applied.
+
+### 8.2 Portfolio
+
+- Website → Portfolio manages which published projects are visible and their
+  order.
+- The content comes from each project's Website tab (Phase 7); there is no
+  separate portfolio record.
+- When nothing is published, the site keeps its "Portfolio coming soon"
+  state.
+
+### 8.3 Page Content
+
+Form-based editing of the text in the existing sections:
+
+- Home: hero text, the featured service cards, and the existing section
+  headings, descriptions and other existing text.
+- About: story, Mission, Vision and Values.
+- Services: service descriptions.
+- Materials: materials information.
+- Process: process steps.
+
+Each form edits the fields the existing layout already has. Adding new
+sections or changing the layout stays developer-managed.
+
+### 8.4 Website Photos
+
+- Replace the images in the existing fixed photo spots of the website, with
+  descriptive alt text.
+- Sample stock photos keep their "Sample photo" label until replaced with
+  approved Braunwork photos.
+
+### 8.5 Reviews & Mentions
+
+- A simple content feature: add, edit, hide and reorder client reviews and
+  notable mentions (reviewer name and quote).
+- Only real, approved reviews are shown; nothing is invented.
+
+### Rules for all Website Management modules
+
+- Permissions: administrators can edit, preview, publish and restore. Staff
+  with Website access can prepare drafts but cannot publish or restore.
+- Public content must be approved; stock or generated images are never
+  presented as Braunwork work, and no company claims are invented.
+- Photos stay in private storage until published; location data is removed
+  from photos before they become public. Public delivery of published photos
+  needs its own design.
+- Customer names, customer details and internal notes are never public unless
+  the customer has agreed.
+- The backend and database enforce every permission.
+- Before implementation, decide how the Footer service labels (W1) and the
+  Services section relate, so the same services are not edited in two
+  places.
+
+**Dependencies:** Phase 7's shared project record (Portfolio); Phase 1's
+public content requirements; W1 (8.1) applied before the other modules go to
+the shared database.
+
+**Expected completion:** Authorized users can update and publish the
+approved content of the existing website sections, with unapproved or
+placeholder material kept off the public site.
+
+## 9. Dashboard
+
+**Purpose:** Give a simple overview of the business.
+
+**Functionality:** Existing inquiry counts by status, upcoming, due and
+overdue follow-ups, total customers, active and completed projects, recent
+inquiries, and recent projects. Avoid advanced analytics until there is a
+demonstrated need.
+
+**Dependencies:** Phases 4, 6 and 7.
+
+**Expected completion:** Authorized users see accurate counts and recent
+items, without exposing information beyond their permissions.
 
 ## 10. Settings, Audit Logs and System Administration
 
-**Purpose:** Provide controlled administration and accountability as the
-platform expands.
+**Purpose:** Controlled administration and accountability as the platform
+grows.
 
-**Functionality:** Settings, system-level administration, and appropriately
-scoped audit history for important changes. Define which actions are recorded,
-who can see the records, and retention requirements before implementation.
+**Status:** Not in the current development sequence. Staff settings live in
+Staff Management and the Gmail connection in Inquiry Management. Define the
+needed settings, recorded actions, audit access and retention before building
+anything here.
 
 **Dependencies:** Phases 2 and 3, established authorization boundaries, and
 stable business modules whose actions need administration or auditing.
@@ -182,7 +339,7 @@ stable business modules whose actions need administration or auditing.
 system settings, and relevant administrative/business changes have an
 accessible, protected audit trail.
 
-## 11. Testing, Security and Production Launch
+## 11. Testing, Security and Production Readiness
 
 **Purpose:** Validate the integrated product and operate it safely for real
 customers and staff.
@@ -190,7 +347,17 @@ customers and staff.
 **Functionality:** Unit/integration/end-to-end checks for critical flows,
 authorization and privacy review, Gmail sync/retry validation, production
 secrets and configuration, database setup verification, deployment and
-recovery procedures, monitoring, and launch readiness.
+recovery procedures, monitoring, and launch readiness. Known items include:
+
+- Migration A and W1 applied to the shared database by the owner, after
+  approval.
+- Google Secret Manager provider for Gmail tokens; Google OAuth consent and
+  verification.
+- Attachment malware scanning.
+- The company notification email for new inquiries.
+- Shared (not in-memory) rate limiting where needed.
+- Replacing sample photos and verifying all public content with the company.
+- Hosting, deployment, backups and monitoring.
 
 **Dependencies:** The production-ready portions of all preceding phases,
 approved operational requirements, and access to the intended deployment and
@@ -200,3 +367,43 @@ Supabase/Google environments.
 production data, tokens, communications, and customer information have
 appropriate operational and security protections. A passing test suite alone
 does not establish production readiness.
+
+## Development sequence
+
+Phases 1–5 are implemented (see PROJECT_STATUS.md for their remaining work).
+The next work, in order:
+
+| Step | Work | Depends on |
+| --- | --- | --- |
+| 1 | W1 test preparation, then the approved W1 testing and database work | MG-2 (done); each database session approved separately |
+| 2 | Projects (Phase 7, internal) | Phase 2 |
+| 3 | Project Website tab and Portfolio (7 + 8.2) | Step 2; publishing rules; public photo delivery design |
+| 4 | Customer Management (Phase 6) | Phase 4; the Phase 5 condition above |
+| 5 | Page Content CMS (8.3) | W1 publishing foundation |
+| 6 | Website Photos (8.4) | Public photo delivery design |
+| 7 | Reviews & Mentions (8.5) | Approved reviews from the company |
+| 8 | Dashboard improvements (Phase 9) | Steps 2 and 4 |
+| 9 | Production readiness (Phase 11) | All of the above that will launch |
+
+Every database change follows the existing process: complete SQL shown and
+reviewed, tested on the local database, and applied to the shared database
+only by the owner after approval. Migration A goes to the shared database
+before W1.
+
+## Not included
+
+- News and Announcements.
+- Advanced CRM: sales pipelines, lead scoring, automated follow-ups,
+  automatic customer merging.
+- Construction ERP features: task management, employee assignments, Gantt
+  charts, complex scheduling, milestone tracking, payroll, accounting,
+  procurement, inventory.
+- Advanced analytics.
+
+## Open questions (confirm before implementation)
+
+- Detailed access rules for Customers and Projects.
+- Whether Projects needs a manual progress percentage or document uploads.
+- How a project's related inquiries are linked.
+- How published photos are delivered publicly while storage stays private.
+- How the Footer service labels and the Services section share one list.
