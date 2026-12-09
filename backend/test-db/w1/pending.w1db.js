@@ -1363,13 +1363,16 @@ export const CLASSIFICATION = Object.freeze({
     'RP-3', 'RP-6', 'RP-8', 'SP-3', 'SP-4', 'WP-1a', 'WP-1b', 'WP-1c', 'WP-1d', 'WP-1e', 'WP-2'],
 });
 
-// E1 status (reconciled 2026-12-09; one status per check, 16 covered / 24
-// outstanding): 3 written and run (MG-2, MG-3, MG-4); 13 written, not yet run
-// (MG-5, WK-0c, WM-0 to WM-4, W-T1-e, W-T1-f, W-T1-g, P-T1-d, FP-4, W-L-a);
-// 11 unwritten (W-RA-c, RA-1, RA-6, RA-9, W-T1-c, AR-7, W-L-b, W-L-d, LK-2,
-// LK-5, S1: 9 tests in Step D); 4 require STACK (W-T1-a, W-C-b, AR-6, RE-8);
-// 8 require a dedicated fixture session with a mandatory rebuild (W-T1-i,
-// W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c, W-C-d, W-C-e); 1 blocked (W-T1-h).
+// E1 status (updated 2026-12-09 after Session 2; one status per check):
+// 27 covered, all run and passed (MG-2, MG-3, MG-4 in the MG-2 local run;
+// MG-5, WK-0c, WM-0 to WM-4, W-T1-e, W-T1-f, W-T1-g, P-T1-d, FP-4, W-L-a in
+// Session 1; W-RA-c, RA-1, RA-6, RA-9, W-T1-c, AR-7, W-L-b, W-L-d, LK-2,
+// LK-5, S1, written in Step D as 9 tests, in Session 2); 13 outstanding:
+// 4 require STACK
+// (W-T1-a, W-C-b, AR-6, RE-8); 8 require a dedicated fixture session with a
+// mandatory rebuild (W-T1-i, W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c, W-C-d,
+// W-C-e); 1 blocked (W-T1-h). Written is not covered: an ID counts as covered
+// only after its test has run and passed.
 //
 // Where an ID is already covered, done, or merged (so nothing is tested twice).
 export const COVERAGE = Object.freeze({
@@ -1390,9 +1393,17 @@ export const COVERAGE = Object.freeze({
   'MG-2': 'done in the MG-2 local run (2026-12-09)', 'MG-3': 'done in the MG-2 local run (2026-12-09)',
   'MG-4': 'done in the MG-2 local run (2026-12-09)',
   'MG-5': 'done by every --w1-tests session (W1 applied again after the MG-2 rollback)',
-  'W-T1-c': 'cases 2, 4 and 5 covered by TX-5, TX-6 and TX-10 (transactions.w1db.js); cases 1 and 3 still to add',
-  'RA-1': 'merged into W-RA-c; unwritten: satisfied only when W-RA-c is written and passes', 'RA-10': 'merged into W-RA-a',
-  'LK-2': 'merged into W-L-d; unwritten: satisfied only when W-L-d is written with the LK-2 rollback run added and passes', 'LK-3': 'merged into W-L-b', 'LK-4': 'merged into W-L-c',
+  'W-T1-c': 'cases 2, 4 and 5 covered by TX-5, TX-6 and TX-10 (transactions.w1db.js); cases 1 and 3 written in Step D (transactions.w1db.js), passed in Session 2 (2026-12-09)',
+  'RA-1': 'merged into W-RA-c; written in Step D (catalog.w1db.js); satisfied: W-RA-c passed in Session 2 (2026-12-09)', 'RA-10': 'merged into W-RA-a',
+  'LK-2': 'merged into W-L-d; written in Step D with both runs (concurrency.w1db.js); satisfied: W-L-d passed in Session 2 (2026-12-09)', 'LK-3': 'merged into W-L-b', 'LK-4': 'merged into W-L-c',
+  'W-RA-c': 'written in Step D (catalog.w1db.js), passed in Session 2 (2026-12-09); Option A (approved 2026-12-09): service_role\'s pre-existing whole-table INSERT/UPDATE on staff_profiles, which covers the guard-set website_access_changed_txid, is the one documented exception; the test also checks that G5a refuses direct changes (all 5 attempts refused with 42501 in Session 2)',
+  'RA-6': 'written in Step D (catalog.w1db.js), passed in Session 2 (2026-12-09); the predicted deparsed policy text matched',
+  'RA-9': 'written in Step D (catalog.w1db.js), passed in Session 2 (2026-12-09)',
+  'AR-7': 'written in Step D (staffAndGuards.w1db.js), passed in Session 2 (2026-12-09)',
+  'W-L-b': 'written in Step D (concurrency.w1db.js), passed in Session 2 (2026-12-09)',
+  'W-L-d': 'written in Step D with the LK-2 rollback run (concurrency.w1db.js), passed in Session 2 (2026-12-09)',
+  'LK-5': 'written in Step D, both orders (concurrency.w1db.js), passed in Session 2 (2026-12-09)',
+  'S1': 'written in Step D, both orders (concurrency.w1db.js), passed in Session 2 (2026-12-09)',
   'TX-4': 'requires STACK: the same six PostgREST calls as W-T1-a and W-C-b (one run, each ID counted under its own class)',
   'LK-12': 'merged into W-L-g', 'LK-9': 'one random concurrent run with W-L-h and S8',
   'S8': 'one random concurrent run with W-L-h and LK-9', 'S2': 'merged into W-L-f',

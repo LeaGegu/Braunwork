@@ -1,8 +1,10 @@
 // W1 local database tests: Rule T1 (the W1 call must be the transaction's
-// first write) and savepoints. NOT YET RUN.
+// first write) and savepoints. Run in Session 1 (2026-12-09).
 // Covers TX-1, TX-2, TX-3, TX-5 (temporary table, admin_update_staff_profile),
-// TX-6, TX-7, TX-10, SP-2, CK-9 and W-T1-b. All calls use the authenticator ->
-// service_role path. Most tests roll back; TX-3 commits one access change.
+// TX-6, TX-7, TX-10, SP-2, CK-9 and W-T1-b; Step D (written 2026-12-09, NOT
+// YET RUN) adds W-T1-c cases 1 and 3 (cases 2, 4 and 5 are TX-5, TX-6 and
+// TX-10). All calls use the authenticator -> service_role path. Most tests
+// roll back; TX-3 commits one access change.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -96,6 +98,22 @@ test('TX-10: a second data-changing call in the same transaction gets BWTXN', as
     await w1.setAccess(client, adminId, staffId, true);
     await expectCode(w1.setAccess(client, adminId, staffId, false), 'BWTXN', 'TX-10');
   });
+});
+
+// W-T1-c (Step D): the two cases not already covered by TX-5, TX-6 and TX-10.
+test('W-T1-c (cases 1 and 3): pg_current_xact_id() or SELECT … FOR UPDATE before the call gives BWTXN, nothing left behind', async () => {
+  const before = await countRows(db);
+  const staffBefore = await staffRow(db, staffId);
+  await attempt(async () => {
+    await client.query('SELECT pg_current_xact_id()');
+    await expectCode(w1.setAccess(client, adminId, staffId, true), 'BWTXN', 'W-T1-c case 1');
+  });
+  await attempt(async () => {
+    await client.query('SELECT id FROM public.staff_profiles WHERE id = $1 FOR UPDATE', [staffId]);
+    await expectCode(w1.setAccess(client, adminId, staffId, true), 'BWTXN', 'W-T1-c case 3');
+  });
+  assert.deepEqual(await staffRow(db, staffId), staffBefore, 'staff unchanged');
+  assert.deepEqual(await countRows(db), before, 'no registry row, version, grant or event');
 });
 
 test('SP-2: a whole call inside a rolled-back savepoint leaves nothing', async () => {

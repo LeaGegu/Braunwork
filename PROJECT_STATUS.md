@@ -7,7 +7,8 @@ implementation status, validation record and next steps were re-checked
 against the repository; the W1 section was added. **Updated 2026-12-09:** the
 W1 local MG-2 verification was recorded (W1 section, Next steps); later the
 same day, "Planned, not implemented" and "Next steps" were aligned with the
-approved roadmap, and the Git checkpoint was re-verified.
+approved roadmap, the Git checkpoint was re-verified, and W1 Session 2
+(57/57) was recorded.
 **Status basis:** Repository inspection on the current `arvin` worktree. This
 document distinguishes code present in the repository from runtime or
 production state that could not be verified.
@@ -473,8 +474,29 @@ evidence of production deployment or live-service verification.
     Session 1). The local database is back at its baseline (Migration A, no
     W1); the shared database was not touched. Supabase stopped; no
     listeners, containers or session processes left.
-- **Not yet verified against a real database:** the 24 outstanding E1
-  checks, the remaining W1 test groups, the full-stack (PostgREST/Auth) path
+- **Session 2 (2026-12-09, 18:39–18:42 PHT, local database only, online
+  two-layer protection):** same command, migration `114ea0a9…016da7b`;
+  report in `tools/offline-db-session/.out/2026-12-09T10-39-04-851Z-w1tests/`
+  (git-ignored). Result **PASS: 57/57 tests passed, 0 failed, 0 skipped**,
+  no blockers.
+  - Catalog 17/17, content 2/2, transactions 11/11, operations 10/10,
+    staffAndGuards 9/9, concurrency 6/6, paging 2/2.
+  - The 9 Step D tests passed, covering the 11 mapped E1 IDs (W-RA-c, RA-1,
+    RA-6, RA-9, W-T1-c cases 1 and 3, AR-7, W-L-b, W-L-d, LK-2, LK-5, S1).
+  - W-RA-c (Option A, see `PROJECT_DECISIONS.md`): the exact privilege
+    matrix matched, including the one documented `service_role` exception;
+    G5a refused all five direct-change attempts through `service_role`
+    with `42501`, and the seed staff row was unchanged.
+  - Safety checks before the start passed (both firewall Block rules,
+    Docker "Localhost only", all five ports on 127.0.0.1 and ::1 only); the
+    MG-2 steps, harness, inventory and probes passed.
+  - W1 applied and rolled back: E3 = E0 and D4 = D0. The local database is
+    back at its baseline (Migration A, no W1); the shared database was not
+    touched. Supabase stopped; no listening ports or containers left; the
+    watchdog exited normally.
+- **Not yet verified against a real database:** the 13 outstanding E1
+  checks (4 full stack, 8 fixture session, 1 blocked: W-T1-h), the
+  remaining W1 test groups, the full-stack (PostgREST/Auth) path
   and the end-to-end publish to the public site. W1 is **not accepted**.
 - **Static review of the two SQL drafts (accepted 2026-11-30):** no critical
   blockers; run only on the local database so far (MG-2, 2026-12-09).
@@ -524,7 +546,8 @@ evidence of production deployment or live-service verification.
   improvements → Production readiness.
 - Local database sessions run through the `offline-db-session` skill
   (verified 2026-12-09), each with its own approval; check free RAM before
-  each session. Next W1 step (needs approval): Step D (see below).
+  each session. Next W1 steps (each needs approval): STACK work and
+  dedicated fixture sessions for the 13 outstanding E1 checks (see below).
 - W1 test preparation (2026-12-09, no database used):
   - Review: the catalog tests CI-1 and FK-1 would both have failed on the
     first run, because Migration A, a prerequisite, also lives in
@@ -538,20 +561,21 @@ evidence of production deployment or live-service verification.
     the test groups as mandatory regardless of priority. Open: WP-2's
     acceptance status needs clarification from the source design (§9.3
     names only WP-0 and WP-1).
-  - E1 status (reconciled 2026-12-09, one status per check): 3 written and
-    run (MG-2 to MG-4); 13 written and run in Session 1 (all passed, on the
-    old and again on the corrected migration); 11 unwritten
-    (Step D: 9 tests; RA-1 and LK-2 are satisfied only by W-RA-c and W-L-d);
+  - E1 status (updated 2026-12-09 after Session 2, one status per check):
+    3 written and run (MG-2 to MG-4); 13 written and run in Session 1 (all
+    passed, on the old and again on the corrected migration); 11 written in
+    Step D (9 tests) and passed in Session 2 (RA-1 and LK-2 through W-RA-c
+    and W-L-d);
     4 need the local full stack (W-T1-a, W-C-b, AR-6, RE-8; the same
     PostgREST calls also serve TX-4); 8 need a dedicated fixture session
     with a mandatory rebuild (W-T1-i, W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c
     to W-C-e); 1 blocked (W-T1-h: plpgsql_check and `supabase_admin`
-    feasibility unverified). **16 covered, 24 outstanding.**
+    feasibility unverified). **27 of 40 covered, 13 outstanding.**
   - Separate from the register: the W-T1-h acceptance checklist (WK-0a,
     WK-0b, WC-1 to WC-3, WI-0, WI-1, WI-1h, WI-2 with E1–E9, WP-0), the
     conditions W-T1-h needs before it can pass. Proposed new register entry
-    W-T1-j (no `EXCEPTION` handlers; E1; not yet approved; would be written
-    in Step D and run once in Session 2).
+    W-T1-j (no `EXCEPTION` handlers; E1; not yet approved; not added in
+    Step D).
   - The W-T1-e, W-T1-h and W-T1-i texts were restored from the R8.1–R8.7
     design record.
   - Step A implemented (approved 2026-12-09; first run in Session 1):
@@ -564,10 +588,19 @@ evidence of production deployment or live-service verification.
     unit tests, lint and syntax checks passed.
   - Done: Stage 0 (`be4a26e`), Step B (Session 1: 46 of 47), Step C (TX-1
     finding → G5b correction and G5B-1, `5f29a39`), Session 1 re-run on the
-    corrected migration (48/48). Next, each with its own approval: Step D
-    (9 tests covering 11 E1 IDs, plus W-T1-j if approved), Session 2, then
-    STACK work and dedicated fixture sessions. A Session 1 or Session 2 pass
-    is **not** W1 acceptance.
+    corrected migration (48/48), Step D written (2026-12-09, no database
+    used; passed in Session 2): 9 tests covering the 11 E1 IDs W-RA-c, RA-1, RA-6,
+    RA-9, W-T1-c (cases 1 and 3), AR-7, W-L-b, W-L-d, LK-2, LK-5 and S1,
+    new pins for the 4 changed test files; W-T1-j not added. Database-free
+    checks passed (syntax, lint, pins, session unit tests 31/31, register
+    187 IDs). W-RA-c Option A approved 2026-12-09 (see
+    `PROJECT_DECISIONS.md`): `service_role`'s pre-existing whole-table
+    INSERT/UPDATE on `staff_profiles` is kept as the documented exception
+    for the guard-set `website_access_changed_txid`; W-RA-c also checks
+    that G5a refuses direct changes (no SQL change). Session 2
+    (2026-12-09) passed 57/57. Next, each with its own approval: STACK
+    work and dedicated fixture sessions. A Session 1 or
+    Session 2 pass is **not** W1 acceptance.
 - Migration A: review, approval and application on the shared database by
   the user.
 - Remaining Gmail work: automatic synchronization (Pub/Sub), the production

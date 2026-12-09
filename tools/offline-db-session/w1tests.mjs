@@ -57,17 +57,19 @@ export const W1_TEST_PLAN = Object.freeze([
 
 // SHA-256 of every plan file and every repository file they import (text
 // with LF line endings, see textSha256). Reviewed 2026-12-09. Any change to
-// these files needs a new review and an updated pin here.
+// these files needs a new review and an updated pin here. Step D (2026-12-09,
+// awaiting review): new pins for catalog, transactions, staffAndGuards and
+// concurrency (9 tests added); every other pin unchanged.
 export const PINNED_FILES = Object.freeze({
   'backend/test-db/w1/scripts/harness.mjs': '2bf25a23d7bebc56a5cb58be91b4e2b39f7d68a297f0d6058fefff9555f43663',
   'backend/test-db/w1/scripts/inventory.mjs': '942d1d8bfa91f43bc23917d4b086bc474727106fea24378de5aa345b082c3645',
   'backend/test-db/w1/scripts/probes.mjs': 'ddc6e94cb7c94515b9aedff1a575329f22bfaf7ccf4404f8ee13adfd42c6a16e',
-  'backend/test-db/w1/catalog.w1db.js': 'f869b24ba47b0002b394f29d809e0cb207a22531dd305910081705c3fa358c87',
+  'backend/test-db/w1/catalog.w1db.js': '260066489d95e18ae3c3fca442682d81d4ed1b4fd977fae37f516ea95873cab8',
   'backend/test-db/w1/content.w1db.js': '491dedf6caed10d5202cc8cdf55a07ed22d804101ff1ed00be251291fcb96c08',
-  'backend/test-db/w1/transactions.w1db.js': '108a1b50e8a13b0bc4a0f7bf510a4ddef24171811daf9fe14e2dc70a64d5b71f',
+  'backend/test-db/w1/transactions.w1db.js': '06f70d80f53f16cc8aaaa176a7a070c26944ddd9b0408d715bbd33e6f0ebb41c',
   'backend/test-db/w1/operations.w1db.js': '771cf26270c955f22d23d25a7e0e475541148dd30ae09cd80d360eb74449b4be',
-  'backend/test-db/w1/staffAndGuards.w1db.js': '615dd5c267770d7668b6bf5cb85ede32bf142f1351487b17aaa4c38460323ff4',
-  'backend/test-db/w1/concurrency.w1db.js': 'e40693fd02b0badf8c55c54e99a49b2e1ffe4335809b96ca471ccb1483206a84',
+  'backend/test-db/w1/staffAndGuards.w1db.js': '39d72e68f4b99f31163f97c9d67286dbdd8bed7d397f484b7dc38b41d874cdc1',
+  'backend/test-db/w1/concurrency.w1db.js': '1d28761761087c296e3f5aa00af2f2b6eb4a1ff7e034fe8b0ecb2c80c5c18a1f',
   'backend/test-db/w1/paging.w1db.js': '398bb6e4120047fedd4cf96e0639d157b41ccd9cea8fdea4f7684f8a9046f825',
   // Imported by the files above.
   'backend/test-db/w1/helpers.js': '40a1ed65dc334c186630319fbbef2b680246888103de7a2fba5e250e6fb73022',

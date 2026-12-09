@@ -1,9 +1,11 @@
 // W1 local database tests: automatic access reset, staff deletion, and the
-// guards that refuse direct writes. NOT YET RUN.
+// guards that refuse direct writes. Run in Session 1 (2026-12-09).
 // Covers AR-1..AR-5, AR-9, AD-5, FE-1, FE-9, EV-8, W-R-i, FK-5, plus the
 // database side of RE-2, RE-4 and RE-7 (direct website-column writes), and
 // the G5B-1 regression test (project test, not one of the 187 design IDs).
-// Resets and deletions COMMIT (append-only events); guard tests roll back.
+// Step D (written 2026-12-09, NOT YET RUN) adds AR-7 (the existing sync
+// trigger). Resets and deletions COMMIT (append-only events); guard tests
+// roll back.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -91,6 +93,59 @@ test('AR-9: G5a (row guard) runs before G5b (identity guard): BEFORE triggers fi
     SELECT array_agg(tgname::text ORDER BY tgname) AS names FROM pg_trigger
      WHERE tgrelid = 'public.staff_profiles'::regclass AND NOT tgisinternal AND tgname LIKE 'g5%'`);
   assert.deepEqual(rows[0].names, ['g5a_staff_website_guard', 'g5b_staff_website_identity_guard', 'g5d_staff_website_delete_guard']);
+});
+
+// AR-7 (Step D): the existing trigger sync_inquiry_assignee_directory (from
+// the baseline, owned by braunwork_assignee_sync) must behave as before W1.
+// "Before" is the baseline definition: AFTER INSERT OR DELETE OR UPDATE OF id,
+// full_name, is_active, FOR EACH ROW, origin-only (W1 sets only its own
+// triggers to ENABLE ALWAYS, see RP-1), and the function body below. The
+// body hash is taken from the baseline file with carriage returns removed
+// (the file keeps the export's mixed line endings).
+const SYNC_BODY_SHA256 = '7d3632819ef15ef55e17f6757d15616caeed1767a914880d10d176d7787b6d8f';
+
+test('AR-7: the existing assignee-directory sync trigger is unchanged and still follows staff changes', async () => {
+  const { rows: trig } = await db.query(`
+    SELECT t.tgtype, t.tgenabled, t.tgqual IS NULL AS no_when,
+           t.tgfoid = 'braunwork_private.sync_inquiry_assignee_directory()'::regprocedure AS same_function,
+           (SELECT array_agg(a.attname::text ORDER BY a.attnum) FROM pg_attribute a
+             WHERE a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr::int2[])) AS update_of,
+           pg_get_userbyid(p.proowner)::text AS owner, p.prosecdef, p.provolatile, p.proconfig,
+           encode(sha256(convert_to(replace(p.prosrc, chr(13), ''), 'UTF8')), 'hex') AS body_sha256
+      FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+     WHERE t.tgrelid = 'public.staff_profiles'::regclass AND t.tgname = 'sync_inquiry_assignee_directory'`);
+  // tgtype 29 = ROW (1) + INSERT (4) + DELETE (8) + UPDATE (16), AFTER.
+  assert.deepEqual(trig, [{
+    tgtype: 29, tgenabled: 'O', no_when: true, same_function: true, update_of: ['id', 'full_name', 'is_active'],
+    owner: 'braunwork_assignee_sync', prosecdef: true, provolatile: 'v', proconfig: ['search_path=pg_catalog'],
+    body_sha256: SYNC_BODY_SHA256,
+  }], 'trigger and function as in the baseline');
+
+  const entry = async (id) => (await db.query(
+    'SELECT full_name, xmin::text AS xmin FROM public.inquiry_assignee_directory WHERE id = $1', [id])).rows;
+  const id = await createStaff(db, { name: 'W1 AR-7 Staff' });
+  createdStaff.push(id);
+  const added = await entry(id);
+  assert.deepEqual(added.map((r) => r.full_name), ['W1 AR-7 Staff'], 'insert adds the active staff member');
+
+  await c.query('SELECT * FROM public.admin_update_staff_profile($1, $2)', [id, 'W1 AR-7 Renamed']);
+  const renamed = await entry(id);
+  assert.deepEqual(renamed.map((r) => r.full_name), ['W1 AR-7 Renamed'], 'rename is copied');
+
+  // A website access change sets none of id, full_name, is_active, so the
+  // trigger must not fire: the directory row is not even rewritten.
+  await w1.setAccess(c, adminId, id, true);
+  assert.deepEqual(await entry(id), renamed, 'access grant leaves the directory row untouched');
+
+  await updateStaff(id, { active: false });
+  assert.deepEqual(await entry(id), [], 'deactivation removes the entry');
+  assert.equal((await staffRow(db, id)).can_manage_website, false, 'and website access is still reset');
+
+  await updateStaff(id, { active: true });
+  assert.deepEqual((await entry(id)).map((r) => r.full_name), ['W1 AR-7 Renamed'], 'reactivation adds it back');
+
+  await removeStaff(db, [id]);
+  assert.deepEqual(await entry(id), [], 'deletion removes the entry');
 });
 
 test('RE-2 / RE-4 / RE-7 (database side): website columns cannot be written directly', async () => {

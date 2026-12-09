@@ -1,9 +1,10 @@
-# W1 local database tests — Session 1 passed 2026-12-09 (48/48)
+# W1 local database tests — Session 2 passed 2026-12-09 (57/57)
 
 Written 2026-12-02 for the W1 Website CMS (`backend/sql/w1_website_cms.sql`).
 **Run against the local database on 2026-12-09: Session 1 passed 46 of 47
 on the earlier migration hash, then 48/48 on the corrected migration (see
-"Session 1 and the TX-1 finding" below). W1 is not accepted.** The tests run
+"Session 1 and the TX-1 finding" below); Session 2 passed 57/57 with the
+Step D tests (see "Step D" below). W1 is not accepted.** The tests run
 only through the protected session
 `node tools/offline-db-session/run.mjs --online --w1-tests` (each run needs
 the owner's approval; see "Protected session" below).
@@ -103,12 +104,12 @@ files, 5. cleanup — exactly what the session does.
 | File | Covers | Writes |
 |---|---|---|
 | `helpers.js` | Connections, fake staff, W1 calls, CS-1 consistency scan | — |
-| `catalog.w1db.js` | FP-1/2/3/5, RA-2/3/4/5/8, CI-1, FK-1, RP-1, W-C-a, W-R-e/h, W-T1-d, W-RA-b, CT-1 | No |
+| `catalog.w1db.js` | FP-1/2/3/5, RA-2/3/4/5/8, CI-1, FK-1, RP-1, W-C-a, W-R-e/h, W-T1-d, W-RA-b, CT-1; Step D: W-RA-c / RA-1, RA-6, RA-9 | No |
 | `content.w1db.js` | CT-2, plus backend rules = database rules | No |
-| `transactions.w1db.js` | TX-1/2/3/5 (part)/6/7/10, SP-2, CK-9, W-T1-b | TX-3 only |
+| `transactions.w1db.js` | TX-1/2/3/5 (part)/6/7/10, SP-2, CK-9, W-T1-b; Step D: W-T1-c cases 1 and 3 | TX-3 only |
 | `operations.w1db.js` | OK-1..OK-6, SV-6..9, RS-2, RS-4, DC-1, W-L-e, W-R-a/b/g/k, GL-1, W-RA-a (part), token hashing | Yes |
-| `staffAndGuards.w1db.js` | AR-1..AR-5, AR-9, AD-5, FE-1, FE-9, EV-8, W-R-i, FK-5, RE-2/4/7 (database side); G5B-1 (regression test, outside the 187-ID register) | Yes |
-| `concurrency.w1db.js` | EV-3, S5 | Yes |
+| `staffAndGuards.w1db.js` | AR-1..AR-5, AR-9, AD-5, FE-1, FE-9, EV-8, W-R-i, FK-5, RE-2/4/7 (database side); G5B-1 (regression test, outside the 187-ID register); Step D: AR-7 | Yes |
+| `concurrency.w1db.js` | EV-3, S5; Step D: W-L-b, W-L-d / LK-2 (both runs), LK-5 (both orders), S1 (both orders) | Yes |
 | `paging.w1db.js` | W-R-c, W-R-j | Yes |
 | `pending.w1db.js` | Every other design test ID (187) as a TODO with its pass rule, plus its classification (E1/E2/I/O) and coverage notes (2026-12-09). Register only, never in the session plan | No |
 | `../localTarget.js` | P-A port owner, P-B local markers (shared with the Migration A helper) | No |
@@ -170,6 +171,84 @@ applied, E3 = E0 and D4 = D0: the local database is back at its baseline
 This is **not** W1 acceptance: the 24 outstanding E1 checks below and the
 other acceptance requirements remain.
 
+## Step D (written 2026-12-09; run and passed in Session 2, 2026-12-09)
+
+Nine database tests for the 11 E1 IDs that had no test. No database was
+used to write them; they ran for the first time in Session 2 (below) and
+all passed. W-T1-j was not added (proposed, not approved).
+
+| Test | File | E1 IDs |
+|---|---|---|
+| W-RA-c / RA-1: exact privilege matrix | `catalog.w1db.js` | W-RA-c, RA-1 |
+| RA-6: exact policy text | `catalog.w1db.js` | RA-6 |
+| RA-9: schema USAGE | `catalog.w1db.js` | RA-9 |
+| W-T1-c cases 1 and 3 | `transactions.w1db.js` | W-T1-c |
+| AR-7: existing sync trigger | `staffAndGuards.w1db.js` | AR-7 |
+| W-L-b | `concurrency.w1db.js` | W-L-b |
+| W-L-d / LK-2 (commit run and rollback run) | `concurrency.w1db.js` | W-L-d, LK-2 |
+| LK-5 (both orders) | `concurrency.w1db.js` | LK-5 |
+| S1 (both orders) | `concurrency.w1db.js` | S1 |
+
+- **Expected values.** The design's "6.5 matrix" and "Part 3.8 list" are
+  not in the repository; the consolidated design names the reviewed SQL as
+  the exact SQL. W-RA-c, RA-1, RA-6 and RA-9 therefore compare the database
+  with the reviewed migration (and the baseline grants), not with an
+  independent list. RA-6 compares PostgreSQL's deparsed policy text,
+  predicted from the baseline dump's style: [VERIFY on first run];
+  verified, the prediction matched (RA-6 passed in Session 2).
+- **W-RA-c rule (Option A, approved 2026-12-09, `PROJECT_DECISIONS.md`):**
+  `service_role` keeps its pre-existing whole-table INSERT and UPDATE on
+  `staff_profiles` (baseline; the backend's staff writes use it). They also
+  cover the guard-set `website_access_changed_txid`, and PostgreSQL cannot
+  revoke one column from a table-level grant. W-RA-c therefore checks
+  three things: (1) the exact privilege matrix, which includes this grant;
+  (2) "columns set by guards are granted to nobody", meaning no INSERT or
+  UPDATE (SELECT is part of the designed list, e.g. RA-3), with exactly
+  this one exception, which must be present, not hidden; (3) privilege is
+  not ability: through a `service_role` session, G5a must refuse (42501)
+  direct changes of `website_access_changed_txid`, `can_manage_website`,
+  `website_access_changed_by` and `website_access_request_id` on the seed
+  staff member, and an INSERT that sets `website_access_changed_txid`; each
+  attempt is rolled back and the seed row must be unchanged. The baseline
+  `authenticated` SELECT also extends to the four new columns (RLS limits
+  it to the user's own row); the test lists it as expected.
+- **Lock tests.** One session holds its transaction open, the other is
+  started, and the admin session confirms with `pg_blocking_pids` that it
+  waits (and, where the pass rule names it, that it waits for a
+  `staff_profiles` row) before the first one commits or rolls back. The API
+  path has `lock_timeout` and `statement_timeout` of 8 s (WM-2, Session 1),
+  so the wait must be seen within 5 s. Cleanup ends the holder first, so a
+  failure never leaves a write running.
+- **AR-7** compares the trigger and its function with the baseline (event
+  types, columns, origin-only, owner, SECURITY DEFINER, `search_path`, and a
+  SHA-256 of the body with carriage returns removed), then follows one fake
+  staff member through insert, rename, website access grant (the directory
+  row must not be rewritten), deactivation, reactivation and deletion.
+- **Expected counts:** 57 tests: catalog 17, content 2, transactions 11,
+  operations 10, staffAndGuards 9, concurrency 6, paging 2 (Session 2 ran
+  exactly these).
+- New SHA-256 pins for the four changed files in `w1tests.mjs`; every other
+  pin, the SQL hashes and the plan are unchanged.
+
+**Session 2** (2026-12-09, 18:39–18:42 PHT, `--online --w1-tests`, local
+database only, migration `114ea0a9…016da7b`): **PASS, 57/57 tests passed,
+0 failed, 0 skipped**, no blockers. Catalog 17/17, content 2/2,
+transactions 11/11, operations 10/10, staffAndGuards 9/9, concurrency 6/6,
+paging 2/2. The 9 Step D tests passed, so all 11 mapped E1 IDs are now
+covered. W-RA-c (Option A): the exact privilege matrix matched, including
+the one documented `service_role` exception, and G5a refused all five
+direct-change attempts through `service_role` with 42501 (the seed staff
+row was unchanged). Safety checks before the start passed (both firewall
+Block rules, Docker "Localhost only", all five ports on 127.0.0.1 and ::1
+only); the MG-2 steps, harness, inventory and probes passed. W1 rollback
+applied, E3 = E0 and D4 = D0: the local database is back at its baseline
+(Migration A, no W1). Supabase stopped; no listening ports or containers
+left; the watchdog exited normally. The shared database was not touched.
+Report (git-ignored):
+`tools/offline-db-session/.out/2026-12-09T10-39-04-851Z-w1tests/`. This is
+**not** W1 acceptance: 13 E1 checks (4 STACK, 8 fixture session, 1 blocked:
+W-T1-h) and the other acceptance requirements remain.
+
 ## Still pending (in `pending.w1db.js`)
 
 Classification (2026-12-09), **by priority**: 40 E1 (essential for the first
@@ -183,30 +262,32 @@ listed group. **Open:** WP-2 is defined with WP-0/WP-1 (R8.6 §4.2), but §9.3
 names only WP-0 and WP-1; its acceptance status needs clarification from the
 source design and is not decided here.
 
-**E1 status (reconciled 2026-12-09; one status per check; 16 covered, all
-16 run; 24 outstanding):**
+**E1 status (updated 2026-12-09 after Session 2; one status per check; 27
+of 40 covered, all run and passed; 13 outstanding):**
 
 | Status | Checks | Count |
 |---|---|---|
 | Written and run | MG-2, MG-3, MG-4 (MG-2 local run) | 3 |
 | Written and run in Session 1 (all passed on `4b37c519…` and again on `114ea0a9…`) | MG-5, WK-0c, WM-0..WM-4, W-T1-e/f/g, P-T1-d, FP-4, W-L-a | 13 |
-| Unwritten | W-RA-c, RA-1, RA-6, RA-9, W-T1-c (cases 1 and 3), AR-7, W-L-b, W-L-d, LK-2, LK-5, S1 | 11 |
+| Written in Step D (9 tests), run and passed in Session 2 | W-RA-c, RA-1, RA-6, RA-9, W-T1-c (cases 1 and 3), AR-7, W-L-b, W-L-d, LK-2, LK-5, S1 | 11 |
 | Requires STACK | W-T1-a, W-C-b, AR-6, RE-8 | 4 |
 | Requires a dedicated fixture session with a mandatory rebuild | W-T1-i, W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c, W-C-d, W-C-e | 8 |
 | Blocked by an unresolved prerequisite | W-T1-h (plpgsql_check and `supabase_admin` feasibility unverified; also needs STACK, the W-T1-i fixtures and the checklist below) | 1 |
 
 - **Merged checks** take the status of their target: RA-1 is satisfied only
-  when W-RA-c is written and passes; LK-2 only when W-L-d is written with
-  the LK-2 rollback run added and passes.
-- **Step D** (separate approval): 9 tests covering the 11 unwritten IDs. It
-  contains no STACK or fixture checks.
+  when W-RA-c passes; LK-2 only when W-L-d (which now includes the LK-2
+  rollback run) passes. Both passed in Session 2, so RA-1 and LK-2 are
+  covered.
+- **Step D** (written 2026-12-09; run and passed in Session 2, 2026-12-09):
+  9 tests covering the 11 IDs above, see "Step D" above. It contains no
+  STACK or fixture checks.
 - **One set of PostgREST calls** (the six data-changing calls) serves W-T1-a,
   W-C-b (E1) and TX-4 (E2); each ID is counted under its own class.
 - **Separate from the register:** the W-T1-h acceptance checklist (WK-0a,
   WK-0b, WC-1 to WC-3, WI-0, WI-1, WI-1h, WI-2 with E1–E9, WP-0), the
   conditions W-T1-h needs before it can pass. **Proposed, not approved:**
-  W-T1-j (no `EXCEPTION` handlers) as a new E1 register entry, written in
-  Step D and run once in Session 2.
+  W-T1-j (no `EXCEPTION` handlers) as a new E1 register entry; it was not
+  added in Step D and is still not approved.
 - A Session 1 or Session 2 pass is **not** W1 acceptance.
 
 - **Fixture tests** that need deliberately broken helper functions or
@@ -215,7 +296,9 @@ source design and is not decided here.
 - **Superuser tests** (`supabase_admin`, approved only for `track_functions`
   and replica mode): CK-8, RP-2..RP-8, W-C-h, MC-11.
 - **Concurrency and witness runs**: LK-1..LK-14, S1..S4, S6..S8, W-L-a..h,
-  WP-*, EV-4..EV-7.
+  WP-*, EV-4..EV-7 (W-L-b, W-L-d, LK-2, LK-5 and S1 were written in Step D and passed in
+  Session 2;
+  W-L-a is covered by FP-1).
 - **STACK** (local PostgREST and Auth over HTTP): TX-4, OK/SV/RS/DC STACK runs,
   AD-1..AD-4, AD-6, AR-1..AR-8, RE-*, EX-1/3, CT-3, LOG-*, SP-1/4, W-R-d/f, W-T1-a.
 - **HOSTED** (read-only, by the owner): EX-2, EX-4, EX-5, MG-6, H-T1-H1..H4.

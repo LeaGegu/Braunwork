@@ -1,10 +1,13 @@
-// W1 local database tests: read-only catalog checks. NOT YET RUN.
-// Covers FP-1, FP-2, FP-3, FP-5, RA-4, RA-5, RA-8, CI-1, FK-1, RP-1, W-C-a,
-// W-R-e, W-R-h, W-T1-d, W-RA-b and CT-1. Nothing here writes data.
+// W1 local database tests: read-only catalog checks. Run in Session 1
+// (2026-12-09). Covers FP-1, FP-2, FP-3, FP-5, RA-4, RA-5, RA-8, CI-1, FK-1,
+// RP-1, W-C-a, W-R-e, W-R-h, W-T1-d, W-RA-b and CT-1; Step D (written
+// 2026-12-09, NOT YET RUN) adds W-RA-c / RA-1, RA-6 and RA-9. Nothing here
+// writes data: W-RA-c's direct-change attempts are refused by G5a and rolled
+// back.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { builtInSiteContent } from '../../../src/data/siteContent.js';
-import { admin, api, expectCode, requireW1 } from './helpers.js';
+import { admin, api, expectCode, inRolledBackTransaction, requireW1 } from './helpers.js';
 
 let db;
 before(async () => { db = await admin(); await requireW1(db); });
@@ -282,6 +285,251 @@ test('FP-3: trigger functions cannot be called directly', async () => {
     const name = sig.replace('()', '');
     // 0A000: trigger functions can only be called as triggers.
     await expectCode(db.query(`SELECT ${name}()`), '0A000', sig);
+  }
+});
+
+// ---- Step D: privilege matrix, policies, schema USAGE (2026-12-09) ----
+// Expected values come from the reviewed migration (section 1 for schema
+// USAGE, section 9 for policies and grants), which the consolidated design
+// names as the exact SQL of R7 Parts 3-5; the baseline grants come from
+// supabase/migrations/20261126000000_baseline_schema.sql.
+
+const [EDITOR, PUBLISHER, ACCESS_ADMIN] = OWNER_ROLES;
+// W-RA-c: the three owner roles, service_role, anon, authenticated and PUBLIC.
+const PRIVILEGE_SCOPE = [...OWNER_ROLES, 'service_role', 'anon', 'authenticated', 'PUBLIC'];
+const W1_COLUMNS = {
+  website_requests: ['request_id', 'txid', 'function_name', 'actor_id', 'doc_key', 'target_staff_id',
+    'access_new_value', 'new_version_id', 'restore_source_id', 'new_grant_id', 'preview_token_sha256',
+    'registered_at', 'db_current_user', 'db_session_user', 'db_role_setting'],
+  website_documents: ['doc_key', 'draft_version_id', 'draft_revision', 'draft_updated_by', 'draft_request_id',
+    'draft_updated_at', 'draft_changed_txid', 'published_version_id', 'published_generation', 'published_grant_id',
+    'published_by', 'published_request_id', 'published_at', 'published_changed_txid'],
+  website_document_versions: ['id', 'doc_key', 'content', 'unconfirmed_fields', 'confirmed_fields', 'changed_fields',
+    'content_sha256', 'source', 'restored_from', 'created_by', 'request_id', 'created_at', 'created_txid'],
+  website_preview_grants: ['id', 'doc_key', 'token_sha256', 'version_id', 'content_sha256', 'draft_revision',
+    'created_by', 'created_request_id', 'created_at', 'created_txid', 'expires_at', 'used_by', 'used_request_id',
+    'used_at', 'used_txid', 'revoked_by', 'revoked_request_id', 'revoked_at', 'revoked_txid', 'revoked_reason',
+    'revoked_by_grant_id'],
+  website_security_events: ['id', 'occurred_at', 'txid', 'action', 'subject_table', 'subject_id', 'subject_seq',
+    'doc_key', 'version_id', 'actor_id', 'actor_staff_role', 'request_id', 'details', 'db_current_user',
+    'db_session_user', 'db_role_setting'],
+};
+const NEW_STAFF_COLUMNS = ['can_manage_website', 'website_access_changed_txid', 'website_access_changed_by',
+  'website_access_request_id'];
+const REQUEST_INSERT = ['request_id', 'function_name', 'actor_id', 'doc_key', 'target_staff_id', 'access_new_value',
+  'new_version_id', 'restore_source_id', 'new_grant_id', 'preview_token_sha256'];
+// Guard-set columns (migration section 9: txid, *_at, *_txid, db_*, and
+// content_sha256 on versions). The events table is written only by the
+// recorders, so all its columns count.
+const GUARD_SET = {
+  website_requests: ['txid', 'registered_at', 'db_current_user', 'db_session_user', 'db_role_setting'],
+  website_documents: ['draft_updated_at', 'draft_changed_txid', 'published_at', 'published_changed_txid'],
+  website_document_versions: ['content_sha256', 'created_at', 'created_txid'],
+  website_preview_grants: ['created_at', 'created_txid', 'expires_at', 'used_at', 'used_txid', 'revoked_at', 'revoked_txid'],
+  website_security_events: W1_COLUMNS.website_security_events,
+  staff_profiles: ['website_access_changed_txid'],
+};
+// [table, grantee, privilege, columns]; nothing is grantable.
+const EXPECTED_COLUMN_PRIVILEGES = [
+  ...OWNER_ROLES.map((role) => ['website_requests', role, 'INSERT', REQUEST_INSERT]),
+  ['website_documents', EDITOR, 'SELECT', W1_COLUMNS.website_documents],
+  ['website_documents', PUBLISHER, 'SELECT', W1_COLUMNS.website_documents],
+  ['website_documents', EDITOR, 'UPDATE', ['draft_version_id', 'draft_revision', 'draft_updated_by', 'draft_request_id']],
+  ['website_documents', PUBLISHER, 'UPDATE', ['published_version_id', 'published_generation', 'published_grant_id',
+    'published_by', 'published_request_id']],
+  ['website_document_versions', EDITOR, 'SELECT', W1_COLUMNS.website_document_versions],
+  ['website_document_versions', PUBLISHER, 'SELECT', W1_COLUMNS.website_document_versions],
+  ['website_document_versions', EDITOR, 'INSERT', ['id', 'doc_key', 'content', 'unconfirmed_fields', 'confirmed_fields',
+    'changed_fields', 'source', 'restored_from', 'created_by', 'request_id']],
+  ['website_preview_grants', PUBLISHER, 'SELECT', W1_COLUMNS.website_preview_grants],
+  ['website_preview_grants', PUBLISHER, 'INSERT', ['id', 'doc_key', 'token_sha256', 'version_id', 'content_sha256',
+    'draft_revision', 'created_by', 'created_request_id']],
+  ['website_preview_grants', PUBLISHER, 'UPDATE', ['used_by', 'used_request_id', 'revoked_by', 'revoked_request_id',
+    'revoked_reason', 'revoked_by_grant_id']],
+  ['staff_profiles', ACCESS_ADMIN, 'SELECT', NEW_STAFF_COLUMNS],
+  ['staff_profiles', ACCESS_ADMIN, 'UPDATE', ['can_manage_website', 'website_access_changed_by', 'website_access_request_id']],
+  // Pre-existing table-level grants on staff_profiles (baseline, not W1) also
+  // cover the four new columns: authenticated's SELECT (RLS limits it to the
+  // user's own row) and service_role's SELECT, INSERT and UPDATE. The latter
+  // includes the guard-set website_access_changed_txid: see
+  // GUARD_SET_WRITE_EXCEPTIONS below (Option A, approved 2026-12-09).
+  ['staff_profiles', 'authenticated', 'SELECT', NEW_STAFF_COLUMNS],
+  ['staff_profiles', 'service_role', 'SELECT', NEW_STAFF_COLUMNS],
+  ['staff_profiles', 'service_role', 'INSERT', NEW_STAFF_COLUMNS],
+  ['staff_profiles', 'service_role', 'UPDATE', NEW_STAFF_COLUMNS],
+];
+// [table, grantee, privilege] at table level (role_table_grants).
+const EXPECTED_TABLE_GRANTS = [
+  ['website_documents', EDITOR, 'SELECT'], ['website_documents', PUBLISHER, 'SELECT'],
+  ['website_document_versions', EDITOR, 'SELECT'], ['website_document_versions', PUBLISHER, 'SELECT'],
+  ['website_preview_grants', PUBLISHER, 'SELECT'],
+  ['staff_profiles', 'authenticated', 'SELECT'],
+  ['staff_profiles', 'service_role', 'INSERT'], ['staff_profiles', 'service_role', 'SELECT'],
+  ['staff_profiles', 'service_role', 'UPDATE'],
+];
+// The only write privileges on guard-set columns that may exist (Option A,
+// approved 2026-12-09, see PROJECT_DECISIONS.md): service_role's
+// pre-existing whole-table INSERT and UPDATE on public.staff_profiles (from
+// the baseline; the backend's staff writes use it) also cover the guard-set
+// website_access_changed_txid. A column-level REVOKE cannot remove part of a
+// table-level grant, and W1 does not change these grants. The privilege
+// exists and is reported as such; the protection is G5a, which refuses any
+// direct change of the guard-managed values. W-RA-c checks both: the
+// privilege is exactly this list, and G5a refuses the change (42501).
+const GUARD_SET_WRITE_EXCEPTIONS = [
+  'service_role INSERT staff_profiles.website_access_changed_txid',
+  'service_role UPDATE staff_profiles.website_access_changed_txid',
+];
+// Seed staff member from supabase/seed.sql (fake, local only).
+const SEED_STAFF_ID = '22222222-2222-4222-8222-222222222222';
+const matrixKey = (table, grantee, privilege, grantable, columns) =>
+  `${table} | ${grantee} | ${privilege} | grantable ${grantable}${columns ? ` | ${[...columns].sort().join(',')}` : ''}`;
+
+test('W-RA-c / RA-1: the exact privilege matrix of the 5 W1 tables and the 4 new staff_profiles columns', async () => {
+  const cols = await db.query(`
+    SELECT table_name::text AS t, grantee::text AS g, privilege_type::text AS p, is_grantable::text AS gr,
+           array_agg(column_name::text) AS cols
+      FROM information_schema.column_privileges
+     WHERE grantee::text = ANY($3)
+       AND ((table_schema = 'braunwork_private' AND table_name::text = ANY($1))
+         OR (table_schema = 'public' AND table_name = 'staff_profiles' AND column_name::text = ANY($2)))
+     GROUP BY 1, 2, 3, 4`, [W1_TABLES, NEW_STAFF_COLUMNS, PRIVILEGE_SCOPE]);
+  assert.deepEqual(cols.rows.map((r) => matrixKey(r.t, r.g, r.p, r.gr, r.cols)).sort(),
+    EXPECTED_COLUMN_PRIVILEGES.map(([t, g, p, c]) => matrixKey(t, g, p, 'NO', c)).sort(), 'column privileges');
+
+  const tables = await db.query(`
+    SELECT table_name::text AS t, grantee::text AS g, privilege_type::text AS p, is_grantable::text AS gr
+      FROM information_schema.role_table_grants
+     WHERE grantee::text = ANY($2)
+       AND ((table_schema = 'braunwork_private' AND table_name::text = ANY($1))
+         OR (table_schema = 'public' AND table_name = 'staff_profiles'))`, [W1_TABLES, PRIVILEGE_SCOPE]);
+  assert.deepEqual(tables.rows.map((r) => matrixKey(r.t, r.g, r.p, r.gr)).sort(),
+    EXPECTED_TABLE_GRANTS.map(([t, g, p]) => matrixKey(t, g, p, 'NO')).sort(), 'table privileges');
+
+  // Raw ACLs (independent of information_schema visibility): on the W1 tables
+  // and on the new staff_profiles columns nobody else holds any privilege.
+  const raw = await db.query(`
+    SELECT c.relname::text AS rel, NULL::text AS col,
+           CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END AS who
+      FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
+     WHERE c.oid = ANY($1::regclass[])
+    UNION ALL
+    SELECT c.relname::text, att.attname::text,
+           CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END
+      FROM pg_attribute att JOIN pg_class c ON c.oid = att.attrelid
+      CROSS JOIN LATERAL aclexplode(att.attacl) a
+     WHERE att.attnum > 0 AND NOT att.attisdropped
+       AND (att.attrelid = ANY($1::regclass[])
+         OR (att.attrelid = 'public.staff_profiles'::regclass AND att.attname::text = ANY($2)))`,
+  [W1_TABLES.map((t) => `braunwork_private.${t}`), NEW_STAFF_COLUMNS]);
+  const unexpected = raw.rows.filter((r) => (r.rel === 'staff_profiles'
+    ? r.who !== ACCESS_ADMIN
+    : !['postgres', ...OWNER_ROLES].includes(r.who)));
+  assert.deepEqual(unexpected, [], 'raw ACL entries outside the designed roles');
+
+  // Columns set by guards are granted to nobody: no INSERT or UPDATE for
+  // anyone in scope, except exactly the documented baseline exception (which
+  // must be present, not hidden). SELECT is part of the designed list (RA-3,
+  // and the table-level SELECT of the editor and publisher), so it is not a
+  // grant in this sense.
+  const guardedWrites = cols.rows
+    .filter((r) => r.p === 'INSERT' || r.p === 'UPDATE')
+    .flatMap((r) => r.cols.filter((c) => GUARD_SET[r.t].includes(c)).map((c) => `${r.g} ${r.p} ${r.t}.${c}`))
+    .sort();
+  assert.deepEqual(guardedWrites, [...GUARD_SET_WRITE_EXCEPTIONS].sort(),
+    'write privileges on guard-set columns: exactly the documented exception');
+
+  // Privilege is not ability: through the service_role path that holds the
+  // exception, G5a must refuse every direct change of a guard-managed value
+  // (42501). Each attempt is refused and rolled back; nothing is written.
+  const seed = await db.query(`
+    SELECT role, is_active, can_manage_website, website_access_changed_by, website_access_request_id,
+           website_access_changed_txid::text AS changed_txid
+      FROM public.staff_profiles WHERE id = $1`, [SEED_STAFF_ID]);
+  assert.equal(seed.rows.length, 1, 'the seed staff member exists (supabase/seed.sql)');
+  const client = await api();
+  try {
+    const attempts = [
+      ["UPDATE public.staff_profiles SET website_access_changed_txid = '1'::xid8 WHERE id = $1", [SEED_STAFF_ID], 'update txid'],
+      ['UPDATE public.staff_profiles SET can_manage_website = true WHERE id = $1', [SEED_STAFF_ID], 'update flag'],
+      ['UPDATE public.staff_profiles SET website_access_changed_by = id WHERE id = $1', [SEED_STAFF_ID], 'update changed_by'],
+      ['UPDATE public.staff_profiles SET website_access_request_id = gen_random_uuid() WHERE id = $1', [SEED_STAFF_ID], 'update request_id'],
+      [`INSERT INTO public.staff_profiles (id, full_name, role, can_manage_inquiries, is_active, website_access_changed_txid)
+        VALUES (gen_random_uuid(), 'W-RA-c check', 'staff', false, true, '1'::xid8)`, [], 'insert with txid'],
+    ];
+    for (const [sql, params, name] of attempts) {
+      await inRolledBackTransaction(client, () => expectCode(client.query(sql, params), '42501', `G5a refuses: ${name}`));
+    }
+  } finally {
+    await client.end();
+  }
+  const seedAfter = await db.query(`
+    SELECT role, is_active, can_manage_website, website_access_changed_by, website_access_request_id,
+           website_access_changed_txid::text AS changed_txid
+      FROM public.staff_profiles WHERE id = $1`, [SEED_STAFF_ID]);
+  assert.deepEqual(seedAfter.rows, seed.rows, 'seed staff member unchanged');
+});
+
+// pg_policies shows expressions as PostgreSQL deparses them (as in the
+// baseline dump, without its quoting). [VERIFY on first run] the exact
+// deparsed text; a mismatch is reported, not relaxed.
+const EXPECTED_POLICIES = [
+  ['braunwork_private', 'website_requests', 'website_requests_editor_insert', 'INSERT', [EDITOR], null,
+    "(function_name = ANY (ARRAY['website_save_draft'::text, 'website_discard_draft'::text, 'website_restore_version'::text]))"],
+  ['braunwork_private', 'website_requests', 'website_requests_publisher_insert', 'INSERT', [PUBLISHER], null,
+    "(function_name = ANY (ARRAY['website_open_preview'::text, 'website_publish'::text]))"],
+  ['braunwork_private', 'website_requests', 'website_requests_access_insert', 'INSERT', [ACCESS_ADMIN], null,
+    "(function_name = 'admin_set_staff_website_access'::text)"],
+  ['braunwork_private', 'website_documents', 'website_documents_select', 'SELECT', [EDITOR, PUBLISHER], 'true', null],
+  ['braunwork_private', 'website_documents', 'website_documents_update', 'UPDATE', [EDITOR, PUBLISHER], 'true', 'true'],
+  ['braunwork_private', 'website_document_versions', 'website_versions_select', 'SELECT', [EDITOR, PUBLISHER], 'true', null],
+  ['braunwork_private', 'website_document_versions', 'website_versions_insert', 'INSERT', [EDITOR], null, 'true'],
+  ['braunwork_private', 'website_preview_grants', 'website_grants_select', 'SELECT', [PUBLISHER], 'true', null],
+  ['braunwork_private', 'website_preview_grants', 'website_grants_insert', 'INSERT', [PUBLISHER], null, 'true'],
+  ['braunwork_private', 'website_preview_grants', 'website_grants_update', 'UPDATE', [PUBLISHER], 'true', 'true'],
+  ['public', 'staff_profiles', 'staff_website_access_select', 'SELECT', [ACCESS_ADMIN], 'true', null],
+  ['public', 'staff_profiles', 'staff_website_access_update', 'UPDATE', [ACCESS_ADMIN], "(role = 'staff'::text)",
+    "((role = 'staff'::text) AND ((NOT can_manage_website) OR is_active))"],
+];
+
+test('RA-6: the 12 W1 policies match the designed text exactly; staff_profiles keeps its existing policy', async () => {
+  const { rows } = await db.query(`
+    SELECT schemaname::text AS schema, tablename::text AS tbl, policyname::text AS name, permissive,
+           roles::text[] AS roles, cmd, qual, with_check
+      FROM pg_policies
+     WHERE (schemaname = 'braunwork_private' AND tablename::text = ANY($1))
+        OR (schemaname = 'public' AND tablename = 'staff_profiles')`, [W1_TABLES]);
+  const existing = 'Authenticated users can read their own active staff profile';
+  const w1 = rows.filter((r) => r.name !== existing).sort((a, b) => (a.name < b.name ? -1 : 1));
+  const expected = EXPECTED_POLICIES
+    .map(([schema, tbl, name, cmd, roles, qual, check]) => ({
+      schema, tbl, name, permissive: 'PERMISSIVE', roles: [...roles].sort(), cmd, qual, with_check: check }))
+    .sort((a, b) => (a.name < b.name ? -1 : 1));
+  assert.deepEqual(w1.map((r) => ({ ...r, roles: [...r.roles].sort() })), expected);
+  assert.equal(rows.filter((r) => r.name === existing).length, 1, 'the existing staff_profiles policy is still there');
+});
+
+test('RA-9: schema USAGE is exactly as listed (owner roles only; no API role in braunwork_private)', async () => {
+  for (const schema of ['braunwork_private', 'public']) {
+    for (const role of OWNER_ROLES) {
+      const { rows } = await db.query(`
+        SELECT has_schema_privilege($1::name, $2::text, 'USAGE') AS usage,
+               has_schema_privilege($1::name, $2::text, 'CREATE') AS create`,
+      [role, schema]);
+      assert.deepEqual(rows[0], { usage: true, create: false }, `${role} on ${schema}`);
+    }
+    const acl = await db.query(`
+      SELECT pg_get_userbyid(a.grantee)::text AS who, a.privilege_type, a.is_grantable
+        FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) a
+       WHERE n.nspname = $1 AND pg_get_userbyid(a.grantee)::text = ANY($2)`, [schema, OWNER_ROLES]);
+    assert.deepEqual(acl.rows.map((r) => `${r.who} ${r.privilege_type} ${r.is_grantable}`).sort(),
+      OWNER_ROLES.map((r) => `${r} USAGE false`).sort(), `${schema}: owner-role ACL entries`);
+  }
+  for (const role of ['service_role', 'anon', 'authenticated', 'public']) {
+    const { rows } = await db.query(`
+      SELECT has_schema_privilege($1::name, 'braunwork_private', 'USAGE') AS usage,
+             has_schema_privilege($1::name, 'braunwork_private', 'CREATE') AS create`, [role]);
+    assert.deepEqual(rows[0], { usage: false, create: false }, `${role} on braunwork_private`);
   }
 });
 
