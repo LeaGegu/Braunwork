@@ -158,6 +158,15 @@ Both modes: a missing cached image, any image download attempt, a port owner
 other than Docker (`com.docker.backend`, `wslrelay`), P-A or P-B failing, any
 preflight or MG-2 check failing.
 
+Both modes, before anything runs: `LOCALAPPDATA` or `APPDATA` not set or not
+a full local path (`C:\…`); the cached CLI folder not for `supabase@2.122.1`;
+its package not `@supabase/cli-windows-x64` 2.122.1; the SHA-256 of
+`supabase.exe` or `supabase-go.exe` not the pinned value (checked again just
+before the start sequence); `--version` not reporting 2.122.1. The pins
+match the official npm package (signature and provenance verified) and the
+GitHub release archive; the files have no Windows code signature (see
+`localPaths.mjs`).
+
 Both modes: the watchdog start gate failing (no valid heartbeat from this
 watchdog within 60 s, a heartbeat from another process, with an invalid
 time or older than 15 s, or a failed first check; Supabase is then not
@@ -249,8 +258,10 @@ online run checks the real addresses, and it still does.
   2026-12-09). Always check real addresses.
 - **File names must not contain `:`** on Windows (it creates a hidden NTFS
   stream); `mg2.mjs` sanitizes its log names.
-- Cached CLI: `%LOCALAPPDATA%\npm-cache\_npx\b6568004684951dd\node_modules\@supabase\cli-windows-x64\bin\supabase.exe`
-  (2.122.1). Plain `npx supabase` would download a newer CLI and images.
+- Cached CLI: `%LOCALAPPDATA%\npm-cache\_npx\<folder>\node_modules\@supabase\cli-windows-x64\bin\supabase.exe`,
+  where `<folder>` is computed from `supabase@2.122.1` (the same on every PC). The script checks the
+  package version, the SHA-256 of both executables and `--version` before using it; anything else is a blocker.
+  Plain `npx supabase` would download a newer CLI and images.
 
 ## Extending for an approved task
 
@@ -269,6 +280,7 @@ error → stop Supabase → BLOCKED). Keep the guard running. For SQL:
 - Destructive runs (W1 database tests) need the rebuild afterwards:
   `db reset` → reapply Migration A → apply W1 → post-checks, only if approved.
 
-Lint and syntax-check after every change: `npx eslint tools/offline-db-session`
-and `node --check tools/offline-db-session/run.mjs`. Show the user and ChatGPT
+Lint, syntax-check and test after every change: `npx eslint tools/offline-db-session`,
+`node --check tools/offline-db-session/run.mjs` and
+`node --test tools/offline-db-session/` (starts nothing). Show the user and ChatGPT
 the planned steps before the session.

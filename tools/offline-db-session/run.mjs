@@ -66,6 +66,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { prepareMg2, runMg2 } from './mg2.mjs';
+import { cliHashProblems, resolvePaths, verifyCli } from './localPaths.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -78,11 +79,13 @@ const RUN_ID_ARG = ARGS.find((a) => a.startsWith('--run-id='))?.slice('--run-id=
 const OUT_ARG = ARGS.find((a) => !a.startsWith('--'));
 const OUT = path.resolve(OUT_ARG ?? path.join(HERE, '.out', `${new Date().toISOString().replace(/[:.]/g, '-')}${MG2 ? '-mg2' : ''}`));
 fs.mkdirSync(OUT, { recursive: true });
-const LOCALAPPDATA = process.env.LOCALAPPDATA;
-const DOCKER = path.join(LOCALAPPDATA, 'Programs', 'DockerDesktop', 'resources', 'bin', 'docker.exe');
-const DOCKER_DESKTOP = path.join(LOCALAPPDATA, 'Programs', 'DockerDesktop', 'Docker Desktop.exe');
-const SUPABASE = path.join(LOCALAPPDATA, 'npm-cache', '_npx', 'b6568004684951dd', 'node_modules', '@supabase',
-  'cli-windows-x64', 'bin', 'supabase.exe');
+// Machine paths from LOCALAPPDATA/APPDATA (full local paths only) and the
+// pinned CLI; see localPaths.mjs. Missing or invalid: BLOCKED, nothing runs.
+const MACHINE = resolvePaths();
+const PATHS = MACHINE.paths ?? {};
+const DOCKER = PATHS.docker;
+const DOCKER_DESKTOP = PATHS.dockerDesktop;
+const SUPABASE = PATHS.supabase;
 const PORTS = [54321, 54322, 54323, 54324, 54327];
 const REQUIRED_IMAGES = [
   'ghcr.io/supabase/postgres:17.11.0.006',
@@ -105,7 +108,7 @@ const IMGPROXY = /(^|\/)imgproxy:v3\.26\.0$/;
 const FW_GROUP = 'Braunwork local Supabase';
 const LOOPBACK = ['127.0.0.1', '::1'];
 const DOCKER_OWNERS = ['com.docker.backend', 'wslrelay'];
-const DOCKER_SETTINGS = path.join(process.env.APPDATA ?? '', 'Docker', 'settings-store.json');
+const DOCKER_SETTINGS = PATHS.dockerSettings; // never a relative fallback
 
 const report = {
   started: new Date().toISOString(),
@@ -201,6 +204,7 @@ function firewallCheck() {
 // Layer 2: Docker Desktop "Port binding behavior" = Localhost only. The
 // setting alone is not trusted: listenerCheck() checks the real addresses.
 function dockerSettingCheck() {
+  if (!DOCKER_SETTINGS) return { ok: false, value: `not checked (${MACHINE.errors.join('; ')})` };
   try {
     const v = JSON.parse(fs.readFileSync(DOCKER_SETTINGS, 'utf8')).PortBindingBehavior;
     return { ok: v === 'local-only-port-binding', value: v ?? 'not set (Open, the default)' };
@@ -569,15 +573,18 @@ async function main() {
     log('protection mode', false, 'give exactly one of --online / --offline');
     return;
   }
-  // 0. Files exist.
-  for (const f of [DOCKER, DOCKER_DESKTOP, SUPABASE]) {
-    if (!fs.existsSync(f)) { report.blockers.push(`missing ${f}`); log('prerequisite files', false, f); return; }
+  // 0. Machine paths, files, and the pinned CLI (package, SHA-256 of both
+  // executables, then --version). Nothing is run before this passes.
+  if (!MACHINE.ok) {
+    log('machine paths (LOCALAPPDATA, APPDATA)', false, MACHINE.errors);
+    report.blockers.push(...MACHINE.errors);
+    return;
   }
-  const v = spawnSync(SUPABASE, ['--version'], { encoding: 'utf8', timeout: 30000, windowsHide: true });
-  const version = (v.stdout ?? '').trim();
-  const pinned = /\b2\.122\.1\b/.test(version);
-  log('cached CLI version', pinned, version || 'no output');
-  if (!pinned) { report.blockers.push(`CLI version ${version || 'unknown'}`); return; }
+  const cli = verifyCli(PATHS, {
+    runVersion: (exe) => spawnSync(exe, ['--version'], { encoding: 'utf8', timeout: 30000, windowsHide: true }).stdout,
+  });
+  log('cached CLI (package, SHA-256 pins, version)', cli.ok, cli.ok ? cli.version : cli.problems);
+  if (!cli.ok) { report.blockers.push(...cli.problems.map((p) => `CLI: ${p}`)); return; }
   // MG-2 only: SQL hashes (P1) and the dry-run copies, checked while still online.
   let mg2Files = null;
   if (MG2) {
@@ -647,6 +654,10 @@ async function main() {
   if (missing.length) { report.blockers.push(`missing images: ${missing.join(', ')}`); return; }
 
   // 4. Start Supabase (cached binary; standard output with keys discarded).
+  // The executables are hashed again right before the start sequence.
+  const changed = cliHashProblems(PATHS);
+  log('cached CLI unchanged before start (SHA-256 pins)', changed.length === 0, changed.length ? changed : 'both match');
+  if (changed.length) { report.blockers.push(...changed.map((p) => `CLI: ${p}`)); return; }
   iso = protection();
   if (!iso.ok) { log(`${protLabel} (before Supabase)`, false, iso.reasons); report.blockers.push(`${protLabel} failed before Supabase start`); return; }
   startWatchdog();
@@ -807,8 +818,8 @@ if (ARGS.includes('--check-protection')) {
   const fw = firewallCheck();
   const ds = dockerSettingCheck();
   const lc = listenerCheck(false);
-  const ok = fw.ok && ds.ok && lc.ok;
-  console.log(JSON.stringify({ ok, firewall: fw, dockerPortBinding: ds, listeners: lc.listeners, listenerProblems: lc.reasons }, null, 2));
+  const ok = MACHINE.ok && fw.ok && ds.ok && lc.ok;
+  console.log(JSON.stringify({ ok, machinePaths: MACHINE.ok ? 'ok' : MACHINE.errors, firewall: fw, dockerPortBinding: ds, listeners: lc.listeners, listenerProblems: lc.reasons }, null, 2));
   // Remove only the auto-created output folder, and only if it is empty.
   if (!OUT_ARG) { try { fs.rmdirSync(OUT); } catch { /* not empty or already gone: keep it */ } }
   process.exit(ok ? 0 : 1);
@@ -817,7 +828,8 @@ if (ARGS.includes('--check-protection')) {
 // Watchdog process: runs only the protection loop (see watchdogMain).
 // Any error that escapes the loop also leads to a stop attempt and a record.
 if (WATCHDOG) {
-  if (ONLINE === OFFLINE || !OUT_ARG || !RUN_ID_ARG) process.exit(2);
+  // Invalid machine paths: no heartbeat, so the start gate fails closed.
+  if (ONLINE === OFFLINE || !OUT_ARG || !RUN_ID_ARG || !MACHINE.ok) process.exit(2);
   let code;
   try {
     code = await watchdogMain();
