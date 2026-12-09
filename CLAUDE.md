@@ -288,8 +288,9 @@ not in the repository; the SQL drafts are the authoritative database contract.
   correction after the TX-1 finding of Session 1, final `COMMIT` now on line
   2815; previously `4b37c519…1664f60`, the 2026-12-08 REG-6 bracket fix,
   lines 520/525, and before that `6a529add…8ff47f`), rollback
-  `7166d932…031b78` (unchanged). The new migration hash is **not yet
-  verified on a database**: MG-2 and Session 1 ran on `4b37c519…`.
+  `7166d932…031b78` (unchanged). The corrected migration passed the local
+  Session 1 re-run on 2026-12-09 (48/48, see below); the first MG-2 run and
+  the first Session 1 run used `4b37c519…`.
 - **Safety switch:** `WEBSITE_CMS_ENABLED` (backend env) must be exactly
   `"true"` to enable W1; anything else keeps it off. While off, no W1 column
   or function is touched: the public endpoint returns `data: null` (the site
@@ -309,14 +310,15 @@ not in the repository; the SQL drafts are the authoritative database contract.
 - **Tests so far:** backend and frontend tests with mocks; headless browser
   checks against a fake API (`tools/browser-checks/`, `npm run check:browser`;
   fake API only, not the real backend or database). The W1 database tests in
-  `backend/test-db/w1/` ran once locally (Session 1, 2026-12-09, on the old
-  migration hash; see below); 187 design test IDs are listed there as TODOs, classified by
+  `backend/test-db/w1/` ran locally on 2026-12-09 (Session 1: 46 of 47 on
+  the old migration hash, then 48/48 on the corrected one; see below); 187
+  design test IDs are listed there as TODOs, classified by
   priority on 2026-12-09 (40 E1 essential for the first local verification,
   4 E2 before the shared database, 98 important, 45 optional). Priority is
   not acceptance: the design's §9.3 lists the test groups as mandatory
   regardless of priority (WP-2's status needs clarification from the source
-  design). E1 status (reconciled 2026-12-09): 16 covered (all 16 now run:
-  3 by MG-2, 13 by Session 1 on the old migration hash), 24 outstanding
+  design). E1 status (reconciled 2026-12-09): 16 covered (all 16 run and
+  passed: 3 by MG-2, 13 by Session 1, again on the corrected migration), 24 outstanding
   (11 unwritten = 9 Step D tests,
   4 need STACK, 8 need a dedicated fixture session with a mandatory rebuild,
   1 blocked: W-T1-h). Details in `backend/test-db/w1/README.md`. The W-T1-h
@@ -348,8 +350,8 @@ not in the repository; the SQL drafts are the authoritative database contract.
   because RAM was 98% full; the passing run started with about 5.5 GB free
   (close heavy apps first). Report:
   `tools/offline-db-session/.out/2026-12-09T09-16-59-072Z-w1tests/`.
-- **TX-1 finding and G5b correction (2026-12-09, approved; not yet verified
-  on a database):** TX-1's direct name-only `UPDATE` of `staff_profiles`
+- **TX-1 finding and G5b correction (2026-12-09, approved; verified locally
+  by the Session 1 re-run):** TX-1's direct name-only `UPDATE` of `staff_profiles`
   through service_role failed with `42501 permission denied for schema
   braunwork_private`, so its BWTXN check was never reached. Cause: G5b
   (`staff_website_identity_guard`, SECURITY INVOKER) declared a variable of
@@ -362,9 +364,16 @@ not in the repository; the SQL drafts are the authoritative database contract.
   assignment; still SECURITY INVOKER, no grant changes, rollback unchanged.
   New regression test G5B-1 (fresh service_role connection) in
   `staffAndGuards.w1db.js`, outside the 187-ID register.
-- **Still requires a real database:** a new `--w1-tests` session on the
-  corrected migration (expected: TX-1, TX-6 and G5B-1 pass), the remaining
-  MG-1..MG-5 items, the outstanding W1 database test groups, the
+- **Session 1 re-run on the corrected migration (2026-12-09, local DB only,
+  migration `114ea0a9…`): PASS, 48/48 tests passed, 0 failed, 0 skipped**,
+  including TX-1 (BWTXN now reached), TX-6 and G5B-1; harness, inventory and
+  probes passed. W1 applied, rollback applied, E3 = E0 and D4 = D0: the
+  local database is back at its baseline (Migration A, no W1); the shared
+  database was not touched. Report:
+  `tools/offline-db-session/.out/2026-12-09T09-41-12-610Z-w1tests/`.
+- **Still requires a real database:** the 24 outstanding E1 checks (Step D,
+  STACK, fixture sessions, W-T1-h), the remaining MG-1..MG-5 items, the
+  outstanding W1 database test groups, the
   plpgsql_check and `supabase_admin` feasibility checks, the full-stack
   (PostgREST/Auth) tests, the hosted read-only checks, and an end-to-end
   publish. W1 is **not accepted**.
@@ -442,8 +451,9 @@ only for work that is implemented and verified.
 10. **Website Management (W1):** backend and frontend are implemented and
     tested with mocks only (see "Website CMS (W1)"). On the local database
     the migration and rollback passed MG-2 (2026-12-09), and Session 1 ran
-    the W1 database tests once (46 of 47 passed, old migration hash); the
-    G5b correction from the TX-1 finding is not yet verified on a database. Local
+    the W1 database tests (46 of 47 on the old migration hash; 48/48 after
+    the G5b correction). W1 is not accepted: 24 E1 checks and the other
+    acceptance requirements remain. Local
     database sessions run through the `offline-db-session` skill, each with
     its own approval. Migration A goes to the shared
     database before W1, each with its own approval; `WEBSITE_CMS_ENABLED`

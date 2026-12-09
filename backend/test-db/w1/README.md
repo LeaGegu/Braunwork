@@ -1,9 +1,10 @@
-# W1 local database tests — first run 2026-12-09 (Session 1)
+# W1 local database tests — Session 1 passed 2026-12-09 (48/48)
 
 Written 2026-12-02 for the W1 Website CMS (`backend/sql/w1_website_cms.sql`).
-**First run against the local database on 2026-12-09 (Session 1, 46 of 47
-tests passed, on the earlier migration hash; see "Session 1 and the TX-1
-finding" below).** The tests run only through the protected session
+**Run against the local database on 2026-12-09: Session 1 passed 46 of 47
+on the earlier migration hash, then 48/48 on the corrected migration (see
+"Session 1 and the TX-1 finding" below). W1 is not accepted.** The tests run
+only through the protected session
 `node tools/offline-db-session/run.mjs --online --w1-tests` (each run needs
 the owner's approval; see "Protected session" below).
 
@@ -143,7 +144,7 @@ session, and service_role has no USAGE on the schema. TX-6 (same UPDATE)
 passed only because TX-5 had already prepared G5b as `postgres` on the same
 connection. Fail closed, not a security weakness, but order-dependent.
 
-**Correction (approved 2026-12-09; database-free checks only so far):** G5b
+**Correction (approved 2026-12-09, commit `5f29a39`):** G5b
 has no typed DECLARE and uses `PERFORM
 braunwork_private.website_require_registration(...)`. Still SECURITY INVOKER;
 no grant changes; direct website-access changes are still refused (G5a and
@@ -158,8 +159,16 @@ classification:** G5B-1 is a project regression test for a finding, not one
 of the design's test IDs, so it is **not** added to `pending.w1db.js`; the
 187-ID count and the E1 accounting are unchanged.
 
-**Next (needs approval):** a new `--w1-tests` session on the corrected
-migration; expected: TX-1, TX-6 and G5B-1 pass.
+**Session 1 re-run on the corrected migration** (2026-12-09, local database
+only, migration `114ea0a9f99702f749320d77992258bd39a8eb82d707d10f8c4f9e093016da7b`):
+**PASS, 48/48 tests passed, 0 failed, 0 skipped**, no blockers. TX-1 (BWTXN
+now reached), TX-6 and G5B-1 passed; transactions 10/10, staffAndGuards 8/8,
+all other files as before; harness, inventory and probes passed. W1 rollback
+applied, E3 = E0 and D4 = D0: the local database is back at its baseline
+(Migration A, no W1); the shared database was not touched. Report
+(git-ignored): `tools/offline-db-session/.out/2026-12-09T09-41-12-610Z-w1tests/`.
+This is **not** W1 acceptance: the 24 outstanding E1 checks below and the
+other acceptance requirements remain.
 
 ## Still pending (in `pending.w1db.js`)
 
@@ -180,7 +189,7 @@ source design and is not decided here.
 | Status | Checks | Count |
 |---|---|---|
 | Written and run | MG-2, MG-3, MG-4 (MG-2 local run) | 3 |
-| Written and run in Session 1 (all passed; migration `4b37c519…`) | MG-5, WK-0c, WM-0..WM-4, W-T1-e/f/g, P-T1-d, FP-4, W-L-a | 13 |
+| Written and run in Session 1 (all passed on `4b37c519…` and again on `114ea0a9…`) | MG-5, WK-0c, WM-0..WM-4, W-T1-e/f/g, P-T1-d, FP-4, W-L-a | 13 |
 | Unwritten | W-RA-c, RA-1, RA-6, RA-9, W-T1-c (cases 1 and 3), AR-7, W-L-b, W-L-d, LK-2, LK-5, S1 | 11 |
 | Requires STACK | W-T1-a, W-C-b, AR-6, RE-8 | 4 |
 | Requires a dedicated fixture session with a mandatory rebuild | W-T1-i, W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c, W-C-d, W-C-e | 8 |
@@ -333,8 +342,8 @@ not in the 187-entry register.
   override with `TEST_DB_AUTHENTICATOR_URL` if not. **Held.**
 - `service_role` can run the plain `staff_profiles` writes that TX-1/TX-6
   use (the design states them as `service_role` writes). **Did not hold on
-  a fresh connection** (TX-1 finding above); corrected in G5b, not yet
-  re-run.
+  a fresh connection** (TX-1 finding above); **holds after the G5b
+  correction** (TX-1, TX-6 and G5B-1 passed in the re-run).
 - `postgres` can insert and delete fake `auth.users` rows (the seed does).
   **Held** (0 fake logins left).
 - P-A process names and P-B migration rows, as above. **Held.**
