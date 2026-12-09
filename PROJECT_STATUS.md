@@ -168,12 +168,25 @@ been applied only to the local Docker test database.
 
 ## Git and working-tree checkpoint
 
-Verified 2026-12-09:
+Verified 2026-12-09, after the push:
 
 - **Branch:** `arvin`.
-- **Pushed:** all commits up to `958471f` (`docs: align project docs with the
-  approved roadmap`) are on `origin/arvin`. Pushed since the previous
-  checkpoint (`959019e`):
+- **Latest pushed commit:** `3f6b090a20145ee28b8661ef3daab564099003bd`
+  (`docs: record W1 Session 1 pass on the corrected migration`). Local
+  `arvin` and `origin/arvin` point to the same commit (checked locally and on
+  GitHub with `git ls-remote`): 0 commits ahead, 0 behind. The working tree
+  was clean after the push.
+- **Pushed on 2026-12-09** (`origin/arvin` moved from `958471f` to
+  `3f6b090`):
+  - `be4a26e` — `test: add protected W1 test session` (Stage 0: W1 test
+    preparation Step A and the W1 test accounting documentation).
+  - `84d4c8a` — `docs: record Stage 0 commit in Git checkpoint`.
+  - `5f29a39` — `fix(w1): make G5b independent of braunwork_private schema
+    rights`.
+  - `3f6b090` — `docs: record W1 Session 1 pass on the corrected migration`.
+- **Pushed earlier:** before this push, `origin/arvin` was at `958471f`
+  (`docs: align project docs with the approved roadmap`). Pushed after the
+  checkpoint before that (`959019e`):
   - `cf7996e` — `Add Reconnect Gmail action to inquiry details`.
   - `db035a2` — `Preserve existing Gmail connection on failed reconnect`.
   - `beae35f`, `4cba519` — project status and documentation updates.
@@ -183,15 +196,9 @@ Verified 2026-12-09:
     portability fix), and the W1/MG-2 documentation.
   - `832dfb8` — `docs: update GitHub push status`.
   - `958471f` — `docs: align project docs with the approved roadmap`.
-- **Latest local commit containing Step A:** `be4a26e` — `test: add
-  protected W1 test session` (Stage 0). It contains the W1 test preparation
-  Step A and the approved W1 test accounting documentation updates. Not
-  pushed yet.
-- **HEAD:** a documentation-only commit after `be4a26e` that records this
-  checkpoint. `origin/arvin` is still at `958471f`; the local branch is 2
-  commits ahead. Pushing needs separate approval.
-- **Working tree:** clean after `be4a26e` when this was checked. Use
-  `git status` and `git log` for the current state.
+- A later commit that records this checkpoint is not included above; pushing
+  it needs separate approval. Use `git status` and `git log` for the current
+  state.
 - Do not treat a commit message as a release or production deployment.
 
 ## Implemented

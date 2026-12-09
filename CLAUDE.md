@@ -443,11 +443,13 @@ only for work that is implemented and verified.
 8. Public content (reviews, services copy) not yet verified with the company;
    no real project photos (the site uses labelled sample stock photos);
    `src/data/projects.js` is empty.
-9. All commits up to `958471f` (Gmail work, Migration A support, redesign,
-   Reconnect Gmail, W1, offline session tool, docs, including `832dfb8` and
-   `958471f`, the roadmap documentation alignment) are pushed to
-   `origin/arvin` (verified 2026-12-09). Push new commits only when the user
-   asks.
+9. All commits up to `3f6b090` (Gmail work, Migration A support, redesign,
+   Reconnect Gmail, W1, offline session tool, docs; the 2026-12-09 push
+   moved `origin/arvin` from `958471f`, the roadmap documentation alignment,
+   to `3f6b090` with `be4a26e`, `84d4c8a`, `5f29a39` and `3f6b090`) are
+   pushed to `origin/arvin` (verified 2026-12-09: local and remote at
+   `3f6b090a20145ee28b8661ef3daab564099003bd`, 0 ahead, 0 behind, working
+   tree clean after the push). Push new commits only when the user asks.
 10. **Website Management (W1):** backend and frontend are implemented and
     tested with mocks only (see "Website CMS (W1)"). On the local database
     the migration and rollback passed MG-2 (2026-12-09), and Session 1 ran
