@@ -6,19 +6,62 @@
 // one file at a time: `npm run test:db` (node --test --test-concurrency=1).
 // Calls run as service_role (like the backend); checks, backdating and cleanup
 // run as postgres. Every test records what it creates and removes it afterwards.
+//
+// Target protection: TEST_DB_URL is parsed into explicit fields (the client
+// never gets a connection string, so ?host=/?port= cannot redirect it); query
+// strings, fragments and any host or port but 127.0.0.1:54322 are refused.
+// Before the first connection the port's listener must belong to Docker only
+// (P-A), and every session must find the local seed login and the local-only
+// migration markers (P-B). See localTarget.js. All checks fail closed.
 import pg from 'pg';
+import {
+  LOCAL_HOST, LOCAL_PORT, requireDockerPortOwner, requireLocalMarkers,
+} from './localTarget.js';
 
-const url = process.env.TEST_DB_URL
-  ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const parsed = new URL(url);
-if (parsed.hostname !== '127.0.0.1' || parsed.port !== '54322') {
-  throw new Error('Database tests only run against the local Supabase database.');
+function localConnection() {
+  const url = process.env.TEST_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error('TEST_DB_URL is not a valid connection URL.');
+  }
+  if (parsed.protocol !== 'postgresql:' && parsed.protocol !== 'postgres:') {
+    throw new Error('TEST_DB_URL must use the postgresql: protocol.');
+  }
+  if (parsed.search !== '' || parsed.hash !== '') {
+    throw new Error('TEST_DB_URL must not contain query parameters or a fragment.');
+  }
+  if (parsed.hostname !== LOCAL_HOST || parsed.port !== String(LOCAL_PORT)) {
+    throw new Error('Database tests only run against the local Supabase database.');
+  }
+  const database = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
+  if (!database || database.includes('/')) {
+    throw new Error('TEST_DB_URL must name one database.');
+  }
+  return Object.freeze({
+    host: LOCAL_HOST,
+    port: LOCAL_PORT,
+    user: decodeURIComponent(parsed.username),
+    password: decodeURIComponent(parsed.password),
+    database,
+  });
 }
 
+const connection = localConnection();
+
 export async function connect({ asServiceRole = false } = {}) {
-  const client = new pg.Client({ connectionString: url });
+  requireDockerPortOwner(); // P-A, before connecting
+  const client = new pg.Client({ ...connection });
   await client.connect();
-  if (asServiceRole) await client.query('SET ROLE service_role');
+  try {
+    // P-B, checked as the login role, before any role switch.
+    await requireLocalMarkers(client);
+    if (asServiceRole) await client.query('SET ROLE service_role');
+  } catch (error) {
+    await client.end().catch(() => {});
+    throw error;
+  }
   return client;
 }
 

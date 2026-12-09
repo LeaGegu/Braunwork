@@ -1,0 +1,144 @@
+// W1 local database tests: automatic access reset, staff deletion, and the
+// guards that refuse direct writes. NOT YET RUN.
+// Covers AR-1..AR-5, AR-9, AD-5, FE-1, FE-9, EV-8, W-R-i, FK-5, plus the
+// database side of RE-2, RE-4 and RE-7 (direct website-column writes).
+// Resets and deletions COMMIT (append-only events); guard tests roll back.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import {
+  admin, api, consistencyScan, createStaff, expectCode, inRolledBackTransaction, removeStaff,
+  requireW1, staffRow, w1,
+} from './helpers.js';
+
+let db; let c; let adminId;
+const createdStaff = [];
+
+before(async () => {
+  db = await admin();
+  await requireW1(db);
+  adminId = await createStaff(db, { role: 'admin' });
+  createdStaff.push(adminId);
+  c = await api();
+});
+
+after(async () => {
+  await c?.end();
+  if (db) {
+    const problems = await consistencyScan(db);
+    await removeStaff(db, createdStaff);
+    await db.end();
+    assert.deepEqual(problems, [], 'CS-1 after the staff and guard tests');
+  }
+});
+
+async function flaggedStaff() {
+  const id = await createStaff(db);
+  createdStaff.push(id);
+  await w1.setAccess(c, adminId, id, true);
+  return id;
+}
+
+const updateStaff = (id, args) => c.query(
+  'SELECT * FROM public.admin_update_staff_profile($1, NULL, $2, $3, NULL)', [id, args.role ?? null, args.active ?? null]);
+
+async function resetEvents(id) {
+  const { rows } = await db.query(`
+    SELECT subject_seq, details->>'reason' AS reason FROM braunwork_private.website_security_events
+     WHERE subject_table = 'staff' AND subject_id = $1 AND action = 'access_auto_reset' ORDER BY subject_seq`, [id]);
+  return rows;
+}
+
+test('AR-1 / AR-2 / AR-3: role change, deactivation, or both reset access with one numbered event', async () => {
+  const cases = [
+    [{ role: 'admin' }, 'role_changed'],
+    [{ active: false }, 'deactivated'],
+    [{ role: 'admin', active: false }, 'role_changed_and_deactivated'],
+  ];
+  for (const [change, reason] of cases) {
+    const id = await flaggedStaff();
+    await updateStaff(id, change);
+    const row = await staffRow(db, id);
+    assert.deepEqual([row.can_manage_website, row.website_access_changed_by, row.website_access_request_id],
+      [false, null, null], reason);
+    assert.deepEqual(await resetEvents(id), [{ subject_seq: 2, reason }], reason);
+  }
+});
+
+test('AR-4 / AR-5: no event when the flag was already false; reactivation leaves it false', async () => {
+  const id = await createStaff(db);
+  createdStaff.push(id);
+  await updateStaff(id, { active: false });
+  await updateStaff(id, { active: true });
+  assert.equal((await staffRow(db, id)).can_manage_website, false);
+  const { rows } = await db.query(
+    "SELECT count(*)::int AS n FROM braunwork_private.website_security_events WHERE subject_table = 'staff' AND subject_id = $1", [id]);
+  assert.equal(rows[0].n, 0);
+});
+
+test('AD-5: a postgres DELETE of flagged staff records a deleted event with db_session_user = postgres', async () => {
+  const id = await flaggedStaff();
+  await db.query('DELETE FROM public.staff_profiles WHERE id = $1', [id]);
+  const { rows } = await db.query(`
+    SELECT subject_seq, details->>'reason' AS reason, db_session_user FROM braunwork_private.website_security_events
+     WHERE subject_table = 'staff' AND subject_id = $1 AND action = 'access_auto_reset'`, [id]);
+  assert.deepEqual(rows, [{ subject_seq: 2, reason: 'deleted', db_session_user: 'postgres' }]);
+});
+
+test('AR-9: G5a (row guard) runs before G5b (identity guard): BEFORE triggers fire in name order', async () => {
+  const { rows } = await db.query(`
+    SELECT array_agg(tgname::text ORDER BY tgname) AS names FROM pg_trigger
+     WHERE tgrelid = 'public.staff_profiles'::regclass AND NOT tgisinternal AND tgname LIKE 'g5%'`);
+  assert.deepEqual(rows[0].names, ['g5a_staff_website_guard', 'g5b_staff_website_identity_guard', 'g5d_staff_website_delete_guard']);
+});
+
+test('RE-2 / RE-4 / RE-7 (database side): website columns cannot be written directly', async () => {
+  const id = await createStaff(db);
+  createdStaff.push(id);
+  await inRolledBackTransaction(db, () => expectCode(
+    db.query('UPDATE public.staff_profiles SET can_manage_website = true WHERE id = $1', [id]), '42501', 'flag'));
+  await inRolledBackTransaction(db, () => expectCode(
+    db.query('UPDATE public.staff_profiles SET website_access_changed_by = $2 WHERE id = $1', [id, adminId]), '42501', 'metadata'));
+  await inRolledBackTransaction(db, async () => {
+    const newId = randomUUID();
+    await db.query(`INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+        raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, email_change, email_change_token_new, recovery_token)
+      VALUES ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', 'authenticated', $2, '', now(), '{}', '{}', now(), now(), '', '', '', '')`,
+    [newId, `w1-re7-${newId.slice(0, 8)}@example.test`]);
+    await expectCode(db.query(
+      `INSERT INTO public.staff_profiles (id, full_name, role, can_manage_inquiries, is_active, can_manage_website)
+       VALUES ($1, 'x', 'staff', false, true, true)`, [newId]), '42501', 'new staff with flag');
+  });
+});
+
+test('FE-1 / FE-9 / EV-8: events cannot be inserted, changed, deleted or truncated directly', async () => {
+  await inRolledBackTransaction(db, () => expectCode(db.query(`
+    INSERT INTO braunwork_private.website_security_events (action, subject_table, subject_id, details)
+    VALUES ('seed', 'document', 'contact', '{}'::jsonb)`), '42501', 'FE-1 insert'));
+  await inRolledBackTransaction(db, () => expectCode(db.query(
+    "UPDATE braunwork_private.website_security_events SET details = '{}'::jsonb WHERE id = (SELECT min(id) FROM braunwork_private.website_security_events)"),
+  '42501', 'FE-9 update'));
+  await inRolledBackTransaction(db, () => expectCode(db.query(
+    'DELETE FROM braunwork_private.website_security_events WHERE id = (SELECT min(id) FROM braunwork_private.website_security_events)'),
+  '42501', 'FE-9 delete'));
+  await inRolledBackTransaction(db, () => expectCode(db.query(
+    'TRUNCATE braunwork_private.website_security_events'), '42501', 'FE-9 truncate'));
+});
+
+test('W-R-i / FK-5: documents, versions and the registry refuse direct writes', async () => {
+  const refusals = [
+    ["INSERT INTO braunwork_private.website_documents (doc_key, draft_version_id, draft_revision, published_version_id, published_generation) SELECT 'contact', draft_version_id, 0, published_version_id, 0 FROM braunwork_private.website_documents WHERE doc_key = 'footer'", 'W-R-i insert'],
+    ["DELETE FROM braunwork_private.website_documents WHERE doc_key = 'footer'", 'W-R-i delete'],
+    ["UPDATE braunwork_private.website_documents SET doc_key = 'contact' WHERE doc_key = 'footer'", 'W-R-i doc_key'],
+    ["UPDATE braunwork_private.website_documents SET draft_revision = 0 WHERE doc_key = 'contact'", 'FK-5 revision 0'],
+    ["UPDATE braunwork_private.website_document_versions SET source = 'draft' WHERE source = 'seed'", 'versions immutable'],
+    ['DELETE FROM braunwork_private.website_document_versions WHERE source = \'seed\'', 'versions delete'],
+    ["INSERT INTO braunwork_private.website_requests (request_id, function_name, actor_id, doc_key) VALUES (gen_random_uuid(), 'website_discard_draft', gen_random_uuid(), 'contact')", 'registry by postgres'],
+    ['TRUNCATE braunwork_private.website_documents', 'truncate documents'],
+  ];
+  // Direct writes are refused with 42501 by the guards (G0-G4, G-T). A
+  // different code here is a finding to report, not something to relax.
+  for (const [sql, name] of refusals) {
+    await inRolledBackTransaction(db, () => expectCode(db.query(sql), '42501', name));
+  }
+});
