@@ -183,17 +183,15 @@ Verified 2026-12-09:
     portability fix), and the W1/MG-2 documentation.
   - `832dfb8` — `docs: update GitHub push status`.
   - `958471f` — `docs: align project docs with the approved roadmap`.
-- **HEAD:** `958471f`, the same as `origin/arvin` (0 commits ahead) when
-  this was checked.
-- **Working tree: not committed.** The W1 test preparation Step A changes
-  and the W1 test accounting documentation update are uncommitted:
-  modified `.claude/skills/offline-db-session/SKILL.md`, `CLAUDE.md`,
-  `PROJECT_STATUS.md`, `backend/test-db/w1/README.md`,
-  `backend/test-db/w1/catalog.w1db.js`, `backend/test-db/w1/pending.w1db.js`,
-  `tools/offline-db-session/mg2.mjs`, `tools/offline-db-session/run.mjs`;
-  new, untracked `tools/offline-db-session/w1tests.mjs` and
-  `tools/offline-db-session/w1tests.test.mjs`. Committing them is Stage 0
-  (separate approval); use `git status` and `git log` for the current state.
+- **Latest local commit containing Step A:** `be4a26e` — `test: add
+  protected W1 test session` (Stage 0). It contains the W1 test preparation
+  Step A and the approved W1 test accounting documentation updates. Not
+  pushed yet.
+- **HEAD:** a documentation-only commit after `be4a26e` that records this
+  checkpoint. `origin/arvin` is still at `958471f`; the local branch is 2
+  commits ahead. Pushing needs separate approval.
+- **Working tree:** clean after `be4a26e` when this was checked. Use
+  `git status` and `git log` for the current state.
 - Do not treat a commit message as a release or production deployment.
 
 ## Implemented
