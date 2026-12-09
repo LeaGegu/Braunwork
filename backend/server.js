@@ -16,6 +16,10 @@ import { createGmailOAuthRouter } from './routes/gmailOAuth.js';
 import { createInquiriesRouter } from './routes/inquiries.js';
 import { createPublicInquiriesRouter } from './routes/publicInquiries.js';
 import { createStaffRouter } from './routes/staff.js';
+import { createWebsiteAdminRouter } from './routes/websiteAdmin.js';
+import { createWebsitePublicRouter } from './routes/websitePublic.js';
+import { isWebsiteCmsEnabled } from './services/websiteCms.js';
+import { createWebsiteContentStore } from './services/websiteContentStore.js';
 import { createGoogleOAuthStateStore } from './services/googleOAuthStateStore.js';
 import { createGoogleMailboxConnectionStore } from './services/googleMailboxConnectionStore.js';
 import { createGmailInboundImportService } from './services/gmailInboundImportService.js';
@@ -79,6 +83,14 @@ const inquiryConfirmationWorker = confirmationMessageIdDomain
     messageIdDomain: confirmationMessageIdDomain,
   })
   : null;
+
+// W1 Website CMS: off unless WEBSITE_CMS_ENABLED is exactly "true". While off,
+// no W1 column or database function is used, so the backend stays safe on a
+// database where the W1 migration has not been applied.
+const websiteCmsEnabled = isWebsiteCmsEnabled(process.env.WEBSITE_CMS_ENABLED);
+const websiteContentStore = websiteCmsEnabled
+  ? createWebsiteContentStore(supabaseAdmin)
+  : undefined;
 
 function createGoogleTokenStore() {
   if (process.env.NODE_ENV === 'production') {
@@ -152,6 +164,22 @@ app.use(
   createStaffRouter({
     supabaseAdmin,
     inviteRedirectTo: process.env.SUPABASE_AUTH_REDIRECT_URL,
+    websiteCmsEnabled,
+    websiteStore: websiteContentStore,
+  }),
+);
+app.use(
+  '/api/website',
+  createWebsitePublicRouter({
+    enabled: websiteCmsEnabled,
+    store: websiteContentStore,
+  }),
+);
+app.use(
+  '/api/admin/website',
+  createWebsiteAdminRouter({
+    enabled: websiteCmsEnabled,
+    store: websiteContentStore,
   }),
 );
 app.use(
@@ -233,6 +261,9 @@ const confirmationWorkerIntervalMs = getPositiveIntegerEnv(
 
 app.listen(PORT, () => {
   console.log(`Braunwork backend is running on port ${PORT}`);
+  console.log(websiteCmsEnabled
+    ? 'Website CMS is on.'
+    : 'Website CMS is off: WEBSITE_CMS_ENABLED is not "true".');
   if (inquiryConfirmationWorker) {
     inquiryConfirmationWorker.start({ intervalMs: confirmationWorkerIntervalMs });
     console.log('Inquiry confirmation worker started.');

@@ -1,0 +1,654 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import express from 'express';
+import test from 'node:test';
+import { createWebsiteAdminRouter } from './websiteAdmin.js';
+
+const adminId = '00000000-0000-4000-8000-000000000001';
+const staffId = '00000000-0000-4000-8000-000000000002';
+const otherId = '00000000-0000-4000-8000-000000000009';
+const versionId = '00000000-0000-4000-8000-0000000000aa';
+const token = 'valid-token';
+const previewToken = 'p'.repeat(43);
+const contact = {
+  email: 'braunwork.hcorp@gmail.com',
+  instagram_handle: 'braunwork.h',
+  location: 'Dasmariñas City, Cavite, Philippines',
+  phone_e164: '+639054528100',
+};
+
+const storeMethods = [
+  'listDocuments', 'getDocument', 'listVersions', 'getVersion', 'saveDraft',
+  'restoreVersion', 'discardDraft', 'openPreview', 'publish', 'lookupCreators',
+];
+const defaultResults = {
+  listDocuments: { data: [], error: null },
+  getDocument: { data: { doc_key: 'footer' }, error: null },
+  listVersions: { data: [], error: null },
+  getVersion: { data: { version_id: versionId, created_by: null }, error: null },
+  lookupCreators: { data: [], error: null },
+};
+
+function createStore(results = {}) {
+  const calls = [];
+  const store = {};
+  for (const method of storeMethods) {
+    store[method] = async (args) => {
+      calls.push({ method, args });
+      return results[method] ?? defaultResults[method] ?? { data: { ok: true }, error: null };
+    };
+  }
+  return { store, calls };
+}
+
+async function withServer({
+  enabled = true,
+  role = 'admin',
+  userId = role === 'admin' ? adminId : staffId,
+  canManageWebsite = false,
+  accessResult,
+  storeResults,
+  run,
+}) {
+  const { store, calls } = createStore(storeResults);
+  const logs = [];
+  const logger = { error: (...args) => logs.push(args) };
+  const authCalls = [];
+  const app = express();
+  app.locals.supabase = {
+    auth: {
+      async getUser(receivedToken) {
+        authCalls.push('getUser');
+        return receivedToken === token
+          ? { data: { user: { id: userId } }, error: null }
+          : { data: { user: null }, error: { message: 'bad token' } };
+      },
+    },
+  };
+  app.locals.createAuthenticatedSupabaseClient = (receivedToken) => {
+    assert.equal(receivedToken, token);
+    return {
+      from(table) {
+        assert.equal(table, 'staff_profiles');
+        let fields;
+        const filters = [];
+        return {
+          select(selected) {
+            fields = selected;
+            return this;
+          },
+          eq(field, value) {
+            filters.push([field, value]);
+            return this;
+          },
+          async maybeSingle() {
+            if (fields === 'can_manage_website') {
+              authCalls.push('websiteAccess');
+              assert.deepEqual(filters, [['id', userId]]);
+              return accessResult ?? {
+                data: { can_manage_website: canManageWebsite },
+                error: null,
+              };
+            }
+            authCalls.push('profile');
+            return {
+              data: {
+                id: userId, full_name: 'User', role, can_manage_inquiries: false, is_active: true,
+              },
+              error: null,
+            };
+          },
+        };
+      },
+    };
+  };
+  app.use('/api/admin/website', createWebsiteAdminRouter({ enabled, store: enabled ? store : undefined, logger }));
+  app.use((error, req, res, next) => {
+    if (error.type === 'entity.parse.failed' || error.type === 'entity.too.large') {
+      return res.status(400).json({ success: false, message: 'Bad body.' });
+    }
+    return next(error);
+  });
+
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+  try {
+    return await run(`http://127.0.0.1:${port}/api/admin/website`, { calls, logs, authCalls });
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
+}
+
+const auth = { Authorization: `Bearer ${token}` };
+
+function send(url, method, body) {
+  return fetch(url, {
+    method,
+    headers: { ...auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+test('switched off: every route answers 503 without authentication or database calls', async () => {
+  await withServer({
+    enabled: false,
+    run: async (url, { calls, authCalls }) => {
+      for (const [path, method] of [['/access', 'GET'], ['/documents', 'GET'], ['/documents/contact/draft', 'PUT']]) {
+        const response = await fetch(`${url}${path}`, { method, headers: auth });
+        assert.equal(response.status, 503);
+        assert.equal((await response.json()).code, 'WEBSITE_CMS_DISABLED');
+      }
+      assert.deepEqual(calls, []);
+      assert.deepEqual(authCalls, []);
+    },
+  });
+});
+
+test('requires a valid session', async () => {
+  await withServer({
+    run: async (url, { calls }) => {
+      assert.equal((await fetch(`${url}/documents`)).status, 401);
+      assert.equal((await fetch(`${url}/documents`, { headers: { Authorization: 'Bearer wrong' } })).status, 401);
+      assert.deepEqual(calls, []);
+    },
+  });
+});
+
+test('responses are never cached', async () => {
+  await withServer({
+    run: async (url) => {
+      const response = await fetch(`${url}/documents`, { headers: auth });
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+    },
+  });
+});
+
+test('access endpoint reports what the signed-in user may do', async () => {
+  const cases = [
+    [{ role: 'admin' }, { is_admin: true, can_edit: true }],
+    [{ role: 'staff', canManageWebsite: true }, { is_admin: false, can_edit: true }],
+    [{ role: 'staff', canManageWebsite: false }, { is_admin: false, can_edit: false }],
+  ];
+  for (const [options, expected] of cases) {
+    await withServer({
+      ...options,
+      run: async (url) => {
+        const response = await fetch(`${url}/access`, { headers: auth });
+        assert.equal(response.status, 200);
+        assert.deepEqual((await response.json()).data, expected);
+      },
+    });
+  }
+});
+
+test('a failed website-access lookup fails closed with 503 and a code-only log', async () => {
+  await withServer({
+    role: 'staff',
+    accessResult: { data: null, error: { code: '42703', message: 'column does not exist' } },
+    run: async (url, { calls, logs }) => {
+      const response = await fetch(`${url}/documents`, { headers: auth });
+      assert.equal(response.status, 503);
+      assert.deepEqual(calls, []);
+      assert.deepEqual(logs, [['Website access lookup failed.', { code: '42703' }]]);
+    },
+  });
+});
+
+test('staff without website access are refused before any database call', async () => {
+  await withServer({
+    role: 'staff',
+    canManageWebsite: false,
+    run: async (url, { calls }) => {
+      assert.equal((await fetch(`${url}/documents`, { headers: auth })).status, 403);
+      assert.equal((await send(`${url}/documents/contact/draft`, 'PUT', {
+        expected_revision: 0, content: contact,
+      })).status, 403);
+      assert.deepEqual(calls, []);
+    },
+  });
+});
+
+test('staff with website access can read, save and discard, with themselves as actor', async () => {
+  await withServer({
+    role: 'staff',
+    canManageWebsite: true,
+    run: async (url, { calls }) => {
+      assert.equal((await fetch(`${url}/documents`, { headers: auth })).status, 200);
+      assert.equal((await fetch(`${url}/documents/footer`, { headers: auth })).status, 200);
+      assert.equal((await fetch(`${url}/documents/footer/versions?limit=5&before=${versionId}`, { headers: auth })).status, 200);
+      assert.equal((await fetch(`${url}/versions/${versionId}`, { headers: auth })).status, 200);
+      assert.equal((await send(`${url}/documents/contact/draft`, 'PUT', {
+        expected_revision: 2, content: contact,
+      })).status, 200);
+      assert.equal((await send(`${url}/documents/contact/discard`, 'POST', { expected_revision: 3 })).status, 200);
+
+      assert.deepEqual(calls, [
+        { method: 'listDocuments', args: { actorId: staffId } },
+        { method: 'getDocument', args: { actorId: staffId, docKey: 'footer' } },
+        { method: 'listVersions', args: { actorId: staffId, docKey: 'footer', limit: 5, before: versionId } },
+        { method: 'getVersion', args: { actorId: staffId, versionId } },
+        {
+          method: 'saveDraft',
+          args: { actorId: staffId, docKey: 'contact', expectedRevision: 2, content: contact, confirmFields: [] },
+        },
+        { method: 'discardDraft', args: { actorId: staffId, docKey: 'contact', expectedRevision: 3 } },
+      ]);
+    },
+  });
+});
+
+test('staff with website access cannot confirm fields, restore, preview or publish', async () => {
+  await withServer({
+    role: 'staff',
+    canManageWebsite: true,
+    run: async (url, { calls }) => {
+      const confirm = await send(`${url}/documents/contact/draft`, 'PUT', {
+        expected_revision: 0, content: contact, confirm_fields: ['email'],
+      });
+      assert.equal(confirm.status, 403);
+      assert.equal((await confirm.json()).message, 'Only an admin can confirm fields.');
+      assert.equal((await send(`${url}/documents/contact/restore`, 'POST', {
+        expected_revision: 0, version_id: versionId,
+      })).status, 403);
+      assert.equal((await send(`${url}/documents/contact/preview`, 'POST', { expected_revision: 0 })).status, 403);
+      assert.equal((await send(`${url}/documents/contact/publish`, 'POST', { preview_token: previewToken })).status, 403);
+      assert.deepEqual(calls, []);
+    },
+  });
+});
+
+test('admins can confirm, restore, preview and publish', async () => {
+  const preview = {
+    doc_key: 'contact', preview_token: previewToken, expires_at: '2026-12-01T00:30:00+00:00',
+    version_id: versionId, draft_revision: 4,
+  };
+  await withServer({
+    storeResults: { openPreview: { data: preview, error: null } },
+    run: async (url, { calls, logs }) => {
+      assert.equal((await send(`${url}/documents/contact/draft`, 'PUT', {
+        expected_revision: 0, content: contact, confirm_fields: ['phone_e164', 'email'],
+      })).status, 200);
+      assert.equal((await send(`${url}/documents/contact/restore`, 'POST', {
+        expected_revision: 1, version_id: versionId,
+      })).status, 200);
+      const previewResponse = await send(`${url}/documents/contact/preview`, 'POST', { expected_revision: 4 });
+      assert.equal(previewResponse.status, 200);
+      assert.deepEqual((await previewResponse.json()).data, preview);
+      assert.equal((await send(`${url}/documents/contact/publish`, 'POST', { preview_token: previewToken })).status, 200);
+
+      assert.deepEqual(calls.map((call) => call.method), ['saveDraft', 'restoreVersion', 'openPreview', 'publish']);
+      assert.deepEqual(calls[0].args.confirmFields, ['email', 'phone_e164']);
+      assert.deepEqual(calls[1].args, {
+        actorId: adminId, docKey: 'contact', sourceVersionId: versionId, expectedRevision: 1,
+      });
+      assert.deepEqual(calls[3].args, { actorId: adminId, docKey: 'contact', previewToken });
+      assert.deepEqual(logs, []);
+    },
+  });
+});
+
+test('ignores client-supplied actors and refuses client-supplied request IDs', async () => {
+  await withServer({
+    run: async (url, { calls }) => {
+      assert.equal((await send(`${url}/documents/contact/draft`, 'PUT', {
+        expected_revision: 0, content: contact, request_id: versionId,
+      })).status, 400);
+      assert.equal((await send(`${url}/documents/contact/discard`, 'POST', {
+        expected_revision: 0, actor_id: otherId,
+      })).status, 400);
+      assert.equal((await send(`${url}/documents/contact/publish`, 'POST', {
+        preview_token: previewToken, request_id: versionId,
+      })).status, 400);
+      assert.deepEqual(calls, []);
+    },
+  });
+});
+
+test('rejects invalid input before calling the database', async () => {
+  await withServer({
+    run: async (url, { calls }) => {
+      const badRequests = [
+        [`${url}/documents/contact/draft`, 'PUT', { expected_revision: -1, content: contact }],
+        [`${url}/documents/contact/draft`, 'PUT', { expected_revision: '0', content: contact }],
+        [`${url}/documents/contact/draft`, 'PUT', { expected_revision: 0, content: { ...contact, email: 'bad' } }],
+        [`${url}/documents/footer/draft`, 'PUT', { expected_revision: 0, content: contact }],
+        [`${url}/documents/contact/draft`, 'PUT', { expected_revision: 0, content: contact, confirm_fields: ['email', 'email'] }],
+        [`${url}/documents/contact/draft`, 'PUT', { expected_revision: 0, content: contact, confirm_fields: ['company_name'] }],
+        [`${url}/documents/contact/discard`, 'POST', {}],
+        [`${url}/documents/contact/restore`, 'POST', { expected_revision: 0, version_id: 'not-a-uuid' }],
+        [`${url}/documents/contact/preview`, 'POST', { expected_revision: null }],
+        [`${url}/documents/contact/publish`, 'POST', { preview_token: 'short' }],
+        [`${url}/documents/contact/publish`, 'POST', { preview_token: `${'a'.repeat(42)}=` }],
+      ];
+      for (const [target, method, body] of badRequests) {
+        const response = await send(target, method, body);
+        assert.equal(response.status, 400, `${method} ${target} ${JSON.stringify(body)}`);
+      }
+      for (const query of ['limit=0', 'limit=51', 'limit=abc', 'before=nope', 'other=1']) {
+        assert.equal((await fetch(`${url}/documents/contact/versions?${query}`, { headers: auth })).status, 400, query);
+      }
+      assert.equal((await fetch(`${url}/versions/not-a-uuid`, { headers: auth })).status, 400);
+      assert.equal((await fetch(`${url}/documents/home`, { headers: auth })).status, 404);
+      assert.equal((await send(`${url}/documents/home/draft`, 'PUT', { expected_revision: 0, content: contact })).status, 404);
+      assert.deepEqual(calls, []);
+    },
+  });
+});
+
+test('maps database refusals to safe responses without logging expected ones', async () => {
+  const cases = [
+    [{ code: 'BW409', message: 'Changed meanwhile.' }, 409],
+    [{ code: 'BW410', message: 'Preview invalid.' }, 410],
+    [{ code: '42501', message: 'Not allowed.' }, 403],
+    [{ code: '22023', message: 'Nothing to save.' }, 400],
+    [{ code: '22023', message: 'Version not found.' }, 404],
+  ];
+  for (const [error, status] of cases) {
+    await withServer({
+      storeResults: { saveDraft: { data: null, error } },
+      run: async (url, { logs }) => {
+        const response = await send(`${url}/documents/contact/draft`, 'PUT', { expected_revision: 0, content: contact });
+        assert.equal(response.status, status, error.code);
+        assert.deepEqual(logs, []);
+      },
+    });
+  }
+});
+
+test('internal database errors return a generic 503 and log the code only', async () => {
+  await withServer({
+    storeResults: { getDocument: { data: null, error: { code: 'BWAUD', message: 'Website operation incomplete.' } } },
+    run: async (url, { logs }) => {
+      const response = await fetch(`${url}/documents/contact`, { headers: auth });
+      assert.equal(response.status, 503);
+      const body = await response.json();
+      assert.equal(body.message, 'Unable to complete the website action right now.');
+      assert.doesNotMatch(JSON.stringify(body), /incomplete/);
+      assert.deepEqual(logs, [['Website document read failed.', { code: 'BWAUD' }]]);
+    },
+  });
+});
+
+test('an unknown outcome on a change tells the user to reload, and nothing is retried', async () => {
+  await withServer({
+    storeResults: { publish: { data: null, error: { code: '', message: '' } } },
+    run: async (url, { calls, logs }) => {
+      const response = await send(`${url}/documents/contact/publish`, 'POST', { preview_token: previewToken });
+      assert.equal(response.status, 503);
+      assert.match((await response.json()).message, /unknown\. Reload/);
+      assert.equal(calls.length, 1);
+      assert.deepEqual(logs, [['Website publish failed.', { code: 'unknown' }]]);
+      assert.doesNotMatch(JSON.stringify(logs), new RegExp(previewToken));
+    },
+  });
+});
+
+test('an invalid successful result is treated as a failure', async () => {
+  await withServer({
+    storeResults: { listDocuments: { data: 'unexpected', error: null } },
+    run: async (url) => {
+      assert.equal((await fetch(`${url}/documents`, { headers: auth })).status, 503);
+    },
+  });
+});
+
+// ---- D8-1: version creators (BE-D8-1 to BE-D8-7, BE-D8-13) ----
+
+const creatorAdmin = '00000000-0000-4000-8000-0000000000c1';
+const creatorStaff = '00000000-0000-4000-8000-0000000000c2';
+const creatorGone = '00000000-0000-4000-8000-0000000000c3';
+
+function versionItem(id, createdBy, extra = {}) {
+  return {
+    version_id: id,
+    source: createdBy === null ? 'seed' : 'draft',
+    restored_from: null,
+    created_by: createdBy,
+    created_at: '2026-11-30T00:00:00+00:00',
+    changed_fields: [],
+    confirmed_fields: [],
+    unconfirmed_fields: ['email'],
+    is_draft: false,
+    is_published: false,
+    ...extra,
+  };
+}
+
+function historyFor(viewerId) {
+  return [
+    versionItem('00000000-0000-4000-8000-0000000000d1', null),
+    versionItem('00000000-0000-4000-8000-0000000000d2', viewerId),
+    versionItem('00000000-0000-4000-8000-0000000000d3', creatorAdmin),
+    versionItem('00000000-0000-4000-8000-0000000000d4', creatorStaff),
+    versionItem('00000000-0000-4000-8000-0000000000d5', creatorGone, { unexpected_field: 'x' }),
+  ];
+}
+
+function lookupRows(viewerId, viewerRole) {
+  return {
+    data: [
+      { id: creatorStaff, full_name: 'Sam Staff', role: 'staff' },
+      { id: viewerId, full_name: 'Viewer Name', role: viewerRole },
+      { id: creatorAdmin, full_name: 'Ana Admin', role: 'admin' },
+    ],
+    error: null,
+  };
+}
+
+const listKeys = [
+  'changed_fields', 'confirmed_fields', 'created_at', 'created_by_label', 'is_draft',
+  'is_published', 'restored_from', 'source', 'unconfirmed_fields', 'version_id',
+];
+
+test('BE-D8-1: admins see creator names, creator IDs and labels', async () => {
+  await withServer({
+    storeResults: {
+      listVersions: { data: historyFor(adminId), error: null },
+      lookupCreators: lookupRows(adminId, 'admin'),
+    },
+    run: async (url, { calls, logs }) => {
+      const response = await fetch(`${url}/documents/contact/versions`, { headers: auth });
+      assert.equal(response.status, 200);
+      const items = (await response.json()).data;
+      assert.deepEqual(
+        items.map(({ created_by: id, created_by_name: name, created_by_label: label }) => [id, name, label]),
+        [
+          [null, null, 'Initial content'],
+          [adminId, 'Viewer Name', 'You'],
+          [creatorAdmin, 'Ana Admin', 'Admin'],
+          [creatorStaff, 'Sam Staff', 'Staff'],
+          [creatorGone, null, 'Former team member'],
+        ],
+      );
+      for (const item of items) {
+        assert.deepEqual(Object.keys(item).sort(), [...listKeys, 'created_by', 'created_by_name'].sort());
+      }
+      const lookup = calls.find((call) => call.method === 'lookupCreators');
+      assert.deepEqual(lookup.args, {
+        ids: [adminId, creatorAdmin, creatorStaff, creatorGone].sort(),
+        includeNames: true,
+      });
+      assert.deepEqual(logs, []);
+    },
+  });
+});
+
+test('BE-D8-2 and BE-D8-13: staff see labels only, and their lookup asks for id and role only', async () => {
+  await withServer({
+    role: 'staff',
+    canManageWebsite: true,
+    storeResults: {
+      listVersions: { data: historyFor(staffId), error: null },
+      lookupCreators: lookupRows(staffId, 'staff'),
+    },
+    run: async (url, { calls }) => {
+      const items = (await (await fetch(`${url}/documents/contact/versions`, { headers: auth })).json()).data;
+      assert.deepEqual(items.map((item) => item.created_by_label), [
+        'Initial content', 'You', 'Admin', 'Staff', 'Former team member',
+      ]);
+      for (const item of items) {
+        assert.deepEqual(Object.keys(item).sort(), listKeys);
+      }
+      const body = JSON.stringify(items);
+      assert.doesNotMatch(body, /Sam Staff|Ana Admin|Viewer Name/);
+      assert.doesNotMatch(body, new RegExp(`${creatorAdmin}|${creatorStaff}|${creatorGone}|${staffId}`));
+      assert.equal(calls.find((call) => call.method === 'lookupCreators').args.includeNames, false);
+    },
+  });
+});
+
+test('BE-D8-2: a single version (R-5) follows the same rules in both views', async () => {
+  const detail = {
+    ...versionItem(versionId, creatorAdmin),
+    doc_key: 'contact',
+    content: { email: 'a@b.co' },
+    internal: 'never',
+  };
+  for (const [role, expectedKeys] of [
+    ['admin', [...listKeys, 'doc_key', 'content', 'created_by', 'created_by_name']],
+    ['staff', [...listKeys, 'doc_key', 'content']],
+  ]) {
+    await withServer({
+      role,
+      canManageWebsite: true,
+      storeResults: {
+        getVersion: { data: detail, error: null },
+        lookupCreators: { data: [{ id: creatorAdmin, full_name: 'Ana Admin', role: 'admin' }], error: null },
+      },
+      run: async (url) => {
+        const data = (await (await fetch(`${url}/versions/${versionId}`, { headers: auth })).json()).data;
+        assert.deepEqual(Object.keys(data).sort(), expectedKeys.sort(), role);
+        assert.equal(data.created_by_label, 'Admin');
+        assert.equal(data.internal, undefined);
+      },
+    });
+  }
+});
+
+test('BE-D8-3: made-up query parameters are refused and made-up headers are ignored', async () => {
+  await withServer({
+    role: 'staff',
+    canManageWebsite: true,
+    storeResults: {
+      listVersions: { data: historyFor(staffId), error: null },
+      lookupCreators: lookupRows(staffId, 'staff'),
+    },
+    run: async (url, { calls }) => {
+      for (const query of ['view=admin', 'role=admin', 'names=1']) {
+        assert.equal((await fetch(`${url}/documents/contact/versions?${query}`, { headers: auth })).status, 400);
+      }
+      assert.deepEqual(calls, []);
+      const response = await fetch(`${url}/documents/contact/versions`, {
+        headers: { ...auth, 'X-Role': 'admin', 'X-User-Role': 'admin', 'X-Admin': 'true', 'X-Staff-Id': adminId },
+      });
+      assert.equal(response.status, 200);
+      for (const item of (await response.json()).data) {
+        assert.deepEqual(Object.keys(item).sort(), listKeys);
+      }
+    },
+  });
+});
+
+test('BE-D8-4: unexpected database fields appear in neither view', async () => {
+  for (const role of ['admin', 'staff']) {
+    const viewer = role === 'admin' ? adminId : staffId;
+    await withServer({
+      role,
+      canManageWebsite: true,
+      storeResults: {
+        listVersions: { data: historyFor(viewer), error: null },
+        lookupCreators: lookupRows(viewer, role),
+      },
+      run: async (url) => {
+        const body = await (await fetch(`${url}/documents/contact/versions`, { headers: auth })).text();
+        assert.doesNotMatch(body, /unexpected_field/);
+      },
+    });
+  }
+});
+
+// Route authorization, not the D8-1 serializer: CMS access needs role 'admin',
+// or role 'staff' with can_manage_website (the same rule as the database read
+// functions). The serializer rule for such roles is tested in
+// services/websiteCreatorLabels.test.js (BE-D8-5).
+test('route access: roles other than exactly admin or staff get no CMS access', async () => {
+  // null = role missing (undefined would pick the harness default, 'admin').
+  for (const role of ['ADMIN', 'super_admin', null]) {
+    await withServer({
+      role,
+      userId: staffId,
+      canManageWebsite: true,
+      storeResults: { listVersions: { data: historyFor(staffId), error: null } },
+      run: async (url, { calls }) => {
+        // Such a profile has no website access at all (fails closed).
+        assert.equal((await fetch(`${url}/documents/contact/versions`, { headers: auth })).status, 403);
+        assert.deepEqual(calls, []);
+      },
+    });
+  }
+});
+
+test('BE-D8-6: document responses have exact key sets with no actor fields', async () => {
+  await withServer({
+    storeResults: {
+      listDocuments: {
+        data: [{
+          doc_key: 'contact', draft_revision: 1, draft_differs: true, draft_unconfirmed_count: 4,
+          published_unconfirmed_count: 4, published_generation: 0, draft_updated_at: null,
+          published_at: null, draft_updated_by: adminId, published_by: adminId,
+        }],
+        error: null,
+      },
+      getDocument: {
+        data: {
+          doc_key: 'contact', draft_revision: 1, draft_version_id: versionId, draft_content: contact,
+          unconfirmed_fields: ['email'], published_version_id: versionId, published_content: contact,
+          published_generation: 0, draft_differs: false, draft_updated_by: adminId,
+        },
+        error: null,
+      },
+    },
+    run: async (url) => {
+      const list = (await (await fetch(`${url}/documents`, { headers: auth })).json()).data;
+      assert.deepEqual(Object.keys(list[0]).sort(), [
+        'doc_key', 'draft_differs', 'draft_revision', 'draft_unconfirmed_count', 'draft_updated_at',
+        'published_at', 'published_generation', 'published_unconfirmed_count',
+      ]);
+      const detail = (await (await fetch(`${url}/documents/contact`, { headers: auth })).json()).data;
+      assert.deepEqual(Object.keys(detail).sort(), [
+        'doc_key', 'draft_content', 'draft_differs', 'draft_revision', 'draft_version_id',
+        'published_content', 'published_generation', 'published_version_id', 'unconfirmed_fields',
+      ]);
+    },
+  });
+});
+
+test('BE-D8-7: a failed creator lookup keeps the page working and logs a fixed code only', async () => {
+  for (const role of ['admin', 'staff']) {
+    const viewer = role === 'admin' ? adminId : staffId;
+    await withServer({
+      role,
+      canManageWebsite: true,
+      storeResults: {
+        listVersions: { data: historyFor(viewer), error: null },
+        lookupCreators: { data: null, error: { code: 'timeout' } },
+      },
+      run: async (url, { logs }) => {
+        const response = await fetch(`${url}/documents/contact/versions`, { headers: auth });
+        assert.equal(response.status, 200);
+        const items = (await response.json()).data;
+        assert.deepEqual(items.map((item) => item.created_by_label), [
+          'Initial content', 'You', 'Team member', 'Team member', 'Team member',
+        ]);
+        if (role === 'admin') {
+          assert.ok(items.every((item) => item.created_by_name === null));
+        }
+        assert.deepEqual(logs, [['Website version creator lookup.', { code: 'W1_CREATOR_LOOKUP_FAILED' }]]);
+      },
+    });
+  }
+});

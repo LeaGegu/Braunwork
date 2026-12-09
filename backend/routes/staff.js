@@ -1,9 +1,14 @@
 import express from 'express';
 import { requireAdmin } from '../middleware/requireAdmin.js';
 import { requireAuth } from '../middleware/requireAuth.js';
+import { mapWebsiteRpcError, safeErrorCode } from '../services/websiteCms.js';
 
 const profileFields =
   'id, full_name, role, can_manage_inquiries, is_active, created_at';
+// W1 column; selected only while WEBSITE_CMS_ENABLED is on.
+const listFieldsWithWebsite = `${profileFields}, can_manage_website`;
+const websiteAccessUncertain =
+  'The result of this change is unknown. Reload the staff list to check before trying again.';
 const allowedRoles = new Set(['admin', 'staff']);
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -135,9 +140,14 @@ export function createStaffRouter({
   supabaseAdmin,
   inviteRedirectTo = process.env.SUPABASE_AUTH_REDIRECT_URL,
   logger = console,
+  websiteCmsEnabled = false,
+  websiteStore,
 } = {}) {
   if (!supabaseAdmin) {
     throw new Error('A server-side Supabase admin client is required.');
+  }
+  if (websiteCmsEnabled && !websiteStore) {
+    throw new Error('A website content store is required.');
   }
 
   const router = express.Router();
@@ -147,7 +157,7 @@ export function createStaffRouter({
     try {
       const { data, error } = await supabaseAdmin
         .from('staff_profiles')
-        .select(profileFields)
+        .select(websiteCmsEnabled ? listFieldsWithWebsite : profileFields)
         .order('created_at', { ascending: true });
 
       if (error) {
@@ -369,6 +379,72 @@ export function createStaffRouter({
         message: 'Unable to update the staff account right now.',
       });
     }
+  });
+
+  // W1: grant or remove website management access for a staff member. The
+  // database function checks the actor, the target and the rules again.
+  router.put('/:userId/website-access', express.json(), async (req, res) => {
+    if (!websiteCmsEnabled) {
+      return res.status(503).json({
+        success: false,
+        code: 'WEBSITE_CMS_DISABLED',
+        message: 'Website management is not enabled.',
+      });
+    }
+    if (!uuidPattern.test(req.params.userId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'The staff account identifier is invalid.',
+      });
+    }
+    if (
+      !isRecord(req.body) ||
+      Object.keys(req.body).length !== 1 ||
+      typeof req.body.enabled !== 'boolean'
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'The website access change is invalid.',
+      });
+    }
+    if (req.params.userId.toLowerCase() === req.user.id.toLowerCase()) {
+      return res.status(409).json({
+        success: false,
+        message: 'You cannot change your own website access.',
+      });
+    }
+
+    const { data, error } = await websiteStore.setStaffWebsiteAccess({
+      actorId: req.user.id,
+      targetStaffId: req.params.userId,
+      enabled: req.body.enabled,
+    });
+    if (error) {
+      const mapped = mapWebsiteRpcError(error, { mutation: true });
+      if (mapped.log) {
+        logger.error('Staff website access update failed.', {
+          code: safeErrorCode(error),
+        });
+      }
+      return res.status(mapped.status).json({
+        success: false,
+        message: error.code ? mapped.message : websiteAccessUncertain,
+      });
+    }
+    if (!isRecord(data) || typeof data.can_manage_website !== 'boolean') {
+      logger.error('Staff website access update returned an invalid result.');
+      return res.status(503).json({
+        success: false,
+        message: websiteAccessUncertain,
+      });
+    }
+    return res.status(200).json({
+      success: true,
+      data: {
+        staff_id: data.staff_id,
+        can_manage_website: data.can_manage_website,
+      },
+    });
   });
 
   return router;
