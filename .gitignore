@@ -21,6 +21,10 @@ backend/.google-oauth-secrets/
 # Local Supabase test database (never commit unreviewed dumps or test env)
 supabase/.review/
 
+# Browser checks: screenshots and headless browser profiles
+tools/browser-checks/.out/
+tools/browser-checks/.edge-profile-*/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -31,3 +35,6 @@ supabase/.review/
 *.njsproj
 *.sln
 *.sw?
+
+# Offline local database session output (reports may hold local details)
+tools/offline-db-session/.out/

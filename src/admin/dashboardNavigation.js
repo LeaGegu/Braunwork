@@ -33,11 +33,12 @@ const navigationItems = [
     adminOnly: true,
   },
   {
+    // W1: shown to every signed-in user; the page itself checks website
+    // access with the server and explains when the user has none.
     label: 'Website Management',
     icon: 'globe',
     to: '/admin/website',
     group: 'Administration',
-    planned: true,
   },
   {
     label: 'Settings',

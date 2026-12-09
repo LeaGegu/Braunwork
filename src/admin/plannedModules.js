@@ -55,31 +55,6 @@ export const plannedModules = {
     photo: sitePhotos.constructionSite,
     sketch: 'cards',
   },
-  website: {
-    path: '/admin/website',
-    icon: 'globe',
-    phase: 8,
-    title: 'Website Management',
-    heading: 'Website content',
-    summary:
-      'Intended to maintain approved public content, especially project descriptions and photos, and to control what appears on the website, without a second copy of project data.',
-    purpose: [
-      'Publish and update approved project content from the shared project records',
-      'Keep unapproved or placeholder material out of the public portfolio',
-      'Simple forms, not a page builder',
-    ],
-    questions: [
-      'Who may publish content',
-      'The approval flow before content goes live',
-      'Which website content is editable',
-    ],
-    today: {
-      text: 'Website text and sections are updated in the code by the development team.',
-      link: { href: '/', label: 'View the public website' },
-    },
-    photo: sitePhotos.kitchenBright,
-    sketch: 'editor',
-  },
   settings: {
     path: '/admin/settings',
     icon: 'settings',

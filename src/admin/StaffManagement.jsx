@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
+import ConfirmationDialog from '../components/ConfirmationDialog.jsx'
 import { useAuth } from '../auth/useAuth.js'
 import AdminLayout from './AdminLayout.jsx'
 import { Avatar, PageHeader } from './AdminUi.jsx'
 import {
   inviteStaffMember,
   loadStaffProfiles,
+  setStaffWebsiteAccess,
   updateStaffMember,
 } from './staffManagementApi.js'
+import {
+  describeWebsiteAccessError,
+  hasWebsiteAccessInfo,
+  websiteAccessControl,
+} from './staffWebsiteAccess.js'
 
 function StaffManagement() {
   const { user, staffProfile, request } = useAuth()
@@ -25,6 +32,9 @@ function StaffManagement() {
   })
   const [editingId, setEditingId] = useState(null)
   const [editForm, setEditForm] = useState(null)
+  const [accessBusyId, setAccessBusyId] = useState(null)
+  const [removeAccessFor, setRemoveAccessFor] = useState(null)
+  const showWebsiteAccess = hasWebsiteAccessInfo(staff)
 
   const activeAdmins = useMemo(
     () => staff.filter(
@@ -109,10 +119,40 @@ function StaffManagement() {
       setEditingId(null)
       setEditForm(null)
       setNotice('Staff account updated successfully.')
+      // W1: a role or status change can reset website access in the
+      // database, so reload the list to show the current permissions.
+      if (showWebsiteAccess) {
+        await loadStaff()
+      }
     } catch (error) {
       setLoadError(error.message)
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  // W1: one change per click, never retried. Afterwards the list is reloaded
+  // from the server so the shown permissions are the stored ones.
+  const changeWebsiteAccess = async (member, enabled) => {
+    if (accessBusyId) {
+      return
+    }
+    setNotice('')
+    setLoadError('')
+    setAccessBusyId(member.id)
+    const name = member.full_name || 'this staff member'
+    try {
+      await setStaffWebsiteAccess(request, member.id, enabled)
+      setRemoveAccessFor(null)
+      setNotice(enabled
+        ? `Website access given to ${name}.`
+        : `Website access removed from ${name}.`)
+      await loadStaff()
+    } catch (error) {
+      setRemoveAccessFor(null)
+      setLoadError(describeWebsiteAccessError(error).message)
+    } finally {
+      setAccessBusyId(null)
     }
   }
 
@@ -328,7 +368,13 @@ function StaffManagement() {
                       )}
                     </form>
                   ) : (
-                    <div className="view">
+                    <div
+                      className={`view ${
+                        showWebsiteAccess && websiteAccessControl(member, user.id).action
+                          ? 'has-website-action'
+                          : ''
+                      }`}
+                    >
                       <div style={{ minWidth: 0 }}>
                         <div className="who">
                           <Avatar
@@ -352,15 +398,46 @@ function StaffManagement() {
                               ? 'Can manage inquiries'
                               : 'No inquiry management'}
                           </span>
+                          {showWebsiteAccess && (
+                            <span className={`adm-badge ${websiteAccessControl(member, user.id).badgeTone}`}>
+                              {websiteAccessControl(member, user.id).badge}
+                            </span>
+                          )}
                         </div>
+                        {showWebsiteAccess && member.role !== 'admin' && !member.is_active &&
+                          websiteAccessControl(member, user.id).action === null && (
+                          <p className="adm-help">{websiteAccessControl(member, user.id).reason}</p>
+                        )}
                       </div>
-                      <button
-                        className="adm-btn adm-btn-soft adm-btn-sm"
-                        onClick={() => startEditing(member)}
-                        type="button"
-                      >
-                        Manage
-                      </button>
+                      <div className="adm-srow-acts">
+                        {showWebsiteAccess && websiteAccessControl(member, user.id).action === 'grant' && (
+                          <button
+                            className="adm-btn adm-btn-soft adm-btn-sm"
+                            disabled={Boolean(accessBusyId)}
+                            onClick={() => changeWebsiteAccess(member, true)}
+                            type="button"
+                          >
+                            {accessBusyId === member.id ? 'Saving…' : 'Give website access'}
+                          </button>
+                        )}
+                        {showWebsiteAccess && websiteAccessControl(member, user.id).action === 'remove' && (
+                          <button
+                            className="adm-btn adm-btn-soft adm-btn-sm"
+                            disabled={Boolean(accessBusyId)}
+                            onClick={() => setRemoveAccessFor(member)}
+                            type="button"
+                          >
+                            Remove website access
+                          </button>
+                        )}
+                        <button
+                          className="adm-btn adm-btn-soft adm-btn-sm"
+                          onClick={() => startEditing(member)}
+                          type="button"
+                        >
+                          Manage
+                        </button>
+                      </div>
                     </div>
                   )}
                 </li>
@@ -371,8 +448,20 @@ function StaffManagement() {
         <div className="adm-protect">
           <Icon name="shield" />
           Your own role, inquiry permission, and account status cannot be changed here. The last active administrator is protected.
+          {showWebsiteAccess && ' Website access is for staff only (administrators always have it) and is removed automatically when a role or status changes.'}
         </div>
       </section>
+      <ConfirmationDialog
+        confirmLabel="Remove website access"
+        description={`${removeAccessFor?.full_name || 'This staff member'} will no longer be able to edit website drafts.`}
+        isProcessing={Boolean(accessBusyId)}
+        onCancel={() => setRemoveAccessFor(null)}
+        onConfirm={() => changeWebsiteAccess(removeAccessFor, false)}
+        open={Boolean(removeAccessFor)}
+        processingLabel="Removing…"
+        title="Remove website access?"
+        warning="Their saved drafts stay in the version history. You can give access again later."
+      />
       <p className="adm-foot">Braunwork Builders Corporation · Admin workspace</p>
     </AdminLayout>
   )

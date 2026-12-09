@@ -9,6 +9,7 @@ import AdminLogin from './admin/AdminLogin.jsx'
 import CompleteInvitation from './admin/CompleteInvitation.jsx'
 import StaffManagement from './admin/StaffManagement.jsx'
 import PlannedModule from './admin/PlannedModule.jsx'
+import WebsiteManagement from './admin/WebsiteManagement.jsx'
 import ProtectedRoute from './admin/ProtectedRoute.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { AuthProvider } from './auth/AuthContext.jsx'
@@ -27,7 +28,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="staff" element={<StaffManagement />} />
             <Route path="customers" element={<PlannedModule moduleKey="customers" />} />
             <Route path="projects" element={<PlannedModule moduleKey="projects" />} />
-            <Route path="website" element={<PlannedModule moduleKey="website" />} />
+            <Route path="website" element={<WebsiteManagement />} />
             <Route path="settings" element={<PlannedModule moduleKey="settings" />} />
             <Route path="*" element={<NotFound />} />
           </Route>

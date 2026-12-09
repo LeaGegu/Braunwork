@@ -9,11 +9,14 @@ async function readResponse(response) {
   }
 
   if (!response.ok || payload?.success !== true) {
-    throw new Error(
+    const error = new Error(
       typeof payload?.message === 'string'
         ? payload.message
         : 'Unable to complete the staff management request.',
     )
+    // Lets callers tell a refusal from an unknown outcome (W1 access switch).
+    error.status = typeof response.status === 'number' ? response.status : 0
+    throw error
   }
 
   return payload
@@ -33,6 +36,25 @@ export async function inviteStaffMember(request, staffMember) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(staffMember),
   }))
+  return payload.data
+}
+
+// W1: an admin grants or removes a staff member's website access. The server
+// and the database check the actor, the target and the rules again.
+export async function setStaffWebsiteAccess(request, userId, enabled) {
+  const payload = await readResponse(await request(
+    `${staffPath}/${encodeURIComponent(userId)}/website-access`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    },
+  ))
+  if (typeof payload.data?.can_manage_website !== 'boolean') {
+    const error = new Error('The website access response was invalid.')
+    error.status = 0
+    throw error
+  }
   return payload.data
 }
 

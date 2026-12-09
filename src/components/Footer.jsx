@@ -1,8 +1,18 @@
 import logo from '../assets/brand/braunwork-logo.png'
 import Icon from './Icon.jsx'
+import {
+  emailHref,
+  footerLocationLine,
+  formatPhone,
+  instagramUrl,
+  phoneHref,
+} from '../data/siteContent.js'
+import { useSiteContent } from './useSiteContent.js'
 
 function Footer() {
   const year = new Date().getFullYear()
+  // Contact details come from the Contact content; the tagline stays static.
+  const { contact, footer } = useSiteContent()
 
   return (
     <footer className="bw-footer">
@@ -33,12 +43,9 @@ function Footer() {
           <div>
             <h3>Services</h3>
             <ul>
-              <li><a href="#services">Modular Kitchen</a></li>
-              <li><a href="#services">Closet</a></li>
-              <li><a href="#services">Vanity</a></li>
-              <li><a href="#services">Entertainment Cabinet</a></li>
-              <li><a href="#services">Countertops</a></li>
-              <li><a href="#services">Official / Store Installations</a></li>
+              {footer.service_labels.map((label, index) => (
+                <li key={`${index}-${label}`}><a href="#services">{label}</a></li>
+              ))}
             </ul>
           </div>
 
@@ -46,24 +53,24 @@ function Footer() {
             <h3>Contact &amp; Location</h3>
             <ul>
               <li>
-                <a href="mailto:braunwork.hcorp@gmail.com">braunwork.hcorp@gmail.com</a>
+                <a href={emailHref(contact.email)}>{contact.email}</a>
               </li>
               <li>
-                <a href="tel:+639054528100">+63905 452 8100</a>
+                <a href={phoneHref(contact.phone_e164)}>{formatPhone(contact.phone_e164)}</a>
               </li>
               <li>
-                <a href="https://www.instagram.com/braunwork.h/" target="_blank" rel="noreferrer">
-                  Instagram · @braunwork.h
+                <a href={instagramUrl(contact.instagram_handle)} target="_blank" rel="noreferrer">
+                  Instagram · @{contact.instagram_handle}
                 </a>
               </li>
-              <li>Dasmariñas City, Cavite, Philippines</li>
+              <li>{contact.location}</li>
             </ul>
           </div>
         </div>
 
         <div className="bw-f-base">
-          <p>© {year} Braunwork Builders Corporation</p>
-          <p>Dasmariñas City · Cavite · Philippines</p>
+          <p>© {year} {footer.company_name}</p>
+          <p>{footerLocationLine(contact.location)}</p>
           <a href="#home">
             Back to top
             <Icon name="arrowUp" />

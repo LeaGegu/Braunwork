@@ -30,4 +30,12 @@ export default defineConfig([
       globals: globals.node,
     },
   },
+  {
+    // Node scripts: W1 database test scripts and the browser checks.
+    files: ['backend/**/*.mjs', 'tools/**/*.mjs'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
 ])

@@ -1,0 +1,66 @@
+// Runs every browser check against the FAKE API: public Contact/Footer,
+// the admin Website page and the Staff Management website-access switch.
+// Usage: npm run check:browser   (builds dist first, then runs this file)
+// Local only: servers bind to 127.0.0.1; no real backend, database or .env.
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { HERE, LOCAL_HOST, PORTS, REPO_ROOT } from './config.mjs'
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+if (!fs.existsSync(path.join(REPO_ROOT, 'dist', 'index.html'))) {
+  console.error('dist/ is missing. Run `npm run build` first (npm run check:browser does this).')
+  process.exit(1)
+}
+
+function startMock(port, mode) {
+  const args = [path.join(HERE, 'mock-api.mjs'), REPO_ROOT, String(port)]
+  if (mode === 'off') args.push('off')
+  return spawn(process.execPath, args, { stdio: 'ignore' })
+}
+
+async function waitForServer(port) {
+  for (let i = 0; i < 50; i++) {
+    try {
+      const response = await fetch(`http://${LOCAL_HOST}:${port}/api/website/content`)
+      if (response.ok) return
+    } catch { /* not listening yet */ }
+    await sleep(100)
+  }
+  throw new Error(`Fake API on port ${port} did not start.`)
+}
+
+function runScript(file, args) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [path.join(HERE, file), ...args], { stdio: 'inherit' })
+    child.on('exit', (code) => resolve(code ?? 1))
+  })
+}
+
+// Fresh fake servers for each driver, because the drivers change the fake data.
+async function withMocks(run) {
+  const on = startMock(PORTS.apiOn, 'on')
+  const off = startMock(PORTS.apiOff, 'off')
+  try {
+    await waitForServer(PORTS.apiOn)
+    await waitForServer(PORTS.apiOff)
+    return await run(`http://${LOCAL_HOST}:${PORTS.apiOn}`, `http://${LOCAL_HOST}:${PORTS.apiOff}`)
+  } finally {
+    on.kill()
+    off.kill()
+    await sleep(300)
+  }
+}
+
+const outcomes = []
+console.log('\n=== Public Contact and Footer ===')
+outcomes.push(['public', await runScript('check-public.mjs', [])])
+console.log('\n=== Admin Website page ===')
+outcomes.push(['website', await withMocks((on, offUrl) => runScript('drive-website.mjs', [on, offUrl]))])
+console.log('\n=== Staff Management website access ===')
+outcomes.push(['staff', await withMocks((on, offUrl) => runScript('drive-staff.mjs', [on, offUrl]))])
+
+console.log('\n=== Summary ===')
+for (const [name, code] of outcomes) console.log(`${code === 0 ? 'PASS' : 'FAIL'} ${name}`)
+process.exitCode = outcomes.every(([, code]) => code === 0) ? 0 : 1

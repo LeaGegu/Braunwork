@@ -1,0 +1,215 @@
+// FAKE local API for checking the W1 admin Website page in a browser.
+// Serves dist/ and imitates /api/auth and /api/admin/website with in-memory
+// data, following the SQL contracts in simplified form. No database, no .env,
+// no real backend, Supabase or Gmail; fake people and fake passwords only.
+// Listens on 127.0.0.1 only.
+// Usage: node tools/browser-checks/mock-api.mjs [repoRoot] [port] [off]
+// (normally started by run.mjs; repoRoot defaults to this repository).
+import http from 'node:http'
+import fs from 'node:fs'
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { LOCAL_HOST, PORTS, REPO_ROOT } from './config.mjs'
+
+const repo = path.resolve(process.argv[2] ?? REPO_ROOT)
+const port = Number(process.argv[3] ?? PORTS.apiOn)
+const enabled = process.argv[4] !== 'off'
+const dist = path.join(repo, 'dist')
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
+
+const ids = {
+  admin: 'a0000000-0000-4000-8000-000000000001',
+  staff: 'a0000000-0000-4000-8000-000000000002',
+  viewer: 'a0000000-0000-4000-8000-000000000003',
+  other: 'a0000000-0000-4000-8000-000000000005',
+}
+const profiles = {
+  [ids.admin]: { id: ids.admin, full_name: 'Sample Admin', role: 'admin', is_active: true, can_manage_inquiries: true },
+  [ids.staff]: { id: ids.staff, full_name: 'Sample Editor', role: 'staff', is_active: true, can_manage_inquiries: false, can_manage_website: true },
+  [ids.viewer]: { id: ids.viewer, full_name: 'Sample Viewer', role: 'staff', is_active: true, can_manage_inquiries: false, can_manage_website: false },
+  [ids.other]: { id: ids.other, full_name: 'Other Admin Person', role: 'admin', is_active: true },
+  'a0000000-0000-4000-8000-000000000006': { id: 'a0000000-0000-4000-8000-000000000006', full_name: 'Inactive Person', role: 'staff', is_active: false, can_manage_inquiries: false, can_manage_website: false },
+}
+const logins = { 'admin@example.com': ids.admin, 'staff@example.com': ids.staff, 'viewer@example.com': ids.viewer }
+const tokens = new Map()
+
+const seed = {
+  contact: { email: 'braunwork.hcorp@gmail.com', phone_e164: '+639054528100', instagram_handle: 'braunwork.h', location: 'Dasmariñas City, Cavite, Philippines' },
+  footer: { company_name: 'Braunwork Builders Corporation', service_labels: ['Modular Kitchen', 'Closet', 'Vanity', 'Entertainment Cabinet', 'Countertops', 'Official / Store Installations'] },
+}
+const fields = { contact: ['email', 'instagram_handle', 'location', 'phone_e164'], footer: ['company_name', 'service_labels'] }
+let clock = Date.parse('2026-11-30T08:00:00Z')
+const nextTime = () => new Date((clock += 60_000)).toISOString()
+const versions = []
+const docs = {}
+for (const key of ['contact', 'footer']) {
+  const id = randomUUID()
+  versions.push({ id, doc_key: key, content: seed[key], unconfirmed: [...fields[key]], confirmed: [], changed: [], source: 'seed', restored_from: null, created_by: null, created_at: nextTime() })
+  docs[key] = { draft: id, revision: 0, published: id, generation: 0 }
+}
+// One earlier draft by another admin, for the history labels.
+{
+  const id = randomUUID()
+  versions.push({ id, doc_key: 'contact', content: { ...seed.contact, location: 'Old Location, Cavite' }, unconfirmed: [...fields.contact], confirmed: [], changed: ['location'], source: 'draft', restored_from: null, created_by: ids.other, created_at: nextTime() })
+}
+const grants = new Map()
+
+const send = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)) }
+const fail = (res, status, message, code) => send(res, status, { success: false, message, ...(code ? { code } : {}) })
+async function readBody(req) { let raw = ''; for await (const c of req) raw += c; try { return raw ? JSON.parse(raw) : {} } catch { return {} } }
+const userOf = (p) => ({ id: p.id, email: Object.keys(logins).find((k) => logins[k] === p.id) })
+const version = (id) => versions.find((v) => v.id === id)
+const canEdit = (p) => p.role === 'admin' || (p.role === 'staff' && p.can_manage_website === true)
+
+function creator(v, viewer) {
+  const admin = viewer.role === 'admin'
+  let label
+  if (v.created_by === null) label = 'Initial content'
+  else if (v.created_by === viewer.id) label = 'You'
+  else if (!profiles[v.created_by]) label = 'Former team member'
+  else label = profiles[v.created_by].role === 'admin' ? 'Admin' : 'Staff'
+  const out = { created_by_label: label }
+  if (admin) { out.created_by = v.created_by; out.created_by_name = v.created_by ? profiles[v.created_by]?.full_name ?? null : null }
+  return out
+}
+function versionView(v, viewer, detail) {
+  const d = docs[v.doc_key]
+  const base = { version_id: v.id, source: v.source, restored_from: v.restored_from, created_at: v.created_at, changed_fields: v.changed, confirmed_fields: v.confirmed, unconfirmed_fields: v.unconfirmed, is_draft: v.id === d.draft, is_published: v.id === d.published, ...creator(v, viewer) }
+  return detail ? { ...base, doc_key: v.doc_key, content: v.content } : base
+}
+
+async function api(req, res, url) {
+  const p = url.pathname, m = req.method
+  if (p === '/api/website/content') {
+    if (!enabled) return send(res, 200, { success: true, data: null })
+    return send(res, 200, { success: true, data: { contact: version(docs.contact.published).content, footer: version(docs.footer.published).content } })
+  }
+  if (p === '/api/auth/login' && m === 'POST') {
+    const body = await readBody(req)
+    const id = logins[String(body.email ?? '').toLowerCase()]
+    if (!id || !body.password) return send(res, 401, { success: false })
+    const access = randomUUID(); tokens.set(access, id)
+    return send(res, 200, { access_token: access, refresh_token: randomUUID(), user: userOf(profiles[id]), staffProfile: profiles[id] })
+  }
+  const me = profiles[tokens.get((req.headers.authorization ?? '').replace(/^Bearer /, ''))]
+  if (p === '/api/auth/me') return me ? send(res, 200, { user: userOf(me), staffProfile: me }) : send(res, 401, {})
+  if (p === '/api/auth/logout') return send(res, 200, { success: true })
+  if (p === '/api/auth/refresh') return send(res, 401, {})
+  // Test hook: someone else saves meanwhile (bumps the revision).
+  if (p === '/__test/bump') { docs.contact.revision += 1; return send(res, 200, { ok: true }) }
+  if (p === '/__test/fail-next-access') { globalThis.failNextAccess = true; return send(res, 200, { ok: true }) }
+  if (!me) return send(res, 401, { success: false })
+  // Staff Management (admin only), following backend/routes/staff.js.
+  if (p.startsWith('/api/admin/staff')) {
+    if (me.role !== 'admin') return fail(res, 403, 'Admin access is required.')
+    const listFields = (pr) => {
+      const out = { id: pr.id, full_name: pr.full_name, role: pr.role, can_manage_inquiries: pr.can_manage_inquiries ?? false, is_active: pr.is_active, created_at: '2026-01-01T00:00:00Z' }
+      if (enabled) out.can_manage_website = pr.can_manage_website === true
+      return out
+    }
+    if (p === '/api/admin/staff' && m === 'GET') return send(res, 200, { success: true, data: Object.values(profiles).map(listFields) })
+    const wa = /^\/api\/admin\/staff\/([0-9a-f-]+)\/website-access$/.exec(p)
+    if (wa && m === 'PUT') {
+      if (!enabled) return fail(res, 503, 'Website management is not enabled.', 'WEBSITE_CMS_DISABLED')
+      const body = await readBody(req)
+      if (wa[1] === me.id) return fail(res, 409, 'You cannot change your own website access.')
+      if (globalThis.failNextAccess) { globalThis.failNextAccess = false; return fail(res, 503, 'The result of this change is unknown. Reload the staff list to check before trying again.') }
+      const t = profiles[wa[1]]
+      if (!t || t.role !== 'staff') return fail(res, 400, 'Target must be an existing staff member.')
+      if (body.enabled && !t.is_active) return fail(res, 400, 'Target must be active.')
+      if ((t.can_manage_website === true) === body.enabled) return fail(res, 400, 'Nothing to change.')
+      t.can_manage_website = body.enabled
+      return send(res, 200, { success: true, data: { staff_id: t.id, can_manage_website: t.can_manage_website } })
+    }
+    const pm = /^\/api\/admin\/staff\/([0-9a-f-]+)$/.exec(p)
+    if (pm && m === 'PATCH') {
+      const body = await readBody(req); const t = profiles[pm[1]]
+      // Like the database guard: a role or status change resets website access.
+      if ((body.is_active !== undefined && body.is_active !== t.is_active) || (body.role !== undefined && body.role !== t.role)) t.can_manage_website = false
+      Object.assign(t, body)
+      // admin_update_staff_profile returns the base profile only (no W1 flag).
+      const base = listFields(t); delete base.can_manage_website
+      return send(res, 200, { success: true, data: [base] })
+    }
+    return fail(res, 404, 'Not found.')
+  }
+  if (!p.startsWith('/api/admin/website')) return send(res, 404, { success: false })
+  if (!enabled) return fail(res, 503, 'Website management is not enabled.', 'WEBSITE_CMS_DISABLED')
+
+  if (p === '/api/admin/website/access') return send(res, 200, { success: true, data: { is_admin: me.role === 'admin', can_edit: canEdit(me) } })
+  if (!canEdit(me)) return fail(res, 403, 'Website management access is required.')
+
+  if (p === '/api/admin/website/documents') {
+    return send(res, 200, { success: true, data: ['contact', 'footer'].map((key) => { const d = docs[key]; return { doc_key: key, draft_revision: d.revision, draft_differs: d.draft !== d.published, draft_unconfirmed_count: version(d.draft).unconfirmed.length, published_unconfirmed_count: version(d.published).unconfirmed.length, published_generation: d.generation, draft_updated_at: null, published_at: null } }) })
+  }
+  const vm = /^\/api\/admin\/website\/versions\/([0-9a-f-]+)$/.exec(p)
+  if (vm) { const v = version(vm[1]); return v ? send(res, 200, { success: true, data: versionView(v, me, true) }) : fail(res, 404, 'Version not found.') }
+  const dm = /^\/api\/admin\/website\/documents\/(contact|footer)(\/[a-z]+)?$/.exec(p)
+  if (!dm) return fail(res, 404, 'Unknown website document.')
+  const key = dm[1], action = dm[2] ?? '', d = docs[key]
+  if (action === '' && m === 'GET') {
+    const dv = version(d.draft), pv = version(d.published)
+    return send(res, 200, { success: true, data: { doc_key: key, draft_revision: d.revision, draft_version_id: d.draft, draft_content: dv.content, unconfirmed_fields: dv.unconfirmed, published_version_id: d.published, published_content: pv.content, published_generation: d.generation, draft_differs: d.draft !== d.published } })
+  }
+  if (action === '/versions' && m === 'GET') {
+    const list = versions.filter((v) => v.doc_key === key).sort((a, b) => b.created_at.localeCompare(a.created_at))
+    return send(res, 200, { success: true, data: list.map((v) => versionView(v, me, false)) })
+  }
+  const body = await readBody(req)
+  const adminOnly = ['/restore', '/preview', '/publish']
+  if (adminOnly.includes(action) && me.role !== 'admin') return fail(res, 403, 'Admin access is required.')
+  const checkRevision = () => body.expected_revision !== d.revision
+  if (action === '/draft' && m === 'PUT') {
+    if (checkRevision()) return fail(res, 409, 'This content was changed meanwhile. Reload and try again.')
+    const confirm = body.confirm_fields ?? []
+    if (confirm.length && me.role !== 'admin') return fail(res, 403, 'Only an admin can confirm fields.')
+    const cur = version(d.draft)
+    const changed = fields[key].filter((f) => JSON.stringify(body.content[f]) !== JSON.stringify(cur.content[f]))
+    const unconf = [...new Set([...cur.unconfirmed, ...changed])].filter((f) => !confirm.includes(f)).sort()
+    if (!changed.length && JSON.stringify(unconf) === JSON.stringify(cur.unconfirmed)) return fail(res, 400, 'Nothing to save.')
+    const id = randomUUID()
+    versions.push({ id, doc_key: key, content: body.content, unconfirmed: unconf, confirmed: confirm, changed, source: 'draft', restored_from: null, created_by: me.id, created_at: nextTime() })
+    d.draft = id; d.revision += 1
+    return send(res, 200, { success: true, data: { doc_key: key, draft_revision: d.revision, version_id: id, unconfirmed_fields: unconf } })
+  }
+  if (action === '/discard') {
+    if (checkRevision()) return fail(res, 409, 'This content was changed meanwhile. Reload and try again.')
+    if (d.draft === d.published) return fail(res, 400, 'Nothing to discard.')
+    d.draft = d.published; d.revision += 1
+    return send(res, 200, { success: true, data: { doc_key: key, draft_revision: d.revision, version_id: d.draft } })
+  }
+  if (action === '/restore') {
+    if (checkRevision()) return fail(res, 409, 'This content was changed meanwhile. Reload and try again.')
+    const src = version(body.version_id)
+    const id = randomUUID()
+    versions.push({ id, doc_key: key, content: src.content, unconfirmed: src.unconfirmed, confirmed: [], changed: [], source: 'restore', restored_from: src.id, created_by: me.id, created_at: nextTime() })
+    d.draft = id; d.revision += 1
+    return send(res, 200, { success: true, data: { doc_key: key, draft_revision: d.revision, version_id: id } })
+  }
+  if (action === '/preview') {
+    if (checkRevision()) return fail(res, 409, 'This content was changed meanwhile. Reload and try again.')
+    if (d.draft === d.published) return fail(res, 400, 'Nothing to preview.')
+    const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '').slice(0, 11)
+    grants.set(token, { key, version: d.draft, revision: d.revision, by: me.id, used: false })
+    return send(res, 200, { success: true, data: { doc_key: key, preview_token: token, expires_at: new Date(Date.now() + 1800000).toISOString(), version_id: d.draft, draft_revision: d.revision } })
+  }
+  if (action === '/publish') {
+    const g = grants.get(body.preview_token)
+    if (!g || g.used || g.by !== me.id || g.key !== key) return fail(res, 410, 'This preview is no longer valid. Open a new preview.')
+    if (g.revision !== d.revision || g.version !== d.draft) return fail(res, 409, 'This content was changed meanwhile. Reload and try again.')
+    g.used = true; d.published = g.version; d.generation += 1
+    return send(res, 200, { success: true, data: { doc_key: key, published_version_id: d.published, published_generation: d.generation } })
+  }
+  return fail(res, 404, 'Not found.')
+}
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host}`)
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/__test/')) {
+    try { return await api(req, res, url) } catch (error) { console.error(error); return send(res, 500, {}) }
+  }
+  let file = path.resolve(dist, `.${decodeURIComponent(url.pathname)}`)
+  if (!file.startsWith(dist) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(dist, 'index.html')
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' })
+  fs.createReadStream(file).pipe(res)
+}).listen(port, LOCAL_HOST, () => console.log(`mock W1 server on http://${LOCAL_HOST}:${port} (${enabled ? 'on' : 'off'})`))

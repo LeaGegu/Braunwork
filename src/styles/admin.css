@@ -255,6 +255,7 @@
 .adm-srow .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .adm-srow .who b { overflow: hidden; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .adm-srow .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.adm-srow-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .adm-you { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #f6efe5; font: 700 10px/1.6 var(--bw-sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .adm-edit-grid { display: grid; grid-template-columns: minmax(12rem, 1.4fr) repeat(2, minmax(8rem, 0.8fr)) auto auto; gap: 12px; align-items: end; }
 .adm-edit-grid .full { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--muted); }
@@ -354,6 +355,34 @@
 .adm-loading { display: grid; justify-items: center; gap: 18px; font-size: 14px; color: var(--muted); }
 .adm-loading img { width: 170px; height: auto; }
 
+/* ---------- website content (W1) ---------- */
+.adm-w-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+.adm-w-tab { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font: 600 14px/1 var(--bw-sans); color: var(--charcoal); cursor: pointer; }
+.adm-w-tab:hover { border-color: var(--bronze-l); }
+.adm-w-tab.is-active { border-color: var(--bronze); background: #fbf2e4; color: var(--bronze-d); }
+.adm-w-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.adm-w-card { min-width: 0; padding-bottom: 22px; }
+.adm-w-pad { margin-left: 24px; margin-right: 24px; }
+.adm-w-form { padding: 6px 24px 0; }
+.adm-w-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.adm-w-field { margin-top: 18px; }
+.adm-w-field-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.adm-w-field-h .adm-label { margin-bottom: 6px; }
+.adm-w-err { margin: 6px 0 0; font-size: 12.5px; color: #8a3f1f; }
+.adm-w-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.adm-w-publish { margin-top: 24px; padding-top: 18px; border-top: 1px solid #f0e9df; }
+.adm-w-publish h3 { margin: 0 0 4px; font: 400 16px/1.2 var(--bw-serif); letter-spacing: 0.05em; text-transform: uppercase; }
+.adm-w-publish .adm-notice { margin-top: 12px; }
+.adm-w-history { margin: 8px 0 0; padding: 0; list-style: none; }
+.adm-w-history li { display: grid; gap: 4px; padding: 14px 24px; border-top: 1px solid #f0e9df; }
+.adm-w-history .r1 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.adm-w-history b { font-size: 14.5px; font-weight: 600; }
+.adm-w-history small { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.adm-w-history .adm-w-actions { margin-top: 6px; }
+.adm-w-view { margin-top: 10px; }
+.adm-w-preview-card { margin-top: 18px; overflow: hidden; }
+.adm-w-preview { margin-top: 14px; border-top: 1px solid var(--line); background: var(--bg-ivory); }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1279px) {
   .adm-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -362,6 +391,7 @@
   .adm-dg { grid-template-columns: minmax(0, 1fr) 300px; }
   .adm-inv-grid { grid-template-columns: 1fr 1fr; }
   .adm-edit-grid { grid-template-columns: 1fr 1fr; }
+  .adm-w-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 1023px) {
@@ -408,6 +438,8 @@
   .adm-mh time { width: 100%; margin-left: 0; }
   .adm-inv-grid, .adm-edit-grid { grid-template-columns: 1fr; }
   .adm-srow { padding: 14px 16px; }
+  .adm-srow .view.has-website-action { grid-template-columns: minmax(0, 1fr); }
+  .adm-srow .view.has-website-action .adm-srow-acts { justify-content: flex-start; }
   .adm-protect { margin: 4px 16px 18px; }
   .adm-card-h { padding-left: 18px; padding-right: 18px; }
   .adm-next { padding-left: 18px; padding-right: 18px; }
@@ -415,4 +447,7 @@
   .adm-login-art .sub { display: none; }
   .adm-frame { height: 20rem; }
   .adm-skimg { height: 90px; }
+  .adm-w-pad { margin-left: 18px; margin-right: 18px; }
+  .adm-w-form { padding-left: 18px; padding-right: 18px; }
+  .adm-w-history li { padding-left: 18px; padding-right: 18px; }
 }

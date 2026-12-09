@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import MainLayout from './layouts/MainLayout.jsx'
+import SiteContentProvider from './components/SiteContentProvider.jsx'
 import Home from './pages/Home.jsx'
 import About from './pages/About.jsx'
 import Services from './pages/Services.jsx'
@@ -53,15 +54,17 @@ function App() {
   }, [])
 
   return (
-    <MainLayout currentPage={activeSection}>
-      <Home />
-      <About />
-      <Services />
-      <Process />
-      <Projects />
-      <Testimonials />
-      <Contact />
-    </MainLayout>
+    <SiteContentProvider>
+      <MainLayout currentPage={activeSection}>
+        <Home />
+        <About />
+        <Services />
+        <Process />
+        <Projects />
+        <Testimonials />
+        <Contact />
+      </MainLayout>
+    </SiteContentProvider>
   )
 }
 

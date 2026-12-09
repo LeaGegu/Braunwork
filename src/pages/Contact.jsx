@@ -4,6 +4,13 @@ import Icon from '../components/Icon.jsx'
 import SampleTag from '../components/SampleTag.jsx'
 import { inquiryCategories } from '../data/inquiryCategories.js'
 import { sitePhotos } from '../data/sitePhotos.js'
+import {
+  emailHref,
+  formatPhone,
+  instagramUrl,
+  phoneHref,
+} from '../data/siteContent.js'
+import { useSiteContent } from '../components/useSiteContent.js'
 
 const initialForm = {
   name: '',
@@ -40,6 +47,7 @@ function createSubmissionId() {
 }
 
 function Contact() {
+  const { contact } = useSiteContent()
   const [formData, setFormData] = useState(initialForm)
   const [errors, setErrors] = useState({})
   const [isSubmitted, setIsSubmitted] = useState(false)
@@ -175,25 +183,25 @@ function Contact() {
   const contactDetails = [
     {
       label: 'Email',
-      value: 'braunwork.hcorp@gmail.com',
-      href: 'mailto:braunwork.hcorp@gmail.com',
+      value: contact.email,
+      href: emailHref(contact.email),
       icon: 'mail',
     },
     {
       label: 'Phone',
-      value: '09054528100',
-      href: 'tel:+639054528100',
+      value: formatPhone(contact.phone_e164),
+      href: phoneHref(contact.phone_e164),
       icon: 'phone',
     },
     {
       label: 'Instagram',
-      value: '@braunwork.h',
-      href: 'https://www.instagram.com/braunwork.h/',
+      value: `@${contact.instagram_handle}`,
+      href: instagramUrl(contact.instagram_handle),
       icon: 'instagram',
     },
     {
       label: 'Location',
-      value: 'Dasmariñas City, Cavite, Philippines',
+      value: contact.location,
       href: null,
       icon: 'pin',
     },
