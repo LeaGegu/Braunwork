@@ -382,9 +382,10 @@ only for work that is implemented and verified.
 8. Public content (reviews, services copy) not yet verified with the company;
    no real project photos (the site uses labelled sample stock photos);
    `src/data/projects.js` is empty.
-9. Commits up to `959019e` (Gmail work, Migration A support, redesign) are
-   pushed to `origin/arvin` (verified 2026-11-30). Newer local commits (from
-   `cf7996e`, Reconnect Gmail) are not pushed until the user asks.
+9. All commits up to `f1ec350` (Gmail work, Migration A support, redesign,
+   Reconnect Gmail, W1, offline session tool, docs) are pushed to
+   `origin/arvin` (verified 2026-12-09). Push new commits only when the user
+   asks.
 10. **Website Management (W1):** backend and frontend are implemented and
     tested with mocks only (see "Website CMS (W1)"). On the local database
     the migration and rollback passed MG-2 (2026-12-09); the W1 functions
