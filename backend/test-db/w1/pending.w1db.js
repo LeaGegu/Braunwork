@@ -22,7 +22,10 @@
 // The W-T1-h acceptance checklist (WK-0a, WK-0b, WC-1 to WC-3, WI-0, WI-1,
 // WI-1h, WI-2 with E1-E9, WP-0) is kept separate from this register; see the
 // W-T1-h entry and backend/test-db/w1/README.md. W-T1-j (no EXCEPTION
-// handlers) is a proposed new entry, not yet approved and not in this file.
+// handlers in the six change functions) is approved by D-3 (2026-12-10) as
+// part of W-T1-h's replacement; it is not added to this 187-ID register (it
+// stays beside the W-T1-h checklist) and is written in faultFixtures.w1db.js
+// (G3 round 2, 2026-12-10; Session 4, --w1-fixtures; NOT YET RUN).
 import { test } from 'node:test';
 
 const pending = [
@@ -1372,7 +1375,9 @@ export const CLASSIFICATION = Object.freeze({
 // (W-T1-a, W-C-b, AR-6, RE-8); 8 require a dedicated fixture session with a
 // mandatory rebuild (W-T1-i, W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c, W-C-d,
 // W-C-e); 1 blocked (W-T1-h). Written is not covered: an ID counts as covered
-// only after its test has run and passed.
+// only after its test has run and passed. G3 round 2 (2026-12-10): W-T1-i,
+// W-T1-i-1 and W-T1-i-2 are now written (faultFixtures.w1db.js, Session 4),
+// not run; counts unchanged. CK-4, CK-6 and W-C-c to W-C-e are not written.
 //
 // Where an ID is already covered, done, or merged (so nothing is tested twice).
 export const COVERAGE = Object.freeze({
@@ -1382,9 +1387,9 @@ export const COVERAGE = Object.freeze({
   'W-T1-e': 'implemented in scripts/inventory.mjs (signatures, operators via pg_operator.oprcode, provolatile recorded in inventory.json); stricter than the design for gen_random_uuid only: it requires v, the design also allows i or s',
   'W-T1-f': 'implemented in scripts/inventory.mjs', 'W-T1-g': 'implemented in scripts/inventory.mjs',
   'W-T1-h': 'NOT covered (corrected 2026-12-09): no script takes a witness lock or runs a W1 function under one; needs the witness harness, WK-0a/WK-0b calibration, WI-0 to WI-2 with E1-E9, W-T1-j, the W-T1-i fixtures and the mandatory rebuild',
-  'W-T1-i': 'NOT covered (corrected 2026-12-09): the two fault fixtures do not exist yet; they need a local fixture window and the mandatory rebuild',
-  'W-T1-i-1': 'NOT covered (corrected 2026-12-09): probes.mjs C+1 is the probe-method positive control (bare transaction, expects an ID); it never runs a W1 function and never expects BWTXN',
-  'W-T1-i-2': 'NOT covered (corrected 2026-12-09): probes.mjs C+2 is the probe-method positive control (bare transaction, expects an ID); it never runs a W1 function and never expects BWTXN',
+  'W-T1-i': 'NOT covered: written 2026-12-10 in faultFixtures.w1db.js (Session 4, run.mjs --online --w1-fixtures, with the known-good control W-T1-i-0 and catalog equivalence checks), NOT YET RUN; ends with the verified rebuild (D-5)',
+  'W-T1-i-1': 'NOT covered: written 2026-12-10 in faultFixtures.w1db.js (Session 4), NOT YET RUN. probes.mjs C+1 is only the probe-method positive control (bare transaction, expects an ID); it never runs a W1 function and never expects BWTXN',
+  'W-T1-i-2': 'NOT covered: written 2026-12-10 in faultFixtures.w1db.js (Session 4), NOT YET RUN. probes.mjs C+2 is only the probe-method positive control (bare transaction, expects an ID); it never runs a W1 function and never expects BWTXN',
   'P-T1-d': 'implemented in scripts/probes.mjs (classes F, E, S)',
   'W-L-a': 'same check as FP-1 (catalog.w1db.js)',
   'W-C-b': 'requires STACK (decided 2026-12-09): the design requires the PostgREST API path; operations.w1db.js runs the six operations only on a direct authenticator -> service_role session. Same six PostgREST calls as W-T1-a and TX-4',

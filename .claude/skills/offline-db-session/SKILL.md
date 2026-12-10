@@ -41,7 +41,7 @@ protection and stop Supabase if anything fails:
 - the **in-process guard** (every 5 s, but only while the session's event loop
   is free). It also stops Supabase if the watchdog tripped or exited, or if
   the watchdog's heartbeat is stale (older than 15 s), unreadable or not its
-  own; the session is then BLOCKED.
+  own; the session is then VOID (before 2026-12-10: BLOCKED).
 Neither is instant: detection can take about 5–7 s, then `supabase stop`
 takes its own time (about 5 s with nothing running, in the 2026-12-09 test).
 Layer 1 (the firewall) protects throughout.
@@ -58,11 +58,23 @@ the independent protection during that time.
 **Stop and cleanup:**
 - `supabase stop` never runs in both processes at once. Whichever process
   first creates `supabase-stop.json` owns the attempt and records its
-  result there; when the watchdog trips it claims the stop before writing
-  its trip record. The other process waits for that result (at most 330 s,
+  result there. When the watchdog trips it first commits the trip
+  (`watchdog-trip-committed`, exclusive), then writes its trip record (on
+  every trip), then terminates a registered W1 test step process (exit
+  verified; a step still starting is waited for, at most 10 s), and only
+  then claims the stop. A living session sees the commit at its next check
+  (every 1 s while a step runs, before every step, at
+  least every 5 s through the guard, only while its event loop is free;
+  not instant) and then starts no new step or cleanup, terminates its own
+  step processes and requests the stop; it may claim the stop first, and
+  the watchdog then waits. Since 2026-12-10 (D-1/C1) the watchdog writes
+  the REBUILD-REQUIRED marker right after committing the trip, and the
+  session writes it before any abnormal stop, so it exists **before** the
+  stop starts. The other process waits for that result (at most 330 s,
   longer than the owner's own 300 s stop timeout) and runs **one** fallback
   stop only if the owner did not confirm exit 0 (failed, ended without a
-  result, or no result in time).
+  result, or no result in time). This stop ownership rule was **approved by
+  the owner as D-4 on 2026-12-10** (awaiting confirmation before that).
 - The in-process guard acts once: on its first failure it stops checking,
   records one blocker and requests the stop; MG-2 treats Supabase as no
   longer running from that moment.
@@ -70,29 +82,124 @@ the independent protection during that time.
   `watchdog-end-requested`, written only after the stop and the checks
   after it). If it does not exit within 20 s, or within the stop wait while
   it is still stopping Supabase, it is terminated: its PID only, plus its
-  own child processes. The result is BLOCKED unless its exit is confirmed.
+  own child processes. Unless its exit is confirmed the session is VOID
+  (before 2026-12-10: BLOCKED).
 - Residual risk: if the watchdog is force-killed while its own
   `supabase stop` is running, that CLI process keeps running, and the
   session's fallback stop may then overlap with it. Fail closed is preferred
   here: a second stop is safer than none.
+
+## Fail-safe model (D-1 to D-5, approved by the owner 2026-12-10)
+
+The final G3 review (2026-12-10) was NOT APPROVED (P1 watchdog survival,
+P2 process containment, P3 database quiescence). The owner chose **fail
+safe** instead of proving automatic recovery. Implemented 2026-12-10
+without any database (not yet run; awaiting a new G3 review):
+
+- **VOID:** any abnormal outcome after Supabase started (trip, SAFETY, any
+  blocker, unconfirmed process exit, MG-2 failure or timeout, failed
+  rollback or rebuild) is **VOID**, never PASS. Nothing is claimed as
+  cleaned up or restored. Automatic crash recovery is **not** claimed.
+  Results: PASS, TESTS FAILED, VOID, BLOCKED (stopped before Supabase
+  started).
+- **Marker** `tools/offline-db-session/.out/REBUILD-REQUIRED` (C1): written
+  atomically before any stop; also written as "planned" by `--w1-tests`
+  and `--w1-fixtures` right after E0 and before their first SQL statement,
+  and by `--r0` before its `db reset`. While it exists the preflight
+  refuses every session except the rebuild route. Never delete, rename or
+  edit it on your own: report it to the user. Never move a marker aside
+  without the owner's explicit written approval for that case.
+- **SESSION-IN-PROGRESS marker** `tools/offline-db-session/.out/SESSION-IN-PROGRESS`
+  (G3 round 2, 2026-12-10; not yet run): created before anything can start
+  the stack, phases `preflight` → `stack-start` → `database-change`,
+  cleared only at a completed end (report written, watchdog exit confirmed,
+  Supabase stopped). If it is left (a killed run), every session is refused
+  until `node tools/offline-db-session/run.mjs --resolve-session` (its
+  **own approval**; read-only; never starts Docker, stops Supabase or
+  terminates anything) has run. If something still runs, that route is
+  BLOCKED and the user must stop it by hand first (separately approved).
+  From `stack-start` on it writes REBUILD-REQUIRED. Never delete or move
+  this marker yourself.
+- **Baseline manifest** (`baselineManifest.mjs`, round 2): the only trusted
+  baseline, in reviewed code. **REVIEWED** since 2026-12-11 (values
+  approved by G3, activated on the owner's instruction), but its `r0`
+  record is still empty, so today `--w1-tests` and `--w1-fixtures` stop
+  before anything starts. `--r0` passes the manifest gate (it still needs
+  its own approval and no markers); `--rebuild` also needs the
+  REBUILD-REQUIRED marker. In `--r0`/`--rebuild` the `authenticator` →
+  `service_role` check is evidence only. Never fill it in or change it yourself
+  outside an approved, reviewed change; never copy a run's result into it.
+  There is no `BASELINE-REFERENCE.json` any more (never create one).
+- **Rebuild route:** `node tools/offline-db-session/run.mjs --online
+  --rebuild` (online only; only while the marker exists; its **own
+  approval**). Pinned `db reset` → P-B → Migration A → schema/roles =
+  the reviewed manifest → seed profile = fresh seed → no W1 objects; only
+  then is the marker renamed to `REBUILD-REQUIRED.cleared-<time>.json`.
+  Any failure: the marker stays, manual intervention may be needed (tell
+  the user exactly what failed).
+- **R0:** `node tools/offline-db-session/run.mjs --online --r0` (its **own
+  approval**; only with a reviewed manifest and no marker): the first
+  verified rebuild, which checks the manifest itself. A reviewer records a
+  passing R0 in the manifest; W1 sessions need that record.
+- **Leftover processes** (C2): checked before anything starts, again right
+  before `supabase start` and again right before the first SQL statement.
+  The session refuses to run while node runs this harness's `run.mjs`, a
+  W1 test file or script, or a Migration A `*.localdb.js` test; while
+  `docker exec` into `supabase_db_Braunwork` runs anything; while any
+  Supabase CLI process or host `psql` runs; while node names the session
+  tool or the database tests in any other form (including the harness unit
+  tests: don't run them during a session); while host `pg_dump`,
+  `pg_dumpall` or `pg_restore` runs; while `docker exec` into any
+  container (or by ID) runs, or a docker command names `supabase_db` or
+  54322; while node runs `server.js` (the backend); or while such a program's
+  command line cannot be read. A Supabase container that is already
+  running also blocks (nothing is stopped). It never terminates anything.
+  Don't terminate them yourself either: report the PIDs to the user.
+- **Accepted limitations:** P1, P2, P3 above. A run killed outright leaves
+  SESSION-IN-PROGRESS (and its `report.json` says `RUNNING`): read it as
+  VOID; the resolve route handles it. The P1/P2 experiment plan (Revision 9) is
+  shelved (`docs/w1-archive/`), not run.
 
 ## Never (no exceptions)
 
 - Never touch the shared Supabase project: no `supabase link`, no `db push`,
   no hosted connection strings. Local target `127.0.0.1:54322` only.
 - Never do more than the user approved **for this session**, in writing. The
-  script without `--mg2` or `--w1-tests` runs the read-only preflight only.
+  script without a session flag runs the read-only preflight only.
   `db reset`, Migration A, W1 apply, W1 rollback or any write each need
   explicit approval and code added for that session (see "Extending").
-  `--mg2` and `--w1-tests` each need their own approval for each run.
-- Unknown or repeated flags, more than one output folder, `--mg2` together
-  with `--w1-tests`, and `--w1-tests` with `--offline` are refused by the
-  script (BLOCKED, nothing starts).
+  `--w1-tests`, `--w1-fixtures`, `--rebuild`, `--r0` and
+  `--resolve-session` each need their own approval for each run (all but
+  `--resolve-session` run `db reset` as part of the verified rebuild).
+- `--mg2` is **retired** (2026-12-10): `--w1-tests` runs the whole MG-2
+  sequence. `--w1-tests` (and `--w1-fixtures`) remain the authorized
+  database-changing test routes, each run separately approved; they run
+  online only (two-layer protection). `--offline` is now used only for the
+  read-only preflight.
+- Unknown or repeated flags, more than one output folder, `--mg2`, two
+  session flags together, a session flag with `--offline`, and
+  `--resolve-session` with any other flag are refused by the script
+  (BLOCKED, nothing starts).
 - Never create, change, disable or remove firewall rules, change firewall
   logging, or change Docker settings without the user's explicit approval.
   Never add an Allow rule for ports 54321-54327.
 - Never print keys: the CLI's standard output is discarded on purpose. Never
-  read `.env`.
+  read `.env`. Only exception (the `--w1-tests` `stack` step, written
+  2026-12-09, revised after two G3 reviews, G3 not approved, not yet run):
+  `w1stack.mjs` reads the local anon and service-role keys with `supabase
+  status -o json`, accepts only local CLI keys, keeps them in memory,
+  passes them to the test over IPC only (exact message shape, channel
+  closed on every path; IPC instead of the planned fd 3: approved as D-4,
+  2026-12-10) and redacts all test output, including any
+  16-character piece of a key; they are never printed, logged or written.
+  Approved (G3 follow-up, 2026-12-09): before any Supabase stop (by the
+  session or by the watchdog), a running test step process is terminated
+  (graceful, then forced, both time-limited) and its exit verified; only
+  then does the stop start; an unverified exit is a SAFETY blocker (no
+  cleanup or restoration is claimed). **Approved as D-4 (2026-12-10):**
+  the bounds (5 s + 10 s per process, 30 s held pipes, 10 s for a step
+  still starting), and that the stop still runs after an unverified exit
+  (the session is then VOID and REBUILD-REQUIRED).
 - Never commit or push.
 - Never edit `backend/sql/w1_website_cms.sql` or `w1_website_cms_rollback.sql`
   without a new review (check their SHA-256 against `CLAUDE.md`; `mg2.mjs`
@@ -116,17 +223,18 @@ the independent protection during that time.
 1. **Confirm the approved scope** in one line (what the session will do and
    what it will not).
 2. **Check it's safe to start:** `--check-protection` is ok, Supabase is not
-   running (no listeners on 54321–54327, no `supabase_*` containers), and for
-   MG-2 the W1 SQL hashes match.
+   running (no listeners on 54321–54327, no `supabase_*` containers), no
+   marker in `.out`, and for a W1 session the W1 SQL hashes match.
 3. **Start the script in the background** (Bash, `run_in_background: true`),
    from the repo root:
    `node tools/offline-db-session/run.mjs --online` (read-only preflight), or
-   `node tools/offline-db-session/run.mjs --online --mg2` (preflight + the W1
-   MG-2 session in `mg2.mjs`: diagnostic dry run, migration dry run, local
-   apply + V1–V5, rollback dry run, local rollback apply, E3 = E0 / D4 = D0).
-   Use `--mg2` only when the user has approved that exact scope again. Or
-   `node tools/offline-db-session/run.mjs --online --w1-tests` (the W1
-   database tests; see "W1 tests session" below), only when approved.
+   `node tools/offline-db-session/run.mjs --online --w1-tests` (the MG-2
+   sequence plus the W1 database tests; see "W1 tests session" below), or
+   `--online --w1-fixtures` (Session 4 plan) or `--online --r0`, each only
+   when approved for that run.
+   Or `node tools/offline-db-session/run.mjs --online --rebuild` (only
+   while the REBUILD-REQUIRED marker exists; see "Fail-safe model"), only
+   when approved.
    Output: `tools/offline-db-session/.out/<timestamp>/` (git-ignored).
 4. **Tell the user** (plain words, PHT): the PC stays online; no action is
    needed; please don't change Docker or firewall settings or restart the PC
@@ -134,7 +242,9 @@ the independent protection during that time.
 5. **When the script finishes**, read `progress.txt` and `report.json`.
    Confirm Supabase is stopped (no listeners on 54321–54327, no `supabase_*`
    containers). If anything still runs, stop it with the cached CLI first.
-6. **Report in plain words:** PASS/BLOCKED, what was checked (including the
+6. **Report in plain words:** PASS, TESTS FAILED, VOID or BLOCKED, whether
+   the REBUILD-REQUIRED marker is present (`report.json`:
+   `rebuildRequiredMarker`), what was checked (including the
    listener addresses per port, IPv4 and IPv6), any blocker and its cause,
    one next step. Times in PHT.
 
@@ -142,16 +252,16 @@ the independent protection during that time.
 
 1. Same scope confirmation and safety checks as online steps 1–2.
 2. Start in the background: `node tools/offline-db-session/run.mjs --offline`
-   (or `--offline --mg2`). It waits up to 45 minutes for the PC to go offline.
+   (read-only preflight only; `--mg2` is retired). It waits up to 45
+   minutes for the PC to go offline.
 3. **Tell the user, in PHT (UTC+8), step by step** (Git Bash has no time-zone
    data: take `date -u` and add 8 hours by hand). Give the deadline (start +
-   45 min) and the "safe to reconnect" time (go offline + 25 min; **30 min**
-   with `--mg2`):
+   45 min) and the "safe to reconnect" time (go offline + 25 min):
    > 1. Open **Settings → Network & internet**.
    > 2. Turn **Airplane mode On**.
    > 3. Check that **Wi-Fi is Off** too (Windows can keep Wi-Fi on in
    >    Airplane mode). Turn **Mobile hotspot Off** if you see it.
-   > 4. Stay offline for **25 minutes** (30 with MG-2). Don't send me a
+   > 4. Stay offline for **25 minutes**. Don't send me a
    >    message while offline (it can't reach me anyway).
    > 5. Afterwards, turn Airplane mode Off, reconnect Wi-Fi and type **done**.
    There are no pop-ups: messages from the script don't reach the user's
@@ -199,7 +309,20 @@ actual IPv4/IPv6 listener addresses per port are recorded in `report.json`
 (`offlineLocalhostEvidence`) as evidence for the Docker setting; a
 non-loopback address is recorded, not a blocker, because the PC is offline.
 
-The script reports BLOCKED. Fix the cause (with approval); never skip a check.
+Both modes, before anything starts (2026-12-10): a SESSION-IN-PROGRESS
+marker (every route except `--check-protection` and `--resolve-session`);
+the REBUILD-REQUIRED marker present (every session except `--rebuild`) or
+absent (`--rebuild`);
+a leftover or unidentifiable process (see "Leftover processes"), an
+unreadable command line of such a program, or a failed process listing; a
+Supabase container already running; for `--w1-tests`, `--w1-fixtures`,
+`--rebuild` and `--r0`, a manifest that is not reviewed or committed
+inputs that differ from it (W1 sessions also need the R0 record); for the
+W1 sessions, an E0 that differs from the manifest or a leftover process
+found right before the first SQL statement (no SQL runs).
+
+The script reports BLOCKED (before Supabase started) or VOID (after). Fix
+the cause (with approval); never skip a check.
 
 ## Repairing the protection (only with explicit approval)
 
@@ -269,7 +392,7 @@ online run checks the real addresses, and it still does.
   package version, the SHA-256 of both executables and `--version` before using it; anything else is a blocker.
   Plain `npx supabase` would download a newer CLI and images.
 
-## W1 tests session (`--w1-tests`, added 2026-12-09, not yet run)
+## W1 tests session (`--w1-tests`, added 2026-12-09; Sessions 1 and 2 passed; STACK and the rebuild not yet run)
 
 `node tools/offline-db-session/run.mjs --online --w1-tests`, online only.
 Code: `w1tests.mjs` (unit tests: `w1tests.test.mjs`, no database).
@@ -289,16 +412,24 @@ Code: `w1tests.mjs` (unit tests: `w1tests.test.mjs`, no database).
   `*.localdb.js` tests can never run.
 - Each step is a separate, asynchronous child process (the guard keeps
   running) with a cleaned environment (no `TEST_DB_*`, `DATABASE_URL`, `PG*`,
-  `SUPABASE_*`, `NODE_OPTIONS`); killed at its time limit or as soon as
-  Supabase stops.
-- Cleanup: wait (max 90 s) until no test sessions or open transactions
-  remain, count leftover fake `w1-test-…` logins, then step 4: the reviewed
-  W1 rollback with E3 = E0 and D4 = D0. `db reset` is never run; it is a
-  fallback with its own approval.
-- Result: PASS, TESTS FAILED (findings; cleanup verified) or BLOCKED. A
-  safety stop (Supabase stopped, trip, sessions left, or the pin re-check
-  before the first step fails) is evidence only: no rollback, no reset; tell
-  the user W1 may still be applied locally.
+  `SUPABASE_*`, `NODE_OPTIONS`); killed at its time limit or once the
+  session notices that Supabase is stopping (checked every 1 s). A step is
+  never started after a committed watchdog trip (its intent record is
+  written first, then the trip is checked). Output pipes that stay open
+  30 s after a step's exit (a process it started may still run) are a
+  SAFETY stop; that process is not terminated.
+- Cleanup (since 2026-12-10, D-5/C3): wait (max 90 s) until no test
+  sessions or open transactions remain, count leftover fake `w1-test-…`
+  logins (evidence only), then step 4: the reviewed W1 rollback with
+  E3 = E0 (D4 recorded, not claimed), then the verified rebuild against
+  this session's E0. The STACK step deletes no Auth rows (C3). *(Sessions 1
+  and 2 used rollback + E3 = E0 + D4 = D0 with `db reset` as a separately
+  approved fallback.)*
+- Result: PASS, TESTS FAILED (findings; rebuild verified), VOID or BLOCKED.
+  A safety stop (Supabase stopped, trip, sessions left, or the pin re-check
+  before the first step fails) is evidence only: no rollback, no reset; the
+  marker stays; tell the user W1 may still be applied locally and that only
+  the separately approved `--rebuild` route can run next.
 - Tell the user it takes longer than MG-2 (tests run between apply and
   rollback). Report per step: pass/fail counts and the log file name.
 
@@ -307,7 +438,7 @@ Code: `w1tests.mjs` (unit tests: `w1tests.test.mjs`, no database).
 Add the approved steps to `mg2.mjs` (or a new module run by `run.mjs` behind
 its own flag) **after** the listener, P-A/P-B and preflight checks and
 **before** the final stop, each as one logged step that fails closed (any
-error → stop Supabase → BLOCKED). Keep the guard running. For SQL:
+error → stop Supabase → VOID and REBUILD-REQUIRED). Keep the guard running. For SQL:
 
 - Run files with `docker exec -i supabase_db_Braunwork psql -U postgres -d
   postgres -X -v ON_ERROR_STOP=1` (never as a CLI migration).
@@ -316,15 +447,17 @@ error → stop Supabase → BLOCKED). Keep the guard running. For SQL:
   `ON_ERROR_ROLLBACK=on` and `ON_ERROR_STOP=0` to list every error at once.
 - Take before/after exports and data fingerprints and compare them where the
   plan requires it (e.g. MG-2: E3 = E0, D4 = D0 after rollback).
-- Destructive runs need a verified cleanup. For the tests in the
-  `--w1-tests` plan (no fixtures, no trigger changes) this is built into
-  `--w1-tests` (W1 rollback, E3 = E0, D4 = D0, decided 2026-12-09);
-  `db reset` → reapply Migration A is a separately approved fallback only.
+- Destructive runs need a verified cleanup. Since 2026-12-10 (D-5) the
+  `--w1-tests` sessions end with the W1 rollback (E3 = E0) and the
+  verified rebuild (`rebuild.mjs`); D4 = D0 is no longer claimed there.
   Fixture sessions (tests that use fixtures or change triggers) keep the
-  design's mandatory rebuild afterwards (`db reset` → Migration A → W1 →
-  post-checks); each needs its own design and approval.
+  design's mandatory rebuild (`db reset` → Migration A → W1 →
+  post-checks) and also end with the verified rebuild; each needs its own
+  design and approval.
 
 Lint, syntax-check and test after every change: `npx eslint tools/offline-db-session`,
 `node --check tools/offline-db-session/run.mjs` and
-`node --test tools/offline-db-session/` (starts nothing). Show the user and ChatGPT
+`node --test tools/offline-db-session/` (no database or Supabase; some
+tests start short-lived child Node processes and loopback test servers, so
+run those only where that is allowed). Show the user and ChatGPT
 the planned steps before the session.

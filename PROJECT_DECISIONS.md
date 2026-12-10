@@ -44,6 +44,11 @@ The following items are confirmed project direction:
 | W1 public rate limit | Accepted (2026-11-30): 60 requests per minute per client address on the public content endpoint (in-memory, per instance, like the other limiters). |
 | W1 G5b staff identity guard | Approved 2026-12-09 after the TX-1 finding of Session 1 and a read-only SQL review: G5b (`staff_website_identity_guard`) stays SECURITY INVOKER but has no typed DECLARE and calls `PERFORM braunwork_private.website_require_registration(...)`, so a staff update that leaves website access alone never needs schema rights in `braunwork_private`. No grant changes; direct website-access changes stay refused. Regression test G5B-1 added outside the 187-ID register. Migration SHA-256 `114ea0a9…016da7b`; not yet verified on a database. |
 | W1 W-RA-c guard-set column exception (Option A) | Approved 2026-12-09 during Step D: `service_role` keeps its pre-existing whole-table INSERT and UPDATE on `public.staff_profiles` (baseline; the backend's staff writes use it). These grants also cover the W1 guard-set column `website_access_changed_txid`, and PostgreSQL cannot revoke one column from a table-level grant. W1 does not change these grants or backend staff writes. The protection is G5a, which refuses any direct change of the guard-managed values (42501). W-RA-c lists this as the only exception to "columns set by guards are granted to nobody": it reports the privilege as present and separately checks that G5a refuses the change through `service_role`. No SQL change; not yet verified on a database. |
+| W1 D-1 recovery model (fail safe) | Approved by the owner 2026-12-10 (W1 consolidated safety review, after the final G3 review of 2026-12-10 was NOT APPROVED with blockers P1/P2/P3). For local database sessions: any abnormal run is VOID; a permanent `REBUILD-REQUIRED` marker blocks every later ordinary session; nothing is claimed as cleaned up or restored after an abnormal or uncertain outcome; a verified rebuild is required before another session; manual intervention may be needed. Automatic crash recovery is not guaranteed or claimed. Replaces the requirement to prove automatic recovery through the P1/P2 Windows process experiments (Revision 9 of that plan is shelved, not deleted). Implemented as C1–C4 (harness only, 2026-12-10, not yet run; awaiting a new G3 review). |
+| W1 D-2 acceptance scope | Approved 2026-12-10: W1 is accepted locally after all 40 E1 checks, TX-4 and one end-to-end publish test pass. The other 143 register IDs (98 Important, 45 Optional) go into a residual-risk register (`backend/test-db/w1/README.md`); none is silently marked as passed. The register itself still needs the owner's approval as part of acceptance. MG-1, MG-6 and EX-2 (E2) stay required for the shared-database stage. |
+| W1 D-3 W-T1-h | Approved 2026-12-10: the full lock-witness proof is replaced by the two W-T1-i fault fixtures, W-T1-j (source inspection of the six change functions for `EXCEPTION`) and the existing TX coverage. The lock-witness proof moves to the Important residual group. The fixtures and W-T1-j were written on 2026-12-10 (G3 round 2: `faultFixtures.w1db.js`, Session 4 plan `--w1-fixtures`); not yet run. |
+| W1 D-4 harness design | Approved 2026-12-10 (checked against the source the same day): keys over the Node IPC channel instead of fd 3; time limits 5 s graceful / 10 s forced termination, 30 s held output pipes, 10 s starting wait; the first process to claim the stop owns it and the other side runs one fallback stop; an unconfirmed process exit means VOID and REBUILD-REQUIRED (Supabase is still stopped). No further process experiments. |
+| W1 D-5 rebuild | Approved 2026-12-10: the verified rebuild (`db reset` → Migration A → schema/roles = baseline, seed profile = fresh seed, P-B markers, no W1 objects) is the standard end of Sessions 3 and 4. The `REBUILD-REQUIRED` marker is removed only after every check passes. Each session still needs its own runtime approval. |
 | W1 Website menu | Accepted (2026-12-02): the Website Management menu item is visible to all signed-in staff. It is navigation only; the page checks website access with the server, and the backend and database authorize every operation. |
 | Phone display format | Accepted (W1 design): one shared formatter shows the phone everywhere on the public site as `+63 905 452 8100` (stored as `+639054528100`), subject to company confirmation. |
 | Git workflow | Continue work on the existing `arvin` branch. |
@@ -85,6 +90,35 @@ silently convert them into requirements or assume they are already implemented.
 - Final approval of public copy, customer reviews, project images, and
   project claims. Development stock imagery must not be portrayed as Braunwork
   work.
+- **W1 G3 round 2 (2026-12-10; implemented in the harness without any
+  database, NOT RUN; awaiting G3 review, not approved):**
+  - *Baseline manifest instead of trust on first use.* The trusted baseline
+    lives only in reviewed code (`tools/offline-db-session/baselineManifest.mjs`);
+    no run ever records or changes it; a mismatch always fails closed. The
+    values (schema `e00f431a…711365`, roles `61288d6e…eada118`, the
+    committed input hashes, postgres image `17.11.0.006`; evidence in
+    `backend/test-db/w1/README.md`) were approved by G3 on 2026-12-11,
+    together with the evidence-only `E_BEFORE_R0` behaviour, and written
+    into the code the same day; the manifest was then activated (status
+    `REVIEWED` and the review record, values unchanged) on 2026-12-11.
+    G3's final clarification (2026-12-11), applied after inspection: the
+    `authenticator` → `service_role` check proves a W1 path, not the
+    destructive target (P-A/P-B do that), so it is evidence only in `--r0`
+    and `--rebuild`; every other route is unchanged.
+  - *R0.* A separately approved first verified rebuild (`run.mjs --online
+    --r0`) checks the manifest against what the committed files produce;
+    a reviewer records a passing R0 in the manifest, and W1 sessions need
+    that record.
+  - *SESSION-IN-PROGRESS marker.* Every database session leaves a durable
+    marker until its completed end; a killed run is handled only by the
+    separately approved `--resolve-session` route, which never terminates
+    or stops anything (manual recovery if something still runs).
+  - *`--mg2` retired.* `--w1-tests` covers its whole sequence and remains
+    the authorized database test route (with `--w1-fixtures`), each run
+    separately approved, online only. Consequence: the offline (Airplane
+    mode) fallback is used only for the read-only preflight.
+  - *Session 5 design* (end-to-end publish through the real HTTP routes,
+    then the W1 rollback and the verified rebuild): designed, not written.
 
 ## Implementation observations (not new product decisions)
 

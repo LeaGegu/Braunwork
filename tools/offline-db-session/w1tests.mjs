@@ -5,12 +5,15 @@
 // runW1Tests() through mg2's afterRollbackDryRun hook, i.e. after the W1
 // migration has been applied (and its V1-V5 / D2 checks and the rollback dry
 // run have passed) and BEFORE step 4. Step 4 then applies the reviewed W1
-// rollback and requires E3 = E0 and D4 = D0: that is the normal cleanup.
-// `db reset` is never run here (a separately approved fallback only).
+// rollback and requires E3 = E0 (schema restored); since 2026-12-10 (D-5,
+// C3, approved) the session then ends with the verified rebuild
+// (rebuild.mjs, run by run.mjs through mg2's afterRollback hook), which
+// replaces D4 = D0 (not claimed). Nothing in this file runs `db reset`.
 //
 // Safety rules enforced in this file:
-//   - Only the steps in W1_TEST_PLAN run, in that order, each named
-//     explicitly (no globbing). pending.w1db.js (TODO list) and the
+//   - Only the steps in W1_TEST_PLAN (Session 3, --w1-tests) or
+//     W1_FIXTURE_PLAN (Session 4, --w1-fixtures; G3 round 2) run, in that
+//     order, each named explicitly (no globbing). pending.w1db.js (TODO list) and the
 //     Migration A *.localdb.js tests can never be part of the plan.
 //   - Every plan file and every repository file they import is pinned by
 //     SHA-256 (PINNED_FILES); checked before Docker starts and again right
@@ -26,20 +29,37 @@
 //   - A failing test is a finding, not a safety stop: the remaining steps
 //     run (except the gate rule below) and the rollback cleanup still runs.
 //     The harness is a gate: if it fails, no other step runs.
-//   - Output goes to <outDir>/w1tests/ (git-ignored). No keys exist in this
-//     path; database passwords are the CLI defaults inside helpers.js and are
-//     never printed.
+//   - Output goes to <outDir>/w1tests/ (git-ignored). Database passwords
+//     are the CLI defaults inside helpers.js and are never printed.
+//   - The last step (kind `stack`, added 2026-12-09 for G2 of the W1
+//     full-stack plan, revised after the G3 review, not yet run) runs
+//     through w1stack.mjs: it reads the local CLI keys in memory, hands them
+//     to the test over IPC only, scans and redacts all of its output and
+//     checks that PostgREST/GoTrue are quiet. Since 2026-12-10 (C3) it no
+//     longer removes this run's Auth rows: they are recorded as evidence and
+//     removed by the verified rebuild. See w1stack.mjs.
+//   - Every step process is registered (active-step.json in the output
+//     folder: PID, session PID, file, start time) while it runs. If Supabase
+//     must stop, the session terminates its step processes first
+//     (terminateActiveSteps); if the session process itself dies, the
+//     watchdog terminates the registered process after checking its identity
+//     (killRecordedStep). A termination counts only once the exit is
+//     confirmed; otherwise the session reports a safety failure.
+//   - The installed versions of the packages the stack test runs are pinned
+//     (PINNED_PACKAGES) and checked with the file pins.
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MIGRATION, ROLLBACK, StepError } from './mg2.mjs';
+import { createStackOps, redactSecrets, runStackStep } from './w1stack.mjs';
 
 const MIN = 60 * 1000;
 const W1 = 'backend/test-db/w1';
 
 // The explicit allowlist, in run order. kind: gate (must pass, else nothing
-// else runs), script (a W1 check script), test (one node:test file).
+// else runs), script (a W1 check script), test (one node:test file), stack
+// (the one full-stack node:test file, always last; see w1stack.mjs).
 // passLine: the line a script prints on success. needs: skip this step if
 // that step failed.
 export const W1_TEST_PLAN = Object.freeze([
@@ -53,13 +73,31 @@ export const W1_TEST_PLAN = Object.freeze([
   { id: 'staffAndGuards', kind: 'test', file: `${W1}/staffAndGuards.w1db.js`, timeoutMs: 10 * MIN },
   { id: 'concurrency', kind: 'test', file: `${W1}/concurrency.w1db.js`, timeoutMs: 15 * MIN },
   { id: 'paging', kind: 'test', file: `${W1}/paging.w1db.js`, timeoutMs: 15 * MIN },
+  { id: 'stack', kind: 'stack', file: `${W1}/stack.w1db.js`, timeoutMs: 10 * MIN },
 ].map((s) => Object.freeze(s)));
+
+// Session 4 (D-3, G3 round 2, 2026-12-10; run.mjs --online --w1-fixtures;
+// NOT YET RUN): the harness gate, then the fault fixtures and W-T1-j
+// (faultFixtures.w1db.js). Destructive (scratch schema, fixture copies, one
+// committed control save); like Session 3 it ends with the W1 rollback and
+// the verified rebuild. CK-4, CK-6 and W-C-c to W-C-e are not written yet
+// and are not in this plan.
+export const W1_FIXTURE_PLAN = Object.freeze([
+  W1_TEST_PLAN[0],
+  { id: 'faultFixtures', kind: 'test', file: `${W1}/faultFixtures.w1db.js`, timeoutMs: 10 * MIN },
+].map((s) => Object.freeze(s)));
+export const W1_PLANS = Object.freeze({ tests: W1_TEST_PLAN, fixtures: W1_FIXTURE_PLAN });
 
 // SHA-256 of every plan file and every repository file they import (text
 // with LF line endings, see textSha256). Reviewed 2026-12-09. Any change to
 // these files needs a new review and an updated pin here. Step D (2026-12-09,
-// awaiting review): new pins for catalog, transactions, staffAndGuards and
-// concurrency (9 tests added); every other pin unchanged.
+// reviewed; Session 2 passed): new pins for catalog, transactions,
+// staffAndGuards and concurrency. STACK (2026-12-09, G2): new pins for
+// stack.w1db.js, stackHelpers.js and the four backend files the stack test
+// runs (store, staff route, auth middleware). G2 remediation (2026-12-09,
+// awaiting a new G3 review): new pins for stack.w1db.js and stackHelpers.js
+// only; the four backend files are unchanged (same pins); every other pin
+// unchanged.
 export const PINNED_FILES = Object.freeze({
   'backend/test-db/w1/scripts/harness.mjs': '2bf25a23d7bebc56a5cb58be91b4e2b39f7d68a297f0d6058fefff9555f43663',
   'backend/test-db/w1/scripts/inventory.mjs': '942d1d8bfa91f43bc23917d4b086bc474727106fea24378de5aa345b082c3645',
@@ -71,17 +109,54 @@ export const PINNED_FILES = Object.freeze({
   'backend/test-db/w1/staffAndGuards.w1db.js': '39d72e68f4b99f31163f97c9d67286dbdd8bed7d397f484b7dc38b41d874cdc1',
   'backend/test-db/w1/concurrency.w1db.js': '1d28761761087c296e3f5aa00af2f2b6eb4a1ff7e034fe8b0ecb2c80c5c18a1f',
   'backend/test-db/w1/paging.w1db.js': '398bb6e4120047fedd4cf96e0639d157b41ccd9cea8fdea4f7684f8a9046f825',
+  'backend/test-db/w1/stack.w1db.js': '6779d63df7eec13e50a9c4935cc9151cbda6bc4780811197e4026d0a31b05a67',
   // Imported by the files above.
   'backend/test-db/w1/helpers.js': '40a1ed65dc334c186630319fbbef2b680246888103de7a2fba5e250e6fb73022',
   'backend/test-db/w1/scripts/inventorySpec.mjs': '96366ec1d0836d564b1ffd7818b9f7b8cba9f8ef01f9eda7728d9cb2ea5a6f7c',
   'backend/test-db/localTarget.js': '4b76bdfcf62ec21588a392dca64d0344123b64a8440733918ef4edad77acc3d2',
   'backend/services/websiteCms.js': '2e8a8a64e1448557c7dc1551662dc1c4c1c3293ca2c2335320e5d309faa88158',
   'src/data/siteContent.js': '0efaeca0300a5c91e2af231f8f5d0be40ef32aae2be51727667a8b6efd6e5e3a',
+  // Imported by stack.w1db.js (directly or through the files below).
+  'backend/test-db/w1/stackHelpers.js': '494a1b24efb1698776abee5b5fcfb9aac1578c07fd90eda79a9af189e087bdaf',
+  'backend/services/websiteContentStore.js': 'e8d9f6b2764d42438527f2fcb3e05e73571eb303f3f2015fd0aaca467ea7b073',
+  'backend/routes/staff.js': 'c142013b1ec2bf69b0247a4182914c169b9757e82d8975f00e769c0c17d4c089',
+  'backend/middleware/requireAuth.js': 'b6725caecc467ecc5b2b10efa1b2949fe372e2e48e2a281090e8863cf0e8dac7',
+  'backend/middleware/requireAdmin.js': 'f104e2d90438382528fbcbb64ffd7163b297d18a3d4b7e052f28d7ea09823697',
+  // Session 4 (W1_FIXTURE_PLAN; G3 round 2, 2026-12-10, awaiting review).
+  'backend/test-db/w1/faultFixtures.w1db.js': '1a2b1a35b808bc38bd1abeaa9ab412a3ab26758021a0f931f4a36ad0505c041b',
+  'backend/test-db/w1/fixtureSource.js': '9dfcefc4b0eaf6a0ac08df1eeee2f94090e45e958d89854a0946d88c5c986621',
 });
 
 // The W1 SQL itself is pinned in mg2.mjs (reused, not copied) and checked by
 // prepareMg2(), which run.mjs calls for --w1-tests as well.
 export const SQL_PINS = Object.freeze({ migration: MIGRATION, rollback: ROLLBACK });
+
+// Exact installed versions (backend/node_modules) of the packages whose
+// request and connection behaviour the stack test and its guard rely on
+// (request shapes observed with these versions, see w1stack.test.mjs). A
+// version check, not a content hash: node_modules is not in the repository,
+// and hashing every installed file is not practical. No nested copy of a
+// Supabase package is allowed (it would bypass the checked version).
+export const PINNED_PACKAGES = Object.freeze({
+  '@supabase/supabase-js': '2.119.0',
+  '@supabase/postgrest-js': '2.119.0',
+  '@supabase/auth-js': '2.119.0',
+  express: '5.3.0',
+  pg: '8.23.1',
+});
+
+export function packageProblems(repo, pins = PINNED_PACKAGES) {
+  const problems = [];
+  for (const [name, version] of Object.entries(pins)) {
+    let actual = null;
+    try { actual = JSON.parse(fs.readFileSync(path.join(repo, 'backend', 'node_modules', ...name.split('/'), 'package.json'), 'utf8')).version; } catch { /* missing */ }
+    if (actual !== version) problems.push(`package ${name}: installed ${actual ?? 'nothing'}, reviewed ${version}`);
+  }
+  if (fs.existsSync(path.join(repo, 'backend', 'node_modules', '@supabase', 'supabase-js', 'node_modules', '@supabase'))) {
+    problems.push('package @supabase/supabase-js has its own nested @supabase packages');
+  }
+  return problems;
+}
 
 // Pins are taken over the text with CRLF normalised to LF: with
 // core.autocrlf=true, Git rewrites these files' line endings on checkout,
@@ -92,7 +167,13 @@ export const textSha256 = (buf) => sha256(Buffer.from(buf.toString('utf8').repla
 
 // ---- Arguments (all run.mjs modes) ----
 
-const KNOWN_FLAGS = new Set(['--online', '--offline', '--mg2', '--w1-tests', '--watchdog', '--check-protection']);
+// --mg2 is retired (G3 round 2, 2026-12-10): --w1-tests runs the whole MG-2
+// sequence; it stays a known flag only to give a clear refusal.
+// --w1-fixtures (Session 4), --r0 (the first verification rebuild) and
+// --resolve-session (the interrupted-session route) added the same day.
+const KNOWN_FLAGS = new Set(['--online', '--offline', '--mg2', '--w1-tests', '--w1-fixtures', '--rebuild', '--r0',
+  '--resolve-session', '--watchdog', '--check-protection']);
+const SESSIONS = ['--w1-tests', '--w1-fixtures', '--rebuild', '--r0'];
 const RUN_ID = /^--run-id=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // Returns a list of problems; empty means the combination is allowed.
@@ -114,7 +195,7 @@ export function sessionArgProblems(args) {
   if (has('--watchdog')) {
     // Internal: run.mjs --watchdog --online|--offline --run-id=<uuid> <outDir>.
     if (!has('--run-id') || positional.length !== 1 || !exactlyOneMode
-      || ['--mg2', '--w1-tests', '--check-protection'].some(has)) {
+      || ['--mg2', ...SESSIONS, '--resolve-session', '--check-protection'].some(has)) {
       problems.push('--watchdog is internal: only --online|--offline, --run-id=<uuid> and the output folder are allowed');
     }
     return problems;
@@ -124,10 +205,16 @@ export function sessionArgProblems(args) {
     if (names.length !== 1) problems.push('--check-protection is read-only and takes no other flags');
     return problems;
   }
+  if (has('--resolve-session')) {
+    if (names.length !== 1) problems.push('--resolve-session is a route of its own (read-only checks, no protection mode) and takes no other flags');
+    return problems;
+  }
+  if (has('--mg2')) problems.push('--mg2 is retired (2026-12-10): use --online --w1-tests (separately approved), which runs the whole MG-2 sequence');
   if (!exactlyOneMode) problems.push('choose exactly one protection mode: --online or --offline');
-  if (has('--mg2') && has('--w1-tests')) problems.push('--mg2 and --w1-tests are separate sessions; give only one');
-  if (has('--w1-tests') && has('--offline')) {
-    problems.push('--w1-tests runs online only (verified two-layer protection); the offline window is not long enough for it');
+  const sessions = SESSIONS.filter(has);
+  if (sessions.length > 1) problems.push(`${sessions.join(', ')} are separate sessions; give only one`);
+  for (const f of sessions) {
+    if (has('--offline')) problems.push(`${f} runs online only (verified two-layer protection)`);
   }
   return problems;
 }
@@ -145,15 +232,19 @@ export function planProblems(plan = W1_TEST_PLAN, pins = PINNED_FILES) {
   if (plan[0]?.kind !== 'gate' || plan.filter((s) => s.kind === 'gate').length !== 1) {
     problems.push('the harness gate must be the first and only gate');
   }
+  if (plan.filter((s) => s.kind === 'stack').length > 1 || plan.slice(0, -1).some((s) => s.kind === 'stack')) {
+    problems.push('the stack step must be the last and only stack step');
+  }
   for (const s of plan) {
     const f = s.file;
     if (typeof f !== 'string' || !SAFE_PATH.test(f) || f.includes('..') || path.isAbsolute(f) || !f.startsWith(`${W1}/`)) {
       problems.push(`${s.id}: file must be a fixed path inside ${W1}/`);
     }
     if (/pending\.w1db\.js$|\.localdb\.js$/.test(f)) problems.push(`${s.id}: ${f} is never allowed`);
-    if (s.kind === 'test' && !TEST_FILE.test(f)) problems.push(`${s.id}: a test step must be one ${W1}/<name>.w1db.js file`);
-    if (!['gate', 'script', 'test'].includes(s.kind)) problems.push(`${s.id}: unknown kind ${s.kind}`);
-    if (s.kind !== 'test' && !(s.passLine instanceof RegExp)) problems.push(`${s.id}: a script needs its pass line`);
+    const isTest = s.kind === 'test' || s.kind === 'stack';
+    if (isTest && !TEST_FILE.test(f)) problems.push(`${s.id}: a test step must be one ${W1}/<name>.w1db.js file`);
+    if (!['gate', 'script', 'test', 'stack'].includes(s.kind)) problems.push(`${s.id}: unknown kind ${s.kind}`);
+    if (!isTest && !(s.passLine instanceof RegExp)) problems.push(`${s.id}: a script needs its pass line`);
     if (!Number.isInteger(s.timeoutMs) || s.timeoutMs <= 0 || s.timeoutMs > 30 * MIN) problems.push(`${s.id}: timeout out of range`);
     if (s.needs && ids.indexOf(s.needs) < 0) problems.push(`${s.id}: needs unknown step ${s.needs}`);
     if (s.needs && ids.indexOf(s.needs) > ids.indexOf(s.id)) problems.push(`${s.id}: needs a later step`);
@@ -179,10 +270,12 @@ export function pinProblems(repo, pins = PINNED_FILES) {
 }
 
 // Called by run.mjs before Docker starts. Throws (StepError) on any problem.
-export function prepareW1Tests(repo) {
-  const problems = [...planProblems(), ...pinProblems(repo)];
+// plan: W1_TEST_PLAN (Session 3) or W1_FIXTURE_PLAN (Session 4).
+export function prepareW1Tests(repo, plan = W1_TEST_PLAN) {
+  const problems = [...planProblems(plan), ...pinProblems(repo), ...packageProblems(repo)];
   if (problems.length) throw new StepError(`W1 test plan: ${problems.join('; ')}`);
-  return { steps: W1_TEST_PLAN.map((s) => s.id), pinnedFiles: Object.keys(PINNED_FILES).length };
+  return { steps: plan.map((s) => s.id), pinnedFiles: Object.keys(PINNED_FILES).length,
+    pinnedPackages: Object.keys(PINNED_PACKAGES).length };
 }
 
 // ---- Child processes ----
@@ -206,6 +299,8 @@ export function cleanChildEnv(parentEnv, runTag) {
 export function stepArgs(step, repo, dir) {
   const file = path.join(repo, step.file);
   if (step.kind === 'test') return ['--test', '--test-concurrency=1', '--test-reporter=tap', file];
+  // In-process (no test sub-process), so the file can use the IPC channel.
+  if (step.kind === 'stack') return ['--test', '--test-isolation=none', '--test-concurrency=1', '--test-reporter=tap', file];
   return [file, ...(step.inputs ?? []).map((f) => path.join(dir, f)), ...(step.outputs ?? []).map((f) => path.join(dir, f))];
 }
 
@@ -224,60 +319,485 @@ export function parseTapSummary(text) {
 export function evaluateStep(step, run) {
   if (run.timedOut) return { ok: false, reason: `timed out after ${Math.round(step.timeoutMs / 1000)} s` };
   if (run.error) return { ok: false, reason: `could not run: ${run.error}` };
-  if (step.kind === 'test') {
+  if (step.kind === 'test' || step.kind === 'stack') {
     const s = parseTapSummary(run.stdout);
     const ok = run.exit === 0 && s.tests > 0 && s.pass === s.tests && s.fail === 0
       && s.cancelled === 0 && s.skipped === 0 && s.todo === 0;
-    return { ok, reason: ok ? 'all tests passed' : `exit ${run.exit}; ${s.pass}/${s.tests} passed, ${s.fail} failed`, summary: s };
+    const other = [['skipped', s.skipped], ['cancelled', s.cancelled], ['todo', s.todo]].filter(([, n]) => n !== 0).map(([k, n]) => `, ${n} ${k}`).join('');
+    return { ok, reason: ok ? 'all tests passed' : `exit ${run.exit}; ${s.pass}/${s.tests} passed, ${s.fail} failed${other}`, summary: s };
   }
   const ok = run.exit === 0 && step.passLine.test(run.stdout);
   return { ok, reason: ok ? 'pass line printed, exit 0' : `exit ${run.exit}; pass line ${step.passLine.test(run.stdout) ? 'printed' : 'missing'}` };
 }
 
+// taskkill on a process and its child processes; force: /F. Called only
+// while this process still holds the child's handle (before its 'exit'), so
+// the PID cannot belong to another process.
+function taskkillTree(pid, force) {
+  const tk = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
+  const r = spawnSync(tk, ['/PID', String(pid), '/T', ...(force ? ['/F'] : [])], { encoding: 'utf8', timeout: 30000, windowsHide: true });
+  return r.status === 0;
+}
 function killTree(child) {
   if (!child?.pid) return;
-  const tk = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
-  const r = spawnSync(tk, ['/PID', String(child.pid), '/T', '/F'], { encoding: 'utf8', timeout: 30000, windowsHide: true });
-  if (r.status !== 0) { try { child.kill(); } catch { /* already gone */ } }
+  if (!taskkillTree(child.pid, true)) { try { child.kill(); } catch { /* already gone */ } }
+}
+
+// ---- Step process registry (session side and watchdog side) ----
+
+// Step processes of this session that have not exited yet (Node holds their
+// process handles, so their PIDs cannot be reused while they are listed).
+const ACTIVE = new Map();
+
+// Resolves true once the step process has exited ('exit' seen), false after
+// ms without it.
+function waitForExit(info, ms) {
+  if (info.exited) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const done = (v) => { clearTimeout(t); info.onExit.delete(onExit); resolve(v); };
+    const onExit = () => done(true);
+    const t = setTimeout(() => done(info.exited), ms);
+    info.onExit.add(onExit);
+  });
+}
+
+// Approved by the owner (D-4, 2026-12-10): 5 s graceful, 10 s forced.
+export const TERMINATE_GRACE_MS = 5000;
+export const TERMINATE_FORCE_MS = 10000;
+
+// Session side, called BEFORE every Supabase stop (approved G3 sequencing,
+// 2026-12-09): for each running step process, a graceful termination
+// (taskkill /T, without /F), up to graceMs for its exit; then a forced one
+// (taskkill /T /F, else TerminateProcess), up to forceMs for its exit. The
+// exit is verified by the 'exit' event of the process this session started
+// (never assumed). Returns one result per process; exited: false means the
+// exit could not be verified (the caller reports a SAFETY blocker). Windows
+// console processes usually refuse the graceful request, so in practice
+// the forced step ends them. kill is injectable for unit tests.
+export async function terminateActiveSteps({ graceMs = TERMINATE_GRACE_MS, forceMs = TERMINATE_FORCE_MS, kill = null } = {}) {
+  const out = [];
+  for (const [child, info] of [...ACTIVE]) {
+    if (info.exited) continue;
+    info.terminatedBySession = true;
+    const r = { step: info.stepId, pid: child.pid, exited: false, how: null };
+    const attempt = (force) => {
+      if (info.exited) return;
+      if (kill) { kill(child, force); return; }
+      if (!taskkillTree(child.pid, force) && force) { try { child.kill(); } catch { /* already gone */ } }
+    };
+    attempt(false);
+    if (await waitForExit(info, graceMs)) r.how = 'graceful';
+    else {
+      attempt(true);
+      if (await waitForExit(info, forceMs)) r.how = 'forced';
+    }
+    r.exited = info.exited;
+    out.push(r);
+  }
+  return out;
+}
+
+// active-step.json (B1 protocol, see tripGate.mjs). Exactly one of:
+//   starting: { phase, sessionPid, stepId, file, startedAt } - written
+//             BEFORE the trip check and the spawn (the PID is not known yet);
+//   running:  { phase, pid, sessionPid, stepId, file, startedAt }.
+// The "cleanup" record (the stack step's Auth cleanup) was removed on
+// 2026-12-10 (C3): such a record now reads as invalid (fail closed).
+const RECORD_KEYS = {
+  starting: ['file', 'phase', 'sessionPid', 'startedAt', 'stepId'],
+  running: ['file', 'phase', 'pid', 'sessionPid', 'startedAt', 'stepId'],
+};
+const validRecord = (r) => r !== null && typeof r === 'object' && !Array.isArray(r)
+  && Object.hasOwn(RECORD_KEYS, r.phase) && JSON.stringify(Object.keys(r).sort()) === JSON.stringify(RECORD_KEYS[r.phase])
+  && Number.isInteger(r.sessionPid) && r.sessionPid > 0
+  && Number.isInteger(r.startedAt) && r.startedAt > 0 && typeof r.stepId === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(r.stepId)
+  && (r.phase !== 'running' || (Number.isInteger(r.pid) && r.pid > 0 && r.pid !== r.sessionPid))
+  && typeof r.file === 'string' && r.file.length < 1024 && path.isAbsolute(r.file)
+  && /\.(m?js)$/.test(r.file) && !/["\r\n\0]/.test(r.file);
+
+export function writeStepRecord(file, record) {
+  if (!validRecord(record)) throw new StepError('W1 tests: invalid step process record');
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(record));
+  fs.renameSync(tmp, file);
+}
+
+// Read errors that can be momentary on Windows (another process, e.g. a
+// virus scanner or the rename by the other side, holds the file).
+const TRANSIENT_READ = new Set(['EBUSY', 'EPERM', 'EACCES', 'EAGAIN']);
+export const RECORD_READ_ATTEMPTS = 10;
+export const RECORD_READ_DELAY_MS = 100;
+const waitSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+// null: no record (confirmed by a second read); a valid record; or
+// { invalid: true, reason } (fail closed). Momentary read errors and torn
+// reads (text that is not JSON) are retried, at most `attempts` reads with
+// `delayMs` between them (about 1 s in all by default); still failing after
+// that is invalid, never "no record". Text that parses but is not an exact
+// record is invalid at once (no retry). Unknown read errors are invalid at
+// once. readFile and wait are injectable for unit tests.
+export function readStepRecord(file, { attempts = RECORD_READ_ATTEMPTS, delayMs = RECORD_READ_DELAY_MS,
+  readFile = fs.readFileSync, wait = waitSync } = {}) {
+  let missing = 0;
+  let last = 'unreadable';
+  for (let i = 1; ; i += 1) {
+    let text = null;
+    try { text = readFile(file, 'utf8'); } catch (e) {
+      if (e?.code === 'ENOENT') {
+        missing += 1;
+        if (missing >= 2) return null;
+        last = 'missing';
+      } else if (TRANSIENT_READ.has(e?.code)) last = `read error ${e.code}`;
+      else return { invalid: true, reason: `read error ${typeof e?.code === 'string' ? e.code : 'unknown'}` };
+    }
+    if (text !== null) {
+      missing = 0;
+      let r;
+      let parsed = false;
+      try { r = JSON.parse(text); parsed = true; } catch { last = 'not JSON (possibly a torn read)'; }
+      if (parsed) return validRecord(r) ? r : { invalid: true, reason: 'not an exact step process record' };
+    }
+    if (i >= attempts) return { invalid: true, reason: `${last} after ${attempts} attempts` };
+    wait(delayMs);
+  }
+}
+// Removes the record only if it is still one this caller wrote (match).
+export function removeStepRecord(file, match, opts = {}) {
+  const r = readStepRecord(file, opts);
+  if (r && !r.invalid && match(r)) { try { fs.unlinkSync(file); } catch { /* already gone */ } }
+}
+
+// Watchdog side (no handle of its own from spawning): one PowerShell process
+// checks that the recorded PID is still the recorded step process (node.exe,
+// same parent PID, command line naming the step file, start time within
+// 15 s of the record), then OPENS A HANDLE to it (Windows does not reuse a
+// PID while a handle is open) and re-checks the start time through that
+// handle. Then, in order: a graceful termination (taskkill /T, without /F)
+// and up to BW_STEP_GRACE_MS for the exit; if it is still running, a forced
+// one (taskkill /T /F) and up to BW_STEP_FORCE_MS. The exit is verified on
+// the held handle (WaitForExit), never by looking the PID up again. A PID
+// now used by a process that started at another time means the step process
+// has already exited. If the identity does not match, nothing is
+// terminated and the result is "not confirmed". The watchdog awaits this
+// BEFORE it stops Supabase (approved G3 sequencing, 2026-12-09).
+const KILL_SCRIPT = `
+$ErrorActionPreference = 'Stop'
+$o = [ordered]@{ found = $false; identity = $false; terminated = $false; confirmed = $false; how = ''; reason = '' }
+try {
+  $procId = [int]$env:BW_STEP_PID; $parent = [int]$env:BW_STEP_PARENT; $file = $env:BW_STEP_FILE; $started = [int64]$env:BW_STEP_STARTED
+  $graceMs = [int]$env:BW_STEP_GRACE_MS; $forceMs = [int]$env:BW_STEP_FORCE_MS
+  $p = Get-CimInstance Win32_Process -Filter "ProcessId = $procId"
+  if (-not $p) { $o.confirmed = $true; $o.reason = 'no process with the recorded PID (already exited)' }
+  else {
+    $o.found = $true
+    $created = ([DateTimeOffset]$p.CreationDate).ToUnixTimeMilliseconds()
+    if ([Math]::Abs($created - $started) -gt 15000) { $o.confirmed = $true; $o.reason = 'the PID now belongs to a process started at another time (the step process has exited)' }
+    elseif ($p.Name -ne 'node.exe') { $o.reason = 'identity not confirmed: not node.exe; nothing was terminated' }
+    elseif ([int]$p.ParentProcessId -ne $parent) { $o.reason = 'identity not confirmed: another parent process; nothing was terminated' }
+    elseif (-not ([string]$p.CommandLine).Contains($file)) { $o.reason = 'identity not confirmed: the command line does not name the step file; nothing was terminated' }
+    else {
+      $h = $null
+      try { $h = [System.Diagnostics.Process]::GetProcessById($procId); $null = $h.Handle } catch { $h = $null }
+      if (-not $h) { $o.confirmed = $true; $o.reason = 'the step process exited before it could be opened' }
+      elseif ([Math]::Abs(([DateTimeOffset]$h.StartTime).ToUnixTimeMilliseconds() - $created) -gt 2000) {
+        $o.confirmed = $true; $o.reason = 'the PID was reused before it could be opened (the step process has exited); nothing was terminated'
+      } else {
+        $o.identity = $true
+        $tk = Join-Path $env:SystemRoot 'System32\\taskkill.exe'
+        & $tk /PID $procId /T | Out-Null
+        if ($LASTEXITCODE -eq 0) { $o.terminated = $true }
+        if ($h.WaitForExit($graceMs)) { $o.confirmed = $true; $o.how = 'graceful' }
+        else {
+          & $tk /PID $procId /T /F | Out-Null
+          if ($LASTEXITCODE -eq 0) { $o.terminated = $true }
+          if ($h.WaitForExit($forceMs)) { $o.confirmed = $true; $o.how = 'forced' }
+          else { $o.reason = 'the step process was still running after the forced termination' }
+        }
+      }
+    }
+  }
+} catch { $o.reason = 'check failed: ' + $_.Exception.GetType().Name }
+$o | ConvertTo-Json -Compress
+`;
+
+export function killRecordedStep(record, { spawnFn = spawn, timeoutMs = 30000, powershell = 'powershell.exe',
+  graceMs = TERMINATE_GRACE_MS, forceMs = TERMINATE_FORCE_MS } = {}) {
+  return new Promise((resolve) => {
+    if (!validRecord(record) || record.phase !== 'running') {
+      resolve({ found: false, identity: false, terminated: false, confirmed: false, reason: 'the step process record is not valid; nothing was terminated' });
+      return;
+    }
+    const env = {};
+    for (const [k, v] of Object.entries(process.env)) if (ENV_ALLOW.includes(k.toUpperCase()) && typeof v === 'string') env[k] = v;
+    Object.assign(env, { BW_STEP_PID: String(record.pid), BW_STEP_PARENT: String(record.sessionPid),
+      BW_STEP_FILE: record.file, BW_STEP_STARTED: String(record.startedAt),
+      BW_STEP_GRACE_MS: String(Math.trunc(graceMs)), BW_STEP_FORCE_MS: String(Math.trunc(forceMs)) });
+    let out = '';
+    let done = false;
+    const finish = (r) => { if (!done) { done = true; clearTimeout(timer); resolve({ pid: record.pid, step: record.stepId, ...r }); } };
+    let ps;
+    try {
+      // Encoded, so no quoting of the script text can go wrong; the values
+      // travel in environment variables, never inside the script.
+      ps = spawnFn(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(KILL_SCRIPT, 'utf16le').toString('base64')],
+        { env, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch {
+      resolve({ pid: record.pid, step: record.stepId, found: false, identity: false, terminated: false, confirmed: false, reason: 'the check could not be started' });
+      return;
+    }
+    const timer = setTimeout(() => {
+      // The reason is recorded first: killing the check may emit 'close'.
+      finish({ found: false, identity: false, terminated: false, confirmed: false, reason: `the check did not finish within ${timeoutMs / 1000} s` });
+      try { ps.kill(); } catch { /* gone */ }
+    }, timeoutMs);
+    ps.stdout.on('data', (d) => { out += d.toString('utf8'); });
+    ps.on('error', () => finish({ found: false, identity: false, terminated: false, confirmed: false, reason: 'the check could not be started' }));
+    ps.on('close', () => {
+      try {
+        const r = JSON.parse(out.trim().split(/\r?\n/).pop());
+        const bool = (v) => v === true;
+        finish({ found: bool(r.found), identity: bool(r.identity), terminated: bool(r.terminated), confirmed: bool(r.confirmed),
+          how: r.how === 'graceful' || r.how === 'forced' ? r.how : null,
+          reason: typeof r.reason === 'string' ? r.reason.slice(0, 200) : '' });
+      } catch {
+        finish({ found: false, identity: false, terminated: false, confirmed: false, reason: 'the check gave no readable result' });
+      }
+    });
+  });
 }
 
 const TAIL_BYTES = 256 * 1024;
+const SCAN_LIMIT_BYTES = 32 * 1024 * 1024;
+const EXIT_WAIT_MS = 30000;
+// After the step process has exited, how long its output pipes may stay open
+// (normally they close at once). Longer means a process it started (a
+// descendant) still holds them: pipesHeld, a SAFETY stop for the caller.
+// Approved by the owner (D-4, 2026-12-10), with 5 s / 10 s below.
+export const PIPE_WAIT_MS = 30000;
+
+// The only message a stack child may send: exactly { type: 'ready' }, once.
+const isReady = (m) => m !== null && typeof m === 'object' && !Array.isArray(m)
+  && Object.keys(m).length === 1 && m.type === 'ready';
 
 // Runs one step as a child process. Output goes to <dir>/<id>.log; the last
 // 256 KB of standard output are kept for evaluateStep. Killed (with its own
-// child processes) on timeout or as soon as isRunning() turns false.
-export function runStepProcess(step, { repo, dir, env, isRunning }) {
+// child processes) on timeout or as soon as isRunning() turns false; after
+// such a kill the exit must be seen within exitWaitMs, otherwise the result
+// says exitConfirmed: false (the caller treats that as a safety failure).
+// registryFile: the record for the watchdog (B1 protocol, tripGate.mjs): the
+// "starting" intent is written FIRST, THEN isRunning() is checked (in a
+// session it also checks the watchdog's trip marker); if it is false the
+// process is never started, the intent is withdrawn and the result says
+// notStarted (the caller treats that as a safety stop). Intent, check, spawn
+// and the "running" record (with the PID) happen in one synchronous run.
+// pipesHeld: the process exited but its output pipes stayed open for
+// pipeWaitMs (a descendant may still run; it is never terminated by PID,
+// see the C2 note in backend/test-db/w1/README.md); the caller treats that
+// as a safety stop. Not reproduced with Node 26 on Windows (2026-12-09: a
+// grandchild started with inherited stdio, detached or not, did not keep
+// the pipes open and was gone within 200 ms of the step's exit; cause
+// UNVERIFIED); the response is tested with a fake process (spawnFn, unit
+// tests only).
+// Stack step only (w1stack.mjs):
+//   - message: sent once over an IPC channel, only after the child sends
+//     exactly { type: 'ready' }; the reference is dropped right after
+//     sending. Any other message, a second "ready" or a failed send is an
+//     ipcProblem: the channel is closed at once (and no key is sent if not
+//     sent yet). After sending, the channel is closed from this side too if
+//     the child has not closed it within 2 s;
+//   - secrets: all output is held in memory (at most 32 MB; more is
+//     discarded and reported as overflow), the secrets, pieces of them and
+//     anything key-like are redacted (leakFound) and only then is the log
+//     written; stdout is the full redacted standard output.
+export function runStepProcess(step, { repo, dir, env, isRunning, message = null, secrets = null, redact = redactSecrets,
+  registryFile = null, exitWaitMs = EXIT_WAIT_MS, pipeWaitMs = PIPE_WAIT_MS, spawnFn = spawn }) {
   return new Promise((resolve) => {
     const started = Date.now();
     const logFile = path.join(dir, `${step.id}.log`);
     const fd = fs.openSync(logFile, 'w');
+    const scan = Array.isArray(secrets);
+    if (scan && typeof redact !== 'function') {
+      fs.closeSync(fd);
+      resolve({ exit: null, error: 'no redaction function for a scanned step', stdout: '', ms: 0, timedOut: false, stoppedBySafety: false });
+      return;
+    }
+    // B1: intent FIRST, THEN the trip check (see tripGate.mjs).
+    const recFile = path.join(repo, step.file);
+    const ours = (r) => r.sessionPid === process.pid && r.stepId === step.id && r.startedAt === started;
+    if (registryFile) {
+      try {
+        writeStepRecord(registryFile, { phase: 'starting', sessionPid: process.pid, stepId: step.id, file: recFile, startedAt: started });
+      } catch {
+        fs.closeSync(fd);
+        resolve({ exit: null, error: 'the step could not be registered for the watchdog; it was not started', stdout: '', ms: 0,
+          timedOut: false, stoppedBySafety: false });
+        return;
+      }
+    }
+    if (!isRunning()) {
+      if (registryFile) removeStepRecord(registryFile, ours);
+      fs.closeSync(fd);
+      resolve({ exit: null, error: null, notStarted: 'Supabase is stopping or the watchdog tripped', stdout: '', ms: 0,
+        timedOut: false, stoppedBySafety: true, exitConfirmed: true, terminatedBySession: false });
+      return;
+    }
+    const pieces = [];
+    let held = 0;
+    let overflow = false;
     let tail = '';
     let timedOut = false;
     let stoppedBySafety = false;
     let error = null;
+    let pendingMessage = message;
+    let messageSent = false;
+    let ipcProblem = null;
+    let exited = false;
+    let exitCode = null;
+    let settled = false;
+    let exitTimer = null;
+    let closeTimer = null;
+    let pipeTimer = null;
     let child;
     try {
-      child = spawn(process.execPath, stepArgs(step, repo, dir),
-        { cwd: path.join(repo, 'backend'), env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+      child = spawnFn(process.execPath, stepArgs(step, repo, dir), {
+        cwd: path.join(repo, 'backend'), env, windowsHide: true,
+        stdio: message ? ['ignore', 'pipe', 'pipe', 'ipc'] : ['ignore', 'pipe', 'pipe'],
+      });
     } catch (e) {
+      if (registryFile) removeStepRecord(registryFile, ours);
       fs.closeSync(fd);
       resolve({ exit: null, error: e.message, stdout: '', ms: 0, timedOut, stoppedBySafety });
       return;
     }
-    child.stdout.on('data', (d) => { fs.writeSync(fd, d); tail = (tail + d.toString('utf8')).slice(-TAIL_BYTES); });
-    child.stderr.on('data', (d) => { fs.writeSync(fd, d); });
-    const poll = setInterval(() => {
-      if (!stoppedBySafety && !isRunning()) { stoppedBySafety = true; killTree(child); }
-    }, 1000);
-    const timer = setTimeout(() => { timedOut = true; killTree(child); }, step.timeoutMs);
-    child.on('error', (e) => { error = e.message; });
-    child.on('close', (code) => {
+    const info = { stepId: step.id, terminatedBySession: false, exited: false, onExit: new Set() };
+    ACTIVE.set(child, info);
+    if (registryFile) {
+      try {
+        if (!Number.isInteger(child.pid)) throw new Error('no PID');
+        writeStepRecord(registryFile, { phase: 'running', pid: child.pid, sessionPid: process.pid, stepId: step.id,
+          file: recFile, startedAt: started });
+      } catch {
+        error = 'the step process could not be registered for the watchdog; it was terminated';
+        pendingMessage = null;
+        killTree(child);
+      }
+    }
+    const hold = (stream, d) => {
+      if (settled) return;
+      if (held + d.length > SCAN_LIMIT_BYTES) { overflow = true; return; }
+      held += d.length;
+      pieces.push({ stream, d });
+    };
+    if (scan) {
+      child.stdout.on('data', (d) => hold('out', d));
+      child.stderr.on('data', (d) => hold('err', d));
+    } else {
+      child.stdout.on('data', (d) => { if (settled) return; fs.writeSync(fd, d); tail = (tail + d.toString('utf8')).slice(-TAIL_BYTES); });
+      child.stderr.on('data', (d) => { if (!settled) fs.writeSync(fd, d); });
+    }
+    // The result is final once the exit is seen and both output streams have
+    // ended. ChildProcess 'close' alone is not enough: with Node 26 on
+    // Windows it never fires after this side closed the IPC channel
+    // (observed 2026-12-09), which would leave the step waiting until its
+    // timeout.
+    let outClosed = false;
+    let errClosed = false;
+    child.stdout.on('close', () => { outClosed = true; maybeFinish(); });
+    child.stderr.on('close', () => { errClosed = true; maybeFinish(); });
+    function maybeFinish() { if (exited && outClosed && errClosed) finish(exitCode, true); }
+    const closeChannel = () => { try { if (child.connected) child.disconnect(); } catch { /* already closed */ } };
+    const ipcFail = (why) => {
+      if (!ipcProblem) ipcProblem = why;
+      pendingMessage = null;
+      closeChannel();
+    };
+    if (message) {
+      child.on('message', (m) => {
+        if (!isReady(m)) { ipcFail('the test process sent an unexpected message'); return; }
+        if (!pendingMessage) { ipcFail(messageSent ? 'the test process asked for the keys a second time' : 'the keys can no longer be sent'); return; }
+        const msg = pendingMessage;
+        pendingMessage = null;
+        try {
+          child.send(msg, (e) => {
+            if (e) { ipcFail('the session message could not be sent'); return; }
+            messageSent = true;
+            closeTimer = setTimeout(closeChannel, 2000);
+          });
+        } catch { ipcFail('the session message could not be sent'); }
+      });
+    }
+    const finish = (code, exitConfirmed) => {
+      if (settled) return;
+      settled = true;
       clearInterval(poll);
       clearTimeout(timer);
+      clearTimeout(exitTimer);
+      clearTimeout(closeTimer);
+      clearTimeout(pipeTimer);
+      pendingMessage = null;
+      closeChannel();
+      // Exited, but an output pipe is still open: a descendant holds it.
+      const pipesHeld = exited && !(outClosed && errClosed);
+      // Late output (e.g. a leftover grandchild holding the pipes) is dropped.
+      try { child.stdout.destroy(); child.stderr.destroy(); } catch { /* already closed */ }
+      const base = { exit: code, error, ms: Date.now() - started, timedOut, stoppedBySafety, exitConfirmed,
+        terminatedBySession: info.terminatedBySession, pipesHeld };
+      if (!scan) {
+        fs.closeSync(fd);
+        resolve({ ...base, stdout: tail });
+        return;
+      }
+      const all = redact(Buffer.concat(pieces.map((p) => p.d)).toString('utf8'), secrets);
+      const out = redact(Buffer.concat(pieces.filter((p) => p.stream === 'out').map((p) => p.d)).toString('utf8'), secrets);
+      pieces.length = 0;
+      fs.writeSync(fd, all.text);
+      if (overflow) fs.writeSync(fd, '\n[output over 32 MB was discarded unscanned]\n');
       fs.closeSync(fd);
-      resolve({ exit: code, error, stdout: tail, ms: Date.now() - started, timedOut, stoppedBySafety });
+      resolve({ ...base, stdout: out.text, messageSent, ipcProblem, leakFound: all.found || out.found, overflow });
+    };
+    // After a kill, wait for the exit; without it the result is "not confirmed".
+    const armExitWait = () => {
+      if (exitTimer) return;
+      exitTimer = setTimeout(() => finish(exitCode, exited), exitWaitMs);
+    };
+    // Never terminate by PID once the exit was seen: the PID may already
+    // belong to another process.
+    const poll = setInterval(() => {
+      // A termination the session already runs (terminateActiveSteps,
+      // graceful then forced) is not cut short here.
+      if (!stoppedBySafety && !isRunning()) { stoppedBySafety = true; if (!exited && !info.terminatedBySession) killTree(child); armExitWait(); }
+    }, 1000);
+    const timer = setTimeout(() => { timedOut = true; if (!exited) killTree(child); armExitWait(); }, step.timeoutMs);
+    child.on('error', (e) => { error = e.message; });
+    child.on('exit', (code) => {
+      exited = true;
+      exitCode = code;
+      info.exited = true;
+      for (const f of [...info.onExit]) f();
+      ACTIVE.delete(child);
+      if (registryFile) removeStepRecord(registryFile, ours);
+      // The pipes normally close right after the exit; if not within
+      // pipeWaitMs, the result is final with pipesHeld (never a kill by PID).
+      if (!(outClosed && errClosed)) pipeTimer = setTimeout(() => finish(exitCode, true), pipeWaitMs);
+      maybeFinish();
     });
+    child.on('close', (code) => finish(code, true));
   });
+}
+
+// Safety results of one step process that end the session (StepError):
+// never started because a trip was committed (B1), or a descendant still
+// holding the output pipes after the exit (C2). w1stack.mjs has the same
+// two checks for the stack step (with its own wording).
+export function stepSafetyChecks(step, run) {
+  if (run.notStarted) {
+    throw new StepError(`W1 test step ${step.id} was not started: ${run.notStarted}`);
+  }
+  if (run.pipesHeld) {
+    throw new StepError(`SAFETY: W1 test step ${step.id}: a process started by the step process kept its output open after the step `
+      + 'process exited; it may still be running and was not terminated (its PID is not known safely); '
+      + 'no cleanup or baseline restoration is claimed');
+  }
 }
 
 // ---- The hook body ----
@@ -286,26 +806,33 @@ const SETTLE_MS = 90 * 1000;
 const SETTLE_POLL_MS = 5000;
 
 // Runs the plan while W1 is applied. ctx: { repo, out, log, report, isRunning,
-// alive, readOnly, runTag } (alive/readOnly come from mg2.mjs). Optional for
-// database-free unit tests: runStep, env, sleep, settleMs.
+// alive, readOnly, runTag } (alive/readOnly come from mg2.mjs), plus for the
+// stack step { supabase, docker } (pinned CLI path, Docker path; all its
+// database reads go through readOnly). Optional for database-free unit
+// tests: runStep, env, sleep, settleMs, stackOps, quietMs.
 export async function runW1Tests(ctx) {
   const { repo, out, log, report, isRunning, alive, readOnly, runTag } = ctx;
+  const plan = ctx.plan ?? W1_TEST_PLAN;
+  if (plan !== W1_TEST_PLAN && plan !== W1_FIXTURE_PLAN) throw new StepError('W1 tests: only the two reviewed plans can run');
   const runStep = ctx.runStep ?? runStepProcess;
   const sleep = ctx.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-  const result = { runTag, plan: W1_TEST_PLAN.map((s) => s.id), steps: [], failed: [], skipped: [], completed: false };
+  const result = { runTag, plan: plan.map((s) => s.id), steps: [], failed: [], skipped: [], completed: false };
   report.w1Tests = result;
   const dir = path.join(out, 'w1tests');
   fs.mkdirSync(dir, { recursive: true });
 
   // The files must still be the reviewed ones at the moment they run.
-  const changed = [...planProblems(), ...pinProblems(repo)];
-  log('W1 tests: plan and SHA-256 pins re-checked', changed.length === 0, changed.length ? changed : `${Object.keys(PINNED_FILES).length} files match`);
+  const changed = [...planProblems(plan), ...pinProblems(repo), ...packageProblems(repo)];
+  log('W1 tests: plan, SHA-256 pins and package versions re-checked', changed.length === 0, changed.length ? changed
+    : `${Object.keys(PINNED_FILES).length} files and ${Object.keys(PINNED_PACKAGES).length} package versions match`);
   if (changed.length) throw new StepError(`W1 test files changed since the session started: ${changed.join('; ')}`);
   const env = cleanChildEnv(ctx.env ?? process.env, runTag);
+  // Read by the watchdog if this session process dies (see killRecordedStep).
+  const registryFile = ctx.registryFile ?? path.join(out, 'active-step.json');
 
   const failed = new Set();
   let gateFailed = false;
-  for (const step of W1_TEST_PLAN) {
+  for (const step of plan) {
     if (gateFailed || (step.needs && failed.has(step.needs))) {
       const why = gateFailed ? 'harness gate failed' : `${step.needs} failed`;
       result.skipped.push(step.id);
@@ -313,11 +840,34 @@ export async function runW1Tests(ctx) {
       continue;
     }
     alive();
-    const run = await runStep(step, { repo, dir, env, isRunning });
-    if (run.stoppedBySafety || !isRunning()) {
-      throw new StepError(`Supabase stopped while W1 test step ${step.id} was running`);
+    let run;
+    let ev;
+    if (step.kind === 'stack') {
+      let ops = ctx.stackOps ?? null;
+      let opsError = null;
+      if (!ops) {
+        try {
+          ops = createStackOps({ supabase: ctx.supabase, docker: ctx.docker, repo, readOnly });
+        } catch (e) { opsError = e; } // runStackStep reports it as a preparation finding
+      }
+      const s = await runStackStep(step, {
+        ops, opsError, runStep, evaluate: evaluateStep, repo, dir, env, isRunning, alive, runTag, log, report, sleep,
+        quietMs: ctx.quietMs, pollMs: ctx.quietPollMs, registryFile,
+      });
+      run = s.run ?? { exit: null, ms: 0 };
+      ev = s.ev;
+      result.stack = s.detail;
+    } else {
+      run = await runStep(step, { repo, dir, env, isRunning, registryFile });
+      stepSafetyChecks(step, run);
+      if (run.exitConfirmed === false) {
+        throw new StepError(`the exit of the W1 test step ${step.id} was not confirmed after it was terminated`);
+      }
+      if (run.stoppedBySafety || run.terminatedBySession || !isRunning()) {
+        throw new StepError(`Supabase stopped while W1 test step ${step.id} was running`);
+      }
+      ev = evaluateStep(step, run);
     }
-    const ev = evaluateStep(step, run);
     result.steps.push({ id: step.id, file: step.file, ok: ev.ok, reason: ev.reason, exit: run.exit, ms: run.ms, summary: ev.summary });
     log(`W1 tests: ${step.id}`, ev.ok, { file: step.file, reason: ev.reason, ...(ev.summary ? { summary: ev.summary } : {}), log: `w1tests/${step.id}.log` });
     if (!ev.ok) {
@@ -346,13 +896,13 @@ export async function runW1Tests(ctx) {
   if (!settled) throw new StepError(`test sessions or open transactions remain after the W1 tests (${JSON.stringify(state)})`);
 
   // Fake logins live in auth, which the data fingerprint does not cover.
+  // C3 (2026-12-10): evidence only. Nothing removes them here; the verified
+  // rebuild at the end of the session does (and checks auth.users against a
+  // fresh seed). Not a blocker and not a restoration claim.
   const fake = await readOnly(async (q) => (await q(
     "SELECT count(*)::int AS n FROM auth.users WHERE email LIKE 'w1-test-%@example.test'"))[0].n);
   result.leftoverFakeLogins = fake;
-  log('W1 tests: no fake test logins left in auth.users', fake === 0, `${fake} left`);
-  if (fake !== 0) {
-    report.blockers.push(`${fake} fake W1 test login(s) left in auth.users (local only); the W1 rollback still runs, but the local database is not at its baseline until they are removed (db reset needs separate approval)`);
-  }
+  log('W1 tests: fake test logins in auth.users (evidence only; removed by the verified rebuild)', true, `${fake} present`);
   result.completed = true;
   return result;
 }

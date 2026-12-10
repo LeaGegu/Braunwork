@@ -1,6 +1,8 @@
 // MG-2: the W1 local migration session (approved by the owner 2026-12-08).
-// Runs ONLY when run.mjs is started with --mg2, after isolation, P-A, P-B and
-// the read-only preflight have all passed. Local database only.
+// Runs ONLY inside run.mjs --online --w1-tests / --w1-fixtures (the plain
+// --mg2 route was retired on 2026-12-10, G3 round 2: --w1-tests runs this
+// whole sequence), after isolation, P-A, P-B and the read-only preflight
+// have all passed. Local database only.
 //
 // Order (the accepted MG-2 checklist, 2026-11-30, incl. its corrections):
 //   baseline E0 + D0 -> diagnostic dry run (approved 2026-12-08: psql
@@ -12,16 +14,33 @@
 //   V1 empty, no W1 roles).
 // L1/L2 (no locks on staff_profiles, no idle-in-transaction sessions) run
 // before every SQL step. Any failure stops at once: evidence is taken (E, D,
-// L2, W1 role count, V1) and nothing else runs. No retries, no db reset.
+// L2, W1 role count, V1) and nothing else runs. No retries, and no db reset
+// here (a db reset happens only inside the verified rebuild, rebuild.mjs,
+// through the afterRollback hook or run.mjs --rebuild; never after a failure).
 // Outputs: exports, fingerprints and psql logs in OUT. Fingerprints and logs
 // hold names, counts, hashes and command tags only, never row contents.
 //
 // Optional hook (added 2026-12-09 for run.mjs --w1-tests, see w1tests.mjs):
 // `afterRollbackDryRun` runs after step 3 and before step 4, while W1 is
-// applied. Without it (plain --mg2) the sequence is exactly as before. A
+// applied. Without it the sequence is exactly as before. A
 // StepError from the hook is a safety stop: evidence only, no rollback, no
 // reset. When the hook returns, step 4 (rollback apply, E3 = E0, D4 = D0)
 // runs as usual and is the normal cleanup after the W1 tests.
+//
+// Fail-safe additions (D-1/D-5 approved 2026-12-10; C1/C3; NOT YET RUN):
+//   - `afterBaseline(E0)` runs right after E0/D0 and before any SQL is run
+//     (run.mjs: leftover re-check, then E0 must equal the reviewed baseline
+//     manifest in baselineManifest.mjs; nothing is ever recorded as a
+//     baseline; then the session marker moves to "database-change" and the
+//     planned REBUILD-REQUIRED marker is written). A StepError stops before
+//     any write.
+//   - `afterRollback()` (run.mjs --w1-tests only): the verified rebuild
+//     (rebuild.mjs) as the standard end of Sessions 3 and 4. With it, step 4
+//     still requires E3 = E0, V1 empty and no W1 roles (schema restored),
+//     but D4 is recorded as evidence only and D4 = D0 is NOT claimed (the
+//     stack step leaves Auth and staff rows; the rebuild replaces that
+//     check). localDatabaseClean is then true only after the rebuild has
+//     been verified. Without it step 4 is exactly as before.
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -34,7 +53,7 @@ import path from 'node:path';
 // reviewed pins instead of copying them.
 export const MIGRATION = Object.freeze({ file: 'backend/sql/w1_website_cms.sql', sha256: '114ea0a9f99702f749320d77992258bd39a8eb82d707d10f8c4f9e093016da7b', commitLine: 2815 });
 export const ROLLBACK = Object.freeze({ file: 'backend/sql/w1_website_cms_rollback.sql', sha256: '7166d9322cbefc3276f3eb328d83be769023e2c0501038ab94282f2d89031b78', commitLine: 288 });
-const CONTAINER = 'supabase_db_Braunwork';
+export const CONTAINER = 'supabase_db_Braunwork';
 const OWNER_ROLES = ['braunwork_website_access_admin', 'braunwork_website_editor', 'braunwork_website_publisher'];
 const W1_TABLES = ['website_document_versions', 'website_documents', 'website_preview_grants', 'website_requests', 'website_security_events']
   .map((t) => `braunwork_private.${t}`);
@@ -46,7 +65,13 @@ const W1_COUNTS = {
   'braunwork_private.website_preview_grants': 0,
 };
 const W1_STAFF_COLUMNS = ['can_manage_website', 'website_access_changed_by', 'website_access_changed_txid', 'website_access_request_id'];
-const F1_COLUMNS = 'can_manage_inquiries,created_at,full_name,id,is_active,role';
+export const F1_COLUMNS = 'can_manage_inquiries,created_at,full_name,id,is_active,role';
+// E exports (checklist §2; fixed restrict key). Shared with rebuild.mjs so the
+// rebuild compares with exactly the same commands.
+export const E_EXPORT_ARGS = Object.freeze({
+  schema: Object.freeze(['pg_dump', '-U', 'postgres', '-d', 'postgres', '--schema-only', '-n', 'public', '-n', 'braunwork_private', '--restrict-key=w1dryrun']),
+  roles: Object.freeze(['pg_dumpall', '-U', 'postgres', '--roles-only', '--no-role-passwords', '--restrict-key=w1dryrun']),
+});
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 class StepError extends Error {}
@@ -121,9 +146,10 @@ export function prepareMg2(repo, out) {
   return files;
 }
 
-export async function runMg2({ h, out, log, report, docker, isRunning, bootstrap, files, afterRollbackDryRun = null }) {
-  if (afterRollbackDryRun !== null && typeof afterRollbackDryRun !== 'function') {
-    throw new StepError('afterRollbackDryRun must be a function or omitted');
+export async function runMg2({ h, out, log, report, docker, isRunning, bootstrap, files, afterRollbackDryRun = null,
+  afterBaseline = null, afterRollback = null }) {
+  for (const [name, fn] of Object.entries({ afterRollbackDryRun, afterBaseline, afterRollback })) {
+    if (fn !== null && typeof fn !== 'function') throw new StepError(`${name} must be a function or omitted`);
   }
   const mg2 = { exports: {}, fingerprints: {}, verification: {}, comparisons: {} };
   report.mg2 = mg2;
@@ -152,11 +178,8 @@ export async function runMg2({ h, out, log, report, docker, isRunning, bootstrap
   function exportE(label) {
     alive();
     const result = {};
-    for (const [kind, args] of [
-      ['schema', ['pg_dump', '-U', 'postgres', '-d', 'postgres', '--schema-only', '-n', 'public', '-n', 'braunwork_private', '--restrict-key=w1dryrun']],
-      ['roles', ['pg_dumpall', '-U', 'postgres', '--roles-only', '--no-role-passwords', '--restrict-key=w1dryrun']],
-    ]) {
-      const r = exec(args);
+    for (const [kind, args] of Object.entries(E_EXPORT_ARGS)) {
+      const r = exec([...args]);
       if (r.status !== 0 || r.stdout.length === 0) throw new StepError(`export ${label} ${kind} failed: exit ${r.status} ${r.error ?? ''} ${r.stderr.slice(0, 500)}`);
       fs.writeFileSync(path.join(out, `${label}_${kind}.sql`), r.stdout);
       result[kind] = sha256(r.stdout);
@@ -297,6 +320,8 @@ export async function runMg2({ h, out, log, report, docker, isRunning, bootstrap
     const D0 = fingerprint('D0');
     check('D0 staff_profiles columns = F1', D0.cols === F1_COLUMNS, D0.cols);
     lastGood = 'E0/D0';
+    // Before any SQL is run: the reviewed baseline manifest (run.mjs).
+    if (afterBaseline) await afterBaseline(E0);
 
     // Diagnostic dry run (approved 2026-12-08). Database must be unchanged
     // afterwards; any SQL error stops the session before step 1.
@@ -405,12 +430,28 @@ export async function runMg2({ h, out, log, report, docker, isRunning, bootstrap
     const E3 = exportE('E3');
     check('E3 = E0 (schema and roles back to baseline)', sameExports(E3, E0), { E3, E0 });
     const D4 = fingerprint('D4');
-    check('D4 = D0 (all data, F1 columns and values, row counts, column list)', sameLines(D4, D0), sameLines(D4, D0) ? 'identical' : lineDiff(D0, D4));
+    if (afterRollback) {
+      // C3: evidence only; D4 = D0 is not claimed (the rebuild replaces it).
+      mg2.d4 = { identicalToD0: sameLines(D4, D0), claimed: false };
+      log('D4 recorded (evidence only; D4 = D0 is NOT a pass condition here, the verified rebuild replaces it)', true,
+        sameLines(D4, D0) ? 'identical to D0' : { differsFromD0: lineDiff(D0, D4) });
+    } else {
+      check('D4 = D0 (all data, F1 columns and values, row counts, column list)', sameLines(D4, D0), sameLines(D4, D0) ? 'identical' : lineDiff(D0, D4));
+    }
     const v1After = await v1();
     check('V1 after rollback: no W1 memberships', v1After.length === 0, v1After);
     check('no W1 roles after rollback', (await w1Roles()) === 0, 'w1_roles = 0');
-    mg2.localDatabaseClean = true;
-    log('MG-2 complete', true, 'local database is back at the baseline (E3 = E0, D4 = D0)');
+    if (afterRollback) {
+      mg2.schemaRestored = true;
+      log('W1 rollback verified (E3 = E0, no W1 memberships or roles); the verified rebuild follows', true, 'schema restored; data not claimed');
+      lastGood = 'E3 = E0 (W1 removed; the rebuild was starting or running)';
+      await afterRollback();
+      mg2.localDatabaseClean = true;
+      log('MG-2 complete', true, 'local database rebuilt and verified (all rebuild checks passed; D4 = D0 not claimed)');
+    } else {
+      mg2.localDatabaseClean = true;
+      log('MG-2 complete', true, 'local database is back at the baseline (E3 = E0, D4 = D0)');
+    }
   } catch (e) {
     mg2.failedAt = e.message;
     mg2.localDatabaseClean = false;

@@ -1,13 +1,769 @@
-# W1 local database tests — Session 2 passed 2026-12-09 (57/57)
+# W1 local database tests — Session 2 passed 2026-12-09 (57/57); fail-safe model approved 2026-12-10; G3 round 2 implemented, not run
 
 Written 2026-12-02 for the W1 Website CMS (`backend/sql/w1_website_cms.sql`).
 **Run against the local database on 2026-12-09: Session 1 passed 46 of 47
 on the earlier migration hash, then 48/48 on the corrected migration (see
 "Session 1 and the TX-1 finding" below); Session 2 passed 57/57 with the
-Step D tests (see "Step D" below). W1 is not accepted.** The tests run
+Step D tests (see "Step D" below). W1 is not accepted.** The STACK step
+(5 tests over local PostgREST and GoTrue plus 1 ancillary test) was written
+on 2026-12-09, revised after the G3 review and again after the consolidated
+G3 review (G3 not approved; awaiting a new G3 review), and has **not run
+yet** (see
+"STACK step" below). The tests run
 only through the protected session
 `node tools/offline-db-session/run.mjs --online --w1-tests` (each run needs
 the owner's approval; see "Protected session" below).
+
+**Update 2026-12-10:** the final G3 review was **NOT APPROVED**; the owner
+then approved the fail-safe model **D-1 to D-5**, and the consolidated
+harness changes C1–C4 were implemented without any database, Docker or
+Supabase (see the next section). Nothing new has run against the local
+stack. **W1 is not accepted.**
+
+**Update 2026-12-10, G3 round 2:** the reviewed baseline manifest replaces
+trust on first use, a SESSION-IN-PROGRESS marker and the
+`--resolve-session` / `--r0` routes were added, `--mg2` was retired, C2
+was tightened, the D-3 tests were written and pinned (Session 4 plan), and
+Session 5 was designed. All without any database; nothing ran. See the
+next section; it supersedes older text where they differ.
+
+## G3 consolidated remediation, round 2 (2026-12-10): implemented, NOT RUN
+
+Everything in this section was written and unit-tested **without** any
+database, Docker, Supabase, R0, `--rebuild`, process experiment or the 25
+process-starting unit tests. Nothing was staged, committed or pushed. No
+`BASELINE-REFERENCE.json` exists or is created anywhere. Where this section
+and older text below disagree, this section is current (older text is kept
+as history). **G3 has not approved it. W1 is not accepted.**
+
+### 1. Baseline manifest (replaces trust on first use)
+
+**Mechanism (implemented).** `tools/offline-db-session/baselineManifest.mjs`
+holds the only trusted baseline. The trust-on-first-use code
+(`BASELINE_REFERENCE_FILE`, `readBaselineReference`, `checkOrRecordBaseline`)
+is removed; a unit test checks that no harness file reads or writes
+`BASELINE-REFERENCE.json` and that the manifest module only reads files.
+No session, rebuild or R0 ever writes or updates the manifest. Since
+2026-12-11 the manifest is **REVIEWED**: G3 approved the values below and
+the evidence-only `E_BEFORE_R0` behaviour, and the activation (status
+`REVIEWED` plus the review record) was made on the owner's instruction the
+same day, with the values unchanged. So `--r0` (and `--rebuild`, which also
+needs the REBUILD-REQUIRED marker) now pass the manifest gate; every SQL
+session (`--w1-tests`, `--w1-fixtures`) still stops before anything starts
+until a passing R0 is reviewed and recorded in `r0`. Every manifest change
+is a reviewed code change (G3 and the owner), never a runtime step.
+
+Gates (`baselineGate`, before the CLI check, Docker Desktop or the watchdog):
+
+| Mode | Needs |
+|---|---|
+| `--w1-tests`, `--w1-fixtures` | reviewed manifest, matching inputs, **and** a reviewed R0 record |
+| `--rebuild`, `--r0` | reviewed manifest and matching inputs |
+| read-only `--online`/`--offline`, `--check-protection`, `--resolve-session` | no manifest gate |
+
+Then, at run time: a W1 session's E0 must equal `expected` (else no SQL);
+every rebuild's export must equal `expected` (else the marker stays).
+
+**The E0 evidence (inspected 2026-12-10, file hashing only).** The same
+two hashes appear as E0 in five report folders under
+`tools/offline-db-session/.out/`:
+`2026-12-08T14-01-25-620Z-mg2` (a BLOCKED attempt; its E0 was still taken),
+`2026-12-08T18-19-26-172Z-mg2` (MG-2 PASS),
+`2026-12-09T09-16-59-072Z-w1tests` (Session 1),
+`2026-12-09T09-41-12-610Z-w1tests` (Session 1 re-run) and
+`2026-12-09T10-39-04-851Z-w1tests` (Session 2). In the four completed runs E3
+equals E0 as well (the `E3_*.sql` dumps were re-hashed too). The dump files re-hash to the recorded values
+(`E0_schema.sql` 115776 bytes, `E0_roles.sql` 6707 bytes; header PostgreSQL
+17.11, `\restrict w1dryrun`).
+
+- **What the hashes cover:** `pg_dump --schema-only -n public -n
+  braunwork_private` (all objects, grants, RLS policies, comments of those
+  two schemas) and `pg_dumpall --roles-only --no-role-passwords` (roles,
+  attributes, memberships), both with `--restrict-key=w1dryrun` (exactly
+  mg2's `E_EXPORT_ARGS`; the manifest asserts this).
+- **What they exclude:** `auth`, `storage`, `extensions`, `realtime`,
+  `graphql`, `vault` and the other image-owned schemas; extensions
+  installed elsewhere; event triggers; publications; database-level
+  settings; sequence values; role passwords; all data. These come from the
+  Supabase images and CLI (pinned by tag/version, not by digest). The
+  committed files create nothing there (checked 2026-12-10). Data is
+  checked separately by the rebuild's seed profile.
+- **Independence:** none. All five values come from one hand-maintained
+  local database (Migration A applied by hand) through the same harness.
+  They show it stayed the same, not that it equals what the committed
+  files produce. That is what R0 must show.
+
+**Manifest values (approved by G3 on 2026-12-11; in the code and activated,
+status `REVIEWED` plus the review record, on 2026-12-11; `r0` still empty).**
+
+| Field | Proposed value | Kind | Source |
+|---|---|---|---|
+| `expected.schema` | `e00f431a4f4392a9a11bcf0630e5c7e2b64fcc89633d91e76f596ef8ca711365` | dynamic | the five E0 exports above |
+| `expected.roles` | `61288d6ef35f9cdd98f9030d03488c307e43ac0730b229bbb3ca24478eada118` | dynamic | the five E0 exports above |
+| `supabase/config.toml` | `9cfe4bd6588c8d32344c44932b2e517e91cfa1f238757833facf57fc55bed950` | static, text (CRLF→LF) | working tree = HEAD (`git status` clean) |
+| `supabase/roles.sql` | `6f1ab1b156cd238c697a92da9eeed6d366af65d56294e1ccc052e384823c75fe` | static, text | same |
+| `supabase/seed.sql` | `29f3c9356c09b263d76fd8703cdb95faf292324b8a4d98e2642ca1c71834113a` | static, text | same |
+| `…/20261125235959_local_only_baseline_prepare.sql` | `70d42731d082f6ad3a62ee211838814a066115d894e4dca14888e17e58579597` | static, bytes | same |
+| `…/20261126000000_baseline_schema.sql` | `c16470b018798c1751fa91e5822da6a44f511c03620e61caf5b2145a5b53db85` | static, bytes | same; byte-identical to the reviewed shared-DB export |
+| `…/20261126000001_local_only_baseline_finish.sql` | `26524935e21a3a077ee5e7a815fdf904e61563fa1be5804d53a627f5a829c265` | static, bytes | same |
+| Migration A | refers to the existing pin `MIGRATION_A` (`4e2b0fee…bdf36`) | static, bytes | `rebuild.mjs` (one source of truth) |
+| `supabase/migrations/` | exactly the three files above | static | folder listing |
+| `machine.postgresVersion` | `17.11.0.006` | machine state (git-ignored `supabase/.temp/postgres-version`) | CLAUDE.md, current file |
+| `exports` | `E_EXPORT_ARGS` | static | `mg2.mjs` |
+| `r0` | empty until a passing R0 report is reviewed | review record | — |
+
+The text files are LF in the working tree today; hashing them as text
+keeps the pin stable if Git converts them. The `.sql` files are `-text` in
+`.gitattributes`, so they are hashed as raw bytes.
+
+**Verifiable from committed files (static, every preflight):** the seven
+input hashes, the exact migration list, the export commands, the
+postgres-version file. **Only a real rebuild can verify (dynamic):** that
+`db reset` from those inputs plus Migration A really produces
+`expected.schema`/`expected.roles`, the seed profile, and that no W1 object
+exists. Not verified at all: the image contents behind the tags.
+
+**R0 (designed and implemented as a route; NOT RUN; its own approval).**
+`run.mjs --online --r0`, allowed only with a reviewed manifest, no
+REBUILD-REQUIRED marker and no SESSION-IN-PROGRESS marker. In `--r0` and
+`--rebuild` the `authenticator` → `service_role` check is read-only
+evidence (`report.authenticatorBeforeRebuild`), not a blocker (G3,
+2026-12-11): it proves only the path the W1 tests use. No destructive step
+uses that connection (`db reset` runs through the pinned CLI against the
+local stack, without `--linked`/`--db-url`; Migration A and the exports run
+with `docker exec` in `supabase_db_Braunwork`), and P-A and P-B prove the
+target before the reset (P-B again after it). After the rebuild, the roles
+export compared with `expected.roles` covers the role's attributes and
+memberships (not its password). Every other route is unchanged: a failed
+connection blocks; a wrong user or role is logged as a failed step. Order: all
+preflights → session marker → stack start → export the current database
+as `E_BEFORE_R0` (evidence only: does the hand-maintained database match
+the proposal?) → marker phase `database-change` → REBUILD-REQUIRED written
+as *planned* → the verified rebuild (`db reset` → P-B → Migration A →
+export = `expected` → seed profile → no W1 objects) → marker cleared only
+if every check passed. Afterwards a reviewer reads the R0 report and, only
+if it passed, fills in the `r0` record in a reviewed code change. A
+mismatch fails closed: the marker stays, the dumps are kept for a reviewed
+diff, and nothing is updated automatically; any new value needs a new
+review. After a failed R0 only `--rebuild` may run (same comparison).
+
+**How an incomplete or incorrect baseline is detected.**
+
+| Problem | Detected by | Effect |
+|---|---|---|
+| Manifest not reviewed / value missing or malformed | `manifestProblems` at preflight | nothing starts |
+| A committed input changed (seed, roles, config, migration, Migration A), an extra migration file, wrong postgres image version | `inputProblems` at preflight | nothing starts |
+| Proposed hashes do not match what the committed files produce | R0's rebuild comparison | R0 fails, marker stays, reviewed diff needed |
+| The hand-maintained local database differs from the manifest | `E_BEFORE_R0` (evidence) and every W1 session's E0 check | session stops before SQL |
+| Harmless export noise (e.g. role-membership order or grantor) | R0 / rebuild comparison | fails closed; reviewed diff decides |
+| A change inside image-owned schemas, extensions or settings | **not detected** (outside the manifest; stated limitation) | — |
+| Wrong data that leaves the structure unchanged | the rebuild's seed profile (unverified expectation until R0) | rebuild fails closed |
+
+### 2. SESSION-IN-PROGRESS marker
+
+`tools/offline-db-session/.out/SESSION-IN-PROGRESS` (`sessionGuards.mjs`,
+wired in `run.mjs`; implemented, unit-tested, NOT RUN). It answers "was a
+session active?", which REBUILD-REQUIRED alone cannot: a session killed
+before its first SQL statement used to leave no trace.
+
+- **Created** exclusively (complete JSON in a temporary file, then a hard
+  link into place, which fails with EEXIST if a marker exists) right after
+  the read-only preflights (marker checks, leftover processes, manifest) and
+  **before** the CLI check, Docker Desktop, the watchdog or
+  `supabase start`. Two sessions can never both own it.
+- **Phases** (forward only, only by the run that created it, each written
+  atomically **before** its action): `preflight` → `stack-start` (before
+  `supabase start`) → `database-change` (before the first SQL statement of
+  a W1 session, together with the planned REBUILD-REQUIRED marker; before
+  `db reset` in `--rebuild`/`--r0`).
+- **Cleared** only at the completed end: the final report is first written
+  atomically, the watchdog's exit is confirmed, and Supabase is stopped and
+  verified (no listeners, no containers; a failed `docker ps` never counts
+  as clean). Then it is moved into the run folder as
+  `SESSION-IN-PROGRESS.completed.json` (kept as evidence). If any condition
+  fails it stays. A marker that is missing, unreadable or another run's at
+  the end is a SAFETY blocker (and VOID with REBUILD-REQUIRED if Supabase
+  ever started).
+- **Read fail-closed:** any error other than "no such file" counts as
+  present; malformed content counts as present and, for recovery, as the
+  worst phase (`database-change`).
+- **An interrupted run is never PASS:** `report.json` is rewritten after
+  every step with `result: "RUNNING"`; the real result is written only at
+  the end, atomically, just before the marker is cleared. A kill in that
+  last gap can leave a final result in `report.json` while the marker
+  stays. Rule (invariant): **a PASS counts only if
+  `SESSION-IN-PROGRESS.completed.json` is in the same run folder.** The
+  resolve route also adds `INTERRUPTED-VOID.json` to the interrupted run's
+  folder.
+
+State transitions:
+
+| From | Event | To |
+|---|---|---|
+| none | preflights pass | `preflight` (created) |
+| `preflight` | before `supabase start` | `stack-start` |
+| `stack-start` | before the first SQL / `db reset` | `database-change` (+ REBUILD-REQUIRED planned) |
+| any | completed end, all conditions met | moved to `…completed.json` |
+| any | killed / crashed / condition not met | stays |
+| stays | `--resolve-session`, nothing running | moved to `…resolved.json`; REBUILD-REQUIRED written if phase ≥ `stack-start` or unreadable; `INTERRUPTED-VOID.json` in the old run folder |
+| stays | `--resolve-session`, something still running or unknown | stays; BLOCKED; manual recovery with the owner's approval |
+
+**`--resolve-session`** (its own approval; takes no other flag): read-only
+`Win32_Process` listing, `docker info`/`docker ps`, listeners on
+54321–54327. It never starts Docker Desktop, never stops Supabase and never
+terminates anything. If Docker cannot be queried, a container or listener
+is left, or a leftover/ambiguous process exists, it reports BLOCKED: the
+owner stops things by hand first (separately approved). Why phase ≥
+`stack-start` already needs a rebuild: `supabase start` itself may have
+created or changed the database before the kill.
+
+Precedence (all checked before anything starts):
+
+| Situation | `--check-protection` | `--resolve-session` | `--rebuild` | `--r0` | `--w1-tests`/`--w1-fixtures`, read-only runs |
+|---|---|---|---|---|---|
+| no markers | runs | refused (nothing to resolve) | refused (nothing to rebuild) | allowed* | allowed* |
+| SESSION-IN-PROGRESS only | runs, shows it | allowed | refused | refused | refused |
+| REBUILD-REQUIRED only | runs, shows it | refused | allowed* | refused | refused |
+| both | runs, shows both | allowed (resolve first) | refused | refused | refused |
+
+\* subject to the manifest gate above. Resolving never clears
+REBUILD-REQUIRED; only a passing rebuild does.
+
+### 3. Double hard kill and `--mg2`
+
+- **Covered window:** the session marker exists from before anything can
+  start until the verified end, so a hard kill of both processes at any
+  moment (including the gap before the first SQL statement, previously
+  untracked) leaves it. In the `database-change` phase the planned
+  REBUILD-REQUIRED is also written; the phase is recorded first, so a kill
+  between the two still leads to REBUILD-REQUIRED through the resolve
+  route. Before the marker exists, only read-only checks have run.
+- **Not claimed:** automatic crash recovery. A killed run needs
+  `--resolve-session` and then (from `stack-start` on) `--rebuild`, each
+  separately approved, and possibly manual stopping of containers.
+- **`--mg2` retired.** `--w1-tests` runs the complete MG-2 sequence
+  (E0/D0, diagnostic and migration dry runs, apply + V1–V5, rollback dry
+  run, rollback, E3 = E0) plus the tests and the verified rebuild, so `--mg2`
+  had no remaining purpose. It is refused with a clear message, alone or
+  combined. `--w1-tests` remains the authorized route for these tests (and
+  `--w1-fixtures` for Session 4), each run separately approved; both run
+  online only, with the two-layer protection. Consequence (recorded in
+  `PROJECT_DECISIONS.md`): the offline (Airplane mode) fallback is now used
+  only for the read-only preflight; no database-changing run uses it. `mg2.mjs` stays as the module the W1 sessions
+  use.
+
+### 4. C2 process preflight: review findings
+
+Reviewed the three checks (before anything starts; after the watchdog gate
+right before `supabase start`; right before the first SQL statement).
+Gaps found and closed (all fail closed, nothing is ever terminated):
+- host `pg_dump`, `pg_dumpall`, `pg_restore` were not listed (only `psql`):
+  added to `CANDIDATE_NAMES`, classified ambiguous;
+- `docker exec` into another container, or by container ID, was unrelated:
+  now ambiguous; any other docker command naming `supabase_db` or port
+  54322 (e.g. `docker run … psql -p 54322`, `docker logs`) is ambiguous;
+- `node … server.js` (the Braunwork backend, which may hold local keys and
+  write through PostgREST) was unrelated: now ambiguous;
+- relative-path starts with the new flags (`--w1-fixtures`, `--r0`,
+  `--resolve-session`) are now recognised.
+
+Mitigation for the gap after the last check (record only, not pass/fail
+until a first run shows the normal set): right before the first SQL
+statement the session records every client backend in `pg_stat_activity`
+(user, application name, address, state) in `report.clientsBeforeFirstSql`.
+
+Limitations that cannot be removed with a process snapshot: a client of
+any other program name (GUI database tools, other runtimes); anything that
+reaches PostgREST on 54321 with the well-known local keys; a process that
+starts after the last check (the session marker and the planned
+REBUILD-REQUIRED make any such run VOID-safe, they do not prevent it).
+
+### 5. D-3 implementation (written, pinned, NOT RUN)
+
+- `backend/test-db/w1/fixtureSource.js` (pure helpers) and
+  `backend/test-db/w1/faultFixtures.w1db.js` (Session 4 only), both pinned
+  in `w1tests.mjs` (`1a2b1a35…c041b` and `9dfcefc4…6621`); new plan
+  `W1_FIXTURE_PLAN` = harness gate + `faultFixtures`, run by
+  `run.mjs --online --w1-fixtures` (MG-2 sequence → plan → W1 rollback →
+  verified rebuild). No other pin, SQL hash or plan changed.
+- **W-T1-j:** each of the six change functions' `prosrc` equals its body in
+  the pinned migration file, and every `EXCEPTION` keyword outside comments,
+  literals and dollar quotes is part of `RAISE EXCEPTION`. Database-free
+  check on the file today: all 32 functions in the migration pass.
+  W-T1-j is approved by D-3 but kept outside the 187-ID register.
+- **Fixtures:** scratch schema `w1_fault_fixture` (throwaway table created
+  and committed first), three copies of `website_save_draft` created with
+  the real header, granted like the real one and moved to
+  `braunwork_website_editor` with the migration's temporary-access
+  technique (membership checked before and after). **Equivalence** is
+  checked on the catalog before any call: body = real body plus exactly one
+  line after `-- P0` (none for the control); language, SECURITY DEFINER,
+  volatility, strict, leakproof, parallel, `proconfig`, argument names,
+  modes and types, result type, owner and ACL equal the real function.
+- **Expected outcomes:** W-T1-i-0 (known-good control, outside the
+  register) succeeds with the real result keys and exactly one registry row
+  `website_save_draft`; otherwise both fault results are invalid.
+  W-T1-i-1 (`pg_current_xact_id()` first) and W-T1-i-2 (one INSERT into the
+  throwaway table first) end with exactly `BWTXN`, no registry row for the
+  request, W1 row counts and draft revision unchanged, throwaway table
+  empty. Cleanup: `DROP SCHEMA … CASCADE`, then the editor owns exactly the
+  migration's 8 functions and the membership is unchanged; a failed cleanup
+  makes the W1 rollback fail → VOID + REBUILD-REQUIRED.
+- **Not written:** CK-4, CK-6, W-C-c, W-C-d, W-C-e (the other Session 4 E1
+  checks). Session 4 needs them, a review and its own approval.
+
+### 6. Session 5: end-to-end publish (design only; not written, not run)
+
+**Goal (D-2):** one end-to-end publish through the real HTTP routes:
+`requireAuth` with a real local GoTrue session → `/api/admin/website`
+router → `websiteContentStore` → PostgREST → W1 functions, then the public
+`GET /api/website/content` and the frontend's own loader.
+
+**Route (proposed):** `run.mjs --online --w1-publish`, plan = harness gate
++ one `stack` step `backend/test-db/w1/publish.w1db.js`, run through the
+existing `w1stack.mjs` (keys in memory over IPC, guarded fetch, socket
+audit, random test port, redaction; no new key handling). Same session
+frame: markers, MG-2 sequence, W1 rollback, verified rebuild.
+
+**Prerequisites:** G3 approval of this design and of its code and pins;
+manifest reviewed and R0 passed and recorded; Sessions 3 and 4 PASS (they
+prove the functions and the STACK path first); no markers;
+`--check-protection` ok; about 5.5 GB RAM free; the owner's approval.
+
+**Operations** (one test file, in order; a failed step skips the steps that
+depend on it; no change is ever retried):
+
+| # | Operation | Expected |
+|---|---|---|
+| P0 | Create fake admin A and staff S (local GoTrue admin API, `@example.invalid`, run tag), sign both in (tokens in memory only); mount the real staff, website-admin (`enabled: true`) and website-public routers in the test's Express app | 200s; S granted website access through the real `PUT /api/admin/staff/:id/website-access` |
+| P1 | `GET /api/website/content` | 200; published seed Contact/Footer; snapshot kept |
+| P2 | S: `GET …/documents/contact`, then `PUT …/documents/contact/draft` with a changed fake field | 200, revision +1; public read unchanged |
+| P3 | S: `POST …/contact/preview` | 403 (admin only); nothing changed |
+| P4 | A: `PUT …/contact/draft` with `confirm_fields` = the unconfirmed fields | 200; no unconfirmed fields |
+| P5 | A: `POST …/contact/preview` | 200; 43-character token, `expires_at`; token never in output |
+| P6 | A: `POST …/contact/publish` with the token | 200; published version = draft version; one registry row per request; events recorded |
+| P7 | `GET /api/website/content`; frontend `normalizeSiteContent` on the body | 200, `Cache-Control: public, max-age=60`; Contact = the change, Footer unchanged; the loader yields the same values the Contact section and Footer render |
+| P8 | A: publish again with the same token | 410 (BW410, as mapped in `websiteCms.js`; calibrated by STACK-2); nothing changed |
+| P9 | A: restore the seed version, preview, publish | public content equals the P1 snapshot again |
+| P10 | A second app with `enabled: false` | public `data: null` (site falls back to built-in content); admin route 503 `WEBSITE_CMS_DISABLED` |
+| P11 | Evidence | statuses, request IDs, row counts before/after, event actions; redaction scan clean |
+
+**Not in the minimum:** a real browser rendering against the real backend
+(starts a browser and Vite; needs its own approval). The minimum uses the
+frontend's loader function instead.
+
+**Failure handling:** an assertion failure is TESTS FAILED (a finding); the
+session still runs the W1 rollback and the verified rebuild. Any safety
+event (guard or watchdog trip, redaction hit, socket-audit refusal,
+unproven Auth row, unconfirmed step exit) is VOID with REBUILD-REQUIRED.
+
+**Rollback and rebuild:** always the W1 rollback (E3 = E0) and the
+verified rebuild (D-5); the Auth rows of A and S are evidence only and are
+removed by the rebuild (C3).
+
+**Evidence for acceptance:** `report.json` PASS **and**
+`SESSION-IN-PROGRESS.completed.json` in the same run folder (this applies
+to Sessions 3 and 4 and R0 as well); the publish step's TAP
+output with P0–P11 passing; the evidence file; rebuild verified; stack
+stopped; both markers cleared; backend/frontend tests, lint and build on
+that commit.
+
+### 7. Tests run on 2026-12-10/11 (database-free only; final full run 2026-12-11)
+
+`node --test --test-isolation=none` per file, no child processes, servers,
+sockets or services: `baselineManifest` 6/6 (new), `d3` 11/11 (new;
+includes static checks that the editor role owns exactly 8 functions in the
+pinned migration and that the run code has nothing specific to the Session
+3 plan),
+`localPaths` 12/12, `rebuild` 13/13, `sessionGuards` 17/17 (rewritten for
+the marker, manifest and C2), `tripGate` 7/7, `w1tests` 29/29 and
+`w1stack` 31/31 with the 25 process-starting tests excluded (7 in
+`w1tests.test.mjs`, 18 in `w1stack.test.mjs`): **126 passed, 0 failed**.
+The 25 excluded tests remain **unverified**. Also: `npx eslint
+tools/offline-db-session backend/test-db/w1`, `npm run lint`, `node --check`
+on every harness module, `git diff --check`: all clean. SQL hashes
+unchanged (`114ea0a9…`, `7166d932…`, Migration A `4e2b0fee…`); the STACK
+pins unchanged; `pending.w1db.js` still lists 187 TODOs.
+
+### 8. Runtime approvals still required (each separately; none given)
+
+1. A new **G3 review** of round 2 (this section and the code).
+2. The manifest review: G3 and the owner confirm or reject the proposed
+   values above; then a reviewed code change fills them in.
+3. Permission to run the 25 process-starting unit tests.
+4. **R0** (`run.mjs --online --r0`); then the review that records it.
+5. **Session 3** (`--w1-tests`, expected 63/63).
+6. **Session 4** (`--w1-fixtures`), after CK-4, CK-6, W-C-c..e are written
+   and reviewed.
+7. **Session 5**, after its code is written and reviewed.
+8. `--resolve-session` and `--rebuild`, only if a run leaves a marker.
+9. Before each: about 5.5 GB RAM free; `--check-protection` ok.
+
+
+## Final G3 verdict, fail-safe model and acceptance (2026-12-10)
+
+### G3 history
+
+| Date | Review | Verdict |
+|---|---|---|
+| 2026-12-09 | G3 of the STACK step (G2) | NOT APPROVED (6 must-fix items) → G2 remediation |
+| 2026-12-09 | Consolidated G3 | DO NOT APPROVE (B1, B2, C1–C4) → consolidated remediation |
+| 2026-12-09 | G3 follow-up | Sequential termination approved (terminate → verify exit → stop) |
+| 2026-12-10 | Final G3 (after the 8-part evidence package) | **NOT APPROVED.** Architectural blockers **P1** (watchdog survival after the session process dies), **P2** (containment of the test process tree; silent nested breakaway), **P3** (database quiescence, separate from P1/P2); plus the Auth cleanup findings (mixed audit entries, the R5 cascade event, no connect/close timeout, the watchdog not waiting for the cleanup `COMMIT`) |
+| 2026-12-10 | W1 consolidated safety review (Claude) | Proposed replacing "prove automatic recovery" with "fail safe" (D-1 to D-5); this differs from the G3 reviewer's recommendation (run P1/P2 experiments first) |
+| 2026-12-10 | Owner decision | **D-1 to D-5 approved** (`PROJECT_DECISIONS.md`) |
+
+The consolidated implementation below **awaits a new G3 review**. G3 is not
+approved; Sessions 3, 4 and 5 are not authorized.
+
+### Approved decisions D-1 to D-5 (owner, 2026-12-10)
+
+- **D-1 Recovery model: fail safe.** Any abnormal run is **VOID**. A
+  permanent `REBUILD-REQUIRED` marker blocks every later ordinary session.
+  After an abnormal or uncertain outcome nothing is claimed as cleaned up or
+  restored. A verified rebuild is required before another session; manual
+  intervention may be needed. **Automatic crash recovery is not guaranteed
+  and not claimed.** This replaces the requirement to prove automatic
+  recovery through the P1/P2 experiments.
+- **D-2 Acceptance scope:** all 40 E1 checks + TX-4 + one end-to-end publish
+  test. The other 143 register IDs (98 Important + 45 Optional) go into the
+  residual-risk register below; none is silently marked as passed.
+- **D-3 W-T1-h:** the full lock-witness proof is replaced by the two
+  W-T1-i fault fixtures, W-T1-j (source inspection of the six change
+  functions for `EXCEPTION`) and the existing TX coverage. The lock-witness
+  proof moves to the Important residual group.
+- **D-4 Confirmed (checked against the source on 2026-12-10):** keys over
+  the Node IPC channel, not fd 3 (`w1stack.mjs`, `stackHelpers.js`); time
+  limits 5 s graceful / 10 s forced (`TERMINATE_GRACE_MS`,
+  `TERMINATE_FORCE_MS` in `w1tests.mjs`) / 30 s held pipes (`PIPE_WAIT_MS`)
+  / 10 s starting wait (`STARTING_WAIT_MS` in `tripGate.mjs`); the first
+  process to create `supabase-stop.json` owns the stop and the other side
+  runs one fallback stop (`claimStop` / `coordinatedStop` in `run.mjs`); an
+  unconfirmed process exit is a SAFETY blocker, the session is VOID and
+  REBUILD-REQUIRED, and Supabase is still stopped. No process experiments
+  were added to validate these.
+- **D-5 Rebuild:** the verified rebuild is the standard end of Sessions 3
+  and 4. The marker is removed only after every rebuild check passes.
+
+### Recovery model as implemented (C1–C4)
+
+**C1 — permanent marker** `tools/offline-db-session/.out/REBUILD-REQUIRED`
+(`sessionGuards.mjs`; outside every per-run folder; never moved aside as a
+stale file):
+- written atomically (temporary file, then rename), always **before** the
+  Supabase stop: by the watchdog right after it commits a trip (before it
+  reads the step record or claims the stop); by the session before an
+  abnormal stop and again after the step-process termination if new SAFETY
+  blockers came up; at the end of the session whenever Supabase was started
+  and there is any blocker (this covers MG-2 failures and timeouts, a failed
+  rollback, a failed rebuild, unconfirmed exits and any other blocker);
+- `--mg2` and `--w1-tests` write it as **planned** right after E0, the
+  baseline-reference check and the last leftover-process check, before
+  their first SQL statement (`afterBaseline` in `run.mjs`; moved there and
+  extended to `--mg2` on 2026-12-10, G3 follow-up), so a hard kill of both
+  processes at any moment the database can have been changed still leaves
+  it. Consequence: every `--mg2` run now also needs an approved `--rebuild`
+  afterwards (plain `--mg2` is superseded by `--w1-tests`; retiring it is
+  proposed, not done);
+- entries are only appended (`firstAt` is kept); an unreadable marker counts
+  as present (fail closed); a failed write is a SAFETY blocker;
+- while it exists, the preflight refuses every session except
+  `run.mjs --online --rebuild`; `--rebuild` without the marker is refused
+  too; `--check-protection` only shows it;
+- it stays after a failed or uncertain rebuild; only a rebuild whose checks
+  all pass "clears" it, by renaming it to
+  `REBUILD-REQUIRED.cleared-<time>.json` (kept as evidence).
+
+**C2 — leftover-process check** (`sessionGuards.mjs`, `run.mjs`; tightened
+2026-12-10, G3 follow-up). Run three times: before Docker, images, the
+watchdog or any start; again after the watchdog start gate, right before
+`supabase start`; and again right before the first SQL statement (this
+run's own watchdog excluded). One read-only `Get-CimInstance Win32_Process`
+query lists `node.exe`, `docker.exe`, `psql.exe`, `supabase.exe` and
+`supabase-go.exe` (`CANDIDATE_NAMES`). Two kinds of hit, both blockers:
+- **owned** (exact forms only): node running
+  `tools/offline-db-session/run.mjs` (session or watchdog), a
+  `backend/test-db/w1/*.w1db.js` file, a `backend/test-db/w1/scripts/*.mjs`
+  script (harness, inventory, probes; missed before) or a Migration A
+  `backend/test-db/*.localdb.js` test; `docker exec` into
+  `supabase_db_Braunwork` running `psql`, `pg_dump` or `pg_dumpall`;
+- **ambiguous** (cannot be proven ours or unrelated; fail closed): a
+  command line that cannot be read; node naming `offline-db-session`,
+  `test-db/`, `.w1db.js` or `.localdb.js` in any other form (relative path,
+  glob such as `npm run test:db:w1`, another folder's copy, `run.mjs.bak`,
+  the harness unit tests); a bare `run.mjs` with this harness's flags (a
+  relative start); `docker exec` into `supabase_db_Braunwork` with any
+  other command; any Supabase CLI process (a start, stop or `db reset` may
+  still run); any `psql` on the host. *(Before the follow-up these forms
+  were treated as unrelated, which could let a real leftover pass.)*
+
+A failed listing blocks. The session's own PID and its parent are
+excluded. **Nothing is ever terminated**; the blocker names each process.
+Also new: a Supabase container that is already **running** before the
+session (for example after both processes of an earlier session were
+killed) blocks before the watchdog starts (`docker ps`; a failed query
+blocks too); nothing is started or stopped. Limits: each check is a
+snapshot (a process started after the last check, while SQL runs, is not
+seen; one can also start between the check and the next step); programs
+outside the five names (for example a GUI database client or a host
+`pg_dump.exe`) are not listed; over-strict blocks are possible (the
+harness unit tests running at the same time, an elevated process whose
+command line cannot be read). Static check (not run): during a normal run the harness
+itself starts no listed program while a re-check runs (the watchdog
+starts only PowerShell; `supabase stop` only after a trip; `supabase
+start` has exited before the SQL re-check). That a finished `supabase
+start` leaves no CLI process behind is unverified until the first run.
+
+**C3 — STACK Auth cleanup removed** (`w1stack.mjs`): no Auth rows are
+deleted and no Auth snapshot is compared. After the test the session only
+reads (read-only) the new Auth users and audit entries as evidence; a new
+row that cannot be proven to belong to this run is still a blocker. The
+leftover fake `w1-test-…` logins are evidence only, removed by the
+rebuild. A session with the STACK step ends:
+1. reviewed W1 rollback (MG-2 step 4);
+2. E3 = E0 and the schema restored (V1 and "no W1 roles" still checked);
+   D4 is recorded as evidence only, **D4 = D0 is not claimed**;
+3. verified rebuild (`rebuild.mjs`): Migration A file pin → pinned
+   `supabase db reset` (exit 0, no download attempt, every port listening
+   on 127.0.0.1/::1 only afterwards) → P-B markers (seed login, local-only
+   migrations) → Migration A applied with `psql` (last tag `COMMIT`) →
+4. schema + roles export (the same commands as E0) equal to this session's
+   E0;
+5. seed-data profile equal to a fresh seed (key lists of the seeded tables
+   from `supabase/seed.sql` and the trigger-derived assignee directory;
+   every other table in `public` and `braunwork_private` empty);
+6. P-B markers (step 3, and again on every read-only connection);
+7. no W1 objects (no `braunwork_website_*` role, membership, W1 table or
+   function; `staff_profiles` columns = F1);
+
+then the marker is cleared. Any failure is a blocker: the marker stays, the
+session is VOID, nothing is retried.
+
+**C4 — VOID reporting:** results are now **VOID** (any abnormal outcome
+after Supabase started: trip, SAFETY, any blocker; never PASS), **BLOCKED**
+(stopped before Supabase started), **TESTS FAILED** (failing tests,
+everything else clean, rebuild verified) and **PASS**. The watchdog's trip
+record (`watchdog-tripped.json`) is written atomically and carries
+`result: "VOID"` and `rebuildMarker: "written"` (or the write error). The
+removed cleanup phase is now an invalid step-record phase (nothing is
+terminated for it).
+
+**Standalone rebuild route** (`run.mjs --online --rebuild`, only while the
+marker exists, needs its own approval): all the usual protections and
+preflights; the database state before the rebuild is recorded as evidence,
+not a blocker; then the same verified rebuild, compared with the recorded
+baseline reference `tools/offline-db-session/.out/BASELINE-REFERENCE.json`
+(schema and roles hashes plus the Migration A hash). That reference is
+written by the first `--mg2` or `--w1-tests` session after its E0; every
+later session's E0 must equal it before any SQL runs (trust on first use;
+see "Baseline bootstrap" for why this is not enough and the proposed
+replacement). **Without a valid reference the route stops in its
+preflight, before Docker, the watchdog or Supabase start anything
+(BLOCKED; the marker stays; manual intervention).** *(Before the G3
+follow-up of 2026-12-10 it started Supabase first and then stopped as
+VOID.)*
+
+**What is not claimed:** automatic crash recovery; that the watchdog
+survives the session's death (P1); that every process the tests start is
+contained (P2); that the database is quiescent after an abnormal end (P3).
+These are accepted limitations of a disposable local test database (fake
+seed data, 127.0.0.1 only, firewall Block rules and Docker "Localhost only"
+checked on every run). A watchdog trip before Supabase started still
+writes the marker (over-strict, fail safe).
+
+**Double hard kill** (the session and the watchdog both killed outright;
+G3 follow-up, 2026-12-10). Before the follow-up, plain `--mg2` never wrote
+a planned marker, so a double kill during its SQL left a possibly changed
+database with **no marker**, contrary to D-1. Now:
+- from the planned marker on (after E0, before the first SQL statement)
+  the marker exists for `--mg2` and `--w1-tests`, so it covers every moment
+  the database can have been changed; `--rebuild` already requires the
+  marker and clears it only at the very end;
+- **before** that point no marker is written. The database has only been
+  read (P-B, preflight, the `authenticator` check, E0, D0). The stack may
+  be left running: the next session now refuses that (running-container
+  check, nothing stopped). The run has no `report.json`, or one without a
+  result; **such a run must be read as VOID**. This is the remaining,
+  stated limitation: D-1's "VOID" is then established by the missing
+  report, not by a marker;
+- P3 is unchanged: a `psql` or `db reset` inside the container may go on
+  after its Windows client is killed; the marker already exists then;
+- after a double kill with the stack still running, **every** route,
+  `--rebuild` included, is refused by the running-container check:
+  recovery always starts with a manual stop (`supabase stop` with the
+  pinned CLI), approved by the owner, then `--rebuild` if the marker
+  exists.
+
+Why the marker is not written earlier (for example before `supabase
+start`): then every preflight failure would leave a marker before any
+baseline reference exists, which is the bootstrap deadlock below. Why not
+later: the window before the first SQL statement would grow. **Option for
+the owner and G3 (proposed, not built):** a separate "session in progress"
+file written before anything starts and removed only after `report.json`
+has a result; the next preflight refuses while a stale one exists and
+labels that run VOID; clearing it is a manual, approved step (no rebuild
+needed if no SQL ran). That would close the window without the deadlock.
+
+**Baseline bootstrap (G3 follow-up, 2026-12-10; decision pending, not
+implemented).** State on 2026-12-10: neither `BASELINE-REFERENCE.json` nor
+`REBUILD-REQUIRED` exists (checked by listing only; not created).
+
+*Trace.* The reference is written only by `checkOrRecordBaseline` in
+`afterBaseline`, after a session's E0 (trust on first use). The marker can
+come earlier: the watchdog writes it on any trip after it has started
+(even before `supabase start`), and the session writes it at the end
+whenever Supabase was started and there is any blocker (a failed
+`supabase start`, a listener, P-A or P-B failure, the read-only preflight,
+the `authenticator` check; the RAM-related start-gate and P-B failures of
+two Session 1 attempts are examples). If the first session after this
+change ends that way, the marker exists and no reference does: ordinary
+sessions are refused by the marker, and `--rebuild` now stops in its
+preflight before anything starts (BLOCKED, marker kept). *(Before the
+follow-up it started Supabase, found no reference, and ended VOID with
+another marker entry.)* Nothing automatic can get out of this state: it
+is the D-1 "manual intervention" case.
+
+*The candidate hashes.* schema `e00f431a4f4392a9a11bcf0630e5c7e2b64fcc89633d91e76f596ef8ca711365`,
+roles `61288d6ef35f9cdd98f9030d03488c307e43ac0730b229bbb3ca24478eada118`.
+- **Verifiable:** yes. They were E0 and E3 in the MG-2 run of 2026-12-08
+  and in Sessions 1, 1 re-run and 2 of 2026-12-09; the dump files
+  (`E0_schema.sql`, 115776 bytes; `E0_roles.sql`, 6707 bytes) are kept in
+  those four report folders and re-hash to these values (file hashing
+  only, 2026-12-10); the recorded export commands are the same as
+  `E_EXPORT_ARGS` (`pg_dump --schema-only -n public -n braunwork_private`,
+  `pg_dumpall --roles-only --no-role-passwords`, both with
+  `--restrict-key=w1dryrun`).
+- **Complete:** no. They cover the structure of `public` and
+  `braunwork_private` and the roles (without passwords) only: not the
+  `auth`, `storage` or other schemas, extensions installed elsewhere, event
+  triggers, database settings or any data (data is checked separately by
+  the rebuild's seed profile).
+- **Independent:** no. All five values come from the same hand-maintained
+  local database (Migration A applied by hand with `psql`) through the
+  same harness. They show the database stayed the same across those runs,
+  not that it equals what the committed files (baseline, local-only
+  migrations, seed, Migration A) produce.
+
+So copying them into the reference (the earlier "option (a)") would make
+the rebuild trust one unverified source. **Proposed mechanism (needs the
+owner's and G3's decision; not written):**
+1. Pin the expected schema, roles and Migration A hashes in reviewed code,
+   like the SQL pins, with their provenance (the four reports).
+2. Remove trust on first use: sessions never write a reference; a
+   session's E0 must equal the pin, otherwise it stops before any SQL.
+3. Allow one `--rebuild` **without** a marker as a first verification run
+   ("R0", its own approval, before Session 3): built only from committed
+   files (`db reset` → Migration A), compared with the pin. It passes only
+   if both sources agree. A mismatch fails closed: the marker is written
+   (or stays), the dumps are kept for a reviewed diff, and any new pin
+   needs a new review; nothing is updated automatically.
+4. After that the separate reference file is not needed.
+
+Risks: a harmless export difference (for example role-membership order or
+grantor in `pg_dumpall`) or a real difference between the hand-applied
+and the freshly applied Migration A makes R0 fail closed and needs a
+reviewed diff; R0 runs `db reset` (the local database is disposable, fake
+seed data). Tests: database-free tests for the pin format, "a session
+never writes a reference", "E0 ≠ pin → no SQL", and the rebuild compared
+with the pin and not with any file; then R0 itself as a runtime step.
+Until decided: **do not run Session 3.** Writing the reference by hand or
+moving a marker aside stays forbidden without the owner's explicit
+written approval for that case.
+
+### Acceptance criteria (D-2)
+
+W1 is accepted locally only when all of these hold:
+1. **Runs:** the reports of Sessions 3, 4 and 5 show PASS (no VOID, no
+   blockers), the verified rebuild passed at the end of Sessions 3 and 4,
+   and the stack was stopped afterwards (no listeners, no containers).
+2. **Coverage:** all 40 E1 checks and TX-4 are covered, each with its run
+   report (W-T1-h through its D-3 replacement); the end-to-end publish test
+   passed; the residual-risk register below is approved by the owner.
+3. **Code checks:** backend tests, frontend tests, lint and build pass on
+   the final commit; SQL hashes still `114ea0a9…016da7b` and
+   `7166d932…031b78`.
+4. **Records:** the documents are updated and the work is committed (with
+   the owner's approval).
+
+Afterwards, unchanged: Migration A on the shared database by the owner,
+then W1 with MG-1 and the hosted read-only checks (MG-6, EX-2), then
+`WEBSITE_CMS_ENABLED`. Each step needs its own approval. MG-1, MG-6 and
+EX-2 are E2 items for that shared-database stage, not local acceptance.
+
+### Residual-risk register (D-2; 143 IDs; approval pending)
+
+Not tested before local acceptance; **none counts as passed**. W1 stays off
+(`WEBSITE_CMS_ENABLED`) until it is switched on deliberately. The IDs are
+the 98 Important and 45 Optional entries of `pending.w1db.js` (the
+authoritative list), grouped by what they would need:
+
+| Group | Examples (see "Still pending") | Residual risk |
+|---|---|---|
+| Lock-witness proof (moved here by D-3) | W-T1-h witness setup, plpgsql_check coverage | Statement/branch coverage and the lock order are not measured; D-3 replaces them with the fault fixtures, W-T1-j and the TX tests |
+| Further fixtures | CK-2..CK-6 (other than E1), SV-1..SV-5, RS-*, DC-2/3, FE-2..FE-8, FK-2..FK-4, TX-8/9, W-C-f, W-RA-d, P-RA, MC-* | Rare fault paths unproven |
+| Superuser | CK-8, RP-2..RP-8, W-C-h, MC-11 | Replica-mode and statistics paths unproven |
+| Concurrency and witness | LK-*, S2..S4, S6..S8, W-L-c, W-L-e..h, WP-*, EV-4..EV-7 | Some interleavings unproven (W-L-b, W-L-d, LK-2, LK-5, S1 passed) |
+| Further full-stack | AD-*, AR-* (other than AR-6/7), RE-* (other than RE-8), EX-1/3, CT-3, LOG-*, SP-1/4, W-R-d/f | HTTP-level edge cases unproven |
+| Hosted (owner, read-only) | EX-4, EX-5, H-T1-H1..H4 | Hosted differences unproven until the shared-database stage |
+
+Harness limitations (not register IDs): P1, P2, P3 above; MG-2's `psql`
+steps outside the trip-record protocol; the rebuild's `db reset` child is
+not in the active-step/trip protocol either (a watchdog stop can overlap a
+running reset until the session's guard notices, about 5 s, and ends the
+reset; the outcome is still VOID with the marker), and its `psql` and
+export calls are synchronous like MG-2's; the unverified first-run items
+listed under "STACK step"; the expected seed profile (checked against
+`seed.sql`, the baseline triggers, Migration A's rolled-back self-test and
+the local-only migrations, but not yet against a real rebuild); an export
+after `db reset` that differs byte for byte from E0 without a meaningful
+change (for example the order or grantor of role memberships in
+`pg_dumpall`) fails the rebuild closed and needs manual review; any blocker
+after Supabase started, even in a read-only `--online` run, now leaves the
+marker and requires an approved `--rebuild` (over-strict, fail safe); the
+baseline bootstrap above (decision pending); the double-hard-kill window
+before the planned marker (above); the C2 snapshot limits (above).
+
+### Revision 9 (P1/P2 Windows Process Experiment Plan): shelved
+
+Revision 9 is **shelved, not deleted and not executed**: under D-1 the P1/P2
+experiments are no longer required. It was never accepted (22 open reviewer
+questions; its §12 states it cannot prove anything about the real harness
+code, and P1/P2 results never resolve P3). The text is archived unchanged in
+`docs/w1-archive/p1-p2-experiment-plan-revision-9.md`. The A1–A5 Job
+Object redesign is likewise shelved.
+
+### Runtime approvals still required (each separately; none given)
+
+*Superseded by "G3 consolidated remediation, round 2", item 8 (kept as
+history).*
+
+1. A new **G3 review** of this consolidated implementation (C1–C4,
+   `rebuild.mjs`, `sessionGuards.mjs`, documentation).
+2. Permission to run the 25 session unit tests that start child processes,
+   loopback servers or sockets (7 in `w1tests.test.mjs`, 18 in
+   `w1stack.test.mjs`; not run on 2026-12-10, expected to pass, no
+   reference to the removed code found by a static check).
+3. The owner's and G3's decision on the baseline bootstrap ("Baseline
+   bootstrap" above: pinned baseline, no trust on first use, an R0
+   verification rebuild); then the code for it, its review, and R0 itself,
+   all before Session 3. Not written.
+4. **Session 3** (`run.mjs --online --w1-tests`): the 7 existing files plus
+   STACK on migration `114ea0a9…`; expected 63/63; ends with rollback and
+   the verified rebuild. Its E0 is checked against the baseline reference
+   (current code: recorded as it if none exists yet; item 3 would replace
+   that with the pin).
+5. **Session 4** (fixture session): the 8 fixture E1 checks, the two W-T1-i
+   fault fixtures and W-T1-j. **Not written yet**: the tests, their plan
+   entry and pins need writing and a review first; ends with the verified
+   rebuild.
+6. **Session 5** (end-to-end publish with the real backend and frontend on
+   the local stack: staff draft, admin preview and publish, public
+   Contact/Footer show it, restore, flag off shows the built-in text):
+   **procedure not designed yet**.
+7. **`run.mjs --online --rebuild`**, only if a session leaves the marker
+   (every `--mg2` and `--w1-tests` run that reaches SQL now does); without
+   a baseline reference it stops before anything starts (item 3).
+8. Before each: free about 5.5 GB of RAM; `--check-protection` ok.
 
 ## Rules
 
@@ -18,15 +774,15 @@ the owner's approval; see "Protected session" below).
 - **Destructive to local W1 data.** W1 versions, events and the registry are
   append-only by design, so a run leaves rows behind and changes the local
   Contact/Footer drafts and published content. Cleanup for the tests in the
-  `--w1-tests` plan (decided 2026-12-09; these tests use no fixtures and
-  change no triggers): the session applies the reviewed W1 rollback and
-  requires E3 = E0 and D4 = D0 (schema, roles and data back at the session's
-  own baseline) and no fake `w1-test-…` logins left. `db reset` (then
-  reapply Migration A) is a fallback only, with its own approval. **Fixture
-  sessions are different:** tests that use fixtures or change triggers
-  (W-T1-h, W-T1-i, CK-4, CK-6, W-C-c to W-C-e and the other fixture groups)
-  keep the design's mandatory rebuild (`db reset` → Migration A → W1 →
-  post-checks); the rollback cleanup does not replace it.
+  `--w1-tests` plan: **since 2026-12-10 (D-5, C3)** the session applies the
+  reviewed W1 rollback (E3 = E0, schema restored) and then the **verified
+  rebuild** (`db reset` → Migration A → schema/roles export = E0, seed
+  profile = fresh seed, P-B markers, no W1 objects); D4 = D0 is no longer
+  claimed. *(2026-12-09 to 2026-12-10: rollback with E3 = E0 and D4 = D0,
+  `db reset` only as a separately approved fallback; Sessions 1 and 2 ran
+  that way.)* **Fixture sessions** (W-T1-i, CK-4, CK-6, W-C-c to W-C-e and
+  the other fixture groups) keep the design's mandatory rebuild (`db reset`
+  → Migration A → W1 → post-checks) and also end with the verified rebuild.
 - One file at a time, through the session only. `npm run test:db:w1` still
   exists but globs every `*.w1db.js` file including `pending.w1db.js`; it is
   not the approved way to run these tests.
@@ -56,21 +812,31 @@ the owner's approval; see "Protected session" below).
    `scripts/inventory.mjs` → `scripts/probes.mjs` (skipped if the inventory
    fails) → `catalog` → `content` → `transactions` → `operations` →
    `staffAndGuards` → `concurrency` → `paging` (`*.w1db.js`, one
-   `node --test` process each, TAP output). Nothing is globbed;
+   `node --test` process each, TAP output) → `stack` (written 2026-12-09,
+   not yet run; always last; see "STACK step"). Nothing is globbed;
    `pending.w1db.js` and the Migration A `*.localdb.js` tests can never run.
 4. Each step is a child process with a cleaned environment (only PATH,
    PATHEXT, SystemRoot, SystemDrive, windir, ComSpec, TEMP, TMP and
    `W1_TEST_RUN`), so the helpers use their local-only defaults. Output:
    `<outDir>/w1tests/<step>.log` and the scripts' JSON files (git-ignored).
 5. Then: no test sessions or open transactions (waits up to 90 s), a count
-   of leftover fake logins, and step 4 of MG-2 (W1 rollback, E3 = E0,
-   D4 = D0) as the cleanup.
+   of leftover fake logins (evidence only since 2026-12-10), step 4 of MG-2
+   (W1 rollback, E3 = E0; D4 recorded as evidence, not claimed) and the
+   verified rebuild (see "Recovery model as implemented"). Before any of
+   this (2026-12-10): the REBUILD-REQUIRED marker check and the
+   leftover-process check (C1, C2); since the G3 follow-up also the
+   running-container check, a second leftover check right before
+   `supabase start` and a third right before the first SQL statement,
+   where the planned marker is written (after E0 and the reference check).
 
-Results: **PASS** (all steps passed, cleanup verified), **TESTS FAILED**
-(failing tests are findings; cleanup verified), **BLOCKED** (a safety or
-cleanup problem). A safety stop (Supabase stopped, guard or watchdog trip,
-sessions left before the rollback) never triggers a rollback or reset:
-evidence only, and the owner decides the next step.
+Results (since 2026-12-10, C4): **PASS** (all steps passed, rebuild
+verified), **TESTS FAILED** (failing tests are findings; rebuild verified),
+**VOID** (any abnormal outcome after Supabase started: trip, SAFETY or any
+blocker; the marker stays), **BLOCKED** (stopped before Supabase started).
+A safety stop (Supabase stopped, guard or watchdog trip, sessions left
+before the rollback) never triggers a rollback or reset: evidence only, the
+marker stays, and only the separately approved `--rebuild` route may run
+next. *(Before 2026-12-10 there was no VOID: such a run was BLOCKED.)*
 
 The inventory (`inventory.json`) still needs the manual review the design
 requires; the session saves it for that.
@@ -111,12 +877,19 @@ files, 5. cleanup — exactly what the session does.
 | `staffAndGuards.w1db.js` | AR-1..AR-5, AR-9, AD-5, FE-1, FE-9, EV-8, W-R-i, FK-5, RE-2/4/7 (database side); G5B-1 (regression test, outside the 187-ID register); Step D: AR-7 | Yes |
 | `concurrency.w1db.js` | EV-3, S5; Step D: W-L-b, W-L-d / LK-2 (both runs), LK-5 (both orders), S1 (both orders) | Yes |
 | `paging.w1db.js` | W-R-c, W-R-j | Yes |
+| `stack.w1db.js` | Written 2026-12-09, revised after G3, **not yet run**: STACK-0 (preflight), AR-6, STACK-1 = W-T1-a, W-C-b, TX-4, STACK-2 (calibration), RE-8, STACK-A1 (ancillary, no ID); through local PostgREST and GoTrue | Yes (also Auth users; since 2026-12-10 removed by the verified rebuild, not by the session) |
+| `stackHelpers.js` | STACK only: guarded fetch, request-ID ledger, socket audit, session message and channel, orphan watch, clients | — |
+| `faultFixtures.w1db.js` | (2026-12-10, G3 round 2, **not yet run**; Session 4 plan only) W-T1-j, W-T1-i equivalence, W-T1-i-0 control, W-T1-i-1, W-T1-i-2 | Yes (scratch schema, dropped afterwards; one control save) |
+| `fixtureSource.js` | Pure D-3 helpers (function bodies, EXCEPTION scanner, fixture builder); database-free tests in `tools/offline-db-session/d3.test.mjs` | — |
 | `pending.w1db.js` | Every other design test ID (187) as a TODO with its pass rule, plus its classification (E1/E2/I/O) and coverage notes (2026-12-09). Register only, never in the session plan | No |
 | `../localTarget.js` | P-A port owner, P-B local markers (shared with the Migration A helper) | No |
 | `scripts/harness.mjs` | P-A, P-B, WK-0c, WM-0..WM-4, preflight | No |
 | `scripts/inventorySpec.mjs` | The accepted R8.1 §2.1–2.2 inventory, allowlist and never-allowed list | — |
 | `scripts/inventory.mjs` | W-T1-e, W-T1-f, W-T1-g, rule 4 | No |
 | `scripts/probes.mjs` | R8.2 §2.2 classes F, E (parameters and literals), S; R8.3 controls; rules I-1..I-6 | Rolled back |
+| `tools/offline-db-session/rebuild.mjs` | (2026-12-10, D-5) the verified rebuild: Migration A pin, `db reset` result, P-B, Migration A apply, schema/roles = baseline, seed profile, no W1 objects; database-free tests in `rebuild.test.mjs` | `db reset`, Migration A (local only) |
+| `tools/offline-db-session/sessionGuards.mjs` | (2026-12-10, C1/C2/C4; round 2) the REBUILD-REQUIRED and SESSION-IN-PROGRESS markers, the resolve decision, the leftover-process check, the VOID result; tests in `sessionGuards.test.mjs` | Marker files only |
+| `tools/offline-db-session/baselineManifest.mjs` | (2026-12-10, round 2) the reviewed baseline manifest (REVIEWED since 2026-12-11: values approved by G3, activated with the review record; `r0` record still empty) and its gates; tests in `baselineManifest.test.mjs` | Nothing (reads only) |
 
 OK-*, SV-*, RS-*, DC-1, AR-1..3 and RE-* are tested here at database level
 (the authenticator → service_role path). Their STACK runs (PostgREST over HTTP)
@@ -175,7 +948,8 @@ other acceptance requirements remain.
 
 Nine database tests for the 11 E1 IDs that had no test. No database was
 used to write them; they ran for the first time in Session 2 (below) and
-all passed. W-T1-j was not added (proposed, not approved).
+all passed. W-T1-j was not added (proposed, not approved at the time;
+approved since by D-3, 2026-12-10, not written yet).
 
 | Test | File | E1 IDs |
 |---|---|---|
@@ -249,6 +1023,367 @@ Report (git-ignored):
 **not** W1 acceptance: 13 E1 checks (4 STACK, 8 fixture session, 1 blocked:
 W-T1-h) and the other acceptance requirements remain.
 
+## STACK step (written 2026-12-09, G2; revised twice after G3 reviews; not yet run)
+
+Plan revision 2 was approved at G1. The G2 implementation was reviewed at G3
+(**not approved**, 6 must-fix items) and revised on 2026-12-09 (G2
+remediation, without any database). The consolidated G3 review of that
+revision (2026-12-09) was **DO NOT APPROVE** (blocking: B1 watchdog/session
+race, B2 approval and documentation accuracy; plus C1–C4 and minor items).
+A consolidated G3 remediation pass followed the same day, code and
+documentation only, without any database or service (see "G3 remediation
+(consolidated)" below). The **final G3 review (2026-12-10) was NOT
+APPROVED** (P1/P2/P3); the owner then approved D-1 to D-5 and C1–C4 were
+implemented (see "Final G3 verdict, fail-safe model and acceptance"); that
+implementation **awaits a new G3 review. G3 is not approved.**
+**Nothing here has run against the local stack.** The coverage notes in
+`pending.w1db.js` are updated only after a passing run.
+
+| Test (`stack.w1db.js`, in this order) | Register IDs | What it checks |
+|---|---|---|
+| STACK-0 | preflight, no ID | Docker owns ports 54321 and 54324; the PostgREST schema cache lists the six W1 change functions, `admin_update_staff_profile` and `staff_profiles`; a PostgREST read equals the same row read through the verified admin connection; a PostgREST connection (`authenticator`) is visible from its container address (observed names are recorded) |
+| AR-6 | AR-6 (E1) | the register rule "BW001 unchanged" through PostgREST: three demote/deactivate attempts on the only active admin each answer body code BW001 with no row; the seed admin row and every W1 count are unchanged. The HTTP status is **recorded only, not asserted** (the backend maps errors by code, not by status) |
+| STACK-1 | W-T1-a, W-C-b (E1), TX-4 (E2) | the six change calls (access grant, save, discard, restore, preview, publish) through PostgREST with the production `websiteContentStore` and supabase-js; each registry row shows `authenticator` / `service_role` / the owner role; exact events; CS-1 clean |
+| STACK-2 | calibration, no ID | PGRST202, 22023, BW409, BW410 and 42501 through PostgREST, with predicted HTTP statuses (only here); failed calls leave no W1 rows |
+| RE-8 | RE-8 (E1) | only the real `POST /api/admin/staff` route (`createStaffRouter` with the real `requireAuth`/`requireAdmin`, wired as in `server.js`) with local GoTrue and PostgREST: 201, the six profile fields, an invited Auth user, a normal profile, no W1 rows, no route error logged |
+| STACK-A1 | **ancillary, not an acceptance item, counts for no ID** | after RE-8: exactly one invite e-mail in the local mail catcher (Mailpit, metadata only), and the same profile upsert again through PostgREST (the conflict path of the G5b finding) changes only the name. A failure here is STACK-A1's own result; RE-8's result stands on its own |
+
+**Expected count for Session 3:** 63 tests (57 + the five STACK tests + the
+ancillary STACK-A1), only if all six run as written. After a passing run,
+E1 would be 31 of 40 (W-T1-a, W-C-b, AR-6, RE-8 added) and E2 1 of 4
+(TX-4); STACK-A1 changes no count. The session maps each of the six test
+results to its IDs (`STACK_TESTS` in `w1stack.mjs`) and reports a missing,
+duplicate or unknown test as a finding.
+
+**Protections** (all fail closed; every existing session protection is
+unchanged):
+
+- **Preparation** (session side, `tools/offline-db-session/w1stack.mjs`;
+  any failure is a **blocker** and the test process is not started): the
+  PostgREST and GoTrue container addresses; their database connections
+  before the step (S0; every connection from those addresses must use its
+  service's role: PostgREST `authenticator`, GoTrue `supabase_auth_admin`
+  [VERIFY]); *(until 2026-12-10: a snapshot of every `auth` table; removed
+  by C3)*; the IDs of every existing Auth user and audit
+  entry; last, the local anon and service-role keys (`supabase status -o
+  json`, pinned CLI), which must be local CLI keys (HS256 JWT, `iss`
+  `supabase-demo`, right role).
+- **Keys:** memory only. They go to the test over the Node IPC channel after
+  the test sends exactly `{ type: 'ready' }`; never through the
+  environment, the command line, files or logs. The test accepts only a
+  message with exactly the five expected fields (two different local keys of
+  the right roles, 1–8 distinct container IPv4 addresses per service, none
+  shared, at most 16 KB); anything else, a closed channel, a failed send or
+  no message within 20 s stops the test file, and the channel is closed on
+  every path. A second message is counted, never used. On the session side,
+  any other message, a second "ready" or a failed send is an IPC problem (a
+  blocker), the channel is closed, and the channel is closed anyway 2 s
+  after the message. All test output is held in memory, scanned for the
+  keys, for any 16-character piece of a key's payload or signature, and for
+  anything JWT-like or `sb_…`-like, and redacted before the log is written;
+  any match is a blocker.
+- **Network (test side, `stackHelpers.js`):**
+  1. One guarded fetch for every request: only `http://127.0.0.1` on ports
+     54321, 54324 and the test's own Express port; exact method, path,
+     query keys and JSON body keys; allowed header names only; `apikey`
+     must be one of the two session keys; Mailpit gets no headers and the
+     Express route never a session key; W1 calls must carry the next
+     request ID issued; redirects refused. **After the first refusal the
+     guard stays closed:** every later request is refused too, so a
+     postgrest-js GET retry can never turn a refusal into a success.
+  2. The global `fetch` is replaced by a stub that always refuses.
+  3. A socket audit records every outgoing TCP connection attempt made
+     through `net.Socket#connect` (undici `fetch`, `http`, the `pg`
+     client) with its destination **before any packet**, and refuses (never
+     connects) anything but 127.0.0.1 on an allowed port; connected sockets
+     are checked again by their real peer address, once per socket, through
+     two entry points (the patched `connect`, which also covers sockets made
+     with `new net.Socket()` as `pg` does, and the `net.client.socket`
+     diagnostics channel). Refused and recorded: DNS lookups of anything but
+     the literal 127.0.0.1; every DNS query and reverse lookup
+     (`dns.resolve*`, `reverse`, `lookupService`, callback and promise
+     forms, both `Resolver` classes); every UDP socket; every worker thread
+     (a worker would not share these replacements). The `STACK-NETWORK` line
+     reports refused requests, unexpected destinations (including refused
+     DNS queries and workers), requests, connected sockets, connection
+     attempts, DNS, UDP, late IPC messages and unsent request IDs. This is
+     **not complete network isolation**; see limitation 9.
+  Blockers: any refusal or unexpected destination, requests with no
+  connection attempt or no connected socket (an audit that saw nothing is
+  never "clean"), a late message, or a missing `STACK-NETWORK` line.
+- **After the test:** PostgREST and GoTrue must hold no active connection,
+  open transaction, granted lock or prepared transaction within 90 s. The
+  check covers every connection from either container address **and** every
+  connection using either service role from anywhere; otherwise a safety
+  stop (evidence only, no rollback, no restoration claimed; VOID and
+  REBUILD-REQUIRED). Both services must have been
+  **positively identified** (a connection with the service's role from its
+  container address, before, during or after the test); a missing
+  identification is a blocker and is never read as "no activity". A service
+  role from another address, or another role from a service address, is a
+  blocker. A connection count above S0 is a finding. No schema-cache reload
+  or `NOTIFY` is ever sent.
+- **Auth rows after the test (since 2026-12-10, C3):** read-only evidence
+  only. The new users and audit entries are counted; a new row that cannot
+  be proven to belong to this run (same ownership rules as below), or a
+  reported user ID that is not a proven user, is a blocker; a failed read
+  is a blocker. Nothing is deleted and no Auth snapshot is compared: the
+  verified rebuild removes the rows and checks `auth.users` and
+  `auth.identities` against a fresh seed. The test file still never deletes
+  Auth rows.
+- *Superseded 2026-12-10 by C3 (kept as the record of the G3-reviewed
+  design; the final G3 review found that it could interrupt its own
+  `COMMIT`, deleted mixed audit entries and triggered the R5 cascade
+  event):* **Auth cleanup by the session only** (the test file never deletes Auth
+  rows; it works even if the test process died): in one transaction with
+  lock and statement timeouts, the candidate rows are read `FOR UPDATE`; a
+  user is removed only if it did not exist before **and** has this run's
+  exact `w1-test-<run>-…@example.test` address; an audit entry only if it
+  is new **and** a string value of its JSON payload **is** this run's
+  address (full match, not a prefix) or the ID of a user proven above
+  (C1, 2026-12-09: a user ID the test only **reported** is never enough;
+  a reported ID that is not such a proven user is a blocker and makes
+  nothing deletable). An unreadable payload, or anything new that cannot
+  be proven to belong to this run, is never deleted and is a blocker. Trip
+  coordination (B1): the cleanup is registered in `active-step.json`
+  (phase `cleanup`) before the trip check; a committed watchdog trip means
+  it does not start; the check is repeated right before the `COMMIT` (a
+  trip then rolls it back) and after it (a trip then means its result is
+  not claimed: a safety stop). Each delete is guarded again
+  in SQL and must hit exactly the expected rows; then, inside the same
+  transaction, the remaining new rows must be exactly the unowned ones;
+  anything else rolls everything back. Deleting a test user removes its
+  identities, sessions, tokens and staff profile by cascade. Then every
+  `auth` table (same catalog list) must equal its snapshot (row count and
+  content hash); otherwise a blocker. **Restoration is exact for rows
+  only:** Auth sequences (for example `auth.refresh_tokens.id`) move forward
+  and are not restored or compared. The reviewed W1 rollback (E3 = E0,
+  D4 = D0) still runs after a blocker. Never: broad audit deletion,
+  deletion by an approximate prefix, or `db reset`.
+- **Termination.** *Approved by the user (G3 follow-up, 2026-12-09):*
+  sequential termination: terminate the running test process, verify its
+  exit, and only then stop Supabase; bounded graceful and forced
+  termination; if the exit cannot be verified, a SAFETY blocker and no
+  claimed cleanup or restoration. *(a) to (c) were awaiting confirmation
+  until 2026-12-10; **confirmed by the owner as D-4 on 2026-12-10**
+  (values checked against the source), with an unconfirmed exit now also
+  VOID and REBUILD-REQUIRED (D-1):*
+  (a) **the bounds:** session side 5 s graceful + 10 s forced per process;
+  watchdog side the same phases inside a check limited to 30 s; the
+  watchdog's wait of up to 10 s for a step that is still starting (new in
+  the B1 fix); together they can delay a stop beyond the earlier
+  behaviour;
+  (b) **when the exit is NOT verified (or the step was still starting):**
+  the code still runs the Supabase stop afterwards (treated as the
+  protective action), with the SAFETY blocker;
+  (c) **stop ownership:** whichever process first creates
+  `supabase-stop.json` runs the stop; the other waits (at most 330 s) and
+  runs one fallback stop only if the owner did not confirm exit 0.
+  How it works: while a step runs it is recorded in `active-step.json`.
+  Session side (`terminateActiveSteps`, before its own stop): graceful
+  `taskkill /T`, then forced `taskkill /T /F` (else TerminateProcess); the
+  exit is verified by the `exit` event of the process the session started.
+  Watchdog side (`killRecordedStep`, on every trip, before it claims the
+  stop): identity check (node.exe, the session as parent, the file on its
+  command line, the start time), a process handle is opened and the start
+  time checked again, then the same phases with `WaitForExit` on that
+  handle. The test process also exits by itself if the session process
+  disappears.
+- **Trip coordination (B1, consolidated G3 remediation, 2026-12-09):** the
+  race the review found (a new step or the Auth cleanup could start after
+  the watchdog had decided to stop, and a step registered during the
+  watchdog's read could be missed) is closed by a fixed order on both sides
+  (`tools/offline-db-session/tripGate.mjs`). The watchdog first creates
+  `watchdog-trip-committed` (exclusive), then writes
+  `watchdog-tripped.json` (now on **every** trip), then reads
+  `active-step.json`, and only then claims the stop. The session writes its
+  intent first (`starting` before a step's spawn; `cleanup` before the
+  Auth cleanup until that was removed on 2026-12-10, C3; a `cleanup`
+  record is now invalid), then checks the marker; if a trip is committed it does
+  not start and withdraws the intent. Whatever the interleaving, one side
+  sees the other: either the session does not start, or the watchdog finds
+  the record, waits for `starting` to become `running` (at most 10 s, see
+  (a)) and terminates that process before the stop. A record that stays
+  `starting`, belongs to another session or cannot be read is SAFETY
+  (nothing terminated). A stale record or marker from an earlier run in a
+  reused folder is moved aside at the session start. **Timing (not
+  instant):** the watchdog detects a failed check within one cycle (about
+  5–7 s). After its commit, the session sees the trip at its next check:
+  every 1 s while a step runs, before every step start and the cleanup,
+  at every MG-2 `alive()` call, and at least every 5 s through the guard,
+  but **only while its event loop is free**. During MG-2's synchronous
+  `psql` steps (which do not use this record protocol) it sees nothing
+  until the step returns; a trip then still fails closed (the stop ends the
+  connection, the step fails, MG-2 marks the local database as not clean,
+  and no rollback or restoration is claimed).
+- **Pins:** `stack.w1db.js`, `stackHelpers.js` and the backend files the
+  test runs (`websiteContentStore.js`, `routes/staff.js`,
+  `requireAuth.js`, `requireAdmin.js`) are pinned (new pins only for the
+  first two after the remediation); the installed versions of
+  `@supabase/supabase-js`, `postgrest-js`, `auth-js` (2.119.0), `express`
+  (5.3.0) and `pg` (8.23.1) are checked, and a nested copy is refused. The
+  test never imports `server.js` or `backend/config/*` (they load
+  `backend/.env`).
+
+**Deviation from the approved plan revision 2 (approved by the owner as
+part of D-4 on 2026-12-10; before that awaiting confirmation):** the keys go to the test over the Node IPC
+channel, not over the fd 3 pipe the plan described. Reasons: simpler, and
+checked by unit tests with real child processes. Node adds the channel
+number (`NODE_CHANNEL_FD`, not a secret) to the child's environment. (The
+user's G2 remediation request of 2026-12-09 said "Retain the accepted IPC
+design"; the consolidated G3 review asks for an explicit confirmation, so
+it is listed as pending.)
+
+**Checked without a database (unit tests):** the real pinned supabase-js,
+postgrest-js and auth-js clients and the real staff route (with the real
+`requireAuth`/`requireAdmin`) send every planned request through the guard
+with no refusal, against a fake Kong behind the guard (request shapes only,
+not real answers); requests outside the list are refused before the
+network; a postgrest-js GET retry passes as a new checked request, and a
+refused GET stays refused through every retry; the session message and
+channel error paths (fake channel and real child processes); partial-key
+redaction; the socket audit (allowed connect, refused port and address
+before any packet, DNS lookups and queries in every form, UDP, worker
+threads, `fetch` sockets, `new net.Socket()` peer check, restore); the
+catalog snapshot and the cleanup verification (including C1: audit entries
+of a reported but unowned user are never deleted); every
+blocker/finding/safety path with fakes; the watchdog's identity-checked
+termination (Windows, real processes); the trip coordination (B1: the four
+interleavings of intent/check and commit/read with real record files,
+registration during a trip, the interval between steps, the cleanup gate,
+a trip before and after the cleanup's `COMMIT`, the trip order); the
+bounded record read (C4); held output pipes (C2, with a fake process);
+the Express test port; skipped tests. **Not tested:** `run.mjs`'s own
+orchestration end to end (it starts the stack on import), and the runner
+changes on real plan steps (only on throwaway scripts).
+
+**Session runner changes (affect every plan step, not only STACK):**
+`runStepProcess` treats a step as finished once its exit is seen and both
+output pipes have closed, and never terminates by PID after the exit was
+seen (the PID could already belong to another process). Reason: with
+Node 26 on Windows, the child-process `close` event did not fire after the
+session closed the IPC channel itself (observed 2026-12-09 in a unit test),
+so such a step would have waited for its timeout. [VERIFY on the first run
+that all eleven steps still finish normally.] B1: the start intent and the
+trip check come before the spawn (see "Trip coordination"). **C2:** if the
+pipes stay open for 30 s after the exit (a process started by the step may
+still hold them), the result is final with `pipesHeld`, a **SAFETY stop**
+(never an ordinary timeout); that process is **not** terminated, because
+its PID cannot be known safely after the step's exit. With Node 26 on this
+PC (2026-12-09) the state could not be produced: a grandchild started with
+inherited output, detached or not, did not keep the pipes open and was
+gone within 200 ms of the step's exit (cause UNVERIFIED, most likely the
+job object libuv uses on Windows); the response is tested with a fake
+process only. A descendant started by other means (outside Node's `spawn`)
+is not covered.
+
+**Open points to verify on the first run, and limitations:**
+
+1. The JSON field names of `supabase status -o json` in CLI 2.122.1
+   (`ANON_KEY`, `SERVICE_ROLE_KEY`, `API_URL`) come from static inspection
+   of the binary, not from a run. A mismatch stops the step before the test
+   starts. STACK-0's OpenAPI request is the first runtime proof that Kong
+   accepts these JWT keys as `apikey`.
+2. The service roles (`authenticator` for PostgREST, `supabase_auth_admin`
+   for GoTrue) are expected, not observed. If another local container
+   connects with either role, preparation is blocked; if a service is never
+   seen with its role from its address, the session is blocked.
+3. GoTrue and PostgREST connection pools: if either keeps more idle
+   connections than at S0 for longer than 90 s, the count check is a finding
+   (TESTS FAILED), possibly a false one.
+4. The PostgREST schema cache after the W1 apply is unverified. If it is
+   stale, STACK-0 fails; a reload needs its own approval.
+5. The predicted HTTP statuses in STACK-2 (PGRST202 404, 42501 403, the
+   others 400) are predictions. A mismatch fails STACK-2 for review.
+6. The Mailpit search path (`/api/v1/search`) and its response fields, the
+   `auth.users.invited_at` column, and whether GoTrue accepts
+   `http://127.0.0.1:3000/admin/invite` as the invite redirect (not
+   asserted).
+7. Whether `postgres` may read `auth.users`, `auth.identities`,
+   `auth.audit_log_entries` and `storage.buckets` (Auth evidence and the
+   rebuild's seed profile). If not, the step or the rebuild fails, the
+   session is VOID and the marker stays. *(Until 2026-12-10 this item was
+   about deleting audit rows and reading every `auth` table for the removed
+   snapshot.)*
+8. The D fingerprint does not cover `auth`; since 2026-12-10 the rebuild's
+   seed profile checks `auth.users` and `auth.identities` by key, not by
+   content, and does not compare sequences.
+9. Socket audit scope (C3, investigated 2026-12-09): it covers this test
+   process's JavaScript entry points only; it is **not complete network
+   isolation**. Covered: `net.Socket#connect` (so `net`, `http`, `tls`,
+   undici `fetch` and `pg`), the peer address of every connected client
+   socket, `dns.lookup`, every `dns.resolve*` / `reverse` /
+   `lookupService` (module, promises, both `Resolver` classes), `dgram`,
+   and `worker_threads.Worker` (refused). **Not covered:** child processes
+   it starts (only the fixed P-A port-owner commands of `localTarget.js`);
+   native code or internal bindings that bypass these entry points;
+   sockets opened before the audit starts; references to the original
+   functions taken before the audit starts (for example a CommonJS
+   `const { Worker } = require('node:worker_threads')`). It does **not**
+   link sockets to individual requests (pooled connections are shared).
+   The Windows firewall Block rules are **inbound only** and do not limit
+   outgoing connections, so this audit is the only outgoing check.
+10. A failure before the guard exists (no key message within 20 s, P-A, P-B,
+    W1 not applied) leaves no `STACK-NETWORK` line, so the session is
+    BLOCKED rather than TESTS FAILED (fail closed; the step log shows the
+    cause).
+11. The route's Supabase clients copy the options of
+    `backend/config/supabase.js` and `supabaseAdmin.js` instead of importing
+    them (those files load `backend/.env`).
+12. Key strings stay in process memory until garbage-collected; all
+    references are dropped after the run. Partial-key detection covers
+    pieces of 16 characters or more of the payload or signature (the JWT
+    header is the same for every local key and is not secret).
+13. The `authenticator` role's 8-second statement and lock limits apply on
+    the PostgREST path; the calls are short.
+14. The orphan exit of the test process uses the session's PID; a reused
+    PID can hide the session's end (the watchdog's own termination covers
+    that case).
+15. The test's own Express server listens on a random loopback port in
+    20000–49151 (never port 0, which could pick a port in the guarded range
+    54321–54327 and trip the watchdog as a foreign listener); only "port in
+    use" is retried, at most 20 times.
+16. A test whose prerequisite did not pass (STACK-2 without STACK-1,
+    STACK-A1 without RE-8) is reported as SKIP; the session shows it as
+    "skipped", never "passed", and the step fails (node:test exits 0 when
+    the only problems are skips, so the summary counts decide).
+17. Trip coordination limits: see "Trip coordination" (not instant; MG-2's
+    `psql` steps do not use the record protocol; the watchdog's 10 s wait
+    for a starting step is a pending decision).
+18. Descendant processes holding the output pipes (C2): see "Session runner
+    changes" (SAFETY stop, never terminated; not reproduced on this PC).
+
+### G3 remediation (consolidated), 2026-12-09: code and documentation only
+
+No database, Docker, Supabase or other service was used; Session 3 was not
+run; G3 is **not approved**; nothing was staged, committed or pushed.
+
+- **B1** trip coordination: new `tools/offline-db-session/tripGate.mjs`;
+  `run.mjs` (one trip-aware `isRunning` for MG-2, the step runner and the
+  cleanup; trip order; stale record and marker moved aside; unused
+  `sessionGone` removed); `w1tests.mjs` (record phases `starting` /
+  `running` / `cleanup`, start gate, cleanup registration); `w1stack.mjs`
+  (cleanup gate, re-check before and after `COMMIT`).
+- **B2** documentation: approvals corrected (see "Termination"; the pending
+  items are listed there and under the IPC deviation); "reacts at once"
+  removed.
+- **C1** Auth ownership: only proven users' IDs make audit entries
+  deletable; reported but unowned IDs are a blocker.
+- **C4** `readStepRecord`: bounded retry (10 reads, 100 ms apart) for
+  momentary sharing errors and torn reads; still unreadable is invalid
+  (never "no record"); unknown errors and wrong records are invalid at once.
+- **C3** socket audit: DNS queries, reverse lookups and worker threads
+  refused; peer check for directly connected sockets; scope narrowed in
+  the docs (limitation 9).
+- **C2** held output pipes: `pipesHeld` SAFETY stop (see "Session runner
+  changes").
+- **Minor:** Express test port (limitation 15); skipped tests read as
+  "skipped" and fail the step (limitation 16); stale records; evaluateStep
+  reasons now list skipped/cancelled/todo counts.
+- **Pins:** only `stack.w1db.js` (`6779d63d…1b05a67`) and `stackHelpers.js`
+  (`494a1b24…087bdaf`) changed (both edited in this pass); plan, SQL hashes
+  and every other pin unchanged.
+
 ## Still pending (in `pending.w1db.js`)
 
 Classification (2026-12-09), **by priority**: 40 E1 (essential for the first
@@ -270,9 +1405,9 @@ of 40 covered, all run and passed; 13 outstanding):**
 | Written and run | MG-2, MG-3, MG-4 (MG-2 local run) | 3 |
 | Written and run in Session 1 (all passed on `4b37c519…` and again on `114ea0a9…`) | MG-5, WK-0c, WM-0..WM-4, W-T1-e/f/g, P-T1-d, FP-4, W-L-a | 13 |
 | Written in Step D (9 tests), run and passed in Session 2 | W-RA-c, RA-1, RA-6, RA-9, W-T1-c (cases 1 and 3), AR-7, W-L-b, W-L-d, LK-2, LK-5, S1 | 11 |
-| Requires STACK | W-T1-a, W-C-b, AR-6, RE-8 | 4 |
+| Requires STACK (tests written 2026-12-09, not yet run; see "STACK step") | W-T1-a, W-C-b, AR-6, RE-8 | 4 |
 | Requires a dedicated fixture session with a mandatory rebuild | W-T1-i, W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c, W-C-d, W-C-e | 8 |
-| Blocked by an unresolved prerequisite | W-T1-h (plpgsql_check and `supabase_admin` feasibility unverified; also needs STACK, the W-T1-i fixtures and the checklist below) | 1 |
+| Blocked by an unresolved prerequisite; **since D-3 (2026-12-10) satisfied instead by** the two W-T1-i fault fixtures, W-T1-j and the existing TX coverage (Session 4, tests not written yet) | W-T1-h (as originally specified: plpgsql_check and `supabase_admin` feasibility unverified; the lock-witness proof is now in the Important residual group) | 1 |
 
 - **Merged checks** take the status of their target: RA-1 is satisfied only
   when W-RA-c passes; LK-2 only when W-L-d (which now includes the LK-2
@@ -285,9 +1420,11 @@ of 40 covered, all run and passed; 13 outstanding):**
   W-C-b (E1) and TX-4 (E2); each ID is counted under its own class.
 - **Separate from the register:** the W-T1-h acceptance checklist (WK-0a,
   WK-0b, WC-1 to WC-3, WI-0, WI-1, WI-1h, WI-2 with E1–E9, WP-0), the
-  conditions W-T1-h needs before it can pass. **Proposed, not approved:**
-  W-T1-j (no `EXCEPTION` handlers) as a new E1 register entry; it was not
-  added in Step D and is still not approved.
+  conditions W-T1-h needs before it can pass. W-T1-j (no `EXCEPTION`
+  handlers) was proposed in 2026-12-09 and not added in Step D; **since D-3
+  (2026-12-10) it is approved as part of W-T1-h's replacement** (source
+  inspection of the six change functions). It is not yet written and not
+  yet in the register; it is written with the Session 4 fixtures.
 - A Session 1 or Session 2 pass is **not** W1 acceptance.
 
 - **Fixture tests** that need deliberately broken helper functions or
@@ -371,7 +1508,10 @@ the witness harness, calibration (WK-0a/WK-0b), the inventory and runtime
 controls WI-0 to WI-2 with E1–E9, the no-`EXCEPTION`-handler check W-T1-j,
 the fixtures, and the mandatory rebuild after the fixture window. None of
 these exists yet, and WK-0a/WK-0b, WC-1..3, WI-*, E1–E9, W-T1-j and WP-0 are
-not in the 187-entry register.
+not in the 187-entry register. *(Since D-3, 2026-12-10: W-T1-h is satisfied
+by the two W-T1-i fault fixtures, W-T1-j and the existing TX coverage; the
+witness harness, calibration and runtime controls above are no longer
+required for local acceptance and are in the Important residual group.)*
 
 **Not claimed / still unverified:**
 
