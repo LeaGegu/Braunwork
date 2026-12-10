@@ -12,9 +12,9 @@ import { MIGRATION, ROLLBACK, StepError } from './mg2.mjs';
 import { spawn } from 'node:child_process';
 import { commitTrip, tripCommitted } from './tripGate.mjs';
 import {
-  PINNED_FILES, PINNED_PACKAGES, SQL_PINS, W1_TEST_PLAN, cleanChildEnv, evaluateStep, killRecordedStep, packageProblems,
-  parseTapSummary, pinProblems, planProblems, prepareW1Tests, readStepRecord, runStepProcess, runW1Tests, sessionArgProblems,
-  stepArgs, stepSafetyChecks, terminateActiveSteps, writeStepRecord,
+  PINNED_FILES, PINNED_PACKAGES, REVIEWED_RUNTIME, SQL_PINS, W1_TEST_PLAN, checkDescendants, cleanChildEnv, evaluateStep, findSurvivors,
+  killRecordedStep, listProcessRows, packageProblems, parseTapSummary, pinProblems, planProblems, prepareW1Tests, readStepRecord,
+  runStepProcess, runW1Tests, runtimeProblem, sessionArgProblems, stepArgs, stepSafetyChecks, terminateActiveSteps, writeStepRecord,
 } from './w1tests.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -261,12 +261,17 @@ test('child process: a step that hangs is killed at its timeout; isRunning() fal
     const env = cleanChildEnv(process.env, 'abcdef12');
     const t = await runStepProcess(step, { repo, dir: path.join(repo, 'out'), env, isRunning: () => true });
     assert.equal(t.timedOut, true);
+    assert.equal(t.exitConfirmed, true);
     assert.equal(evaluateStep(step, t).ok, false);
+    // 2026-12-11: an abnormal end is followed by the read-only descendant check (nothing started here: none found).
+    assert.equal(t.descendants?.ok, true, JSON.stringify(t.descendants));
+    assert.doesNotThrow(() => stepSafetyChecks(step, t));
     const slow = { ...step, timeoutMs: 60000 };
     const started = Date.now();
     const s = await runStepProcess(slow, { repo, dir: path.join(repo, 'out'), env, isRunning: () => Date.now() - started < 1500 });
     assert.equal(s.stoppedBySafety, true);
-    assert.ok(Date.now() - started < 30000);
+    assert.equal(s.descendants?.ok, true, JSON.stringify(s.descendants));
+    assert.ok(Date.now() - started < 45000);
   } finally { fs.rmSync(repo, { recursive: true, force: true }); }
 });
 
@@ -483,7 +488,8 @@ test('run (C3): the stack step no longer has an Auth cleanup: no "cleanup" recor
 
 // ---- Step process registry and termination (real throwaway processes, no database) ----
 
-const RUNNING_REC = { phase: 'running', pid: 4242, sessionPid: 4141, stepId: 'stack', file: path.join(REPO, 'backend/test-db/w1/stack.w1db.js'), startedAt: 1700000000000 };
+const RUNNING_REC = { phase: 'running', pid: 4242, sessionPid: 4141, stepId: 'stack', file: path.join(REPO, 'backend/test-db/w1/stack.w1db.js'),
+  startedAt: 1700000000000, spawnedAt: 1700000000150 };
 const noWait = { wait: () => {} };
 
 test('step records: only exact, valid records (starting, running) are written and read; anything else (incl. the removed "cleanup") reads as invalid', () => {
@@ -492,8 +498,9 @@ test('step records: only exact, valid records (starting, running) are written an
     const file = path.join(dir, 'active-step.json');
     assert.equal(readStepRecord(file, noWait), null, 'no record');
     const rec = RUNNING_REC;
-    const { pid, ...starting } = { ...rec, phase: 'starting' };
+    const { pid, spawnedAt, ...starting } = { ...rec, phase: 'starting' };
     assert.equal(typeof pid, 'number');
+    assert.equal(typeof spawnedAt, 'number');
     const cleanup = { phase: 'cleanup', sessionPid: 4141, stepId: 'stack', startedAt: 1700000000000 };
     for (const good of [rec, starting]) {
       writeStepRecord(file, good);
@@ -503,7 +510,10 @@ test('step records: only exact, valid records (starting, running) are written an
     for (const bad of [{ ...rec, extra: 1 }, { ...rec, pid: 'x' }, { ...rec, pid: rec.sessionPid }, { ...rec, file: 'relative.js' },
       { ...rec, file: `${rec.file}"` }, { ...rec, file: path.join(REPO, 'x.ps1') }, { ...rec, stepId: 'a b' },
       { ...rec, phase: 'other' }, without(rec, 'phase'), { ...starting, pid: 4242, phase: 'starting' },
-      without(rec, 'pid'), cleanup, { ...cleanup, file: rec.file }, { ...cleanup, sessionPid: 0 }]) {
+      without(rec, 'pid'), cleanup, { ...cleanup, file: rec.file }, { ...cleanup, sessionPid: 0 },
+      // spawnedAt (2026-12-11): required on "running", never on "starting", never before startedAt, bounded.
+      without(rec, 'spawnedAt'), { ...rec, spawnedAt: rec.startedAt - 1 }, { ...rec, spawnedAt: String(rec.spawnedAt) },
+      { ...rec, spawnedAt: rec.startedAt + 11 * 60 * 1000 }, { ...starting, spawnedAt: rec.spawnedAt }]) {
       assert.throws(() => writeStepRecord(file, bad), StepError, JSON.stringify(bad));
       fs.writeFileSync(file, JSON.stringify(bad));
       assert.equal(readStepRecord(file, noWait).invalid, true, JSON.stringify(bad));
@@ -566,6 +576,7 @@ test('child process: a running step is registered for the watchdog, terminated b
     for (let i = 0; i < 100 && !rec; i += 1) { await new Promise((r) => setTimeout(r, 50)); rec = readStepRecord(registryFile); }
     assert.ok(rec && !rec.invalid, 'the record exists while the step runs');
     assert.equal(rec.sessionPid, process.pid);
+    assert.ok(rec.spawnedAt >= rec.startedAt, 'the running record carries the spawn time');
     assert.equal(rec.file, path.join(repo, step.file));
     const ended = await terminateActiveSteps({ graceMs: 1000 });
     assert.equal(ended.length, 1);
@@ -575,6 +586,7 @@ test('child process: a running step is registered for the watchdog, terminated b
     const r = await running;
     assert.equal(r.exitConfirmed, true);
     assert.equal(r.terminatedBySession, true);
+    assert.equal(r.descendants?.ok, true, JSON.stringify(r.descendants));
     assert.equal(readStepRecord(registryFile), null, 'the record is removed once the exit is seen');
     assert.deepEqual(await terminateActiveSteps(), [], 'nothing left to terminate');
   } finally { fs.rmSync(repo, { recursive: true, force: true }); }
@@ -596,7 +608,7 @@ test('session termination: graceful first, forced only if still running, both bo
     let ended = await terminateActiveSteps({ graceMs: 3000, forceMs: 3000, kill: (child, force) => { calls.push(force); if (!force) child.kill(); } });
     assert.deepEqual(calls, [false]);
     assert.deepEqual(ended.map((e) => [e.exited, e.how]), [[true, 'graceful']]);
-    await running;
+    assert.equal((await running).descendants?.ok, true);
     // 2. Graceful ignored: forced after the grace time. The session has
     // already requested the stop (isRunning false), and the step's own poll
     // must not kill it in the meantime (otherwise it would end as "graceful").
@@ -611,6 +623,7 @@ test('session termination: graceful first, forced only if still running, both bo
     assert.ok(Date.now() - t0 >= 2400, 'the grace time was waited for');
     const r2 = await running;
     assert.equal(r2.terminatedBySession, true);
+    assert.equal(r2.descendants?.ok, true, JSON.stringify(r2.descendants));
     // 3. Nothing works: bounded, reported as not exited (the caller reports
     // a SAFETY blocker); then really terminated for cleanup.
     calls = [];
@@ -659,11 +672,12 @@ test('B1 start gate: the "starting" intent exists when the trip is checked; a co
 });
 
 test('C2 (real processes): a grandchild started by the step process gives no false "pipes held" and no timeout; the outcome is never silent', async () => {
-  // Observed 2026-12-09 (Node 26, Windows, from this tool host): a grandchild
-  // started with inherited stdio (detached or not) did not keep the step's
-  // pipes open and was gone within 200 ms of the step process's exit (cause
-  // UNVERIFIED; most likely the job object libuv uses on Windows). So the
-  // result is final at once. The grandchild would end on its own after 6 s
+  // Expected under libuv's job model (source read 2026-12-11): this
+  // non-detached grandchild is in the step process's job and ends when the
+  // step process exits, so its inherited pipes close and the result is final
+  // at once. (An earlier note, 2026-12-09, said the same for a detached
+  // grandchild; that was never verified and is not relied on: see the
+  // detached-grandchild test.) The grandchild would end on its own after 6 s
   // (bounded lifetime); its working folder is the system temp folder. The
   // runner itself makes no termination call here (no timeout, isRunning true).
   const repo = tempRepo({ 'backend/test-db/w1/scripts/fork.mjs': `import { spawn } from 'node:child_process';
@@ -713,17 +727,18 @@ test('C2 (fake process): output pipes still open after the exit give pipesHeld a
   } finally { fs.rmSync(repo, { recursive: true, force: true }); }
 });
 
-const windowsOnly = { skip: process.platform !== 'win32' && 'uses PowerShell and taskkill (Windows only)', timeout: 90000 };
+const windowsOnly = { skip: process.platform !== 'win32' && 'uses PowerShell (Windows only)', timeout: 90000 };
 
-test('watchdog termination: the recorded step process is terminated only after its identity is checked, and its exit is confirmed', windowsOnly, async () => {
+test('watchdog termination: the recorded step process is opened first, terminated only after its identity is checked, and its exit is confirmed', windowsOnly, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'w1kill-'));
   const marker = path.join(dir, 'stack.w1db.js');
   fs.writeFileSync(marker, '// marker\n');
   const start = () => {
     const startedAt = Date.now();
     const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', marker], { stdio: 'ignore', windowsHide: true });
+    const spawnedAt = Date.now();
     const exited = new Promise((r) => child.once('exit', () => r(true)));
-    return { child, exited, rec: { phase: 'running', pid: child.pid, sessionPid: process.pid, stepId: 'stack', file: marker, startedAt } };
+    return { child, exited, rec: { phase: 'running', pid: child.pid, sessionPid: process.pid, stepId: 'stack', file: marker, startedAt, spawnedAt } };
   };
   const a = start();
   const b = start();
@@ -737,19 +752,27 @@ test('watchdog termination: the recorded step process is terminated only after i
     const wrongFile = await killRecordedStep({ ...a.rec, file: path.join(dir, 'other.w1db.js') });
     assert.equal(wrongFile.identity, false);
     assert.equal(a.child.exitCode, null);
-    // The real record: terminated and confirmed gone.
+    // The real record: terminated through the helper's handle and confirmed gone.
     const ok = await killRecordedStep(a.rec, { graceMs: 1000 });
     assert.deepEqual([ok.found, ok.identity, ok.terminated, ok.confirmed], [true, true, true, true], JSON.stringify(ok));
     assert.ok(['graceful', 'forced'].includes(ok.how), 'graceful first, then forced; the exit is verified on the held handle');
     assert.equal(await a.exited, true);
+    // Evidence read through the handle: the start lies in the recorded window, the exit after it.
+    assert.ok(ok.startMs >= a.rec.startedAt - 1000 && ok.startMs <= a.rec.spawnedAt + 1000, JSON.stringify(ok));
+    assert.ok(ok.exitMs >= ok.startMs, JSON.stringify(ok));
     // Already gone: confirmed without terminating anything.
     const again = await killRecordedStep(a.rec);
-    assert.equal(again.confirmed, true);
+    assert.equal(again.confirmed, true, JSON.stringify(again));
     assert.equal(again.terminated, false);
-    // A record with a start time far from the process's own: treated as a reused PID.
-    const reused = await killRecordedStep({ ...b.rec, startedAt: b.rec.startedAt - 3600000 });
-    assert.equal(reused.terminated, false);
-    assert.equal(b.child.exitCode, null, 'a process started at another time is never terminated');
+    // The process at the PID started after the recorded spawn: the PID was reused, the step has exited (confirmed), nothing terminated.
+    const reused = await killRecordedStep({ ...b.rec, startedAt: b.rec.startedAt - 3600000, spawnedAt: b.rec.spawnedAt - 3600000 });
+    assert.deepEqual([reused.confirmed, reused.terminated, reused.identity], [true, false, false], JSON.stringify(reused));
+    assert.equal(b.child.exitCode, null, 'a process started after the recorded spawn is never terminated');
+    // The process at the PID is older than the record: not this record's process, NOT confirmed, nothing terminated.
+    const older = await killRecordedStep({ ...b.rec, startedAt: b.rec.startedAt + 3600000, spawnedAt: b.rec.spawnedAt + 3600000 });
+    assert.deepEqual([older.confirmed, older.terminated, older.identity], [false, false, false], JSON.stringify(older));
+    assert.match(older.reason, /started before the step was registered; nothing was terminated/);
+    assert.equal(b.child.exitCode, null);
     // An invalid record: nothing is started or terminated.
     let spawned = 0;
     const invalid = await killRecordedStep({ pid: 'x' }, { spawnFn: () => { spawned += 1; } });
@@ -763,8 +786,8 @@ test('watchdog termination: the recorded step process is terminated only after i
 test('watchdog termination: a "starting" or "cleanup" record never starts a termination (no PID to check)', async () => {
   let spawned = 0;
   const spawnFn = () => { spawned += 1; throw new Error('must not run'); };
-  const { pid, ...starting } = { ...RUNNING_REC, phase: 'starting' };
-  assert.ok(pid > 0);
+  const { pid, spawnedAt, ...starting } = { ...RUNNING_REC, phase: 'starting' };
+  assert.ok(pid > 0 && spawnedAt > 0);
   for (const rec of [starting, { phase: 'cleanup', sessionPid: 4141, stepId: 'stack', startedAt: 1700000000000 }]) {
     const r = await killRecordedStep(rec, { spawnFn });
     assert.deepEqual([r.confirmed, r.terminated], [false, false]);
@@ -785,9 +808,13 @@ test('watchdog termination: a check that cannot start, hangs or prints nothing r
   assert.deepEqual([garbage.confirmed, garbage.reason], [false, 'the check gave no readable result']);
   assert.equal(seen.args[2], '-EncodedCommand', 'the script is encoded, never built from the values');
   assert.deepEqual([seen.opts.env.BW_STEP_PID, seen.opts.env.BW_STEP_PARENT, seen.opts.env.BW_STEP_FILE], ['4242', '4141', rec.file]);
+  assert.deepEqual([seen.opts.env.BW_STEP_STARTED, seen.opts.env.BW_STEP_SPAWNED], [String(rec.startedAt), String(rec.spawnedAt)], 'the recorded creation window');
+  assert.ok(!Buffer.from(seen.args[3], 'base64').toString('utf16le').includes('taskkill'), 'the helper never runs taskkill (design of 2026-12-11)');
   assert.deepEqual([seen.opts.env.BW_STEP_GRACE_MS, seen.opts.env.BW_STEP_FORCE_MS], ['5000', '10000'], 'bounded graceful and forced phases');
-  const forced = await killRecordedStep(rec, { spawnFn: fakeProc((l) => { l['out:data'](Buffer.from('{"found":true,"identity":true,"terminated":true,"confirmed":true,"how":"forced","reason":""}')); l.close(); }) });
-  assert.deepEqual([forced.confirmed, forced.how], [true, 'forced']);
+  const forced = await killRecordedStep(rec, { spawnFn: fakeProc((l) => { l['out:data'](Buffer.from('{"found":true,"identity":true,"terminated":true,"confirmed":true,"how":"forced","reason":"","startMs":1700000000100,"exitMs":1700000009000}')); l.close(); }) });
+  assert.deepEqual([forced.confirmed, forced.how, forced.startMs, forced.exitMs], [true, 'forced', 1700000000100, 1700000009000]);
+  const badTimes = await killRecordedStep(rec, { spawnFn: fakeProc((l) => { l['out:data'](Buffer.from('{"confirmed":true,"how":"forced","startMs":"1","exitMs":-5}')); l.close(); }) });
+  assert.deepEqual([badTimes.startMs, badTimes.exitMs], [null, null], 'evidence times only as positive integers');
   assert.ok(!Object.keys(seen.opts.env).some((k) => /SUPABASE|TEST_DB|DATABASE|^PG/i.test(k)), 'only the allow-listed environment');
   const hang = await killRecordedStep(rec, { timeoutMs: 50, spawnFn: fakeProc(() => {}) });
   assert.match(hang.reason, /did not finish/);
@@ -798,4 +825,220 @@ test('watchdog termination: a check that cannot start, hangs or prints nothing r
   assert.equal(lies.confirmed, false, 'only a literal true counts');
   const odd = await killRecordedStep(rec, { spawnFn: fakeProc((l) => { l['out:data'](Buffer.from('{"confirmed":true,"how":"magic"}')); l.close(); }) });
   assert.equal(odd.how, null, 'only the two known phases are reported');
+});
+
+// ---- Termination design of 2026-12-11 (no taskkill /T; handles only; read-only descendant check) ----
+
+test('findSurvivors: direct children by the step window, deeper levels by parent and start order; a reused parent PID is not followed', () => {
+  const STEP = 500;
+  const W = { pid: STEP, fromMs: 10_000, toMs: 20_000 };
+  const rows = [
+    { pid: 501, ppid: STEP, creationMs: 11_000, name: 'node.exe', threads: 5 }, // direct child, in the window
+    { pid: 502, ppid: STEP, creationMs: 9_000, name: 'old.exe', threads: 1 }, // before the window: its parent was an older process with that PID
+    { pid: 503, ppid: STEP, creationMs: 21_000, name: 'late.exe', threads: 1 }, // after the exit: the step's PID was reused
+    { pid: 601, ppid: 501, creationMs: 12_000, name: 'powershell.exe', threads: 9 }, // grandchild
+    { pid: 602, ppid: 501, creationMs: 10_500, name: 'older.exe', threads: 1 }, // older than its "parent": reused parent PID
+    { pid: 701, ppid: 601, creationMs: 12_000, name: 'conhost.exe', threads: 2 }, // same millisecond as its parent: linked
+    { pid: 801, ppid: 999, creationMs: 13_000, name: 'other.exe', threads: 1 }, // unrelated
+    { pid: STEP, ppid: 1, creationMs: 10_100, name: 'node.exe', threads: 0 }, // the ended step itself
+    { pid: 901, ppid: 701, creationMs: 'x', name: 'bad', threads: 1 }, // not a valid row: ignored
+  ];
+  assert.deepEqual(findSurvivors(rows, W).map((r) => r.pid), [501, 601, 701]);
+  const edges = [{ pid: 1, ppid: STEP, creationMs: 10_000, name: 'a', threads: 1 }, { pid: 2, ppid: STEP, creationMs: 20_000, name: 'b', threads: 1 }];
+  assert.deepEqual(findSurvivors(edges, W).map((r) => r.pid), [1, 2], 'window edges are inclusive');
+  assert.deepEqual(findSurvivors([], W), []);
+  // Documented limitation: a process whose parent chain has ended cannot be linked.
+  assert.deepEqual(findSurvivors([{ pid: 3, ppid: 77, creationMs: 15_000, name: 'orphan', threads: 1 }], W), []);
+});
+
+test('checkDescendants: one list when nothing running is linked; a second list after the gap otherwise; only processes still present count; errors fail closed', async () => {
+  const W = { pid: 500, fromMs: 10_000, toMs: 20_000 };
+  const kid = { pid: 501, ppid: 500, creationMs: 11_000, name: 'node.exe', threads: 3 };
+  const lists = (...answers) => {
+    let i = 0;
+    const calls = [];
+    return { calls, list: async (o) => { calls.push(o); const a = answers[i]; i += 1; if (a instanceof Error) throw a; return a; } };
+  };
+  const sleeps = [];
+  const sleep = async (ms) => { sleeps.push(ms); };
+  let l = lists([]);
+  assert.deepEqual(await checkDescendants({ ...W, list: l.list, sleep }), { ok: true, window: W, snapshots: 1, survivors: [] });
+  assert.deepEqual(l.calls, [{ fromMs: 10_000 }], 'only processes started since the step started are listed');
+  assert.deepEqual(sleeps, []);
+  l = lists([{ ...kid, threads: 0 }]);
+  assert.equal((await checkDescendants({ ...W, list: l.list, sleep })).ok, true, 'a process without threads has ended');
+  l = lists([kid], []);
+  let r = await checkDescendants({ ...W, list: l.list, sleep, gapMs: 1234 });
+  assert.deepEqual([r.ok, r.snapshots, sleeps.at(-1)], [true, 2, 1234], 'gone in the second list');
+  l = lists([kid], [{ ...kid, creationMs: 19_999 }]);
+  assert.equal((await checkDescendants({ ...W, list: l.list, sleep })).ok, true, 'the same PID with another start time is another process');
+  l = lists([kid], [kid]);
+  r = await checkDescendants({ ...W, list: l.list, sleep });
+  assert.deepEqual([r.ok, r.snapshots, r.survivors], [false, 2, [{ pid: 501, ppid: 500, name: 'node.exe', creationMs: 11_000 }]]);
+  l = lists(new Error('boom'));
+  r = await checkDescendants({ ...W, list: l.list, sleep });
+  assert.deepEqual([r.ok, r.snapshots, r.error], [false, 0, 'boom']);
+  l = lists([kid], new Error('second failed'));
+  r = await checkDescendants({ ...W, list: l.list, sleep });
+  assert.deepEqual([r.ok, r.survivors.length, r.error], [false, 1, 'second failed']);
+});
+
+test('listProcessRows (fake PowerShell): read-only script, window start passed, strict row checks, failures reject', async () => {
+  let last = null;
+  const fake = (out, code = 0) => (cmd, args, opts) => {
+    const listeners = {};
+    last = { cmd, args, opts };
+    setImmediate(() => { if (out !== null) listeners['out:data'](Buffer.from(out)); listeners.close(code); });
+    return { stdout: { on: (e, fn) => { listeners[`out:${e}`] = fn; } }, on: (e, fn) => { listeners[e] = fn; } };
+  };
+  const good = JSON.stringify([{ pid: 10, ppid: 4, creationMs: 1700000000000, name: 'node.exe', threads: 3 },
+    { pid: 11, ppid: 10, creationMs: 1700000000001, name: 'x', threads: -1 }]);
+  assert.equal((await listProcessRows({ fromMs: 1699999999000, spawnFn: fake(good) })).length, 2);
+  assert.equal(last.opts.env.BW_FROM_MS, '1699999999000');
+  assert.deepEqual([last.args[2], last.opts.timeout, last.opts.killSignal], ['-EncodedCommand', 15000, 'SIGKILL']);
+  assert.ok(!Object.keys(last.opts.env).some((k) => /SUPABASE|TEST_DB|DATABASE|^PG/i.test(k)), 'only the allow-listed environment');
+  const script = Buffer.from(last.args[3], 'base64').toString('utf16le');
+  assert.ok(/Get-CimInstance Win32_Process/.test(script), script);
+  assert.ok(!/Stop-Process|Terminate|Kill|taskkill|CommandLine/i.test(script), 'read-only, no command lines');
+  assert.deepEqual(await listProcessRows({ fromMs: 1, spawnFn: fake('[]') }), []);
+  for (const [out, code] of [['not json', 0], ['{"pid":1}', 0], [JSON.stringify([{ pid: 0, ppid: 0, creationMs: 1, name: 'x', threads: 1 }]), 0],
+    [JSON.stringify([{ pid: 1, ppid: 0, creationMs: 1.5, name: 'x', threads: 1 }]), 0], [JSON.stringify([{ pid: 1, ppid: 0, creationMs: 1, name: 'x' }]), 0], ['[]', 1]]) {
+    await assert.rejects(listProcessRows({ fromMs: 1, spawnFn: fake(out, code) }), /no readable result/, out);
+  }
+  await assert.rejects(listProcessRows({ fromMs: 'x', spawnFn: fake('[]') }), /invalid start/);
+  await assert.rejects(listProcessRows({ fromMs: 1, spawnFn: () => { throw new Error('no ps'); } }), /could not be started/);
+});
+
+test('descendant check (fake process): an abnormal end starts it with the step window and the result waits for it; a normal end does not; a failed or throwing check is SAFETY', async () => {
+  const repo = tempRepo({});
+  const { EventEmitter } = await import('node:events');
+  const { PassThrough } = await import('node:stream');
+  const kills = [];
+  const fakeSpawn = ({ exitAfterMs = null, beforeExit = () => {} } = {}) => () => {
+    const child = new EventEmitter();
+    const end = (code) => {
+      for (const s of [child.stdout, child.stderr]) { s.end(); s.resume(); }
+      child.emit('exit', code);
+    };
+    Object.assign(child, { pid: 2147480001, connected: false, stdout: new PassThrough(), stderr: new PassThrough(),
+      kill: (...a) => { kills.push(a); setTimeout(() => end(null), 10); return true; } });
+    if (exitAfterMs !== null) setTimeout(() => { child.stdout.write('FAKE: PASS\n'); beforeExit(); end(0); }, exitAfterMs);
+    return child;
+  };
+  const base = { repo, dir: path.join(repo, 'out'), env: {}, isRunning: () => true };
+  const step = { id: 'fake', kind: 'script', file: 'backend/test-db/w1/scripts/fake.mjs', passLine: /^FAKE: PASS$/m, timeoutMs: 50 };
+  try {
+    // Time-out: forced termination on the handle only (kill() without a signal), then the check with the step window.
+    const calls = [];
+    const t0 = Date.now();
+    let r = await runStepProcess(step, { ...base, spawnFn: fakeSpawn(), descendantCheck: (w) => {
+      calls.push(w);
+      return new Promise((res) => setTimeout(() => res({ ok: true, window: w, snapshots: 1, survivors: [] }), 150));
+    } });
+    assert.deepEqual(kills, [[]], 'one kill on the handle, no signal, no tree');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].pid, 2147480001);
+    assert.ok(calls[0].fromMs <= t0 - 1000 + 50 && calls[0].toMs >= calls[0].fromMs + 1000, JSON.stringify(calls[0]));
+    assert.deepEqual([r.timedOut, r.descendants?.ok], [true, true], 'the result waited for the check');
+    assert.doesNotThrow(() => stepSafetyChecks(step, r));
+    // A normal end: no check.
+    calls.length = 0;
+    r = await runStepProcess({ ...step, timeoutMs: 60000 }, { ...base, spawnFn: fakeSpawn({ exitAfterMs: 10 }), descendantCheck: (w) => { calls.push(w); return { ok: true }; } });
+    assert.deepEqual([r.exit, r.descendants, calls.length], [0, null, 0]);
+    // isRunning() false at the exit (e.g. the watchdog terminated it): checked.
+    let up = true;
+    r = await runStepProcess({ ...step, timeoutMs: 60000 }, { ...base, isRunning: () => up,
+      spawnFn: fakeSpawn({ exitAfterMs: 10, beforeExit: () => { up = false; } }),
+      descendantCheck: (w) => { calls.push(w); return { ok: true, survivors: [] }; } });
+    assert.deepEqual([r.exit, r.descendants?.ok, calls.length], [0, true, 1], 'checked although the step exited by itself');
+    // Survivors, a rejected check and a throwing check: SAFETY.
+    for (const [check, re] of [
+      [async () => ({ ok: false, snapshots: 2, survivors: [{ pid: 77, ppid: 2147480001, name: 'node.exe', creationMs: 1 }] }), /1 process\(es\) started under it were still running after it ended \(node\.exe 77\); they were not terminated/],
+      [async () => { throw new Error('list failed'); }, /could not be completed \(the check failed \(list failed\)\)/],
+      [() => { throw new Error('sync boom'); }, /could not be completed \(the check failed \(sync boom\)\)/],
+      [async () => ({ ok: 'yes' }), /could not be completed \(no result\)/],
+    ]) {
+      r = await runStepProcess(step, { ...base, spawnFn: fakeSpawn(), descendantCheck: check });
+      assert.throws(() => stepSafetyChecks(step, r), (e) => e instanceof StepError
+        && /^SAFETY: W1 test step fake ended abnormally and /.test(e.message) && re.test(e.message) && /REBUILD-REQUIRED/.test(e.message), JSON.stringify(r.descendants));
+    }
+  } finally { fs.rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('runtime gate: W1 sessions accept only the reviewed Node and libuv versions', () => {
+  assert.deepEqual(REVIEWED_RUNTIME, { node: 'v26.13.0', uv: '1.52.1' });
+  assert.equal(runtimeProblem(REVIEWED_RUNTIME), null);
+  assert.equal(runtimeProblem() === null, process.version === 'v26.13.0' && process.versions.uv === '1.52.1');
+  for (const v of [{ node: 'v26.14.0', uv: '1.52.1' }, { node: 'v26.13.0', uv: '1.53.0' }, {}, null]) {
+    assert.match(runtimeProblem(v), /run only on Node v26\.13\.0 with libuv 1\.52\.1/);
+  }
+});
+
+test('termination design (static): no taskkill /T anywhere in the tool, no taskkill in run.mjs, one graceful taskkill for one PID, the helper uses its handle only', () => {
+  const dir = path.join(REPO, 'tools', 'offline-db-session');
+  const code = (f) => fs.readFileSync(path.join(dir, f), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.mjs') && !n.endsWith('.test.mjs'))) {
+    const src = code(f);
+    assert.ok(!/['"`]\/T['"`]/.test(src), `${f}: no '/T' argument`);
+    assert.ok(!/taskkill[^\n]*\/T\b/i.test(src), `${f}: no taskkill /T`);
+    assert.ok(!/Stop-Process|Win32_Process[^\n]*Terminate/i.test(src), `${f}: no termination by name or WMI`);
+  }
+  assert.ok(!/taskkill/i.test(code('run.mjs')), 'run.mjs runs no taskkill');
+  const w1 = code('w1tests.mjs');
+  assert.deepEqual([...w1.matchAll(/taskkill\.exe'\)/g)].length, 1, 'one taskkill path in w1tests.mjs');
+  assert.deepEqual([...w1.matchAll(/spawnSync\(tk, (\[[^\]]*\])/g)].map((m) => m[1]), ["['/PID', String(child.pid)]"],
+    'the only taskkill call: the graceful request for one PID, without /T and /F');
+  const helper = w1.slice(w1.indexOf('const KILL_SCRIPT'), w1.indexOf('export function killRecordedStep'));
+  assert.ok(helper.length > 500 && !/taskkill|Stop-Process/i.test(helper), 'the watchdog helper uses only its own handle');
+  assert.ok(helper.indexOf('GetProcessById') < helper.indexOf('Get-CimInstance'), 'the handle is opened before the identity checks');
+});
+
+test('child process: a non-detached grandchild ends with the step process (its job); the check after the time-out finds nothing', async () => {
+  const repo = tempRepo({ 'backend/test-db/w1/scripts/kid.mjs': `import { spawn } from 'node:child_process';
+import os from 'node:os';
+const g = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: os.tmpdir(), stdio: 'ignore', windowsHide: true });
+process.stdout.write('GRANDCHILD ' + g.pid + '\\n');
+setInterval(() => {}, 1000);
+` });
+  try {
+    const step = { id: 'kid', kind: 'script', file: 'backend/test-db/w1/scripts/kid.mjs', passLine: /^KID: PASS$/m, timeoutMs: 2500 };
+    const r = await runStepProcess(step, { repo, dir: path.join(repo, 'out'), env: cleanChildEnv(process.env, 'abcdef12'), isRunning: () => true });
+    const gpid = Number(/^GRANDCHILD (\d+)$/m.exec(r.stdout)?.[1]);
+    assert.ok(gpid > 0, r.stdout);
+    assert.deepEqual([r.timedOut, r.exitConfirmed, r.pipesHeld], [true, true, false]);
+    assert.equal(r.descendants?.ok, true, JSON.stringify(r.descendants));
+    assert.doesNotThrow(() => stepSafetyChecks(step, r));
+    let alive = true;
+    try { process.kill(gpid, 0); } catch { alive = false; }
+    assert.equal(alive, false, 'the grandchild ended with the step process');
+  } finally { fs.rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('child process: a detached grandchild survives the step process; the check reports it (SAFETY) and nothing terminates it', { timeout: 120000 }, async () => {
+  const repo = tempRepo({ 'backend/test-db/w1/scripts/away.mjs': `import { spawn } from 'node:child_process';
+import os from 'node:os';
+const g = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 25000)'], { cwd: os.tmpdir(), stdio: 'ignore', windowsHide: true, detached: true });
+g.unref();
+process.stdout.write('GRANDCHILD ' + g.pid + '\\n');
+setInterval(() => {}, 1000);
+` });
+  let gpid = 0;
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  try {
+    const step = { id: 'away', kind: 'script', file: 'backend/test-db/w1/scripts/away.mjs', passLine: /^AWAY: PASS$/m, timeoutMs: 2500 };
+    const r = await runStepProcess(step, { repo, dir: path.join(repo, 'out'), env: cleanChildEnv(process.env, 'abcdef12'), isRunning: () => true });
+    gpid = Number(/^GRANDCHILD (\d+)$/m.exec(r.stdout)?.[1]);
+    assert.ok(gpid > 0, r.stdout);
+    assert.deepEqual([r.timedOut, r.exitConfirmed], [true, true]);
+    assert.equal(r.descendants?.ok, false, JSON.stringify(r.descendants));
+    assert.equal(r.descendants.snapshots, 2, 'confirmed by the second list');
+    assert.ok(r.descendants.survivors.some((s) => s.pid === gpid && s.name === 'node.exe'), JSON.stringify(r.descendants));
+    assert.throws(() => stepSafetyChecks(step, r), (e) => e instanceof StepError
+      && /^SAFETY: W1 test step away ended abnormally and \d+ process\(es\) started under it were still running/.test(e.message));
+    assert.equal(alive(gpid), true, 'the harness terminated nothing');
+  } finally {
+    // It ends on its own (25 s lifetime); wait for that, never terminate it.
+    for (let i = 0; gpid && i < 60 && alive(gpid); i += 1) await new Promise((res) => setTimeout(res, 500));
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
 });

@@ -27,6 +27,64 @@ was tightened, the D-3 tests were written and pinned (Session 4 plan), and
 Session 5 was designed. All without any database; nothing ran. See the
 next section; it supersedes older text where they differ.
 
+**Update 2026-12-11:** the owner's full execution authorization (W1
+end-to-end, 2026-12-11) covers the process tests, R0, the rebuilds and
+Sessions 3–5. The `taskkill /T` termination was replaced (next section) and
+the session module's whole test suite ran with nothing skipped: **160/160**.
+
+## Termination design (implemented and tested 2026-12-11)
+
+Replaces every `taskkill /T` (process trees chosen by parent PID). Design
+proposed 2026-12-11 after reading libuv v1.52.1 `src/win/process.c`, Node
+v26.13.0 `child_process`/test runner, the .NET `Process` source and the
+Microsoft pages; implementation authorized by the owner the same day.
+
+| Place | Now |
+|---|---|
+| Session, before a stop (`terminateActiveSteps`) | `taskkill /PID <pid>` without `/T` and `/F` (at most 5 s, inside the 5 s grace), then `child.kill()` (TerminateProcess on Node's handle), 10 s |
+| Session, time-out / safety stop / failed registration | `child.kill()` only |
+| Watchdog helper (`killRecordedStep`) | opens a handle to the PID **first**, then checks that process (start time through the handle within `startedAt − 1 s` … `spawnedAt + 1 s`; Win32_Process row with the same start time, node.exe, session as parent, step file on the command line), then `CloseMainWindow()` (5 s), then `Kill()` on the same handle (10 s); exit verified with `WaitForExit` on that handle; start/exit times returned as evidence |
+| End of session (`endWatchdog`) | `watchdog.kill()` on Node's handle, one 10 s wait (no taskkill) |
+| The step's child processes | never terminated by the harness: non-detached ones end with the step's libuv job (KILL_ON_JOB_CLOSE); after every abnormal end a **read-only check** (`checkDescendants`) lists processes started under the step that still run (two lists 5 s apart; zero-thread processes count as ended); any survivor, error or time-out is SAFETY → VOID + REBUILD-REQUIRED |
+| Runtime | W1 sessions refuse anything but Node v26.13.0 with libuv 1.52.1 |
+
+New record field: `spawnedAt` in the "running" step record. A PID whose
+process started after `spawnedAt + 1 s` is a reused PID (the step has
+exited); one that started before `startedAt − 1 s` is not this record's
+process (not confirmed, nothing terminated). This also fixes the old ±15 s
+rule, which could call a slow spawn "exited".
+
+**Static finding (not observed):** the watchdog is started without
+`detached`, so it is in the session's job and ends with the session. Its
+"session ended" branch is effectively unreachable; after a session crash
+nothing stops Supabase automatically. Consistent with P1 and D-1; not
+changed (making it detached would be a separate decision). SKILL.md and
+the code comments were corrected.
+
+**Not covered (stated, not hidden):** detached children; children of
+non-Node programs (libuv's job allows silent breakaway); a child whose job
+assignment failed; processes started through services. The read-only check
+cannot link a survivor whose whole parent chain has ended; it is not
+complete. Backstops: `pipesHeld` (inherited output only), the C2
+leftover-process check of the next session, D-1. The graceful phase is in
+practice a wait (hidden console processes have no window). `CloseMainWindow`
+behaviour on other processes is UNCONFIRMED.
+
+**Tests (2026-12-11, this PC, Node v26.13.0, libuv 1.52.1):**
+`node --test --test-concurrency=1 tools/offline-db-session/` with nothing
+skipped: **160 passed, 0 failed** (the 25 earlier excluded process tests,
+2 new process tests, 133 unit tests). New process tests: a **non-detached
+grandchild ended together with the step process** (job model confirmed;
+nothing found by the check); a **detached grandchild survived**, the check
+reported it after the second list (SAFETY) and the harness terminated
+nothing (it ended on its own). Evidence run (throwaway processes): the
+session's graceful request was refused, the forced kill ended the step
+after 5.0 s, exit confirmed, the check found nothing (1 list); the
+watchdog helper confirmed identity through its handle, `CloseMainWindow`
+had no effect, `Kill()` ended the process (6.5 s in all), start time inside
+the recorded window. Handle and Win32_Process start times agreed to the
+millisecond.
+
 ## G3 consolidated remediation, round 2 (2026-12-10): implemented, NOT RUN
 
 Everything in this section was written and unit-tested **without** any
@@ -1179,16 +1237,16 @@ unchanged):
   (c) **stop ownership:** whichever process first creates
   `supabase-stop.json` runs the stop; the other waits (at most 330 s) and
   runs one fallback stop only if the owner did not confirm exit 0.
-  How it works: while a step runs it is recorded in `active-step.json`.
-  Session side (`terminateActiveSteps`, before its own stop): graceful
-  `taskkill /T`, then forced `taskkill /T /F` (else TerminateProcess); the
-  exit is verified by the `exit` event of the process the session started.
+  How it works (since 2026-12-11, see "Termination design" at the top):
+  while a step runs it is recorded in `active-step.json`. Session side
+  (`terminateActiveSteps`, before its own stop): graceful `taskkill /PID`
+  without `/T` and `/F`, then `child.kill()` on Node's handle; the exit is
+  verified by the `exit` event of the process the session started.
   Watchdog side (`killRecordedStep`, on every trip, before it claims the
-  stop): identity check (node.exe, the session as parent, the file on its
-  command line, the start time), a process handle is opened and the start
-  time checked again, then the same phases with `WaitForExit` on that
-  handle. The test process also exits by itself if the session process
-  disappears.
+  stop): a handle is opened first, then the identity is checked on that
+  process, then `CloseMainWindow` and `Kill()` on the same handle with
+  `WaitForExit`. *(Until 2026-12-11: `taskkill /T` and `/T /F`, and the
+  identity check before the handle was opened.)*
 - **Trip coordination (B1, consolidated G3 remediation, 2026-12-09):** the
   race the review found (a new step or the Auth cleanup could start after
   the watchdog had decided to stop, and a step registered during the

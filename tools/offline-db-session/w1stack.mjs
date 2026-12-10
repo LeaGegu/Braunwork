@@ -49,6 +49,21 @@
 import { spawnSync } from 'node:child_process';
 import { StepError } from './mg2.mjs';
 
+// The SAFETY text for a failed descendant check (checkDescendants in
+// w1tests.mjs; used there and in runStackStep below).
+// null (no check needed or passed) or the problem text; anything that is not
+// exactly ok: true counts as a problem (fail closed).
+export function descendantProblem(d) {
+  if (d === null || d === undefined || d.ok === true) return null;
+  const list = Array.isArray(d.survivors) ? d.survivors : [];
+  const names = list.map((s) => `${String(s?.name).slice(0, 64)} ${s?.pid}`).join(', ');
+  if (d.error || list.length === 0) {
+    return `the check for processes started under it could not be completed (${String(d.error ?? 'no result').slice(0, 200)})`
+      + (list.length ? `; possibly still running: ${names}` : '');
+  }
+  return `${list.length} process(es) started under it were still running after it ended (${names}); they were not terminated`;
+}
+
 export const QUIET_MS = 90 * 1000;
 export const QUIET_POLL_MS = 3000;
 export const API_URL = 'http://127.0.0.1:54321';
@@ -499,6 +514,13 @@ export async function runStackStep(step, ctx) {
     throw new StepError(`SAFETY: W1 test step ${step.id}: a process started by the stack test process kept its output open after `
       + 'that process exited; it may still be running and was not terminated (its PID is not known safely); '
       + 'no cleanup or restoration is claimed; REBUILD-REQUIRED (verified rebuild needed)');
+  }
+  // Termination design (2026-12-11): after an abnormal end the step runner
+  // checked, read-only, for processes started under the test process.
+  const survivors = descendantProblem(run.descendants);
+  if (survivors) {
+    throw new StepError(`SAFETY: W1 test step ${step.id}: the stack test process ended abnormally and ${survivors}; `
+      + 'no cleanup or restoration is claimed; REBUILD-REQUIRED (verified rebuild needed; manual intervention may be needed)');
   }
   if (run.exitConfirmed === false) {
     throw new StepError(`STACK: the exit of the ${step.id} test process was not confirmed after it was terminated; `

@@ -449,8 +449,17 @@ results are in the W1 section (Session 1 and Session 2, 2026-12-09). These
 results are not evidence of production deployment or live-service
 verification.
 
-## Website Management CMS (W1) — status (started 2026-11-30, updated 2026-12-10)
+## Website Management CMS (W1) — status (started 2026-11-30, updated 2026-12-11)
 
+- **2026-12-11 (full execution authorization by the owner):** the step
+  termination no longer uses `taskkill /T`: only the registered step process
+  is terminated, always through a process handle; its children end with its
+  libuv job and a read-only check reports any survivor as SAFETY (VOID,
+  REBUILD-REQUIRED). The watchdog ends with the session process (static
+  finding; no automatic action after a session crash, consistent with D-1).
+  The session-module test suite ran with nothing skipped: **160/160** (incl.
+  the 25 previously excluded process tests and 2 new ones). Details:
+  `backend/test-db/w1/README.md`, "Termination design".
 - **Design:** the W1 design for Contact and Footer content (Option A,
   Revisions 7 to 8.7) was accepted by the user and the security reviewer as
   the design baseline on 2026-11-30. The design text was exchanged in the

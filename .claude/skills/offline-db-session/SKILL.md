@@ -35,9 +35,13 @@ protection and stop Supabase if anything fails:
   while long synchronous steps run (psql in `mg2.mjs`, P-A), starting a new
   check 1 s after the previous one ends (one online check took about
   4–6 s on this PC, measured 2026-12-09, so roughly every 5–7 s).
-  It also tries to stop Supabase if the session process disappears or its
-  own code hits an unexpected error, and records the trip in
-  `watchdog-tripped.json`.
+  It also stops Supabase if its own code hits an unexpected error, and
+  records the trip in `watchdog-tripped.json`. **It cannot act after the
+  session process dies** (static finding, 2026-12-11): it is started without
+  `detached`, so it sits in the session's libuv job object and Windows ends
+  it together with the session. After a session crash nothing stops
+  Supabase automatically (consistent with P1 and D-1: VOID,
+  REBUILD-REQUIRED, manual intervention may be needed).
 - the **in-process guard** (every 5 s, but only while the session's event loop
   is free). It also stops Supabase if the watchdog tripped or exited, or if
   the watchdog's heartbeat is stale (older than 15 s), unreadable or not its
@@ -81,13 +85,25 @@ the independent protection during that time.
 - At the end the session asks its watchdog to exit (file
   `watchdog-end-requested`, written only after the stop and the checks
   after it). If it does not exit within 20 s, or within the stop wait while
-  it is still stopping Supabase, it is terminated: its PID only, plus its
-  own child processes. Unless its exit is confirmed the session is VOID
-  (before 2026-12-10: BLOCKED).
+  it is still stopping Supabase, it is terminated: `kill()` on the handle
+  Node holds for it (that process only; no taskkill since 2026-12-11), then
+  one 10 s wait. Unless its exit is confirmed the session is VOID (before
+  2026-12-10: BLOCKED).
+- **Step processes (termination design, implemented 2026-12-11):** only the
+  registered step process is ever terminated, always through a process
+  handle (session: Node's own handle; watchdog: a handle its helper opens
+  first, then checks identity on). No `taskkill /T` anywhere. The step's
+  non-detached child processes end with its job; after any abnormal end a
+  read-only check lists processes started under it that still run; any
+  survivor, error or time-out is SAFETY (VOID, REBUILD-REQUIRED), and
+  nothing is terminated. W1 sessions refuse any runtime other than Node
+  v26.13.0 with libuv 1.52.1. Not covered: detached children, children of
+  non-Node programs, failed job assignment; the check is not complete.
 - Residual risk: if the watchdog is force-killed while its own
-  `supabase stop` is running, that CLI process keeps running, and the
-  session's fallback stop may then overlap with it. Fail closed is preferred
-  here: a second stop is safer than none.
+  `supabase stop` is running, that CLI process ends with the watchdog's
+  job (libuv), but its own Go child processes may keep running, and the
+  session's fallback stop may then overlap with them. Fail closed is
+  preferred here: a second stop is safer than none.
 
 ## Fail-safe model (D-1 to D-5, approved by the owner 2026-12-10)
 

@@ -39,12 +39,17 @@
 //     longer removes this run's Auth rows: they are recorded as evidence and
 //     removed by the verified rebuild. See w1stack.mjs.
 //   - Every step process is registered (active-step.json in the output
-//     folder: PID, session PID, file, start time) while it runs. If Supabase
-//     must stop, the session terminates its step processes first
-//     (terminateActiveSteps); if the session process itself dies, the
-//     watchdog terminates the registered process after checking its identity
-//     (killRecordedStep). A termination counts only once the exit is
-//     confirmed; otherwise the session reports a safety failure.
+//     folder: PID, session PID, file, start and spawn time) while it runs.
+//     If Supabase must stop, the session terminates its step processes first
+//     (terminateActiveSteps); when the watchdog trips, it terminates the
+//     registered process through a handle after checking its identity
+//     (killRecordedStep). Only that one process is ever terminated, always
+//     through a process handle (no taskkill /T; design of 2026-12-11); its
+//     own child processes end with its job and a read-only check reports
+//     any survivor (SAFETY). A termination counts only once the exit is
+//     confirmed; otherwise the session reports a safety failure. The
+//     watchdog ends with the session process (it is in the session's job),
+//     so it cannot act after a session crash (P1, D-1).
 //   - The installed versions of the packages the stack test runs are pinned
 //     (PINNED_PACKAGES) and checked with the file pins.
 import { spawn, spawnSync } from 'node:child_process';
@@ -52,7 +57,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MIGRATION, ROLLBACK, StepError } from './mg2.mjs';
-import { createStackOps, redactSecrets, runStackStep } from './w1stack.mjs';
+import { createStackOps, descendantProblem, redactSecrets, runStackStep } from './w1stack.mjs';
 
 const MIN = 60 * 1000;
 const W1 = 'backend/test-db/w1';
@@ -330,18 +335,162 @@ export function evaluateStep(step, run) {
   return { ok, reason: ok ? 'pass line printed, exit 0' : `exit ${run.exit}; pass line ${step.passLine.test(run.stdout) ? 'printed' : 'missing'}` };
 }
 
-// taskkill on a process and its child processes; force: /F. Called only
-// while this process still holds the child's handle (before its 'exit'), so
-// the PID cannot belong to another process.
-function taskkillTree(pid, force) {
+// ---- Termination (approved design of 2026-12-11; replaces taskkill /T) ----
+//
+// Only the step process this session started is ever terminated, and only
+// through the process handle Node holds for it (stable: Windows does not
+// reuse a PID while a handle to the process is open). Nothing is selected by
+// parent PID and no process tree is walked (no taskkill /T anywhere).
+// The step's own child processes are ended by Windows: libuv (1.52.1) puts
+// every non-detached child of a Node process into that process's job object
+// (KILL_ON_JOB_CLOSE, handle held only by that process), so when the step
+// process ends its job closes and its non-detached children end, and so on
+// down the tree. NOT covered (stated, not hidden): detached children,
+// children of non-Node programs (the job allows silent breakaway), a child
+// whose job assignment failed (libuv assigns after CreateProcess and ignores
+// ACCESS_DENIED), and processes started through services. After every
+// abnormal end a read-only check looks for such survivors (checkDescendants);
+// any survivor, error or time-out is a SAFETY result (VOID, REBUILD-REQUIRED)
+// and nothing is terminated.
+
+// Forced: TerminateProcess on the handle Node holds (libuv uv__kill maps
+// SIGTERM/SIGKILL to it). Once the exit was seen Node has dropped the handle
+// and kill() does nothing, so it can never reach another process.
+function forceKill(child) {
+  try { child?.kill(); } catch { /* already gone */ }
+}
+
+// Graceful request: taskkill /PID <pid> without /T and without /F. Sent only
+// while the exit has not been seen (Node still holds the handle) and run
+// synchronously: this process cannot handle the exit, and so cannot close
+// the handle, until taskkill has returned, so the PID stays pinned for the
+// whole call. A hidden console Node process has no window to close, so in
+// practice this phase is a wait in which a finishing step can still exit by
+// itself (libuv gives a child with windowsHide and no inherited stdio its own
+// windowless console, CREATE_NO_WINDOW; the request cannot reach another
+// process's console window).
+export const GRACE_REQUEST_MS = 5000;
+function gracefulRequest(child, info, timeoutMs) {
+  if (info.exited || !Number.isInteger(child?.pid)) return;
   const tk = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
-  const r = spawnSync(tk, ['/PID', String(pid), '/T', ...(force ? ['/F'] : [])], { encoding: 'utf8', timeout: 30000, windowsHide: true });
-  return r.status === 0;
+  spawnSync(tk, ['/PID', String(child.pid)], { stdio: 'ignore', timeout: Math.max(1, Math.min(GRACE_REQUEST_MS, timeoutMs)), windowsHide: true });
 }
-function killTree(child) {
-  if (!child?.pid) return;
-  if (!taskkillTree(child.pid, true)) { try { child.kill(); } catch { /* already gone */ } }
+
+// The handling above depends on libuv internals of these exact versions
+// (job object per Node process, kill() as TerminateProcess on the held
+// handle, exit callback before the handle is closed), read in the source on
+// 2026-12-11. W1 sessions refuse any other runtime (run.mjs).
+export const REVIEWED_RUNTIME = Object.freeze({ node: 'v26.13.0', uv: '1.52.1' });
+export function runtimeProblem(versions = { node: process.version, uv: process.versions.uv }) {
+  if (versions?.node === REVIEWED_RUNTIME.node && versions?.uv === REVIEWED_RUNTIME.uv) return null;
+  return `W1 sessions run only on Node ${REVIEWED_RUNTIME.node} with libuv ${REVIEWED_RUNTIME.uv} (the versions whose process `
+    + `handling was checked); this is Node ${versions?.node} with libuv ${versions?.uv}`;
 }
+
+// ---- Descendant check (session side, read-only; nothing is terminated) ----
+
+// Processes linked to the ended step process: direct children (parent PID =
+// the step's, started between fromMs and toMs, i.e. during the step's life),
+// then, level by level, processes whose parent is an already linked process
+// and that started at or after that parent (an earlier start means the
+// parent PID belongs to an older process that used the same number; the way
+// Microsoft documents to detect a reused parent PID). Pure function.
+// Limitation: a process whose whole parent chain has already ended cannot be
+// linked (Windows keeps no record of an ended parent).
+export function findSurvivors(rows, { pid, fromMs, toMs }) {
+  const valid = rows.filter((r) => r && Number.isInteger(r.pid) && r.pid > 0 && r.pid !== pid
+    && Number.isInteger(r.ppid) && Number.isFinite(r.creationMs));
+  const found = new Map();
+  for (const r of valid) {
+    if (r.ppid === pid && r.creationMs >= fromMs && r.creationMs <= toMs) found.set(r.pid, r);
+  }
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const r of valid) {
+      const parent = found.get(r.ppid);
+      if (!found.has(r.pid) && parent && r.creationMs >= parent.creationMs) { found.set(r.pid, r); grew = true; }
+    }
+  }
+  return [...found.values()].sort((a, b) => a.creationMs - b.creationMs || a.pid - b.pid);
+}
+
+// One read-only process list (Win32_Process: PID, parent PID, start time,
+// name, thread count; no command lines), only processes started at or after
+// fromMs (every descendant of the step started after it). Rejects on any
+// problem (fail closed). The PowerShell process has its own 15 s limit (a
+// kill after its exit, e.g. when this event loop was blocked by a
+// synchronous stop, does nothing).
+const SNAPSHOT_SCRIPT = `
+$ErrorActionPreference = 'Stop'
+$from = [int64]$env:BW_FROM_MS
+$rows = @(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CreationDate,Name,ThreadCount -OperationTimeoutSec 10 | ForEach-Object {
+  if ($_.CreationDate) {
+    $c = ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds()
+    if ($c -ge $from) {
+      $t = -1; if ($null -ne $_.ThreadCount) { $t = [int]$_.ThreadCount }
+      [ordered]@{ pid = [int]$_.ProcessId; ppid = [int]$_.ParentProcessId; creationMs = $c; name = [string]$_.Name; threads = $t }
+    }
+  }
+})
+ConvertTo-Json -InputObject $rows -Compress
+`;
+export const SNAPSHOT_TIMEOUT_MS = 15000;
+const validRow = (r) => r !== null && typeof r === 'object' && Number.isInteger(r.pid) && r.pid > 0
+  && Number.isInteger(r.ppid) && r.ppid >= 0 && Number.isSafeInteger(r.creationMs) && typeof r.name === 'string'
+  && Number.isInteger(r.threads) && r.threads >= -1;
+export function listProcessRows({ fromMs, spawnFn = spawn, powershell = 'powershell.exe', timeoutMs = SNAPSHOT_TIMEOUT_MS } = {}) {
+  return new Promise((resolve, reject) => {
+    if (!Number.isSafeInteger(fromMs)) { reject(new Error('invalid start of the window')); return; }
+    const env = {};
+    for (const [k, v] of Object.entries(process.env)) if (ENV_ALLOW.includes(k.toUpperCase()) && typeof v === 'string') env[k] = v;
+    env.BW_FROM_MS = String(fromMs);
+    let out = '';
+    let ps;
+    try {
+      ps = spawnFn(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(SNAPSHOT_SCRIPT, 'utf16le').toString('base64')],
+        { env, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], timeout: timeoutMs, killSignal: 'SIGKILL' });
+    } catch { reject(new Error('the process list could not be started')); return; }
+    ps.stdout.on('data', (d) => { out += d.toString('utf8'); });
+    ps.on('error', () => reject(new Error('the process list could not be started')));
+    ps.on('close', (code) => {
+      try {
+        if (code !== 0) throw new Error(`exit ${code}`);
+        const rows = JSON.parse(out.trim());
+        if (!Array.isArray(rows) || !rows.every(validRow)) throw new Error('unexpected rows');
+        resolve(rows);
+      } catch (e) { reject(new Error(`the process list gave no readable result (${e.message})`)); }
+    });
+  });
+}
+
+// After an abnormal end of a step: are processes started under it still
+// running? First list at once; only if it links any running process
+// (threads > 0; a process without threads has ended and is only waiting for
+// its last handle to close), a second list about gapMs later, and only the
+// processes still present with the same start time count. Never terminates
+// anything. ok: true only if no survivor was found and both lists (or the
+// one needed) were read. Limitation: not complete (see findSurvivors); the
+// C2 leftover check of the next session and D-1 are the backstops.
+export const DESCENDANT_GAP_MS = 5000;
+const brief = (r) => ({ pid: r.pid, ppid: r.ppid, name: r.name.slice(0, 64), creationMs: r.creationMs });
+export async function checkDescendants({ pid, fromMs, toMs, list = listProcessRows, gapMs = DESCENDANT_GAP_MS,
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  const window = { pid, fromMs, toMs };
+  let first;
+  try { first = await list({ fromMs }); } catch (e) {
+    return { ok: false, window, snapshots: 0, survivors: [], error: String(e?.message ?? e).slice(0, 200) };
+  }
+  const linked = findSurvivors(first, { pid, fromMs, toMs }).filter((r) => r.threads !== 0);
+  if (linked.length === 0) return { ok: true, window, snapshots: 1, survivors: [] };
+  await sleep(gapMs);
+  let second;
+  try { second = await list({ fromMs }); } catch (e) {
+    return { ok: false, window, snapshots: 1, survivors: linked.map(brief), error: String(e?.message ?? e).slice(0, 200) };
+  }
+  const still = linked.filter((r) => second.some((s) => s.pid === r.pid && s.creationMs === r.creationMs && s.threads !== 0));
+  return { ok: still.length === 0, window, snapshots: 2, survivors: still.map(brief) };
+}
+
 
 // ---- Step process registry (session side and watchdog side) ----
 
@@ -366,29 +515,30 @@ export const TERMINATE_GRACE_MS = 5000;
 export const TERMINATE_FORCE_MS = 10000;
 
 // Session side, called BEFORE every Supabase stop (approved G3 sequencing,
-// 2026-12-09): for each running step process, a graceful termination
-// (taskkill /T, without /F), up to graceMs for its exit; then a forced one
-// (taskkill /T /F, else TerminateProcess), up to forceMs for its exit. The
-// exit is verified by the 'exit' event of the process this session started
-// (never assumed). Returns one result per process; exited: false means the
-// exit could not be verified (the caller reports a SAFETY blocker). Windows
-// console processes usually refuse the graceful request, so in practice
-// the forced step ends them. kill is injectable for unit tests.
+// 2026-12-09; termination design of 2026-12-11): for each running step
+// process, a graceful request (taskkill /PID without /T and /F, at most 5 s,
+// inside the grace time), up to graceMs in all for its exit; then a forced
+// termination on Node's handle (child.kill()), up to forceMs for its exit.
+// The exit is verified by the 'exit' event of the process this session
+// started (never assumed). The step's own child processes are not
+// terminated here: Windows ends the non-detached ones with the step's job;
+// runStepProcess then checks for survivors (read-only). Returns one result
+// per process; exited: false means the exit could not be verified (the
+// caller reports a SAFETY blocker). kill(child, force) is injectable for
+// unit tests.
 export async function terminateActiveSteps({ graceMs = TERMINATE_GRACE_MS, forceMs = TERMINATE_FORCE_MS, kill = null } = {}) {
   const out = [];
   for (const [child, info] of [...ACTIVE]) {
     if (info.exited) continue;
     info.terminatedBySession = true;
     const r = { step: info.stepId, pid: child.pid, exited: false, how: null };
-    const attempt = (force) => {
-      if (info.exited) return;
-      if (kill) { kill(child, force); return; }
-      if (!taskkillTree(child.pid, force) && force) { try { child.kill(); } catch { /* already gone */ } }
-    };
-    attempt(false);
-    if (await waitForExit(info, graceMs)) r.how = 'graceful';
+    const t0 = Date.now();
+    if (kill) { if (!info.exited) kill(child, false); } else gracefulRequest(child, info, graceMs);
+    // At least 250 ms, so an exit that happened during the request is seen
+    // before the forced step.
+    if (await waitForExit(info, Math.max(250, graceMs - (Date.now() - t0)))) r.how = 'graceful';
     else {
-      attempt(true);
+      if (!info.exited) { if (kill) kill(child, true); else forceKill(child); }
       if (await waitForExit(info, forceMs)) r.how = 'forced';
     }
     r.exited = info.exited;
@@ -400,18 +550,21 @@ export async function terminateActiveSteps({ graceMs = TERMINATE_GRACE_MS, force
 // active-step.json (B1 protocol, see tripGate.mjs). Exactly one of:
 //   starting: { phase, sessionPid, stepId, file, startedAt } - written
 //             BEFORE the trip check and the spawn (the PID is not known yet);
-//   running:  { phase, pid, sessionPid, stepId, file, startedAt }.
+//   running:  { phase, pid, sessionPid, stepId, file, startedAt, spawnedAt }
+//             (spawnedAt: right after the spawn returned, so the process was
+//             created between startedAt and spawnedAt; added 2026-12-11).
 // The "cleanup" record (the stack step's Auth cleanup) was removed on
 // 2026-12-10 (C3): such a record now reads as invalid (fail closed).
 const RECORD_KEYS = {
   starting: ['file', 'phase', 'sessionPid', 'startedAt', 'stepId'],
-  running: ['file', 'phase', 'pid', 'sessionPid', 'startedAt', 'stepId'],
+  running: ['file', 'phase', 'pid', 'sessionPid', 'spawnedAt', 'startedAt', 'stepId'],
 };
 const validRecord = (r) => r !== null && typeof r === 'object' && !Array.isArray(r)
   && Object.hasOwn(RECORD_KEYS, r.phase) && JSON.stringify(Object.keys(r).sort()) === JSON.stringify(RECORD_KEYS[r.phase])
   && Number.isInteger(r.sessionPid) && r.sessionPid > 0
   && Number.isInteger(r.startedAt) && r.startedAt > 0 && typeof r.stepId === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(r.stepId)
-  && (r.phase !== 'running' || (Number.isInteger(r.pid) && r.pid > 0 && r.pid !== r.sessionPid))
+  && (r.phase !== 'running' || (Number.isInteger(r.pid) && r.pid > 0 && r.pid !== r.sessionPid
+    && Number.isInteger(r.spawnedAt) && r.spawnedAt >= r.startedAt && r.spawnedAt - r.startedAt <= 10 * MIN))
   && typeof r.file === 'string' && r.file.length < 1024 && path.isAbsolute(r.file)
   && /\.(m?js)$/.test(r.file) && !/["\r\n\0]/.test(r.file);
 
@@ -467,56 +620,86 @@ export function removeStepRecord(file, match, opts = {}) {
   if (r && !r.invalid && match(r)) { try { fs.unlinkSync(file); } catch { /* already gone */ } }
 }
 
-// Watchdog side (no handle of its own from spawning): one PowerShell process
-// checks that the recorded PID is still the recorded step process (node.exe,
-// same parent PID, command line naming the step file, start time within
-// 15 s of the record), then OPENS A HANDLE to it (Windows does not reuse a
-// PID while a handle is open) and re-checks the start time through that
-// handle. Then, in order: a graceful termination (taskkill /T, without /F)
-// and up to BW_STEP_GRACE_MS for the exit; if it is still running, a forced
-// one (taskkill /T /F) and up to BW_STEP_FORCE_MS. The exit is verified on
-// the held handle (WaitForExit), never by looking the PID up again. A PID
-// now used by a process that started at another time means the step process
-// has already exited. If the identity does not match, nothing is
-// terminated and the result is "not confirmed". The watchdog awaits this
+// Watchdog side (it did not start the step, so it has no handle from the
+// spawn): one PowerShell process FIRST OPENS A HANDLE to the recorded PID
+// (Windows does not reuse a PID while a handle is open), then checks the
+// process behind that handle, then terminates through the same handle
+// (design of 2026-12-11; no taskkill, no tree):
+//   - no process with that PID, or it exited before it could be opened:
+//     the step process has exited (confirmed, nothing terminated);
+//   - start time (read through the handle) later than spawnedAt + 1 s: the
+//     PID was reused after the step process ended (confirmed, nothing
+//     terminated); earlier than startedAt - 1 s: not this record's process
+//     (NOT confirmed, nothing terminated);
+//   - the opened process has already exited: confirmed, nothing terminated;
+//   - otherwise its Win32_Process row must have the same start time (1 ms),
+//     be node.exe, have the recorded session as parent and a command line
+//     naming the step file; any mismatch: NOT confirmed, nothing terminated;
+//   - match: a close request to its main window (CloseMainWindow; a hidden
+//     console process has none, so this is in practice a wait; UNCONFIRMED
+//     for other processes) and up to BW_STEP_GRACE_MS for the exit; then
+//     Kill() (TerminateProcess on the same handle) and up to BW_STEP_FORCE_MS.
+//     The exit is verified on the held handle (WaitForExit).
+// startMs/exitMs (through the handle) are returned as evidence only. The
+// step's child processes are not handled here (they end with the step's
+// job; there is no watchdog-side descendant check). The watchdog awaits this
 // BEFORE it stops Supabase (approved G3 sequencing, 2026-12-09).
+// Limitation (static finding, 2026-12-11): the watchdog is a non-detached
+// child of the session, so it is in the session's job and ends with the
+// session; it cannot act after the session process dies (consistent with
+// P1 and D-1). It runs this while the session is alive (a trip).
 const KILL_SCRIPT = `
 $ErrorActionPreference = 'Stop'
-$o = [ordered]@{ found = $false; identity = $false; terminated = $false; confirmed = $false; how = ''; reason = '' }
+$o = [ordered]@{ found = $false; identity = $false; terminated = $false; confirmed = $false; how = ''; reason = ''; startMs = $null; exitMs = $null }
+function Get-Inner($e) { while ($e.InnerException) { $e = $e.InnerException }; $e }
+$h = $null
 try {
-  $procId = [int]$env:BW_STEP_PID; $parent = [int]$env:BW_STEP_PARENT; $file = $env:BW_STEP_FILE; $started = [int64]$env:BW_STEP_STARTED
+  $procId = [int]$env:BW_STEP_PID; $parent = [int]$env:BW_STEP_PARENT; $file = $env:BW_STEP_FILE
+  $started = [int64]$env:BW_STEP_STARTED; $spawned = [int64]$env:BW_STEP_SPAWNED
   $graceMs = [int]$env:BW_STEP_GRACE_MS; $forceMs = [int]$env:BW_STEP_FORCE_MS
-  $p = Get-CimInstance Win32_Process -Filter "ProcessId = $procId"
-  if (-not $p) { $o.confirmed = $true; $o.reason = 'no process with the recorded PID (already exited)' }
+  $gone = $null
+  try { $h = [System.Diagnostics.Process]::GetProcessById($procId) } catch {
+    if ((Get-Inner $_.Exception) -is [System.ArgumentException]) { $gone = 'no process with the recorded PID (the step process has exited); nothing was terminated' } else { throw }
+  }
+  if ($h) {
+    try { $null = $h.Handle } catch {
+      if ((Get-Inner $_.Exception) -is [System.InvalidOperationException]) { $gone = 'the process exited before it could be opened; nothing was terminated'; $h = $null } else { throw }
+    }
+  }
+  if ($gone) { $o.confirmed = $true; $o.reason = $gone }
   else {
     $o.found = $true
-    $created = ([DateTimeOffset]$p.CreationDate).ToUnixTimeMilliseconds()
-    if ([Math]::Abs($created - $started) -gt 15000) { $o.confirmed = $true; $o.reason = 'the PID now belongs to a process started at another time (the step process has exited)' }
-    elseif ($p.Name -ne 'node.exe') { $o.reason = 'identity not confirmed: not node.exe; nothing was terminated' }
-    elseif ([int]$p.ParentProcessId -ne $parent) { $o.reason = 'identity not confirmed: another parent process; nothing was terminated' }
-    elseif (-not ([string]$p.CommandLine).Contains($file)) { $o.reason = 'identity not confirmed: the command line does not name the step file; nothing was terminated' }
+    $startMs = ([DateTimeOffset]$h.StartTime).ToUnixTimeMilliseconds(); $o.startMs = $startMs
+    if ($startMs -gt ($spawned + 1000)) { $o.confirmed = $true; $o.reason = 'the PID now belongs to a process started after the step process (the step process has exited); nothing was terminated' }
+    elseif ($startMs -lt ($started - 1000)) { $o.reason = 'identity not confirmed: the process started before the step was registered; nothing was terminated' }
+    elseif ($h.HasExited) {
+      $o.confirmed = $true; $o.reason = 'the process has already exited; nothing was terminated'
+      try { $o.exitMs = ([DateTimeOffset]$h.ExitTime).ToUnixTimeMilliseconds() } catch { }
+    }
     else {
-      $h = $null
-      try { $h = [System.Diagnostics.Process]::GetProcessById($procId); $null = $h.Handle } catch { $h = $null }
-      if (-not $h) { $o.confirmed = $true; $o.reason = 'the step process exited before it could be opened' }
-      elseif ([Math]::Abs(([DateTimeOffset]$h.StartTime).ToUnixTimeMilliseconds() - $created) -gt 2000) {
-        $o.confirmed = $true; $o.reason = 'the PID was reused before it could be opened (the step process has exited); nothing was terminated'
-      } else {
+      $p = Get-CimInstance Win32_Process -Filter "ProcessId = $procId"
+      if (-not $p) {
+        if ($h.HasExited) { $o.confirmed = $true; $o.reason = 'the process exited during the check; nothing was terminated' }
+        else { $o.reason = 'identity not confirmed: no process row; nothing was terminated' }
+      }
+      elseif ([Math]::Abs(([DateTimeOffset]$p.CreationDate).ToUnixTimeMilliseconds() - $startMs) -gt 1) { $o.reason = 'identity not confirmed: the process row does not describe the opened process; nothing was terminated' }
+      elseif ($p.Name -ne 'node.exe') { $o.reason = 'identity not confirmed: not node.exe; nothing was terminated' }
+      elseif ([int]$p.ParentProcessId -ne $parent) { $o.reason = 'identity not confirmed: another parent process; nothing was terminated' }
+      elseif (-not ([string]$p.CommandLine).Contains($file)) { $o.reason = 'identity not confirmed: the command line does not name the step file; nothing was terminated' }
+      else {
         $o.identity = $true
-        $tk = Join-Path $env:SystemRoot 'System32\\taskkill.exe'
-        & $tk /PID $procId /T | Out-Null
-        if ($LASTEXITCODE -eq 0) { $o.terminated = $true }
+        try { if ($h.CloseMainWindow()) { $o.terminated = $true } } catch { }
         if ($h.WaitForExit($graceMs)) { $o.confirmed = $true; $o.how = 'graceful' }
         else {
-          & $tk /PID $procId /T /F | Out-Null
-          if ($LASTEXITCODE -eq 0) { $o.terminated = $true }
+          try { $h.Kill(); $o.terminated = $true } catch { }
           if ($h.WaitForExit($forceMs)) { $o.confirmed = $true; $o.how = 'forced' }
           else { $o.reason = 'the step process was still running after the forced termination' }
         }
+        if ($o.confirmed) { try { $o.exitMs = ([DateTimeOffset]$h.ExitTime).ToUnixTimeMilliseconds() } catch { } }
       }
     }
   }
-} catch { $o.reason = 'check failed: ' + $_.Exception.GetType().Name }
+} catch { $o.reason = 'check failed: ' + (Get-Inner $_.Exception).GetType().Name }
 $o | ConvertTo-Json -Compress
 `;
 
@@ -530,7 +713,7 @@ export function killRecordedStep(record, { spawnFn = spawn, timeoutMs = 30000, p
     const env = {};
     for (const [k, v] of Object.entries(process.env)) if (ENV_ALLOW.includes(k.toUpperCase()) && typeof v === 'string') env[k] = v;
     Object.assign(env, { BW_STEP_PID: String(record.pid), BW_STEP_PARENT: String(record.sessionPid),
-      BW_STEP_FILE: record.file, BW_STEP_STARTED: String(record.startedAt),
+      BW_STEP_FILE: record.file, BW_STEP_STARTED: String(record.startedAt), BW_STEP_SPAWNED: String(record.spawnedAt),
       BW_STEP_GRACE_MS: String(Math.trunc(graceMs)), BW_STEP_FORCE_MS: String(Math.trunc(forceMs)) });
     let out = '';
     let done = false;
@@ -556,9 +739,11 @@ export function killRecordedStep(record, { spawnFn = spawn, timeoutMs = 30000, p
       try {
         const r = JSON.parse(out.trim().split(/\r?\n/).pop());
         const bool = (v) => v === true;
+        const ms = (v) => (Number.isSafeInteger(v) && v > 0 ? v : null);
+        // startMs/exitMs: read through the helper's handle; evidence only.
         finish({ found: bool(r.found), identity: bool(r.identity), terminated: bool(r.terminated), confirmed: bool(r.confirmed),
           how: r.how === 'graceful' || r.how === 'forced' ? r.how : null,
-          reason: typeof r.reason === 'string' ? r.reason.slice(0, 200) : '' });
+          reason: typeof r.reason === 'string' ? r.reason.slice(0, 200) : '', startMs: ms(r.startMs), exitMs: ms(r.exitMs) });
       } catch {
         finish({ found: false, identity: false, terminated: false, confirmed: false, reason: 'the check gave no readable result' });
       }
@@ -580,10 +765,20 @@ const isReady = (m) => m !== null && typeof m === 'object' && !Array.isArray(m)
   && Object.keys(m).length === 1 && m.type === 'ready';
 
 // Runs one step as a child process. Output goes to <dir>/<id>.log; the last
-// 256 KB of standard output are kept for evaluateStep. Killed (with its own
-// child processes) on timeout or as soon as isRunning() turns false; after
-// such a kill the exit must be seen within exitWaitMs, otherwise the result
-// says exitConfirmed: false (the caller treats that as a safety failure).
+// 256 KB of standard output are kept for evaluateStep. Terminated on timeout
+// or as soon as isRunning() turns false (TerminateProcess on Node's handle
+// for this process only; its non-detached child processes end with its job);
+// after such a kill the exit must be seen within exitWaitMs, otherwise the
+// result says exitConfirmed: false (the caller treats that as a safety
+// failure).
+// descendants (2026-12-11): after an abnormal end (time-out, safety stop,
+// termination by the session, failed registration, or isRunning() false at
+// the exit, which also covers a termination by the watchdog) a read-only
+// check (checkDescendants, injectable) looks for processes started under the
+// step that are still running; the result waits for it (it runs alongside a
+// Supabase stop, never before it). null after a normal end or when the exit
+// was not seen. ok !== true is a SAFETY result for the caller (VOID,
+// REBUILD-REQUIRED); nothing is terminated.
 // registryFile: the record for the watchdog (B1 protocol, tripGate.mjs): the
 // "starting" intent is written FIRST, THEN isRunning() is checked (in a
 // session it also checks the watchdog's trip marker); if it is false the
@@ -593,11 +788,9 @@ const isReady = (m) => m !== null && typeof m === 'object' && !Array.isArray(m)
 // pipesHeld: the process exited but its output pipes stayed open for
 // pipeWaitMs (a descendant may still run; it is never terminated by PID,
 // see the C2 note in backend/test-db/w1/README.md); the caller treats that
-// as a safety stop. Not reproduced with Node 26 on Windows (2026-12-09: a
-// grandchild started with inherited stdio, detached or not, did not keep
-// the pipes open and was gone within 200 ms of the step's exit; cause
-// UNVERIFIED); the response is tested with a fake process (spawnFn, unit
-// tests only).
+// as a safety stop. Covers inherited output only (the node:test runner's
+// test-file process has its own pipes to the runner). The response is
+// tested with a fake process (spawnFn, unit tests only).
 // Stack step only (w1stack.mjs):
 //   - message: sent once over an IPC channel, only after the child sends
 //     exactly { type: 'ready' }; the reference is dropped right after
@@ -610,7 +803,7 @@ const isReady = (m) => m !== null && typeof m === 'object' && !Array.isArray(m)
 //     anything key-like are redacted (leakFound) and only then is the log
 //     written; stdout is the full redacted standard output.
 export function runStepProcess(step, { repo, dir, env, isRunning, message = null, secrets = null, redact = redactSecrets,
-  registryFile = null, exitWaitMs = EXIT_WAIT_MS, pipeWaitMs = PIPE_WAIT_MS, spawnFn = spawn }) {
+  registryFile = null, exitWaitMs = EXIT_WAIT_MS, pipeWaitMs = PIPE_WAIT_MS, spawnFn = spawn, descendantCheck = checkDescendants }) {
   return new Promise((resolve) => {
     const started = Date.now();
     const logFile = path.join(dir, `${step.id}.log`);
@@ -669,17 +862,22 @@ export function runStepProcess(step, { repo, dir, env, isRunning, message = null
       resolve({ exit: null, error: e.message, stdout: '', ms: 0, timedOut, stoppedBySafety });
       return;
     }
+    // The process was created between `started` and now.
+    const spawnedAt = Date.now();
     const info = { stepId: step.id, terminatedBySession: false, exited: false, onExit: new Set() };
     ACTIVE.set(child, info);
+    let registrationFailed = false;
+    let descendants = null;
     if (registryFile) {
       try {
         if (!Number.isInteger(child.pid)) throw new Error('no PID');
         writeStepRecord(registryFile, { phase: 'running', pid: child.pid, sessionPid: process.pid, stepId: step.id,
-          file: recFile, startedAt: started });
+          file: recFile, startedAt: started, spawnedAt });
       } catch {
         error = 'the step process could not be registered for the watchdog; it was terminated';
         pendingMessage = null;
-        killTree(child);
+        registrationFailed = true;
+        forceKill(child);
       }
     }
     const hold = (stream, d) => {
@@ -742,9 +940,15 @@ export function runStepProcess(step, { repo, dir, env, isRunning, message = null
       try { child.stdout.destroy(); child.stderr.destroy(); } catch { /* already closed */ }
       const base = { exit: code, error, ms: Date.now() - started, timedOut, stoppedBySafety, exitConfirmed,
         terminatedBySession: info.terminatedBySession, pipesHeld };
+      // The result waits for the descendant check (if one was started at the exit).
+      const deliver = (rest) => {
+        Promise.resolve(descendants).then((d) => d,
+          (e) => ({ ok: false, snapshots: 0, survivors: [], error: `the check failed (${String(e?.message ?? e).slice(0, 160)})` }))
+          .then((d) => resolve({ ...base, ...rest, descendants: d ?? null }));
+      };
       if (!scan) {
         fs.closeSync(fd);
-        resolve({ ...base, stdout: tail });
+        deliver({ stdout: tail });
         return;
       }
       const all = redact(Buffer.concat(pieces.map((p) => p.d)).toString('utf8'), secrets);
@@ -753,29 +957,43 @@ export function runStepProcess(step, { repo, dir, env, isRunning, message = null
       fs.writeSync(fd, all.text);
       if (overflow) fs.writeSync(fd, '\n[output over 32 MB was discarded unscanned]\n');
       fs.closeSync(fd);
-      resolve({ ...base, stdout: out.text, messageSent, ipcProblem, leakFound: all.found || out.found, overflow });
+      deliver({ stdout: out.text, messageSent, ipcProblem, leakFound: all.found || out.found, overflow });
     };
     // After a kill, wait for the exit; without it the result is "not confirmed".
     const armExitWait = () => {
       if (exitTimer) return;
       exitTimer = setTimeout(() => finish(exitCode, exited), exitWaitMs);
     };
-    // Never terminate by PID once the exit was seen: the PID may already
-    // belong to another process.
+    // Only Node's handle is used (forceKill); once the exit was seen nothing
+    // is terminated any more (the PID may already belong to another process).
     const poll = setInterval(() => {
       // A termination the session already runs (terminateActiveSteps,
       // graceful then forced) is not cut short here.
-      if (!stoppedBySafety && !isRunning()) { stoppedBySafety = true; if (!exited && !info.terminatedBySession) killTree(child); armExitWait(); }
+      if (!stoppedBySafety && !isRunning()) { stoppedBySafety = true; if (!exited && !info.terminatedBySession) forceKill(child); armExitWait(); }
     }, 1000);
-    const timer = setTimeout(() => { timedOut = true; if (!exited) killTree(child); armExitWait(); }, step.timeoutMs);
+    const timer = setTimeout(() => { timedOut = true; if (!exited) forceKill(child); armExitWait(); }, step.timeoutMs);
     child.on('error', (e) => { error = e.message; });
     child.on('exit', (code) => {
+      // Taken before Node closes the process handle (libuv closes it only
+      // after these listeners), so earlier than any reuse of the PID.
+      const exitSeenAt = Date.now();
       exited = true;
       exitCode = code;
       info.exited = true;
       for (const f of [...info.onExit]) f();
       ACTIVE.delete(child);
       if (registryFile) removeStepRecord(registryFile, ours);
+      // Abnormal end: look (read-only) for processes started under the step
+      // that are still running. Started now, so it runs alongside a stop.
+      if (timedOut || stoppedBySafety || info.terminatedBySession || registrationFailed || !isRunning()) {
+        try {
+          descendants = descendantCheck({ pid: child.pid, fromMs: started - 1000, toMs: exitSeenAt });
+        } catch (e) {
+          descendants = Promise.reject(e);
+        }
+        // Handled in finish (deliver); avoid an unhandled rejection meanwhile.
+        Promise.resolve(descendants).catch(() => {});
+      }
       // The pipes normally close right after the exit; if not within
       // pipeWaitMs, the result is final with pipesHeld (never a kill by PID).
       if (!(outClosed && errClosed)) pipeTimer = setTimeout(() => finish(exitCode, true), pipeWaitMs);
@@ -786,9 +1004,11 @@ export function runStepProcess(step, { repo, dir, env, isRunning, message = null
 }
 
 // Safety results of one step process that end the session (StepError):
-// never started because a trip was committed (B1), or a descendant still
-// holding the output pipes after the exit (C2). w1stack.mjs has the same
-// two checks for the stack step (with its own wording).
+// never started because a trip was committed (B1), a descendant still
+// holding the output pipes after the exit (C2), or the descendant check
+// after an abnormal end not passing (survivors, error or time-out; design of
+// 2026-12-11). w1stack.mjs has the same checks for the stack step (with its
+// own wording).
 export function stepSafetyChecks(step, run) {
   if (run.notStarted) {
     throw new StepError(`W1 test step ${step.id} was not started: ${run.notStarted}`);
@@ -797,6 +1017,11 @@ export function stepSafetyChecks(step, run) {
     throw new StepError(`SAFETY: W1 test step ${step.id}: a process started by the step process kept its output open after the step `
       + 'process exited; it may still be running and was not terminated (its PID is not known safely); '
       + 'no cleanup or baseline restoration is claimed');
+  }
+  const d = descendantProblem(run.descendants);
+  if (d) {
+    throw new StepError(`SAFETY: W1 test step ${step.id} ended abnormally and ${d}; `
+      + 'no cleanup or baseline restoration is claimed (REBUILD-REQUIRED; manual intervention may be needed)');
   }
 }
 

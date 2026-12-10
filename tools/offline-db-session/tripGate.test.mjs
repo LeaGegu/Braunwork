@@ -34,7 +34,7 @@ function sessionStart(f) {
       if (tripCommitted([f.marker, f.trip])) { refused = 'trip'; removeStepRecord(f.record, ours, noWait); }
       return refused;
     },
-    spawned: () => writeStepRecord(f.record, { phase: 'running', pid: 9999, sessionPid: SESSION, stepId: 'catalog', file: FILE, startedAt }),
+    spawned: () => writeStepRecord(f.record, { phase: 'running', pid: 9999, sessionPid: SESSION, stepId: 'catalog', file: FILE, startedAt, spawnedAt: startedAt + 5 }),
     refused: () => refused,
   };
 }
@@ -142,7 +142,7 @@ test('settle: a step still "starting" after the wait, or whose session ended, is
     const direct = await settleStepRecord({ readRecord: () => ({ phase: 'cleanup', sessionPid: SESSION, stepId: 'stack', startedAt: 1 }),
       kill: () => { throw new Error('must not be called'); }, sessionPid: SESSION, sessionAlive: () => true, sleep: async () => {}, now: () => 0 });
     assert.deepEqual([direct.kind, direct.result.confirmed], ['invalid', false]);
-    writeStepRecord(f.record, { phase: 'running', pid: 9999, sessionPid: SESSION + 1, stepId: 'x', file: FILE, startedAt: 1 });
+    writeStepRecord(f.record, { phase: 'running', pid: 9999, sessionPid: SESSION + 1, stepId: 'x', file: FILE, startedAt: 1, spawnedAt: 2 });
     const foreign = watchdogSettle(f);
     const fr = await foreign.run();
     assert.deepEqual([fr.kind, fr.result.confirmed, foreign.killed.length], ['invalid', false, 0]);

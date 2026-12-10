@@ -27,9 +27,15 @@
 //     P-A). A new check starts 1 s after the previous one ends; one online
 //     check took about 4-6 s on this PC (measured 2026-12-09), so checks start
 //     roughly every 5-7 s and detection can take that long. On a failed
-//     check, an unexpected error in its own code, or if this process
-//     disappears, it runs `supabase stop` itself and writes
-//     watchdog-tripped.json.
+//     check or an unexpected error in its own code it runs `supabase stop`
+//     itself and writes watchdog-tripped.json. It is started without
+//     `detached`, so libuv puts it into this process's job object
+//     (KILL_ON_JOB_CLOSE): when this session process ends for any reason,
+//     Windows ends the watchdog too. Its "session process ended" branch is
+//     therefore effectively unreachable (static finding, 2026-12-11, not
+//     observed): after a session crash nothing stops Supabase automatically
+//     (consistent with P1 and D-1: VOID, REBUILD-REQUIRED, manual
+//     intervention may be needed; automatic crash recovery is not claimed).
 //   - an in-process guard (every 5 s, only while this process's event loop is
 //     free); it also stops Supabase if the watchdog has tripped or died, or
 //     if its heartbeat is stale (older than 15 s), unreadable or not its own.
@@ -53,9 +59,9 @@
 // the owner's own 300 s stop timeout) and runs one fallback stop only if the
 // owner did not confirm exit 0. The guard acts once: on its first failure it
 // stops checking, records one blocker and requests the stop. At the end the
-// session asks its watchdog to exit, terminates it (that PID only, with its
-// child processes) if it does not, and reports BLOCKED unless its exit is
-// confirmed.
+// session asks its watchdog to exit, terminates it if it does not (a kill
+// on the handle Node holds for it; no taskkill), and reports BLOCKED unless
+// its exit is confirmed.
 // Arguments are checked first (sessionArgProblems in w1tests.mjs): an unknown
 // or repeated flag, more than one output folder, or an unsafe combination
 // starts nothing and reports BLOCKED. Without exactly one of --online /
@@ -142,7 +148,7 @@ import { CANDIDATE_NAMES, SESSION_MARKER_FILE, advanceSessionMarker, atomicWrite
   resolveDecision, sessionMarkerPreflight, sessionMarkerPresent, sessionResult, writeRebuildMarker } from './sessionGuards.mjs';
 import { cliHashProblems, resolvePaths, verifyCli } from './localPaths.mjs';
 import { commitTrip, runWatchdogTrip, settleStepRecord, tripCommitted } from './tripGate.mjs';
-import { W1_FIXTURE_PLAN, W1_TEST_PLAN, killRecordedStep, prepareW1Tests, readStepRecord, runW1Tests, sessionArgProblems,
+import { W1_FIXTURE_PLAN, W1_TEST_PLAN, killRecordedStep, prepareW1Tests, readStepRecord, runW1Tests, runtimeProblem, sessionArgProblems,
   terminateActiveSteps } from './w1tests.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -605,9 +611,10 @@ const wdNote = (line) => {
 //   1b. write the REBUILD-REQUIRED marker (D-1/C1, before anything else);
 //   2. write the preliminary watchdog-tripped.json (atomically, every trip);
 //   3. read active-step.json (bounded retry, C4) and settle it: "running" ->
-//      terminate that process (killRecordedStep: identity check, open
-//      handle, graceful then forced, exit verified on the handle; about
-//      5 s + 10 s, at most 30 s); "starting" -> wait up to 10 s for it to
+//      terminate that process (killRecordedStep: open a handle first, then
+//      the identity check on that process, then close request and Kill() on
+//      the same handle, exit verified on it; about 5 s + 10 s, at most 30 s;
+//      that process only, no taskkill); "starting" -> wait up to 10 s for it to
 //      become "running" (then terminate it) or be withdrawn; unreadable,
 //      foreign, unknown phase (incl. the removed "cleanup") or still
 //      starting -> SAFETY, nothing terminated;
@@ -677,9 +684,11 @@ function stopSupabase(reason) {
     if (resetChild && resetChild.exitCode === null) {
       try { resetChild.kill(); log('supabase db reset terminated before the stop', true, 'kill requested'); } catch { /* recorded by the rebuild */ }
     }
-    // W1 test step processes end first (approved G3 sequencing): graceful,
-    // then forced termination with their own child processes, each exit
-    // verified (bounded, about 5 s + 10 s per process) BEFORE the stop.
+    // W1 test step processes end first (approved G3 sequencing): graceful
+    // request, then a forced termination on Node's handle (that process
+    // only; its non-detached children end with its job, and the step runner
+    // reports any survivor), each exit verified (bounded, about 5 s + 10 s
+    // per process) BEFORE the stop.
     // An unverified exit is a SAFETY blocker, VOID and REBUILD-REQUIRED; no
     // cleanup or restoration is claimed; the stop still runs afterwards
     // (approved by the owner, D-1/D-4, 2026-12-10).
@@ -714,12 +723,15 @@ function stopSupabase(reason) {
 
 // End of session: ask this session's watchdog to exit (it checks for
 // watchdog-end-requested before each check; a stop it has started may
-// finish, within STOP_WAIT_MS), then terminate it if needed: kill(), then
-// taskkill /PID <its pid> /T /F (that process and its own child processes
-// only). Until its 'exit' event Node holds its process handle, so the PID
-// cannot belong to another process. Exit is confirmed only by that event.
+// finish, within STOP_WAIT_MS), then terminate it if needed: kill(), i.e.
+// TerminateProcess on the handle Node holds for it (until its 'exit' event,
+// so it cannot reach another process), and one 10 s wait (design of
+// 2026-12-11; no taskkill). Its own child processes (e.g. a `supabase stop`
+// it runs) are non-detached libuv children, so they end with its job; their
+// Go child processes may not (covered by the after-stop checks and D-1).
+// Exit is confirmed only by the 'exit' event.
 const WD_END_WAIT_MS = 20000;
-const WD_KILL_WAIT_MS = 5000;
+const WD_KILL_WAIT_MS = 10000;
 async function waitForWatchdogExit(ms) {
   const end = Date.now() + ms;
   while (!watchdogExited && Date.now() < end) await sleep(250);
@@ -741,12 +753,9 @@ async function endWatchdog() {
     const how = watchdogExitCode === 0 ? 'exited on request' : watchdogExitCode === 3 ? 'exited after its own trip' : `exited (code ${watchdogExitCode})`;
     return { ok: true, how, exitCode: watchdogExitCode, pid, ms: Date.now() - t };
   }
-  try { watchdog.kill(); } catch { /* taskkill below */ }
-  if (await waitForWatchdogExit(WD_KILL_WAIT_MS)) return { ok: true, how: 'terminated (kill)', pid };
-  const tk = spawnSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'), ['/PID', String(pid), '/T', '/F'],
-    { encoding: 'utf8', timeout: 30000, windowsHide: true });
-  if (await waitForWatchdogExit(WD_KILL_WAIT_MS)) return { ok: true, how: 'terminated (taskkill)', pid };
-  return { ok: false, how: 'exit not confirmed after request, kill and taskkill', pid, taskkillExit: tk.status };
+  try { watchdog.kill(); } catch { /* reported below if it does not exit */ }
+  if (await waitForWatchdogExit(WD_KILL_WAIT_MS)) return { ok: true, how: 'terminated (kill on its handle)', pid };
+  return { ok: false, how: 'exit not confirmed after the request and a kill on its handle', pid };
 }
 
 // Final steps (also after an error): one coordinated stop if Supabase may be
@@ -849,6 +858,14 @@ async function main() {
     }
   }
   report.baselineExpected = gate.expected;
+  // Termination design (2026-12-11): the W1 step handling relies on the
+  // process internals of the checked Node/libuv versions (runtimeProblem in
+  // w1tests.mjs). Any other runtime: nothing is started.
+  if (W1_SESSION) {
+    const rt = runtimeProblem();
+    log('Node and libuv versions (reviewed for the step termination)', rt === null, rt ?? `${process.version}, libuv ${process.versions.uv}`);
+    if (rt) { report.blockers.push(`runtime: ${rt}; nothing was started`); return; }
+  }
   // G3 round 2: the SESSION-IN-PROGRESS marker, created exclusively BEFORE
   // anything that can start the stack or touch the database (CLI check,
   // Docker Desktop, watchdog, supabase start). Removed only by this

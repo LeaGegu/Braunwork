@@ -527,6 +527,22 @@ test('stack step: a step that was never started (trip committed) or whose output
   assert.ok(!held.calls.includes('authRows'));
 });
 
+test('stack step (2026-12-11): survivors or a failed check after an abnormal end of the test process are a safety stop; a passed check is not', async () => {
+  for (const [descendants, re] of [
+    [{ ok: false, snapshots: 2, survivors: [{ pid: 77, ppid: 1, name: 'node.exe', creationMs: 1 }] }, /1 process\(es\) started under it were still running after it ended \(node\.exe 77\); they were not terminated/],
+    [{ ok: false, snapshots: 0, survivors: [], error: 'the process list gave no readable result (exit 1)' }, /could not be completed \(the process list gave no readable result/],
+  ]) {
+    const f = stackFixture({ run: { exit: null, timedOut: true, exitConfirmed: true, stdout: '', descendants } });
+    await assert.rejects(runStackStep(STACK_STEP, f.ctx), (e) => e instanceof StepError && /^SAFETY: W1 test step stack: the stack test process ended abnormally and /.test(e.message)
+      && re.test(e.message) && /REBUILD-REQUIRED/.test(e.message));
+    assert.ok(!f.calls.includes('authRows'), 'nothing more is read');
+  }
+  // A time-out whose check found nothing stays an ordinary failed step (not a safety stop).
+  const quiet = stackFixture({ run: { exit: null, timedOut: true, exitConfirmed: true, stdout: '', descendants: { ok: true, snapshots: 1, survivors: [] } } });
+  const r = await runStackStep(STACK_STEP, quiet.ctx);
+  assert.equal(r.ev.ok, false);
+});
+
 // ---- stackHelpers: the session message and the session channel ----
 
 const MESSAGE = Object.freeze({ type: 'stack-session', serviceKey: SERVICE, anonKey: ANON, postgrestIps: ['172.18.0.5'], authIps: ['172.18.0.6'] });
