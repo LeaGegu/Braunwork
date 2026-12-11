@@ -2,13 +2,19 @@
 // approval of 2026-12-11: Migration A, then the last-admin fix, then W1, on
 // the shared Supabase database, each after read-only checks and a dry run).
 //
-// Started by the OWNER in their own terminal:
+// Runs in a console window that only the OWNER types into:
 //   node tools/shared-db/apply.mjs
-// It asks for the Session pooler connection string (as the Supabase
-// dashboard shows it, with [YOUR-PASSWORD] still in it) and then for the
-// database password (hidden). The password stays in this process's memory;
-// it is handed to Docker as the environment variable PGPASSWORD (by name,
-// never on a command line) and is never written to disk or printed.
+// It asks for the Session pooler connection string as the Supabase
+// dashboard shows it: either with [YOUR-PASSWORD] still in it, and then for
+// the database password (hidden), or with the password already in it (the
+// screen is cleared right after that paste). The password stays in this
+// process's memory; it is handed to Docker as the environment variable
+// PGPASSWORD (by name, never on a command line) and is never written to
+// disk or printed.
+//
+// The stage ran on the shared database on 2026-12-12: Migration A was
+// already there (--from=P3), the fix and W1 were applied. A further run
+// needs the owner's new approval.
 //
 // psql, pg_dump and pg_dumpall run in the pinned local image
 // (docker run --rm, no published ports, --pull never). One phase at a time;

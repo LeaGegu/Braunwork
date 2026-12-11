@@ -24,8 +24,11 @@ pre-existing `admin_update_staff_profile` defect found by AR-6 and its
 proposed fix, and the next steps were recorded. Later the same day: the
 owner's approval of that fix, Step 1 (the fix in the local baseline, R0
 again, the Session 3 runs), the shared-stage runner, the Git checkpoint
-and the validation record. Anything not independently verified is marked
-UNVERIFIED.
+and the validation record. **Updated 2026-12-12:** the shared-database
+stage (Migration A found already applied there; the last-admin fix and W1
+applied; every check passed), the Git checkpoint, the validation record
+and the next steps were recorded. Anything not independently verified is
+marked UNVERIFIED.
 **Status basis:** Repository inspection on the current `arvin` worktree. This
 document distinguishes code present in the repository from runtime or
 production state that could not be verified.
@@ -98,8 +101,12 @@ or API changes.
 
 ## Public inquiry idempotency and confirmation queue (Migration A) — 2026-11-26
 
-**Shared database: Migration A is NOT APPROVED and NOT APPLIED.** It has
-been applied only to the local Docker test database.
+**Shared database (corrected 2026-12-12): Migration A is applied there.**
+The read-only preflight of the shared stage found it already in place on
+2026-12-12 (see "Website Management CMS (W1)", first entry); who applied
+it and when is UNVERIFIED. The text below is the record of 2026-11-26 and
+2026-11-27, when it was not approved and existed only on the local Docker
+test database.
 
 - **SQL:** `backend/sql/public_inquiry_idempotency.sql` (marked PROPOSED / NOT
   APPROVED / NOT APPLIED). Adds `submit_public_inquiry_idempotent`, the
@@ -182,15 +189,30 @@ been applied only to the local Docker test database.
     reached `NOTIFY` then `ROLLBACK`. Afterwards the schema and role exports
     were identical to before, the self-test inquiry count was 0, and all 19
     preflight checks were unchanged.
-- **Shared database: Migration A is still NOT APPROVED and NOT APPLIED.**
-- **Deployment order:** the backend now requires Migration A. Do not run the
-  updated backend against the shared database until Migration A has been
-  reviewed, approved and applied there, or public submissions will fail
-  (503).
+- **Shared database: Migration A was still NOT APPROVED and NOT APPLIED at
+  that time.** *(Corrected 2026-12-12: it is applied there; see the top of
+  this section.)*
+- **Deployment order:** the backend requires Migration A. Never run it
+  against a database without Migration A, or public submissions will fail
+  (503). The shared database has it (checked 2026-12-12).
 
 ## Git and working-tree checkpoint
 
-**Re-checked 2026-12-11 (evening), locally only, no fetch:** branch
+**Re-checked 2026-12-12 (about 02:30 PHT), locally only, no fetch before
+this commit:** branch `arvin`. Local commits since `c8464e6`: the ten
+listed in the next paragraph, then `80a834a` (the runner's one-attempt
+sign-in rule recorded), `444b777` (runner: a progress note with stage
+names only), `aede811` (runner: a refused connection text is explained
+and asked for again), `06ddb8a` (runner: the pooler text with the
+password in it is accepted, screen cleared) and the documentation commit
+that records the shared stage. **The hold on the push is released:** the
+last-admin fix is live on the shared database since 2026-12-12 (W1
+section, first entry). The push to `origin/arvin` follows this commit
+under the owner's authorization of 2026-12-11; this file cannot record
+its own push, so check with `git fetch` and `git status -sb`. The working
+tree is clean apart from git-ignored report folders.
+
+**Earlier: re-checked 2026-12-11 (evening), locally only, no fetch:** branch
 `arvin`. Local commits since `c8464e6`, none pushed: `bc50f49` (fail-safe
 harness, G3 round 2, reviewed baseline manifest), `136b4fd` (handle-only
 step termination), `7cc9348` (non-blocking guard, R0, Session 4/5 tests),
@@ -206,7 +228,8 @@ points to `c8464e6`; **the remote on GitHub was not re-checked:
 UNVERIFIED.** **The push is held back on purpose:** these commits describe
 the last-administrator weakness, which is still live on the shared
 database, and the repository is public; push after the fix is applied
-there. The working tree is clean apart from git-ignored report folders.
+there. *(Released on 2026-12-12, see above.)* The working tree is clean
+apart from git-ignored report folders.
 
 **Earlier: re-checked 2026-12-09 (consolidated G3 remediation), locally only, no
 fetch:** branch `arvin`; `HEAD` is `c8464e6` (`test(w1): add Step D tests
@@ -388,7 +411,23 @@ that retry, so it may return HTTP 502 even though local cleanup succeeds.
 
 ## Validation record
 
-**Latest: 2026-12-11 (evening), on the `arvin` working tree:** the session
+**Latest: 2026-12-12, on the `arvin` working tree:** the shared-stage
+runner's unit tests (`node --test tools/shared-db/`) **16/16** (after
+`06ddb8a`, and again with the documentation commit); `npm run lint`
+passed; `git diff --check` clean; SQL hashes unchanged (W1 `114ea0a9…`,
+rollback `7166d932…`, Migration A `4e2b0fee…`, last-admin fix
+`25e98ee1…`). On `80a834a` (2026-12-11, late evening): backend tests
+**310/310**, frontend and shared tests **121/121**, lint and build passed;
+they were not repeated afterwards, because only `tools/shared-db/` and
+documents changed. The runner's questions were exercised again on an
+emulated Windows console (11 scenarios with made-up input, no
+connection), and its `--from=P3` path was rehearsed on a throwaway
+container that copied the shared starting point (Migration A applied,
+fake rows): every phase as expected. **Shared database (2026-12-12,
+02:02–02:07 PHT): every phase passed** (W1 section, first entry). No
+local database session ran that night.
+
+**Previous: 2026-12-11 (evening), on the `arvin` working tree:** the session
 module's whole suite (`node --test tools/offline-db-session/`, nothing
 skipped, including the process-starting tests) **204/204** after the
 step-runner fix; the shared-stage runner's unit tests
@@ -490,8 +529,99 @@ results are in the W1 section (Session 1 and Session 2, 2026-12-09). These
 results are not evidence of production deployment or live-service
 verification.
 
-## Website Management CMS (W1) — status (started 2026-11-30, updated 2026-12-11)
+## Website Management CMS (W1) — status (started 2026-11-30, updated 2026-12-12)
 
+- **2026-12-12, 02:02–02:07 PHT (2026-12-11 18:02–18:07 UTC): the shared
+  database stage — PASS. The last-admin fix and W1 are applied on the
+  shared database; Migration A was already there. The local database was
+  not used.**
+  - *How it ran:* `tools/shared-db/apply.mjs` in a console window on the
+    owner's PC, opened by Claude Code at the owner's request; the owner
+    pasted the Session pooler text. Claude Code never saw the password or
+    that window, only the results files, which do not contain it. Each
+    change ran in one transaction with its own preflight and post-checks,
+    after a dry run; Claude Code read every phase's results before
+    allowing the next phase. The charger was connected during the change
+    phases.
+  - *First run (about 01:56 PHT), read-only:* the checks found
+    **Migration A already applied** (its 2 tables and 5 functions, the
+    `id` INSERT grant, one submission record and one confirmation job),
+    which the records did not say. That run was ended before any change.
+    The path that starts at the fix (`--from=P3`) was then rehearsed on a
+    throwaway container copying this starting point, and a second run was
+    started.
+  - *Second run:*
+
+    | Phase | Finished (PHT) | Result |
+    |---|---|---|
+    | P0 read-only checks, backup copy | 02:02:08 | same as the first run; backup copy saved (11 tables) |
+    | P3 fix, dry run | 02:03:06 | both fix notices, ROLLBACK, exit 0; structure export identical |
+    | P4 fix applied, then checks | 02:04:07 | COMMIT, exit 0; function body `4234e7ed…41ccb`; checks: no problems |
+    | P5 MG-1 and MG-6 (W1 dry run) | 02:05:32 | MG-1 refused (exit 3); dry run ROLLBACK, exit 0, 13.3 s; exports identical |
+    | P6 W1 applied | 02:06:52 | COMMIT, exit 0, 13.2 s; post-checks: no errors |
+    | P7 checks after W1 | 02:07:33 | no problems; "all phases done" |
+  - *Preflight:* PostgreSQL 17.11; the admin function was the exact
+    faulty version the fix expects (`fdfc9310…c0988`); no application
+    connection (only idle platform services), no waiting lock, no long or
+    prepared transaction; the newest inquiry dated from 2026-11-28 and no
+    sign-in session had been used in the last 24 hours.
+  - *The fix:* the structure export before and after differs only in the
+    two variable names; the roles export is unchanged. Checks inside one
+    transaction that was rolled back: a public inquiry is saved and its
+    duplicate recognized (one inquiry, one submission record, one pending
+    confirmation job); a staff update that keeps the role works; demoting
+    and deactivating the last active admin are both refused with
+    **BW001**; `anon` cannot call the submit function. Staff rows and row
+    counts were unchanged afterwards.
+  - *W1:* MG-1 (the migration's preflight refuses when a
+    `braunwork_website_*` role already exists; probe inside the dry-run
+    copy, never committed) and MG-6 (the dry run ends in ROLLBACK, exports
+    identical) passed first. After the COMMIT: three NOLOGIN roles; 5
+    tables with RLS enabled and forced; 32 functions, of which the 11 API
+    functions can be executed by `service_role` only; 2 documents, 2
+    versions and 4 events seeded; no USAGE on `braunwork_private` for
+    `anon` or `authenticated`; the 4 new `staff_profiles` columns and the
+    guard triggers. All equal to the rehearsal. Checks afterwards (rolled
+    back): `website_get_published()`
+    returns contact and footer; the admin document list returns 2;
+    inquiries and BW001 as before; the only errors are the two expected
+    refusals for `anon`.
+  - *Compared with the local tests:* shared schema hashes
+    `3e46f6ab…c43b2` (with Migration A), `62d7b0c6…d36a3` (with the fix),
+    `3065c326…01571` (with W1); locally the same stages are `e00f431a…`,
+    `7b9e4879…`, `bd8f48e9…`. At every stage the two exports differ in
+    exactly two lines: how two older CHECK constraints
+    (`gmail_reply_attempts_subject_check`,
+    `inquiry_attachments_file_name_check`) are printed, with nested
+    brackets on shared (and in the baseline file) and flattened in the
+    local replay. Same meaning; judged harmless by Claude Code, **not
+    reviewed by G3**.
+  - *E2 status:* MG-1 and MG-6 passed on the shared database; TX-4 passed
+    locally (Session 3). **EX-2 is open** (the dashboard's "Exposed
+    schemas" must list only `public` and `graphql_public`; the database
+    holds no such setting to read, so the owner checks it by eye).
+  - *Not done or unverified:* EX-2; the Supabase Backups page (the
+    runner's own backup copy was saved instead); who applied Migration A
+    on the shared database and when; the status of the one confirmation
+    job found there (if it is still `pending`, the worker sends it once a
+    backend with Gmail connected runs against the shared database; unsent
+    jobs expire 30 days after they were created). `WEBSITE_CMS_ENABLED`
+    was not changed (the owner sets it) and no backend was run against
+    the shared database.
+  - *Evidence (git-ignored, on the owner's PC):*
+    `tools/shared-db/.out/2026-12-11T18-01-22-133Z-shared/` (the run) and
+    `tools/shared-db/.out/2026-12-11T17-56-19-952Z-shared/` (the first,
+    read-only run). Each holds `P0_backup.dump`, a copy of real company
+    data: never read, share or commit it.
+  - *Runner changes that night* (`444b777`, `aede811`, `06ddb8a`; unit
+    tests 16/16): a progress note with stage names only; a refused
+    connection text is explained and asked for again (at most five
+    times); the pooler text with the password already in it is accepted
+    (the screen is cleared right after the paste, no input history,
+    nothing saved). Decisions: `PROJECT_DECISIONS.md`. Full record:
+    `backend/test-db/w1/README.md`, "Shared database stage".
+  - **W1 is not accepted yet:** the owner's approval of the residual-risk
+    register (143 IDs, none counted as passed) and EX-2 remain.
 - **2026-12-11, afternoon and evening: Step 1 (the last-admin fix in the
   local baseline) and the shared-stage runner. Local database only; the
   shared database was not touched.**
@@ -515,7 +645,8 @@ verification.
     the end-to-end publish passed (Session 5). Still open before W1 is
     accepted: the owner's approval of the residual-risk register (143
     IDs, none counted as passed) and the shared stage. **W1 is not
-    accepted yet.**
+    accepted yet.** *(The shared stage passed on 2026-12-12; see the
+    entry above.)*
   - A real defect in the session harness was found and fixed on the way
     (a false "output still open" safety stop; commit `98308e4`; the rule
     itself is unchanged), and `--resolve-session` was used for the first
@@ -535,7 +666,7 @@ verification.
     the password is never shown); **rehearsed on a throwaway container**
     (every stage equals the locally tested state; a wrong password gives
     one attempt and a clear message). **Not yet run against the shared
-    database.**
+    database** at that time *(run on 2026-12-12; see the entry above)*.
   - Details: `backend/test-db/w1/README.md`, "Runs on 2026-12-11" and
     "Step 1".
 - **2026-12-11, local database runs (full execution authorization; the
@@ -592,7 +723,9 @@ verification.
   rollback) keep their original PROPOSED / NOT APPROVED / NOT APPLIED / NOT
   TESTED headers (the files are unchanged). Since then, the migration and the
   rollback have been tested on the local database during MG-2 (2026-12-09,
-  see below). They have not been applied to the shared database.
+  see below). The migration was applied to the shared database on
+  2026-12-12 (first entry of this section); the rollback has never been
+  run there.
 - **Backend (2026-11-30, mocked tests only, not run against any database):**
   `services/websiteCms.js` (rules mirroring the SQL checks, error mapping),
   `services/websiteContentStore.js` (the 11 W1 functions, server-generated
@@ -883,11 +1016,13 @@ verification.
     CK-6 and W-C-c..e not written. Session 5 designed (README), not
     written. Details: `backend/test-db/w1/README.md`, "G3 consolidated
     remediation, round 2".
-- **Not yet verified against a real database** *(updated 2026-12-11,
-  evening)*: the shared database stage (Migration A, the last-admin fix,
-  W1, MG-1, MG-6, EX-2), approved by the owner on 2026-12-11 and prepared,
-  not run yet. AR-6 passed locally with the fix on 2026-12-11 (Session 3,
-  14:19 UTC). The 13 E1 checks outstanding before 2026-12-11, TX-4, the
+- **Not yet verified against a real database** *(updated 2026-12-12)*:
+  EX-2 only (the dashboard's "Exposed schemas"; the owner checks it). The
+  rest of the shared database stage ran and passed on 2026-12-12
+  (Migration A found applied; the last-admin fix, MG-1, MG-6 and W1; first
+  entry of this section). AR-6 passed locally with the fix on 2026-12-11
+  (Session 3, 14:19 UTC), and BW001 was checked on the shared database on
+  2026-12-12. The 13 E1 checks outstanding before 2026-12-11, TX-4, the
   end-to-end publish and the verified rebuild ran on the local database on
   2026-12-11 (all passed; AR-6 after the fix). The other 143 register IDs
   are residual risks under D-2, not acceptance items; the register still
@@ -927,9 +1062,9 @@ verification.
   sessions (2026-12-09):** sessions run only through the `offline-db-session`
   skill (online two-layer protection, or offline); in the offline MG-2 run all
   five ports listened only on 127.0.0.1 and ::1.
-- **Prerequisites:** Migration A must be approved and applied on the shared
-  database before W1 (each with its own approval); company confirmation of
-  the Contact and Footer values.
+- **Prerequisites:** Migration A on the shared database before W1 (met:
+  both are there since 2026-12-12); company confirmation of the Contact
+  and Footer values (still open).
 
 ## Next steps
 
@@ -940,8 +1075,18 @@ verification.
   improvements → Production readiness.
 - Local database sessions run through the `offline-db-session` skill
   (verified 2026-12-09), each with its own approval; check free RAM before
-  each session. **Current next W1 steps (2026-12-11, evening; Session 3
-  passed 63/63 that evening):** (1) the shared stage, started by the owner
+  each session. **Current next W1 steps (2026-12-12, after the shared
+  stage passed):** (1) the owner looks at EX-2 in the Supabase dashboard
+  ("Exposed schemas": only `public` and `graphql_public`); (2) the owner's
+  approval of the residual-risk register (143 IDs), the last step before
+  W1 can be called accepted; (3) when the owner wants W1 live:
+  `WEBSITE_CMS_ENABLED=true` in the environment of the backend that runs
+  against the shared database, set by the owner, then a first look at
+  `/admin/website`; (4) the company's confirmation of the Contact and
+  Footer values.
+  *(Older list, superseded 2026-12-12:)* Current next W1 steps
+  (2026-12-11, evening; Session 3 passed 63/63 that evening): (1) the
+  shared stage, started by the owner
   with `node tools/shared-db/apply.mjs` (read-only checks and a backup
   copy, then Migration A, the last-admin fix and W1, each after a dry run,
   with functional checks after every step), plus EX-2 in the dashboard;
@@ -1033,8 +1178,8 @@ verification.
     (STACK) and
     dedicated fixture sessions. A Session 1 or
     Session 2 pass is **not** W1 acceptance.
-- Migration A: review, approval and application on the shared database by
-  the user.
+- Migration A on the shared database: done (found applied there on
+  2026-12-12; see the Migration A section).
 - Remaining Gmail work: automatic synchronization (Pub/Sub), the production
   Secret Manager token provider, the production Message-ID domain, and a live
   test of the staff-reply delivery check. Do not begin Customer Management

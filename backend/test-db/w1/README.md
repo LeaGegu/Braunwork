@@ -1,4 +1,4 @@
-# W1 local database tests — R0 with the last-admin fix passed 2026-12-11; Session 3 passed 63/63 with the fix (2026-12-11, 14:19 UTC); Sessions 4 and 5 passed 2026-12-11
+# W1 local database tests — R0 with the last-admin fix passed 2026-12-11; Session 3 passed 63/63 with the fix (2026-12-11, 14:19 UTC); Sessions 4 and 5 passed 2026-12-11; shared database stage passed 2026-12-12
 
 Written 2026-12-02 for the W1 Website CMS (`backend/sql/w1_website_cms.sql`).
 **Run against the local database on 2026-12-09: Session 1 passed 46 of 47
@@ -68,6 +68,170 @@ normally** (rollback, E3 = E0, verified rebuild, no marker). **E1 is now
 "Step 1" below. The shared database was not touched. **W1 is not accepted
 yet:** the residual-risk register still needs the owner's approval, and
 the shared stage is still to come.
+
+**Update 2026-12-12 (shared database stage):** the stage ran on the shared
+database at 02:02–02:07 PHT (2026-12-11 18:02–18:07 UTC) and **passed**.
+Migration A was found already applied there; the last-admin fix and W1
+were applied; MG-1 and MG-6 passed there; the functional checks after
+each change passed. See the next section. The local database was not
+used. **W1 is not accepted yet:** the residual-risk register still needs
+the owner's approval, and EX-2 (the dashboard's exposed schemas) is open.
+
+## Shared database stage (2026-12-12): PASS
+
+Everything in this section is about the **shared** database. Nothing here
+is a local result, and no local session ran that night. Times are PHT
+(UTC+8); the run's files carry UTC times of 2026-12-11.
+
+**Tool and safeguards.** `tools/shared-db/apply.mjs` (unit tests 16/16).
+psql, pg_dump and pg_dumpall ran in the pinned image
+`ghcr.io/supabase/postgres:17.11.0.006` (`docker run --rm`, no published
+ports, `--pull never`, TLS required), through the Session pooler. Only
+the reviewed, SHA-256-pinned files can change anything (last-admin fix
+`25e98ee1…`, W1 `114ea0a9…016da7b`; Migration A `4e2b0fee…` was not run,
+see below); each runs in one transaction with its own preflight and
+post-checks; every dry run is the same file with only the final `COMMIT`
+changed to `ROLLBACK`. The read-only files run in `BEGIN READ ONLY …
+ROLLBACK`; the functional checks (`verify.sql`) run in one transaction
+that always ends in `ROLLBACK`. After each phase the runner waited until
+Claude Code had read the phase's results and created `GO-<next phase>`.
+The program ran in a console window on the owner's PC that Claude Code
+opened at the owner's request; the owner pasted the Session pooler text
+there. Claude Code never saw the database password or that window.
+
+**First run (about 01:56 PHT), read-only.** P0 only. Finding: **Migration
+A was already applied** (both private tables, all five functions, the
+permanent `INSERT (id)` grant; one submission record and one confirmation
+job). The records said it was not applied; who applied it and when is
+UNVERIFIED (most likely 2026-11-27 or 2026-11-28, between the recorded
+dry run and the newest inquiry). The run was ended with a `STOP` file
+before any change, because it could only have continued through the
+Migration A phases. Before the second run, the path that starts at the
+fix (`--from=P3`) was rehearsed on a throwaway container that copied this
+starting point (pinned image, internal Docker network, Migration A
+applied, fake rows): every phase as expected, the stage hashes equal the
+local ones.
+
+**Second run (`--from=P3`).**
+
+| Phase | Finished | Result |
+|---|---|---|
+| P0 read-only checks; backup copy | 02:02:08 | as in the first run; `pg_dump` copy of 11 tables saved |
+| P3 last-admin fix, dry run | 02:03:06 | notices "preflight passed: the known faulty version was found" and "post-checks passed: only the two variable names changed"; `ROLLBACK`; exit 0; 6.5 s; schema and roles exports byte-identical to P0 |
+| P4 fix applied; level 2 checks | 02:04:07 | same two notices; `COMMIT`; exit 0; 6.6 s; function body SHA-256 `4234e7ed…41ccb`; checks: no problems |
+| P5 MG-1; MG-6 (W1 dry run) | 02:05:32 | MG-1: "W1 preflight failed: a braunwork_website_* role already exists", exit 3; dry run: `ROLLBACK`, exit 0, 13.3 s; exports byte-identical before and after |
+| P6 W1 applied; post-checks | 02:06:52 | `COMMIT`; exit 0; 13.2 s; no post-check errors |
+| P7 level 3 checks | 02:07:33 | no problems; result "all phases done" |
+
+**What the owner's five preflight conditions showed (P0).**
+1. *Is the application in use?* No application connection (only idle
+   platform services), no waiting lock, no transaction older than 60 s,
+   no prepared transaction. The newest inquiry dated from 2026-11-28; no
+   sign-in session had been used in the last 24 hours. The stage was
+   still run as if somebody could arrive at any moment: each change in
+   one transaction with its own lock timeout (10 s for the fix, 5 s for
+   W1), and checks after every change.
+2. *Migration state.* Migration A applied (above); the W1 objects absent
+   (no W1 role, table, function or `staff_profiles` column).
+3. *The admin function.* Body SHA-256 `fdfc9310…c0988`: exactly the
+   faulty version the fix expects; owner, SECURITY DEFINER, `search_path`
+   and grants as in the baseline.
+4. *Connectivity and recovery.* PostgreSQL 17.11, role `postgres` (not a
+   superuser; BYPASSRLS present, as the W1 preflight requires);
+   `archive_mode` on. The runner saved its own backup copy before the
+   first change. The Supabase Backups page was **not** looked at.
+5. *The W1 migration and its effects.* The pinned file; its dry run on
+   the shared database took 13.3 s and changed nothing (MG-6).
+
+**The last-admin fix.** Before/after structure diff on the shared
+database: only the two variable names (`current_role` →
+`v_current_role`, `current_is_active` → `v_current_is_active`); roles
+export unchanged. Level 2 checks, rolled back: a public inquiry is saved
+and its duplicate recognized (one inquiry, one submission record, one
+`pending` confirmation job); a staff update that keeps the role changes
+one row; with one active admin, demoting it and deactivating it are both
+refused with `BW001 At least one active administrator must remain`;
+`anon` is refused for the submit function (the one expected error). The
+staff fingerprint and all row counts were the same afterwards; no test
+row remained.
+
+**W1.** MG-1: a `braunwork_website_editor` role is created inside the
+dry-run copy's own transaction, the migration's preflight refuses, and
+the transaction is never committed. MG-6: the unchanged dry run ends in
+`ROLLBACK` with byte-identical exports. After the real run, the
+post-checks equal the rehearsal's in every value: three NOLOGIN roles,
+each granted to `postgres` with the admin option only (no INHERIT, no
+SET; grantor `supabase_admin`, the V1 assumption of MG-2); five tables in
+`braunwork_private` owned by `postgres` with RLS enabled and forced; 32
+functions (21 owned by `postgres`, 8, 2 and 1 by the three W1 roles), of
+which the 11 API functions can be executed by `service_role` only, not by
+`anon` or `authenticated`; 2 documents, 2 versions and 4 events; no USAGE
+on `braunwork_private` for `anon` or `authenticated`; the four new
+`staff_profiles` columns and the guard triggers. Level 3 checks, rolled
+back: the level 2 checks again;
+`website_get_published()` returns `contact` and `footer`;
+`website_admin_list_documents` returns 2 documents; the only errors are
+the two expected refusals for `anon`. The staff fingerprint equals the
+one from before the first change; no waiting locks.
+
+One hosted difference was noted and has no effect: the shared database
+has an event trigger that enables RLS on new tables automatically (not
+present in the rehearsal image). W1 enables and forces RLS on its five
+tables itself, and the post-checks confirm the result.
+
+**Structure compared with the local tests** (harness export format:
+`pg_dump --schema-only` of `public` and `braunwork_private`;
+`pg_dumpall --roles-only --no-role-passwords`):
+
+| Stage | Shared schema export | Local schema export |
+|---|---|---|
+| With Migration A | `3e46f6ab7231be9c…c3c43b2` | `e00f431a…a711365` |
+| With the fix | `62d7b0c6ec619f1a…e83d36a3` | `7b9e4879…cd709d` |
+| With W1 | `3065c3267dea12b5…2b901571` | `bd8f48e9…15e692` |
+
+The hashes differ, and the reason was checked line by line (with the fix:
+the run's `E2_after_fix_schema.sql` against Session 3's `E0_schema.sql`;
+with W1: `E3_after_w1_schema.sql` against Session 3's `E2_schema.sql`):
+**exactly two lines differ at every stage**, the same two each time. They
+are the CHECK constraints `gmail_reply_attempts_subject_check` and
+`inquiry_attachments_file_name_check`, which the shared database prints
+as `((a AND b) AND c)` (as the baseline file does, lines 1339 and 1453)
+and the local replay prints as `(a AND b AND c)`. The meaning is the
+same; nothing in Migration A, the fix or W1 touches them. Judged harmless
+by Claude Code; **not reviewed by G3**. The runner's comparison with the
+local hashes is information only (it reported "no match" at each stage
+for this reason) and never a stop condition. Shared roles export:
+`36207f56…4362f6` before W1, `2616c78e…31c558` after it; the difference
+is the three W1 roles and their three memberships.
+
+**E2 status after the stage:** MG-1 and MG-6 passed on the shared
+database; TX-4 passed locally (Session 3). **EX-2 is open**: the
+dashboard's "Exposed schemas" must list only `public` and
+`graphql_public`. The database carries no such setting that could be
+read, so the owner checks it by eye.
+
+**Not done or unverified.** EX-2. The Supabase Backups page. Who applied
+Migration A on the shared database and when. The status of the one
+confirmation job found there: if it is still `pending`, the worker sends
+it once a backend with Gmail connected and the Message-ID domain set
+runs against the shared database (unsent jobs expire 30 days after they
+were created). None of the 143 residual-risk IDs was run or is counted
+as passed, including the hosted ones (EX-4, EX-5, H-T1-H1..H4).
+`WEBSITE_CMS_ENABLED` was not changed and no backend was run against the
+shared database.
+
+**Evidence (git-ignored, on the owner's PC).**
+`tools/shared-db/.out/2026-12-11T18-01-22-133Z-shared/` (the run: one
+`phase-P*.json` per phase, the logs, five pairs of exports, the `GO-*`
+files with the review notes) and
+`tools/shared-db/.out/2026-12-11T17-56-19-952Z-shared/` (the first,
+read-only run). Each folder holds `P0_backup.dump`, a copy of real
+company data: never read, print, share or commit it.
+
+**State afterwards.** Shared database: Migration A, the last-admin fix
+and W1 applied; data unchanged apart from W1's own seeded rows (2
+documents, 2 versions, 4 events). Local database: untouched, still at its
+baseline (Migration A plus the fix, no W1), stack stopped, no marker.
 
 ## Runs on 2026-12-11 (local database only; the shared database was not touched)
 
@@ -219,8 +383,8 @@ is set and Supabase is stopped.
 - **The test was not changed:** the register rule is "BW001 unchanged";
   reading it as "unchanged from a broken baseline" would hide a real fault.
 - **The fix (approved by the owner on 2026-12-11; applied on the local
-  baseline by the verified rebuild since then; NOT YET APPLIED on the
-  shared database as of 2026-12-11):**
+  baseline by the verified rebuild since then; applied on the shared
+  database on 2026-12-12, 02:04 PHT, see "Shared database stage"):**
   `backend/sql/fix_admin_update_staff_profile_last_admin.sql` (SHA-256
   `25e98ee1…de55e9`). One transaction: preflight (runs as `postgres`;
   exactly one such function; body = the known faulty version, SHA-256
@@ -1113,6 +1277,9 @@ Afterwards, unchanged: Migration A on the shared database by the owner,
 then W1 with MG-1 and the hosted read-only checks (MG-6, EX-2), then
 `WEBSITE_CMS_ENABLED`. Each step needs its own approval. MG-1, MG-6 and
 EX-2 are E2 items for that shared-database stage, not local acceptance.
+*(2026-12-12: the shared stage ran under the owner's approval of
+2026-12-11. Migration A was already there; MG-1 and MG-6 passed; EX-2 is
+open. See "Shared database stage".)*
 
 ### Residual-risk register (D-2; 143 IDs; approval pending)
 
@@ -1128,7 +1295,7 @@ authoritative list), grouped by what they would need:
 | Superuser | CK-8, RP-2..RP-8, W-C-h, MC-11 | Replica-mode and statistics paths unproven |
 | Concurrency and witness | LK-*, S2..S4, S6..S8, W-L-c, W-L-e..h, WP-*, EV-4..EV-7 | Some interleavings unproven (W-L-b, W-L-d, LK-2, LK-5, S1 passed) |
 | Further full-stack | AD-*, AR-* (other than AR-6/7), RE-* (other than RE-8), EX-1/3, CT-3, LOG-*, SP-1/4, W-R-d/f | HTTP-level edge cases unproven |
-| Hosted (owner, read-only) | EX-4, EX-5, H-T1-H1..H4 | Hosted differences unproven until the shared-database stage |
+| Hosted (owner, read-only) | EX-4, EX-5, H-T1-H1..H4 | Hosted differences unproven; the shared stage of 2026-12-12 ran its own checks only, not these |
 
 Harness limitations (not register IDs): P1, P2, P3 above; MG-2's `psql`
 steps outside the trip-record protocol; the rebuild's `db reset` child is

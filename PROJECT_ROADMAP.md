@@ -240,12 +240,15 @@ history.
 
 - Backend and frontend are implemented and tested with mocks. The local
   migration and rollback passed MG-2 (2026-12-09).
-- Remaining: the W1 database test preparation and the approved local testing
-  and database work (see PROJECT_STATUS.md), then applying W1 to the shared
-  database by the owner, after approval and after Migration A.
-- The 187 pending design checks have been reviewed; they are to be
-  classified as essential, important or optional, with their risks
-  documented.
+- Local database testing is done (2026-12-11: all 40 essential checks,
+  TX-4 and the end-to-end publish passed), and W1 was applied to the
+  shared database on 2026-12-12, after Migration A and the last-admin fix
+  (see PROJECT_STATUS.md).
+- Remaining before W1 is accepted: the owner's approval of the
+  residual-risk register and the EX-2 dashboard check.
+- The 187 design checks are classified (40 essential, 4 before the shared
+  database, 98 important, 45 optional); the 143 important and optional
+  ones are documented as residual risks, none counted as passed.
 - `WEBSITE_CMS_ENABLED` stays off on any database where W1 is not applied.
 
 ### 8.2 Portfolio
@@ -349,8 +352,8 @@ authorization and privacy review, Gmail sync/retry validation, production
 secrets and configuration, database setup verification, deployment and
 recovery procedures, monitoring, and launch readiness. Known items include:
 
-- Migration A and W1 applied to the shared database by the owner, after
-  approval.
+- Migration A, the last-admin fix and W1 on the shared database: done
+  (2026-12-12, see PROJECT_STATUS.md).
 - Google Secret Manager provider for Gmail tokens; Google OAuth consent and
   verification.
 - Attachment malware scanning.

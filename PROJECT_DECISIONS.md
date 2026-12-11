@@ -176,7 +176,9 @@ silently convert them into requirements or assume they are already implemented.
   files; MG-1; functional checks after every committed change, all rolled
   back). After each phase the runner waits until Claude Code has read the
   results and allowed the next phase. Rehearsed on a throwaway container
-  (2026-12-11): every stage equals the locally tested state.
+  (2026-12-11): every stage equals the locally tested state. *(Carried
+  out on 2026-12-12; see "Shared stage carried out" below for what was
+  done differently.)*
 - **Results of a VOID run are evidence, not acceptance (Claude Code under
   the owner's full execution authorization, 2026-12-11; not reviewed by
   G3):** D-1 makes every abnormal or uncertain run VOID. Tests that passed
@@ -206,6 +208,50 @@ silently convert them into requirements or assume they are already implemented.
   back with it; afterwards all 22 W1 triggers are checked to be
   `ENABLE ALWAYS` again) and passes on `BWAUD` at the end of that statement.
   G3 may decide that the guard refusal alone satisfies CK-4.
+- **Shared stage carried out; decisions taken on the way (Claude Code,
+  under the owner's approval of 2026-12-11 and their requests of
+  2026-12-12; not reviewed by G3):** the stage ran on the shared database
+  on 2026-12-12, 02:02–02:07 PHT, and passed (`PROJECT_STATUS.md`, W1
+  section, first entry).
+  1. *Migration A was already on the shared database.* The read-only
+     preflight found it applied, although the approval and the records
+     assumed "not applied yet". It was not run again: an applied migration
+     is never rerun, its structure there equals the locally tested one
+     (point 2), and the checks of public inquiries passed there. The run
+     continued at the fix (`--from=P3`), after that path had been
+     rehearsed on a throwaway container. Who applied Migration A and when
+     is UNVERIFIED.
+  2. *Two lines differ between the shared and the local structure export
+     at every stage:* the print form of two older CHECK constraints
+     (nested brackets on shared and in the baseline file, flattened after
+     the local replay). Same meaning; accepted as harmless. The runner's
+     comparison with the local hashes is information only, never a stop
+     condition; the stop conditions are each file's own preflight and
+     post-checks, the before/after exports and the functional checks.
+  3. *Who starts the program.* The owner asked Claude Code to start it for
+     them. Claude Code opened the console window on the owner's desktop
+     and the owner pasted the connection text; Claude Code read only the
+     results files and the stage-name note, never that window. This
+     replaced "started only by the owner" for that night. A further run
+     needs the owner's new approval.
+  4. *Connection text with the password in it.* After five refused pastes
+     the runner was changed to accept the Session pooler text with the
+     password in place of `[YOUR-PASSWORD]`: the screen is cleared right
+     after the paste, the reader keeps no history, the password is used
+     in memory only and written nowhere. The hidden question stays for
+     the text without a password. Accepted trade-off: the password is
+     visible on the owner's own screen for the moment of the paste. (In
+     the refused attempts before this change, the pasted text stayed
+     visible in that window until the window was closed; it was not
+     written to any file.)
+  5. *One sign-in attempt, and a refused text is explained.* A failed
+     first sign-in ends the run with no second attempt, because Supabase
+     blocks an address after repeated wrong passwords. A text that is not
+     a Session pooler string is refused with a fixed reason (never the
+     text itself) and asked for again, at most five times.
+  6. *Still open after the stage:* EX-2 (the owner, in the dashboard); the
+     owner's approval of the residual-risk register; `WEBSITE_CMS_ENABLED`
+     (set by the owner).
 
 ## Implementation observations (not new product decisions)
 
@@ -234,6 +280,8 @@ decisions:
   `gmail_reply_and_html_support.sql` and `gmail_inbound_import_attachments.sql`
   are applied; `public_inquiry_idempotency.sql` (Migration A) is not applied.
   The never-applied legacy `gmail_inquiry_confirmation.sql` and its unused
-  code were deleted on 2026-11-27.
+  code were deleted on 2026-11-27. *(State on 2026-12-12, from the shared
+  stage's read-only checks and exports: Migration A, the last-admin fix
+  and the W1 migration are applied there.)*
 - The current checked-out branch is `arvin`; the latest verified Git checkpoint
   is recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md).
