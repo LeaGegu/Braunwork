@@ -38,3 +38,6 @@ tools/browser-checks/.edge-profile-*/
 
 # Offline local database session output (reports may hold local details)
 tools/offline-db-session/.out/
+
+# Shared database stage runner output (results of the shared-database phases)
+tools/shared-db/.out/

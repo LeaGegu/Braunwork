@@ -14,7 +14,8 @@
 // import it). The trust-on-first-use reference file is gone.
 // Steps, in order; any failure is a StepError (the marker stays, the session
 // is VOID, nothing is retried, no automatic recovery is claimed):
-//   1. the Migration A file is the pinned one (SHA-256, final COMMIT line);
+//   1. the Migration A file and the last-admin fix file are the pinned ones
+//      (SHA-256, final COMMIT line), checked before anything is reset;
 //   2. `supabase db reset` with the pinned CLI 2.122.1 (run by run.mjs; its
 //      standard output is discarded). From the CLI 2.122.1 source
 //      (apps/cli-go/internal/db/reset/reset.go, read 2026-12-10, not run):
@@ -27,7 +28,9 @@
 //      Docker setting, not that ports listen, so this does not trip them;
 //   3. P-B again on the new database (seed login + local-only migrations);
 //   4. Migration A re-applied with psql inside the container (ON_ERROR_STOP,
-//      last command tag COMMIT), exactly as documented in CLAUDE.md;
+//      last command tag COMMIT), exactly as documented in CLAUDE.md; then
+//      (since 2026-12-11, approved by the owner) the last-admin fix the same
+//      way, which must also report its preflight and post-check NOTICEs;
 //   5. schema + roles export (the same pg_dump/pg_dumpall commands as E0)
 //      equal to the reviewed baseline manifest's expected hashes;
 //   6. the seed data profile equals a fresh seed (EXPECTED_SEED_PROFILE:
@@ -53,6 +56,20 @@ export const MIGRATION_A = Object.freeze({
   file: 'backend/sql/public_inquiry_idempotency.sql',
   sha256: '4e2b0fee7223f4fdf97594e813e6076afce7afd6f1e34f51bc0fd7f2f28bdf36',
   commitLine: 1571,
+});
+
+// The last-admin fix (CLAUDE.md, Known risks 11; approved by the owner on
+// 2026-12-11 for the local baseline, then the shared database): applied right
+// after Migration A, so the local baseline is the shared database as it will
+// be after Migration A and the fix. Hash of the file as committed in fd2fc0a.
+// One transaction; its preflight refuses anything but the known faulty body
+// and its post-checks prove that only the two variable names changed; each
+// reports one NOTICE starting with the text below.
+export const ADMIN_FIX = Object.freeze({
+  file: 'backend/sql/fix_admin_update_staff_profile_last_admin.sql',
+  sha256: '25e98ee1b0dabb9cd8914cabecec2d9f336d5888bbbf0119abca2d91f8de55e9',
+  commitLine: 299,
+  notices: Object.freeze(['BWFIX preflight passed', 'BWFIX post-checks passed']),
 });
 
 // The seeded rows (supabase/seed.sql; ids fixed there) plus the rows the
@@ -95,6 +112,24 @@ export function migrationAProblems(repo, fsi = fs) {
     problems.push('after the final COMMIT there must be exactly one reference-only /* ... */ block and nothing else');
   }
   if (lines.slice(0, at).some((l) => l.includes('/*') || l.includes('*/'))) problems.push('a block comment appears before the final COMMIT line');
+  return problems;
+}
+
+// The fix file: pinned bytes, one BEGIN, the only COMMIT on the pinned last
+// line, no ROLLBACK, nothing after the COMMIT.
+export function adminFixProblems(repo, fsi = fs) {
+  let bytes;
+  try { bytes = fsi.readFileSync(path.join(repo, ADMIN_FIX.file)); } catch { return [`${ADMIN_FIX.file} cannot be read`]; }
+  const problems = [];
+  const hash = sha256(bytes);
+  if (hash !== ADMIN_FIX.sha256) problems.push(`${ADMIN_FIX.file} hash ${hash} is not the pinned ${ADMIN_FIX.sha256}`);
+  const lines = bytes.toString('utf8').split('\n').map((l) => l.replace(/\r$/, ''));
+  const at = ADMIN_FIX.commitLine - 1;
+  if (lines[at] !== 'COMMIT;') problems.push(`line ${ADMIN_FIX.commitLine} is not the final COMMIT line`);
+  if (lines.filter((l) => /^COMMIT\b/.test(l)).length !== 1) problems.push('the fix must contain exactly one COMMIT line');
+  if (lines.filter((l) => /^BEGIN;/.test(l)).length !== 1) problems.push('the fix must contain exactly one BEGIN line');
+  if (lines.some((l) => /^\s*ROLLBACK\b/i.test(l))) problems.push('the fix must not contain a ROLLBACK line');
+  if (lines.slice(at + 1).join('').trim() !== '') problems.push('nothing may follow the final COMMIT line');
   return problems;
 }
 
@@ -215,7 +250,9 @@ export function makeDbTools({ docker, out, log, h, isRunning, spawn = spawnSync 
     fs.writeFileSync(path.join(out, `${label.replace(/[^A-Za-z0-9_-]+/g, '_')}.log`), `--- stdout\n${stdout}\n--- stderr\n${r.stderr}\n--- exit ${r.status}\n`);
     const lastTag = stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).at(-1);
     const ok = r.status === 0 && lastTag === expectTag && !/\bERROR\b/.test(stdout + r.stderr);
-    return { ok, exit: r.status, lastTag, expected: expectTag, timeout: r.error ?? undefined };
+    // Server NOTICE texts (psql writes them to standard error), shortened.
+    const notices = r.stderr.split(/\r?\n/).map((l) => l.match(/NOTICE:\s+(.*)$/)?.[1]).filter(Boolean).map((n) => n.slice(0, 200));
+    return { ok, exit: r.status, lastTag, expected: expectTag, notices, timeout: r.error ?? undefined };
   }
   return { alive, exec, readOnly, exportE, runSqlFile };
 }
@@ -238,6 +275,8 @@ export async function runRebuild(ctx) {
     baseline?.source ?? 'no baseline');
   const ma = migrationAProblems(repo, ctx.fsi ?? fs);
   check('rebuild: Migration A file is the pinned one', ma.length === 0, ma.length ? ma : MIGRATION_A.sha256.slice(0, 16));
+  const af = adminFixProblems(repo, ctx.fsi ?? fs);
+  check('rebuild: last-admin fix file is the pinned one', af.length === 0, af.length ? af : ADMIN_FIX.sha256.slice(0, 16));
   alive();
   const reset = await resetDb();
   // Exit 0, no download attempt, and afterwards every required port listening
@@ -253,6 +292,10 @@ export async function runRebuild(ctx) {
   }
   const applied = runSqlFile('rebuild: Migration A local apply', path.join(repo, MIGRATION_A.file), 'COMMIT');
   check('rebuild: Migration A local apply (last command tag COMMIT, no error)', applied.ok, applied);
+  const fixed = runSqlFile('rebuild: last-admin fix local apply', path.join(repo, ADMIN_FIX.file), 'COMMIT');
+  const missingNotices = ADMIN_FIX.notices.filter((n) => !(fixed.notices ?? []).some((x) => x.startsWith(n)));
+  check('rebuild: last-admin fix local apply (last command tag COMMIT, no error, preflight and post-check NOTICEs)',
+    fixed.ok === true && missingNotices.length === 0, { ...fixed, missingNotices });
   const er = exportE('E_REBUILD');
   check('rebuild: schema and roles export = baseline', er.schema === baseline.schema && er.roles === baseline.roles,
     { rebuilt: { schema: er.schema.slice(0, 16), roles: er.roles.slice(0, 16) }, baseline: { schema: baseline.schema.slice(0, 16), roles: baseline.roles.slice(0, 16) } });

@@ -2,7 +2,19 @@
 // 2026-12-10). Replaces the trust-on-first-use baseline reference
 // (.out/BASELINE-REFERENCE.json, no longer read or written anywhere).
 // Written 2026-12-10 without any database, Docker or Supabase. R0 passed on
-// 2026-12-11 and is recorded in r0 below.
+// 2026-12-11 for the original baseline (recorded in supersededR0 below).
+//
+// REVISION 1 (2026-12-11, approved by the owner; NOT reviewed by G3): the
+// last-admin fix (backend/sql/fix_admin_update_staff_profile_last_admin.sql,
+// pinned as ADMIN_FIX in rebuild.mjs) is now applied by every rebuild right
+// after Migration A. It changes only the body of
+// public.admin_update_staff_profile (two variable names), so the roles hash
+// stays and the schema hash changes from e00f431a… to 7b9e4879…. The new
+// value was derived without a database: the passing R0's E_REBUILD schema
+// dump (= e00f431a…) with only the seven lines that hold the two renamed
+// variables changed (line endings kept), as the fix's post-check requires.
+// Only a new R0 proves it. Until that R0 has passed and been recorded in r0,
+// every W1 SQL session is refused (r0 is null).
 //
 // Rule: the trusted baseline lives ONLY in this reviewed file. No session,
 // rebuild or R0 run ever writes, records or updates it; a mismatch always
@@ -13,11 +25,12 @@
 // 2026-12-11 after two confirmations (postgres-version pinning; E_BEFORE_R0
 // is evidence only); the owner instructed the activation. The values below
 // are exactly those in backend/test-db/w1/README.md, "G3 consolidated
-// remediation, round 2", section 1 (unchanged by the activation). Gates:
-// --r0 and --rebuild pass the manifest gate (each with its marker
-// preconditions); --w1-tests, --w1-fixtures and --w1-publish also need the R0
-// record, which was added on 2026-12-11 after the passing R0 report was read
-// (see r0 below).
+// remediation, round 2", section 1 (unchanged by the activation; Revision 1
+// above then changed the inputs, the expected schema hash and the R0
+// record). Gates: --r0 and --rebuild pass the manifest gate (each with its
+// marker preconditions); --w1-tests, --w1-fixtures and --w1-publish also
+// need the R0 record, which is filled in only after a passing R0 report for
+// the current values has been read (see r0 below).
 //
 // What the manifest pins and how each part is checked:
 //   inputs     the committed files a rebuild is built from (static: hashed
@@ -52,7 +65,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { E_EXPORT_ARGS } from './mg2.mjs';
-import { MIGRATION_A } from './rebuild.mjs';
+import { ADMIN_FIX, MIGRATION_A } from './rebuild.mjs';
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
@@ -87,6 +100,8 @@ export const BASELINE_MANIFEST = Object.freeze({
     // Migration A: the existing pin in rebuild.mjs is the one source of
     // truth (MIGRATION_A.sha256); the manifest refers to it.
     [MIGRATION_A.file]: Object.freeze({ hash: 'bytes', sha256: 'MIGRATION_A' }),
+    // The last-admin fix (Revision 1): likewise pinned once, in rebuild.mjs.
+    [ADMIN_FIX.file]: Object.freeze({ hash: 'bytes', sha256: 'ADMIN_FIX' }),
   }),
   migrationsDir: 'supabase/migrations',
   machine: Object.freeze({
@@ -97,29 +112,38 @@ export const BASELINE_MANIFEST = Object.freeze({
     postgresVersion: '17.11.0.006',
   }),
   exports: E_EXPORT_ARGS,
-  // E0 (and, in the four completed runs, E3) of the five report folders
-  // above; re-hashed from the dump files on 2026-12-10.
+  // roles: E0 (and, in the four completed runs, E3) of the five report
+  // folders above; re-hashed from the dump files on 2026-12-10; unchanged by
+  // Revision 1. schema: Revision 1 (derived, see the header; the reviewed
+  // pre-fix value was e00f431a4f4392a9a11bcf0630e5c7e2b64fcc89633d91e76f596ef8ca711365).
   expected: Object.freeze({
-    schema: 'e00f431a4f4392a9a11bcf0630e5c7e2b64fcc89633d91e76f596ef8ca711365',
+    schema: '7b9e48798e0f5b8f9ed3af2009342c8905c75c137042db41dca93869b3cd709d',
     roles: '61288d6ef35f9cdd98f9030d03488c307e43ac0730b229bbb3ca24478eada118',
   }),
-  // R0 (2026-12-11, PASS): a fresh rebuild from the committed files equals
-  // `expected`. The report was read step by step: 43 steps, all OK, no
-  // blocker; E_BEFORE_R0 and E_REBUILD both equal `expected`; db reset exit 0
-  // without a download attempt; P-B before and after the reset; Migration A
-  // applied (pinned file, COMMIT); seed profile 14 tables; no W1 objects;
-  // planned REBUILD-REQUIRED written before the reset and cleared by the
-  // verified rebuild; clean stop, no listener or container left, watchdog
-  // ended on request. Recorded under the owner's full execution
-  // authorization of 2026-12-11; not reviewed by G3.
-  r0: Object.freeze({
+  revision: Object.freeze({
+    number: 1,
+    at: '2026-12-11',
+    approvedBy: 'owner (2026-12-11: add the last-admin fix to the local baseline, then R0 and Session 3 again)',
+    g3: 'not reviewed',
+    changed: Object.freeze(['inputs: + backend/sql/fix_admin_update_staff_profile_last_admin.sql',
+      'expected.schema: e00f431a… → 7b9e4879… (derived; proven only by a new R0)', 'r0: cleared until the new R0']),
+  }),
+  // The R0 record for the CURRENT values: null until a new R0 has passed and
+  // its report has been read. While null, every W1 SQL session is refused.
+  r0: null,
+  // The R0 of the original (pre-fix) values: PASS, report read step by step
+  // (43 steps, all OK; E_BEFORE_R0 and E_REBUILD both e00f431a…). Kept as
+  // history only; it does not open any session.
+  supersededR0: Object.freeze({
     report: '2026-12-11T03-04-29-443Z-r0',
     at: '2026-12-11T03:08:41.441Z',
+    schema: 'e00f431a4f4392a9a11bcf0630e5c7e2b64fcc89633d91e76f596ef8ca711365',
     reviewedBy: "Claude Code (report read step by step) under the owner's full execution authorization of 2026-12-11; not reviewed by G3",
   }),
 });
 
-const inputHash = (spec) => (spec.sha256 === 'MIGRATION_A' ? MIGRATION_A.sha256 : spec.sha256);
+const PINS = Object.freeze({ MIGRATION_A: MIGRATION_A.sha256, ADMIN_FIX: ADMIN_FIX.sha256 });
+const inputHash = (spec) => (Object.hasOwn(PINS, spec.sha256 ?? '') ? PINS[spec.sha256] : spec.sha256);
 
 // Structural validity of the manifest itself (no file access). Returns
 // problems; empty = usable. Fails closed on anything not reviewed.

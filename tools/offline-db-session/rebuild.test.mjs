@@ -1,7 +1,8 @@
 // Database-free unit tests for rebuild.mjs (D-5 verified rebuild). Written
 // 2026-12-10. Nothing here starts a process, touches Docker or Supabase, or
 // connects to a database: spawn, the database client and the reset are
-// fakes; only the Migration A and seed files are read from the repository.
+// fakes; only the Migration A, last-admin fix and seed files are read from
+// the repository.
 // Run: node --test tools/offline-db-session/rebuild.test.mjs
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -12,8 +13,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { CONTAINER, E_EXPORT_ARGS, F1_COLUMNS, StepError } from './mg2.mjs';
 import {
-  EXPECTED_SEED_PROFILE, MIGRATION_A, makeDbTools, migrationAProblems, readSeedProfile, readW1Objects, runRebuild,
-  seedProfileProblems, w1ObjectProblems,
+  ADMIN_FIX, EXPECTED_SEED_PROFILE, MIGRATION_A, adminFixProblems, makeDbTools, migrationAProblems, readSeedProfile, readW1Objects,
+  runRebuild, seedProfileProblems, w1ObjectProblems,
 } from './rebuild.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -41,6 +42,33 @@ test('Migration A: a changed, unreadable or re-committed file is refused', () =>
     const q = migrationAProblems(REPO, fake(Buffer.concat([real, Buffer.from(tail)])));
     assert.ok(q.some((x) => /exactly one reference-only/.test(x)), q.join('; '));
   }
+});
+
+// ---- Last-admin fix pin (Revision 1, 2026-12-11) ----
+
+test('last-admin fix: the repository file matches the pin (SHA-256, one BEGIN, the only COMMIT on the pinned last line)', () => {
+  assert.deepEqual(adminFixProblems(REPO), []);
+  const bytes = fs.readFileSync(path.join(REPO, ADMIN_FIX.file));
+  assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), ADMIN_FIX.sha256);
+  // Its preflight and post-check NOTICE texts are the ones the rebuild requires.
+  const text = bytes.toString('utf8');
+  for (const n of ADMIN_FIX.notices) assert.ok(text.includes(`RAISE NOTICE '${n}`), n);
+  // The body keeps the live function's CR LF line endings (byte-protected file).
+  assert.match(fs.readFileSync(path.join(REPO, '.gitattributes'), 'utf8'),
+    /^backend\/sql\/fix_admin_update_staff_profile_last_admin\.sql -text whitespace=cr-at-eol$/m);
+});
+
+test('last-admin fix: a changed, unreadable, rolled-back or extended file is refused', () => {
+  const real = fs.readFileSync(path.join(REPO, ADMIN_FIX.file));
+  const fake = (buf) => ({ readFileSync: () => buf });
+  assert.match(adminFixProblems(REPO, fake(Buffer.concat([real, Buffer.from('\n')])))[0], /is not the pinned/);
+  assert.match(adminFixProblems(REPO, { readFileSync: () => { throw new Error('EACCES'); } })[0], /cannot be read/);
+  const lines = real.toString('utf8').split('\n');
+  const swap = (i, v) => { const c = [...lines]; c[i] = v; return Buffer.from(c.join('\n')); };
+  assert.ok(adminFixProblems(REPO, fake(swap(ADMIN_FIX.commitLine - 1, 'ROLLBACK;'))).some((x) => /final COMMIT line/.test(x)));
+  assert.ok(adminFixProblems(REPO, fake(swap(ADMIN_FIX.commitLine - 1, 'ROLLBACK;'))).some((x) => /ROLLBACK/.test(x)));
+  assert.ok(adminFixProblems(REPO, fake(Buffer.concat([real, Buffer.from('SELECT 1;\n')]))).some((x) => /nothing may follow/.test(x)));
+  assert.ok(adminFixProblems(REPO, fake(swap(0, 'COMMIT;'))).some((x) => /exactly one COMMIT/.test(x)));
 });
 
 // ---- Seed profile against supabase/seed.sql ----
@@ -197,9 +225,10 @@ test('db tools: exports use exactly the E0 commands in the local container; SQL 
     const calls = [];
     let psqlOut = 'BEGIN\nCREATE TABLE\nCOMMIT\n';
     let psqlStatus = 0;
+    let psqlStderr = '';
     const spawn = (cmd, args, opts) => {
       calls.push({ cmd, args, input: opts.input });
-      if (args.includes('psql')) return { status: psqlStatus, stdout: Buffer.from(psqlOut), stderr: Buffer.alloc(0) };
+      if (args.includes('psql')) return { status: psqlStatus, stdout: Buffer.from(psqlOut), stderr: Buffer.from(psqlStderr) };
       return { status: 0, stdout: Buffer.from(`dump of ${args.join(' ')}`), stderr: Buffer.alloc(0) };
     };
     const logs = [];
@@ -220,6 +249,12 @@ test('db tools: exports use exactly the E0 commands in the local container; SQL 
     assert.equal(tools.runSqlFile('x', file, 'COMMIT').ok, false, 'an ERROR line');
     psqlOut = 'COMMIT\n'; psqlStatus = 3;
     assert.equal(tools.runSqlFile('x', file, 'COMMIT').ok, false, 'non-zero exit');
+    // Server NOTICEs (psql writes them to standard error) are returned, shortened.
+    psqlStatus = 0;
+    psqlStderr = 'psql:<stdin>:137: NOTICE:  BWFIX preflight passed: x\r\npsql:<stdin>:297: NOTICE:  BWFIX post-checks passed: y\n';
+    assert.deepEqual(tools.runSqlFile('x', file, 'COMMIT').notices, ['BWFIX preflight passed: x', 'BWFIX post-checks passed: y']);
+    psqlStderr = '';
+    assert.deepEqual(tools.runSqlFile('x', file, 'COMMIT').notices, []);
     running = false;
     assert.throws(() => tools.exportE('E_X'), /no longer running/);
     assert.throws(() => tools.runSqlFile('x', file, 'COMMIT'), /no longer running/);
@@ -253,7 +288,13 @@ function ctxFor(overrides = {}) {
     alive: overrides.alive ?? (() => {}),
     readOnly: overrides.readOnly ?? db.readOnly,
     exportE: (label) => { order.push(`export ${label}`); return overrides.exported ?? { schema: BASE.schema, roles: BASE.roles }; },
-    runSqlFile: (label, file, tag) => { order.push(`sql ${path.basename(file)} ${tag}`); return overrides.applied ?? { ok: true, lastTag: 'COMMIT' }; },
+    runSqlFile: (label, file, tag) => {
+      order.push(`sql ${path.basename(file)} ${tag}`);
+      if (path.basename(file) === path.basename(ADMIN_FIX.file)) {
+        return overrides.fixed ?? { ok: true, lastTag: 'COMMIT', notices: ['BWFIX preflight passed: the known faulty version was found; active administrators right now: 1', 'BWFIX post-checks passed: only the two variable names changed'] };
+      }
+      return overrides.applied ?? { ok: true, lastTag: 'COMMIT', notices: [] };
+    },
     resetDb: async () => { order.push('reset'); return overrides.reset ?? { exit: 0, downloadAttempt: false, listenersOk: true }; },
     baseline: Object.hasOwn(overrides, 'baseline') ? overrides.baseline : BASE,
     clearMarker: () => { cleared += 1; order.push('clear marker'); return 'C:/x/.out/REBUILD-REQUIRED.cleared-T.json'; },
@@ -272,11 +313,14 @@ test('rebuild: a clean run checks everything in order and clears the marker only
   assert.deepEqual(steps, [
     'ok rebuild: baseline to compare with is available',
     'ok rebuild: Migration A file is the pinned one',
+    'ok rebuild: last-admin fix file is the pinned one',
     'reset',
     'ok rebuild: supabase db reset',
     'ok rebuild: P-B local markers after the reset',
     'sql public_inquiry_idempotency.sql COMMIT',
     'ok rebuild: Migration A local apply',
+    'sql fix_admin_update_staff_profile_last_admin.sql COMMIT',
+    'ok rebuild: last-admin fix local apply',
     'export E_REBUILD',
     'ok rebuild: schema and roles export = baseline',
     'ok rebuild: seed data profile = a fresh seed',
@@ -289,20 +333,27 @@ test('rebuild: a clean run checks everything in order and clears the marker only
 
 test('rebuild: every failed check stops the rebuild, keeps the marker (never cleared) and reports a StepError; nothing after it runs', async () => {
   const real = fs.readFileSync(path.join(REPO, MIGRATION_A.file));
+  const realFix = fs.readFileSync(path.join(REPO, ADMIN_FIX.file));
+  const onlyFixChanged = { readFileSync: (p) => (String(p).endsWith(path.basename(ADMIN_FIX.file)) ? Buffer.concat([realFix, Buffer.from(' ')]) : real) };
+  const preflightOnly = ['BWFIX preflight passed: the known faulty version was found; active administrators right now: 1'];
   const cases = [
     ['no baseline', { baseline: null }, /baseline to compare with/, []],
     ['malformed baseline', { baseline: { schema: 'x', roles: H('b') } }, /baseline to compare with/, []],
     ['Migration A changed', { fsi: { readFileSync: () => Buffer.concat([real, Buffer.from(' ')]) } }, /Migration A file is the pinned one/, []],
+    ['fix file changed', { fsi: onlyFixChanged }, /last-admin fix file is the pinned one/, []],
     ['reset failed', { reset: { exit: 1, downloadAttempt: false, listenersOk: true } }, /db reset/, ['reset']],
     ['reset tried a download', { reset: { exit: 0, downloadAttempt: true, listenersOk: true } }, /db reset/, ['reset']],
     ['ports not on localhost after reset', { reset: { exit: 0, downloadAttempt: false, listenersOk: false } }, /db reset/, ['reset']],
     ['reset result unknown', { reset: { exit: 0 } }, /db reset/, ['reset']],
     ['P-B failed', { readOnly: async () => { throw new Error('P-B: seed login not found'); } }, /P-B local markers/, ['reset']],
     ['Migration A apply failed', { applied: { ok: false, lastTag: 'ROLLBACK' } }, /Migration A local apply/, ['reset', 'sql']],
-    ['schema differs', { exported: { schema: H('c'), roles: BASE.roles } }, /export = baseline/, ['reset', 'sql', 'export']],
-    ['roles differ', { exported: { schema: BASE.schema, roles: H('c') } }, /export = baseline/, ['reset', 'sql', 'export']],
-    ['extra data', { db: { extraRows: { 'public.inquiry_attachments': ['x'] } } }, /seed data profile/, ['reset', 'sql', 'export']],
-    ['W1 left', { db: { w1: { functions: 2 } } }, /no W1 objects/, ['reset', 'sql', 'export']],
+    ['fix apply failed', { fixed: { ok: false, lastTag: 'ROLLBACK', notices: [] } }, /last-admin fix local apply/, ['reset', 'sql', 'sql']],
+    ['fix without its post-check NOTICE', { fixed: { ok: true, lastTag: 'COMMIT', notices: preflightOnly } }, /last-admin fix local apply/, ['reset', 'sql', 'sql']],
+    ['fix result without notices', { fixed: { ok: true, lastTag: 'COMMIT' } }, /last-admin fix local apply/, ['reset', 'sql', 'sql']],
+    ['schema differs', { exported: { schema: H('c'), roles: BASE.roles } }, /export = baseline/, ['reset', 'sql', 'sql', 'export']],
+    ['roles differ', { exported: { schema: BASE.schema, roles: H('c') } }, /export = baseline/, ['reset', 'sql', 'sql', 'export']],
+    ['extra data', { db: { extraRows: { 'public.inquiry_attachments': ['x'] } } }, /seed data profile/, ['reset', 'sql', 'sql', 'export']],
+    ['W1 left', { db: { w1: { functions: 2 } } }, /no W1 objects/, ['reset', 'sql', 'sql', 'export']],
   ];
   for (const [label, o, re, ran] of cases) {
     const { ctx, order, cleared } = ctxFor(o);
