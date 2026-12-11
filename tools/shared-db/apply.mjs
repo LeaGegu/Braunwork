@@ -55,6 +55,13 @@ export const MG1_EXPECTED = 'W1 preflight failed: a braunwork_website_* role alr
 // Expected schema exports from the local tests (evidence; a mismatch pauses
 // for review like every phase, it does not stop by itself).
 export const LOCAL_EXPECTED = Object.freeze({
+  // Before any change: the committed baseline (supabase/roles.sql and the
+  // three migrations) replayed on the pinned image, exported with these
+  // commands (both rehearsals of 2026-12-11 gave this value).
+  before: 'dbe20c142fcab929bed0b9447d818effab0e21500117a06777189c7692109956',
+  // After Migration A: the reviewed manifest value before Revision 1 (and
+  // both rehearsals' export after Migration A).
+  afterMigrationA: 'e00f431a4f4392a9a11bcf0630e5c7e2b64fcc89633d91e76f596ef8ca711365',
   // baselineManifest.mjs Revision 1 (Migration A + the fix on the baseline).
   afterFix: '7b9e48798e0f5b8f9ed3af2009342c8905c75c137042db41dca93869b3cd709d',
   // After W1 on top of that: the local Session 3 export after the W1 apply
@@ -167,7 +174,10 @@ export function makeRunner({ conn, out, spawn = spawnSync, log = console.log }) 
   const save = (name, content) => fs.writeFileSync(path.join(out, name), content);
   return {
     readOnly(label, file) {
-      const r = docker('psql', ['-X', '-q', '-A', '-t', '-F', '|'], fs.readFileSync(file), 120000);
+      // Our own check files: line endings normalised (Git may check them
+      // out with CR LF on Windows; psql meta-commands must see plain LF).
+      const input = Buffer.from(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), 'utf8');
+      const r = docker('psql', ['-X', '-q', '-A', '-t', '-F', '|'], input, 120000);
       const stdout = r.stdout.toString('utf8');
       save(`${label}.out.txt`, stdout);
       save(`${label}.err.txt`, r.stderr);
@@ -338,7 +348,9 @@ async function main() {
     else if (pre.values.identity.current_user !== 'postgres') p0.push(`connected as ${pre.values.identity.current_user}, not postgres`);
     if (!exports.E0.schema) p0.push(`the schema export failed: ${exports.E0.schemaError}`);
     stopIf('P0', p0, { preflight: pre.values, state: st0.values });
-    phaseResult('P0', { ok: true, preflight: pre.values, preflightErrors: pre.errors, state: st0.values, stateErrors: st0.errors, export: exports.E0 });
+    const local0 = { expectedSchema: LOCAL_EXPECTED.before, matches: exports.E0.schema === LOCAL_EXPECTED.before };
+    say(`  schema export ${local0.matches ? 'EQUALS' : 'DIFFERS FROM'} the committed baseline as replayed locally (before any change)`);
+    phaseResult('P0', { ok: true, preflight: pre.values, preflightErrors: pre.errors, state: st0.values, stateErrors: st0.errors, export: exports.E0, localComparison: local0 });
     say('  P0 done (read-only).');
 
     for (const ph of PHASES.slice(1)) {
@@ -356,6 +368,8 @@ async function main() {
         data.steps.apply = change('P2', 'migration_a', 'apply');
         data.state = state('P2_state').values;
         data.export = exports.E1 = run.exportE('E1_after_migration_a');
+        data.localComparison = { expectedSchema: LOCAL_EXPECTED.afterMigrationA, matches: exports.E1.schema === LOCAL_EXPECTED.afterMigrationA };
+        say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (Migration A)`);
         stopIf('P2', data.steps.apply.problems, data);
       } else if (ph.id === 'P3') {
         data.steps.dry = change('P3', 'fix', 'dry');

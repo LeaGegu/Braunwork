@@ -19,7 +19,12 @@ test('pins: the three files are the pinned ones, in the approved order (Migratio
   assert.equal(CHANGES.migration_a.sha256, '4e2b0fee7223f4fdf97594e813e6076afce7afd6f1e34f51bc0fd7f2f28bdf36');
   assert.equal(CHANGES.fix.sha256, '25e98ee1b0dabb9cd8914cabecec2d9f336d5888bbbf0119abca2d91f8de55e9');
   assert.equal(CHANGES.w1.sha256, '114ea0a9f99702f749320d77992258bd39a8eb82d707d10f8c4f9e093016da7b');
-  assert.equal(LOCAL_EXPECTED.afterFix, '7b9e48798e0f5b8f9ed3af2009342c8905c75c137042db41dca93869b3cd709d');
+  assert.deepEqual({ ...LOCAL_EXPECTED }, {
+    before: 'dbe20c142fcab929bed0b9447d818effab0e21500117a06777189c7692109956',
+    afterMigrationA: 'e00f431a4f4392a9a11bcf0630e5c7e2b64fcc89633d91e76f596ef8ca711365',
+    afterFix: '7b9e48798e0f5b8f9ed3af2009342c8905c75c137042db41dca93869b3cd709d',
+    afterW1: 'bd8f48e92ec90fb848491ba1eb0fe6b1128d77311b664218e21f4376f215e692',
+  });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
   assert.equal(pinProblems(REPO, changed).length, 3);
 });
