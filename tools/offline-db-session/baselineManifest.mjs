@@ -13,8 +13,9 @@
 // value was derived without a database: the passing R0's E_REBUILD schema
 // dump (= e00f431a…) with only the seven lines that hold the two renamed
 // variables changed (line endings kept), as the fix's post-check requires.
-// Only a new R0 proves it. Until that R0 has passed and been recorded in r0,
-// every W1 SQL session is refused (r0 is null).
+// Only a new R0 proves it: that R0 passed on 2026-12-11 (report
+// 2026-12-11T05-29-05-449Z-r0, E_REBUILD = 7b9e4879…) and is recorded in r0
+// below, so the W1 SQL sessions pass the gate again.
 //
 // Rule: the trusted baseline lives ONLY in this reviewed file. No session,
 // rebuild or R0 run ever writes, records or updates it; a mismatch always
@@ -128,9 +129,20 @@ export const BASELINE_MANIFEST = Object.freeze({
     changed: Object.freeze(['inputs: + backend/sql/fix_admin_update_staff_profile_last_admin.sql',
       'expected.schema: e00f431a… → 7b9e4879… (derived; proven only by a new R0)', 'r0: cleared until the new R0']),
   }),
-  // The R0 record for the CURRENT values: null until a new R0 has passed and
-  // its report has been read. While null, every W1 SQL session is refused.
-  r0: null,
+  // The R0 record for the CURRENT values (Revision 1): PASS, report read step
+  // by step (45 steps, all OK, no blocker; E_BEFORE_R0 e00f431a… = the
+  // pre-fix state, evidence only; db reset exit 0, no download attempt; P-B
+  // before and after; Migration A and the fix each ended in COMMIT, the fix
+  // with both BWFIX NOTICEs; E_REBUILD schema 7b9e4879… and roles 61288d6e…
+  // = the values above, re-hashed from the dump files; seed profile 14
+  // tables; no W1 objects; planned marker written and cleared; clean stop;
+  // watchdog ended on request after 19 checks, about 7.5 s per check).
+  r0: Object.freeze({
+    report: '2026-12-11T05-29-05-449Z-r0',
+    at: '2026-12-11T05:31:49.775Z',
+    schema: '7b9e48798e0f5b8f9ed3af2009342c8905c75c137042db41dca93869b3cd709d',
+    reviewedBy: "Claude Code (report read step by step) under the owner's full execution authorization of 2026-12-11; not reviewed by G3",
+  }),
   // The R0 of the original (pre-fix) values: PASS, report read step by step
   // (43 steps, all OK; E_BEFORE_R0 and E_REBUILD both e00f431a…). Kept as
   // history only; it does not open any session.

@@ -1027,7 +1027,18 @@ export function runStepProcess(step, { repo, dir, env, isRunning, message = null
       if (!(outClosed && errClosed)) pipeTimer = setTimeout(() => finish(exitCode, true), pipeWaitMs);
       maybeFinish();
     });
-    child.on('close', (code) => finish(code, true));
+    // ChildProcess 'close' means: the process has exited AND every output
+    // stream has closed. Node emits it from inside the last stream's own
+    // 'close' event, through a listener it attached at spawn time, so it runs
+    // BEFORE the stream listeners above have set outClosed/errClosed. Without
+    // the two assignments a normal end was reported as pipesHeld whenever the
+    // exit was seen before the last stream closed: a false SAFETY stop
+    // (Session 3 of 2026-12-11, step "probes", about 3 s into a step that
+    // starts no process; reproduced with the real runner, 1 run in 30). The
+    // rule itself is unchanged: output still open pipeWaitMs after the exit
+    // is pipesHeld (pipeTimer above), and so is output still open when the
+    // exit wait after a kill runs out.
+    child.on('close', (code) => { outClosed = true; errClosed = true; finish(code, true); });
   });
 }
 

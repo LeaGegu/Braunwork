@@ -76,9 +76,14 @@ const SUPERSEDED_R0 = {
 // fix is an input and the expected schema hash is the derived post-fix one.
 const CURRENT = { schema: '7b9e48798e0f5b8f9ed3af2009342c8905c75c137042db41dca93869b3cd709d', roles: REVIEWED_VALUES.roles };
 
-// The R0 record for the current values (null until the new R0 has passed
-// and its report has been read).
-const R0_RECORD = null;
+// The R0 record for the current values (Revision 1): the R0 of 2026-12-11,
+// 05:29 UTC, read step by step before it was recorded.
+const R0_RECORD = {
+  report: '2026-12-11T05-29-05-449Z-r0',
+  at: '2026-12-11T05:31:49.775Z',
+  schema: CURRENT.schema,
+  reviewedBy: "Claude Code (report read step by step) under the owner's full execution authorization of 2026-12-11; not reviewed by G3",
+};
 
 // Replaces the two variable names in the dumped body of
 // public.admin_update_staff_profile only; returns the whole dump and the
@@ -93,18 +98,36 @@ function renameInDump(dump) {
   return { body, renamed, dump: dump.slice(0, open) + renamed + dump.slice(close) };
 }
 
-test('manifest as committed: REVIEWED values with Revision 1 (last-admin fix); no R0 record yet, so only --r0 and --rebuild are open', () => {
+test('manifest as committed: REVIEWED values with Revision 1 (last-admin fix) and its R0 record, so every gate is open', () => {
   assert.equal(BASELINE_MANIFEST.status, 'REVIEWED');
   assert.equal(BASELINE_MANIFEST.reviewed.at, '2026-12-11');
   assert.match(BASELINE_MANIFEST.reviewed.by, /G3/);
   assert.deepEqual([...BASELINE_MANIFEST.reviewed.evidence], EVIDENCE);
-  assert.equal(BASELINE_MANIFEST.r0, R0_RECORD);
+  assert.deepEqual({ ...BASELINE_MANIFEST.r0 }, R0_RECORD);
+  assert.ok(Object.isFrozen(BASELINE_MANIFEST.r0));
   assert.deepEqual({ ...BASELINE_MANIFEST.supersededR0 }, SUPERSEDED_R0);
   assert.equal(BASELINE_MANIFEST.revision.number, 1);
   assert.match(BASELINE_MANIFEST.revision.approvedBy, /^owner/);
   assert.equal(BASELINE_MANIFEST.revision.g3, 'not reviewed');
   assert.ok(Object.isFrozen(BASELINE_MANIFEST.supersededR0) && Object.isFrozen(BASELINE_MANIFEST.revision));
-  assert.deepEqual(r0Problems(), ['no reviewed R0 record in the baseline manifest (R0 has not passed and been reviewed yet)']);
+  assert.deepEqual(r0Problems(), []);
+  // The recorded R0 (checked only where .out is present): PASS at the
+  // recorded time, no blocker, every step OK, the fix applied with both of
+  // its NOTICEs, and the rebuilt export equal to the Revision 1 values,
+  // re-hashed here from the dump files themselves.
+  const newR0Dir = path.join(HERE, '.out', R0_RECORD.report);
+  if (fs.existsSync(newR0Dir)) {
+    const rep = JSON.parse(fs.readFileSync(path.join(newR0Dir, 'report.json'), 'utf8'));
+    assert.equal(rep.result, 'PASS');
+    assert.equal(rep.finished, R0_RECORD.at);
+    assert.deepEqual(rep.blockers, []);
+    assert.ok(rep.steps.every((s) => s.ok === true));
+    assert.ok(rep.steps.some((s) => s.step.startsWith('R0 passed: a fresh rebuild from committed files equals the reviewed manifest')));
+    const fixStep = rep.steps.find((s) => s.step.startsWith('rebuild: last-admin fix local apply'));
+    assert.ok(fixStep && fixStep.detail.lastTag === 'COMMIT' && fixStep.detail.missingNotices.length === 0);
+    assert.equal(sha(fs.readFileSync(path.join(newR0Dir, 'E_REBUILD_schema.sql'))), CURRENT.schema);
+    assert.equal(sha(fs.readFileSync(path.join(newR0Dir, 'E_REBUILD_roles.sql'))), CURRENT.roles);
+  }
   // The superseded R0 (.out is git-ignored, so checked only where present):
   // a passing R0 that finished at the recorded time, with no blocker and the
   // rebuilt export equal to the pre-fix values.
@@ -146,15 +169,14 @@ test('manifest as committed: REVIEWED values with Revision 1 (last-admin fix); n
   assert.deepEqual(inputProblems(REPO), []);
   // Open at manifest level for --r0 and --rebuild (each run still has the
   // marker rules: --r0 without any marker, --rebuild only while
-  // REBUILD-REQUIRED exists); the W1 SQL sessions ('sql') stay closed until
-  // the new R0 is recorded, for exactly one reason.
+  // REBUILD-REQUIRED exists) and, with the R0 record, for the W1 SQL
+  // sessions ('sql'); without the record 'sql' closes for exactly one reason.
   for (const mode of ['r0', 'rebuild']) {
     assert.deepEqual(baselineGate(mode, REPO), { ok: true, problems: [], expected: CURRENT }, mode);
   }
-  assert.deepEqual(baselineGate('sql', REPO), { ok: false, problems: ['no reviewed R0 record in the baseline manifest (R0 has not passed and been reviewed yet)'], expected: null });
-  // With an R0 record they would open, with the same expected values.
-  const withR0 = baselineGate('sql', REPO, { ...BASELINE_MANIFEST, r0: { report: 'x-r0', at: 'T', reviewedBy: 'test' } });
-  assert.deepEqual(withR0, { ok: true, problems: [], expected: CURRENT });
+  assert.deepEqual(baselineGate('sql', REPO), { ok: true, problems: [], expected: CURRENT });
+  const withoutR0 = baselineGate('sql', REPO, { ...BASELINE_MANIFEST, r0: null });
+  assert.deepEqual(withoutR0, { ok: false, problems: ['no reviewed R0 record in the baseline manifest (R0 has not passed and been reviewed yet)'], expected: null });
   assert.deepEqual(baselineGate('none', REPO), { ok: true, problems: [], expected: null });
   // E0 and every rebuild export are compared with exactly these values; the
   // pre-fix schema no longer matches.

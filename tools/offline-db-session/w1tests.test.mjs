@@ -729,6 +729,46 @@ test('C2 (fake process): output pipes still open after the exit give pipesHeld a
   } finally { fs.rmSync(repo, { recursive: true, force: true }); }
 });
 
+test('C2 (fake process, Node\'s own event order): the exit seen before the last output stream closes is a normal end, not "pipes held"', async () => {
+  // Found 2026-12-11 (Session 3, step "probes": a false SAFETY stop about
+  // 3 s into a step that starts no process; reproduced with the real runner,
+  // 1 run in 30). Node attaches its own 'close' listener to both output
+  // streams when the process is spawned, so it runs before any listener of
+  // the caller, and the one for the last stream emits the ChildProcess
+  // 'close' synchronously. At that moment every stream is closed, but the
+  // caller's own stream listeners have not run yet.
+  const repo = tempRepo({});
+  const { EventEmitter } = await import('node:events');
+  const { PassThrough } = await import('node:stream');
+  for (const last of ['stderr', 'stdout']) {
+    const spawnFn = () => {
+      const child = new EventEmitter();
+      Object.assign(child, { pid: 2147480001, connected: false, stdout: new PassThrough(), stderr: new PassThrough(), kill: () => { throw new Error('no kill expected'); } });
+      let got = 0;
+      const maybeClose = () => { got += 1; if (got === 3) child.emit('close', 0, null); };
+      child.stdout.on('close', maybeClose);
+      child.stderr.on('close', maybeClose);
+      const first = last === 'stderr' ? 'stdout' : 'stderr';
+      setTimeout(() => {
+        child.stdout.write('FAKE: PASS\n');
+        child.emit('exit', 0, null); // the exit is seen first ...
+        maybeClose();
+        child[first].end(); // ... then the streams reach their end, one after the other
+        child[first].once('close', () => child[last].end());
+      }, 20);
+      return child;
+    };
+    const step = { id: 'fake', kind: 'script', file: 'backend/test-db/w1/scripts/fake.mjs', passLine: /^FAKE: PASS$/m, timeoutMs: 60000 };
+    const t0 = Date.now();
+    const r = await runStepProcess(step, { repo, dir: path.join(repo, 'out'), env: {}, isRunning: () => true, pipeWaitMs: 5000, spawnFn });
+    assert.deepEqual([r.exit, r.pipesHeld, r.timedOut, r.exitConfirmed], [0, false, false, true], `last stream to close: ${last}`);
+    assert.ok(Date.now() - t0 < 3000, 'final at once, without the pipe wait');
+    assert.equal(evaluateStep(step, r).ok, true);
+    assert.doesNotThrow(() => stepSafetyChecks(step, r));
+  }
+  fs.rmSync(repo, { recursive: true, force: true });
+});
+
 const windowsOnly = { skip: process.platform !== 'win32' && 'uses PowerShell (Windows only)', timeout: 90000 };
 
 test('watchdog termination: the recorded step process is opened first, terminated only after its identity is checked, and its exit is confirmed', windowsOnly, async () => {
