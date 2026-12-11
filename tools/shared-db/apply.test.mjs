@@ -7,7 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
-  BACKUP_SCHEMAS, CHANGES, LOCAL_EXPECTED, MG1_EXPECTED, MG1_PROBE, PHASES, REPO, VERIFY_BW001, VERIFY_DENIED, cleanSecret, dryRunCopy, errorsOf,
+  BACKUP_SCHEMAS, CHANGES, LOCAL_EXPECTED, MAX_TEXT_TRIES, MG1_EXPECTED, MG1_PROBE, PHASES, REPO, VERIFY_BW001, VERIFY_DENIED, cleanSecret,
+  connectionTextProblem, dryRunCopy, errorsOf,
   firstConnectionProblem, judgeChange, judgeVerify, lastTag, makeRunner, mg1Copy, noteStart, noticesOf, parseKv, parsePoolerString, parseYesNo,
   pinProblems, tablesInToc,
 } from './apply.mjs';
@@ -106,6 +107,26 @@ test('connection: only the Session pooler string with the [YOUR-PASSWORD] placeh
     `${good}?sslmode=disable`,
     '',
   ]) assert.equal(parsePoolerString(bad), null, bad);
+  // Each refusal gets a fixed reason; the pasted text is never repeated.
+  assert.equal(connectionTextProblem(` ${good} `), null);
+  const reasons = [
+    [good.replace('[YOUR-PASSWORD]', 'secret123'), /^the text must still contain \[YOUR-PASSWORD\] exactly as Supabase shows it/],
+    [good.replace('[YOUR-PASSWORD]', 'se:cr@et/1?23'), /^the text /],
+    [good.replace(':5432/', ':6543/'), /^that is the "Transaction pooler" text \(port 6543\)/],
+    ['postgresql://postgres:[YOUR-PASSWORD]@db.abcdefghijklmnopqrst.supabase.co:5432/postgres', /^that is the "Direct connection" text/],
+    [`${good}?sslmode=disable`, /^the text has extra settings after \/postgres/],
+    [good.replace('pooler.supabase.com', 'pooler.example.com'),
+      /^the text is not in the form Supabase shows for the "Session pooler" \(placeholder present, pooler address missing, port 5432\)$/],
+    ['secret123', /^that is not a connection text/],
+    ['', /^nothing was pasted$/],
+    ['   ', /^nothing was pasted$/],
+  ];
+  for (const [text, expected] of reasons) {
+    const reason = connectionTextProblem(text);
+    assert.match(reason, expected, text);
+    for (const piece of ['secret123', 'se:cr@et', 'abcdefghijklmnopqrst', 'ap-southeast-1']) assert.ok(!reason.includes(piece), `${piece} repeated`);
+  }
+  assert.equal(MAX_TEXT_TRIES, 5);
 });
 
 test('plumbing: docker gets the password only by name (-e PGPASSWORD), the pinned image, --pull never, no published ports', () => {
@@ -387,12 +408,15 @@ test('start note: stage names and fixed messages only; a failed write never stop
     // A path that cannot be written (a file where a folder is needed): no error.
     assert.doesNotThrow(() => noteStart('running', {}, path.join(file, 'below-a-file', 'x.json')));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-  // In the questions, every note is a fixed text: no variable can reach it.
+  // In the questions, every note is a fixed text; the only variable parts
+  // are a count and the fixed reason sentence of connectionTextProblem.
   const src = fs.readFileSync(path.join(REPO, 'tools/shared-db/apply.mjs'), 'utf8');
   const ask = src.slice(src.indexOf('export async function askConnection'), src.indexOf('// ---- Phases ----'));
   const notes = ask.match(/\bnote\([^)]*\)/g);
-  assert.deepEqual(notes, ["note('waiting for the connection text')", "note('waiting for the backup answer')", "note('waiting for the password')",
-    "note('questions answered')"]);
+  assert.deepEqual(notes, ["note('waiting for the connection text', refused ? { tries, refused } : {})", "note('waiting for the backup answer')",
+    "note('waiting for the password')", "note('questions answered')"]);
+  assert.match(ask, /refused = connectionTextProblem\(text\);/);
+  assert.equal(ask.match(/\brefused = /g).length, 2); // the initial null and that one assignment
   // Outside the questions: the results folder's name, or this program's own message.
   assert.deepEqual(src.match(/\bnoteStart\('[^']+'[^;]*\)(?=;)/g), ["noteStart('running', { folder: path.basename(out) })",
     "noteStart('not started', { message: e.message })"]);

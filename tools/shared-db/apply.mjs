@@ -334,6 +334,25 @@ export function parsePoolerString(s) {
   return m ? { user: m[1], host: m[2], port: 5432, database: 'postgres', sslmode: 'require' } : null;
 }
 
+// Why a pasted text is not accepted: one of a few fixed sentences. The text
+// itself is never repeated or stored (it may contain a password).
+export function connectionTextProblem(s) {
+  const t = String(s ?? '').trim();
+  if (parsePoolerString(t)) return null;
+  if (!t) return 'nothing was pasted';
+  if (!/^postgres(?:ql)?:\/\//.test(t)) return 'that is not a connection text (it does not start with postgresql://)';
+  if (/@db\.[a-z0-9]+\.supabase\.co:/.test(t)) return 'that is the "Direct connection" text; the "Session pooler" text is needed';
+  if (/\.pooler\.supabase\.com:6543\//.test(t)) return 'that is the "Transaction pooler" text (port 6543); the "Session pooler" text (port 5432) is needed';
+  if (/\.pooler\.supabase\.com:5432\/postgres\?/.test(t)) return 'the text has extra settings after /postgres; the plain "Session pooler" text is needed';
+  if (/\.pooler\.supabase\.com:5432\/postgres$/.test(t) && !t.includes(':[YOUR-PASSWORD]@')) {
+    return 'the text must still contain [YOUR-PASSWORD] exactly as Supabase shows it (the password is typed at a later question, never inside this text)';
+  }
+  const port = /:5432\/[^/]*$/.test(t) ? '5432' : /:6543\/[^/]*$/.test(t) ? '6543' : 'other';
+  return `the text is not in the form Supabase shows for the "Session pooler" (placeholder ${t.includes('[YOUR-PASSWORD]') ? 'present' : 'missing'}, `
+    + `pooler address ${/\.pooler\.supabase\.com/.test(t) ? 'present' : 'missing'}, port ${port})`;
+}
+export const MAX_TEXT_TRIES = 5;
+
 // 'y'/'yes' → true, 'n'/'no' → false, anything else → null (asked again).
 export function parseYesNo(answer) {
   const a = String(answer ?? '').trim().toLowerCase();
@@ -398,7 +417,9 @@ export function noteStart(stage, extra = {}, file = START_NOTE) {
 
 // The three questions of a real run, in order: the connection string and
 // the backup question (visible), then the password (hidden). Nothing is
-// connected or changed here. note() gets fixed stage names only.
+// connected or changed here. A text that is not accepted is asked for again
+// (with the reason), a few times. note() gets fixed stage names and the
+// fixed reason sentences only.
 export async function askConnection(say = console.log, note = () => {}) {
   say('Shared database stage: Migration A, then the last-admin fix, then W1.\n');
   say('Paste the "Session pooler" connection string from the Supabase dashboard,');
@@ -408,9 +429,16 @@ export async function askConnection(say = console.log, note = () => {}) {
   let parsed;
   let wantBackup;
   try {
-    note('waiting for the connection text');
-    parsed = parsePoolerString(await visible.ask('Connection string: '));
-    if (!parsed) throw new Error('that is not a Session pooler connection string with [YOUR-PASSWORD] (port 5432). Nothing was done.');
+    let refused = null;
+    for (let tries = 1; !parsed; tries += 1) {
+      note('waiting for the connection text', refused ? { tries, refused } : {});
+      const text = await visible.ask('Connection string: ');
+      refused = connectionTextProblem(text);
+      if (!refused) { parsed = parsePoolerString(text); break; }
+      if (tries >= MAX_TEXT_TRIES) throw new Error(`the connection text was not accepted ${tries} times (last reason: ${refused}). Nothing was done.`);
+      say(`\nNot accepted: ${refused}.`);
+      say('Nothing was done. Copy the "Session pooler" text again, paste it here and press Enter.');
+    }
     say('\nBackup copy (recommended): before any change, the project tables can be copied');
     say('into a file on this PC. It stays in a results folder of this project that Git ignores.');
     note('waiting for the backup answer');
