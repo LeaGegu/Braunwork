@@ -423,6 +423,24 @@ online run checks the real addresses, and it still does.
   heartbeat limit is 15 s, so a slow PC can VOID a session (2026-12-10:
   two VOID runs with RAM 98% full). Before a session: close heavy apps,
   keep the charger plugged in, and check the free memory.
+- **Tell the owner before every session and wait for a calm PC**
+  (2026-12-11, three VOID Session 3 runs). One run was cut off because the
+  laptop was shut down in the middle of it; one because other heavy work
+  (a video render) started during the final rebuild and a firewall query
+  could not complete (the W1 rollback took 24 s instead of 0.3 s just
+  before). Before starting: say that a session is starting and how long it
+  takes; charger in; no shutdown, no sleep; about 4 GB of free memory; no
+  render running; `--check-protection` in under about 12 s. If it is not
+  calm, wait. Never close the owner's programs.
+- **After a run that was cut off, Supabase comes back by itself.** The CLI
+  creates its containers with the restart policy `unless-stopped`, so they
+  start again when Docker Desktop starts (loopback only, behind both
+  layers, but without a watchdog). Stop them with the pinned CLI
+  (`supabase stop`) first, then `--resolve-session`, then `--rebuild`.
+- **An outbound connection can sit on port 54321-54327** (the ports are in
+  Windows' dynamic range). The checks look at listeners only, and Docker
+  can still bind the loopback address (tested 2026-12-11), so this is not
+  a blocker.
 - **WSL2 CPU limit:** `%USERPROFILE%\.wslconfig` has `[wsl2] processors=8`
   (approved by the owner 2026-12-11) so the Supabase containers cannot take
   every CPU from Windows and the checkers.

@@ -1,4 +1,4 @@
-# W1 local database tests — R0 passed 2026-12-11; Session 3 TESTS FAILED (AR-6: pre-existing defect); Sessions 4 and 5 passed 2026-12-11
+# W1 local database tests — R0 with the last-admin fix passed 2026-12-11; Session 3 passed 63/63 with the fix (2026-12-11, 14:19 UTC); Sessions 4 and 5 passed 2026-12-11
 
 Written 2026-12-02 for the W1 Website CMS (`backend/sql/w1_website_cms.sql`).
 **Run against the local database on 2026-12-09: Session 1 passed 46 of 47
@@ -50,6 +50,24 @@ end-to-end publish) **passed 13/13**. See "Session 3 findings" and "Runs on
 (`backend/sql/fix_admin_update_staff_profile_last_admin.sql`) changes a
 live function outside W1 and is **not approved and not applied** anywhere.
 **W1 is not accepted** (D-2 needs all 40 E1 checks, AR-6 included).
+*(Superseded the same afternoon: the owner approved the fix; next
+paragraph.)*
+
+**Update 2026-12-11, afternoon and evening (Step 1):** the owner approved
+the fix for the local baseline and, in principle, for the shared database
+(order: Migration A, the fix, W1). The verified rebuild now applies the fix
+after Migration A (baseline manifest Revision 1, schema hash `7b9e4879…`)
+and **R0 passed with it**. Session 3 was then started four times. Three
+runs ended **VOID** for reasons outside the tests (a Windows shutdown; a
+false safety stop in the step runner, which was fixed; a protection check
+that could not complete on an overloaded PC); under D-1 they are not
+counted, although all 63 tests had passed in the two that reached the
+tests. **The fourth run (14:19 UTC) passed 63/63, AR-6 included, and ended
+normally** (rollback, E3 = E0, verified rebuild, no marker). **E1 is now
+40 of 40**; TX-4 and the end-to-end publish had passed already. See
+"Step 1" below. The shared database was not touched. **W1 is not accepted
+yet:** the residual-risk register still needs the owner's approval, and
+the shared stage is still to come.
 
 ## Runs on 2026-12-11 (local database only; the shared database was not touched)
 
@@ -61,14 +79,108 @@ live function outside W1 and is **not approved and not applied** anywhere.
 | Session 3, 03:16 | `2026-12-11T03-16-27-268Z-w1tests` | **TESTS FAILED, 62 of 63**: harness, inventory, probes; catalog 17/17, content 2/2, transactions 11/11, operations 10/10, staffAndGuards 9/9, concurrency 6/6, paging 2/2; stack 5 of 6: STACK-0, STACK-1 (W-T1-a, W-C-b, TX-4), STACK-2, RE-8, STACK-A1 passed, **AR-6 failed** (expected BW001, the call succeeded: pre-existing defect, see "Session 3 findings"). Quiet check: busy 0, prepared 0, both services identified; PostgREST 2 idle connections against 1 before the step (a finding under the rule of that day). Rollback, E3 = E0, verified rebuild PASS, marker cleared; not VOID; clean stop; watchdog ended on request |
 | Session 4, 03:32 | `2026-12-11T03-32-41-365Z-w1fixtures` | **PASS, 18/18**: harness gate; `faultFixtures` 6/6 (W-T1-j; W-T1-i setup, equivalence, W-T1-i-0 control, W-T1-i-1, W-T1-i-2: exactly BWTXN, nothing left behind); `checkerFixtures` 12/12 (setup, equivalence, W-C-e, W-C-c, W-C-d, CK-6 for all six change functions, CK-4). Rollback, E3 = E0, verified rebuild PASS (export = manifest), marker cleared; every log line OK; clean stop; watchdog ended on request |
 | Session 5, 03:41 | `2026-12-11T03-41-16-578Z-w1publish` | **PASS, 13/13** (the D-2 end-to-end publish): harness gate; `publish.w1db.js` PUB-0, P0–P11 all passed (real GoTrue sign-in, real staff and website routes, preview, publish, public content and the frontend loader, BW410 on reuse, restore to the seed, switch off → `data: null` and 503); network audit clean (79 requests, 0 refused, 0 unexpected, no DNS or UDP). Quiet check OK (busy 0, prepared 0, both services identified); PostgREST again 2 idle connections against 1, logged as evidence under the rule changed that morning. Rollback, E3 = E0, verified rebuild PASS, marker cleared; every log line OK; clean stop; watchdog ended on request |
+| R0 with the fix (manifest Revision 1), 05:29 | `2026-12-11T05-29-05-449Z-r0` | **PASS**: 45 steps, all OK, no blocker. E_BEFORE_R0 schema `e00f431a…` (evidence only: the database still had Migration A without the fix); `db reset` exit 0, no download attempt; Migration A (pinned, COMMIT); the last-admin fix (pinned `25e98ee1…`, COMMIT, both BWFIX NOTICEs); E_REBUILD = manifest Revision 1 (`7b9e4879…`, `61288d6e…`); seed profile 14 tables; no W1 objects; marker cleared; clean stop; watchdog ended on request |
+| Session 3, 05:33 | `2026-12-11T05-33-51-832Z-w1tests` | **VOID (interrupted)**: Windows was shut down at 05:37:32 UTC (13:37 PHT) while the session ran. Before that, harness, inventory, probes, 57/57 database tests and 6/6 stack results (AR-6 included) had passed; no quiet check, no rollback, no rebuild. Not counted |
+| Resolve, 12:33 | `2026-12-11T12-33-25-031Z-resolve` | **RESOLVED** (`--resolve-session`, first real use): nothing running; `INTERRUPTED-VOID.json` written into the 05:33 folder; REBUILD-REQUIRED "abnormal" entry |
+| Rebuild, 12:35 | `2026-12-11T12-35-09-786Z-rebuild` | **PASS**: 41 steps, all OK; export = manifest; seed profile 14 tables; no W1 objects; marker cleared |
+| Session 3, 13:44 | `2026-12-11T13-44-03-389Z-w1tests` | **VOID (false safety stop)**: harness and inventory passed; the step "probes" ended normally, but the step runner reported "output still open after the exit" (a listener-order race, fixed the same evening). No test file had run. Clean stop; REBUILD-REQUIRED written |
+| Rebuild, 13:56 | `2026-12-11T13-56-13-872Z-rebuild` | **PASS**: 41 steps, all OK; export = manifest; marker cleared |
+| Session 3, 14:00 | `2026-12-11T14-00-01-465Z-w1tests` | **VOID (a protection check could not complete)**: harness, inventory, probes; 57/57 database tests; stack 6/6 (**AR-6 passed**); quiet check OK (PostgREST 2 idle connections against 1: evidence); rollback COMMIT; E3 = E0. Then, 7 s into the final rebuild's `db reset`, the in-process guard's firewall query failed on an overloaded PC; Supabase stopped (exit 0); REBUILD-REQUIRED written. Not counted |
+| Rebuild, 14:11 | `2026-12-11T14-11-56-579Z-rebuild` | **PASS**: 41 steps, all OK; export = manifest (`7b9e4879…`, `61288d6e…`); seed profile 14 tables; no W1 objects; marker cleared; clean stop |
+| Session 3, 14:19 | `2026-12-11T14-19-29-081Z-w1tests` | **PASS, 63/63** (the run that counts): 116 steps, all OK, no blocker, not VOID. Harness, inventory, probes; catalog 17/17, content 2/2, transactions 11/11, operations 10/10, staffAndGuards 9/9, concurrency 6/6, paging 2/2; stack 6/6: STACK-0, **AR-6** (demote, deactivate, both: BW001, nothing changed), STACK-1 (W-T1-a, W-C-b, TX-4), STACK-2, RE-8, STACK-A1 (ancillary). E0 = manifest (`7b9e4879…`); W1 applied (E2 `bd8f48e9…`); quiet check OK (busy 0, prepared 0, both services identified; PostgREST 2 idle connections against 1: evidence). Rollback COMMIT, E3 = E0; verified rebuild PASS (export = manifest, seed profile 14 tables, no W1 objects); marker cleared; clean stop; watchdog ended on request |
 
-The R0 record in `baselineManifest.mjs` (`r0`) was added after the R0
-report was read step by step. It was recorded by Claude Code under the
-owner's full execution authorization, **not reviewed by G3**. The W1 SQL
-sessions (`--w1-tests`, `--w1-fixtures`, `--w1-publish`) pass the manifest
-gate since then. The watchdog's checks averaged 11.4 s per cycle during
-this R0 (6.8 s during the morning's rebuild; heartbeat limit 15 s). The
-laptop was on battery (45% → 32%), so Sessions 3–5 wait for the charger.
+The R0 record in `baselineManifest.mjs` (`r0`) is written after the R0
+report has been read step by step: first for the 03:04 R0, then for the
+05:29 R0 with the fix, which replaced it when the manifest became
+Revision 1. Both were recorded by Claude Code under the owner's full
+execution authorization, **not reviewed by G3**. The W1 SQL sessions
+(`--w1-tests`, `--w1-fixtures`, `--w1-publish`) pass the manifest gate
+while such a record is present. The watchdog's checks averaged 11.4 s per
+cycle during the 03:04 R0 (6.8 s during the morning's rebuild; heartbeat
+limit 15 s). The laptop was on battery then (45% → 32%), so Sessions 3–5
+waited for the charger.
+
+## Step 1: the last-admin fix in the local baseline (2026-12-11, afternoon and evening)
+
+**Owner's approval (2026-12-11):** the fix
+(`backend/sql/fix_admin_update_staff_profile_last_admin.sql`) is approved
+for the local baseline (Step 1) and, in principle, for the shared database
+in the order Migration A, the fix, W1 (Steps 2–4), after read-only
+preflight checks there (see `PROJECT_DECISIONS.md`). Everything in this
+section is local; the shared database was not touched.
+
+**What changed in the harness (commit `7f1c610`, then `98308e4`):**
+
+- `rebuild.mjs` applies the fix right after Migration A. The file is pinned
+  like Migration A (SHA-256 `25e98ee1…`); the step passes only with exit 0,
+  last command tag COMMIT and the fix's own preflight and post-check
+  NOTICEs.
+- `baselineManifest.mjs`, Revision 1: the expected schema hash is now
+  `7b9e4879…cd709d` (Migration A plus the fix), derived from the reviewed
+  evidence dump with only that function's body changed, not copied from a
+  run; the roles hash is unchanged (`61288d6e…`). R0 then had to match it
+  independently, and did (table above, 05:29). The R0 record in the
+  manifest (`r0`) was written by Claude Code after reading the report step
+  by step, under the owner's full execution authorization; **not reviewed
+  by G3**.
+
+**Session 3 after the fix: four attempts on 2026-12-11; the fourth
+passed.** In all three attempts that reached the tests, all 63 passed,
+**AR-6 included** (the demotion and the deactivation of the only active
+admin are refused with BW001, nothing changed). Under D-1 a VOID run is
+not counted, whatever its tests showed; the fourth attempt ended normally
+and is the one that counts.
+
+1. *05:33 UTC, VOID (interrupted).* Windows was shut down (user sign-out,
+   then a Fast Startup shutdown at 05:37:32 UTC = 13:37 PHT; Windows event
+   log) while the session was between the stack tests and the rollback.
+   All 57 database tests and the 6 stack results had passed. Lesson: before
+   every local session the owner is told that it starts and asked not to
+   shut down or sleep; the charger must be in.
+2. *Recovery, first real use of `--resolve-session` (12:33 UTC).* After
+   Docker Desktop was started, the Supabase containers came back by
+   themselves: the CLI creates them with the restart policy
+   `unless-stopped` (read with `docker inspect -f` on that one field; the
+   edge runtime has `no`). They listened on 127.0.0.1 and ::1 only and ran
+   for about a minute behind both protection layers but without a watchdog,
+   until the pinned CLI stopped them (`supabase stop`, exit 0).
+   `--resolve-session` then found nothing running: RESOLVED, the old run
+   folder got `INTERRUPTED-VOID.json`, REBUILD-REQUIRED got an "abnormal"
+   entry. The verified rebuild passed (12:35). **For manual recovery after
+   an unclean end:** look for containers right after Docker Desktop has
+   started and stop them with the pinned CLI before `--resolve-session`.
+3. *13:44 UTC, VOID (false safety stop).* The step "probes" printed
+   "PROBES: PASS" and exited 0, but the step runner reported "a process
+   started by the step process kept its output open after the step process
+   exited". Cause: Node emits the child process's `close` from inside the
+   last output stream's own `close`, before the runner's stream listeners
+   have run, so `finish()` saw "exited, output still open". The step starts
+   no process. Reproduced with the real runner (1 of 30 quiet runs).
+   **Fix (`98308e4`):** the `close` handler records both streams as closed
+   (`close` on a child process already means "exited and all streams
+   closed"). The rule is unchanged: output still open 30 s after the exit,
+   or an exit without `close`, is still a SAFETY stop (VOID). New
+   regression test with Node's own event order (it failed before the fix);
+   the real runner then showed 0 false stops in 260 runs; suite 204/204.
+   Decided by Claude Code under the authorization; **not reviewed by G3**.
+4. *14:00 UTC, VOID (a protection check could not complete).* Harness,
+   inventory, probes, 57/57 database tests, stack 6/6, quiet check, the W1
+   rollback (COMMIT) and E3 = E0 all passed. Seven seconds into the final
+   rebuild's `db reset`, the in-process guard's firewall query failed
+   (PowerShell did not return a result). The PC was overloaded at that
+   moment by other work on it (the W1 rollback had just taken 24 s against
+   0.3 s in the morning; free memory 2.4 GB at the start). The session
+   stopped Supabase (exit 0) and wrote REBUILD-REQUIRED, as designed: a
+   check that cannot be completed counts as failed. Nothing in the harness
+   was changed for this; the remedy is a calmer PC.
+
+5. *14:19 UTC, PASS, 63/63.* Started only after the other work on the PC
+   had finished (4.5 GB of free memory, protection check in 9 s). Details
+   in the table above. **AR-6 is covered; E1 is 40 of 40.**
+
+**State afterwards:** the local database is at the baseline (Migration A
+plus the fix, no W1; the session's own verified rebuild passed), no marker
+is set and Supabase is stopped.
 
 ## Session 3 findings (2026-12-11)
 
@@ -106,7 +218,9 @@ laptop was on battery (45% → 32%), so Sessions 3–5 wait for the charger.
   `localtimestamp`, `current_catalog`, `current_schema`; searched 2026-12-11).
 - **The test was not changed:** the register rule is "BW001 unchanged";
   reading it as "unchanged from a broken baseline" would hide a real fault.
-- **Proposed fix (PROPOSED; NOT APPROVED, NOT APPLIED anywhere):**
+- **The fix (approved by the owner on 2026-12-11; applied on the local
+  baseline by the verified rebuild since then; NOT YET APPLIED on the
+  shared database as of 2026-12-11):**
   `backend/sql/fix_admin_update_staff_profile_last_admin.sql` (SHA-256
   `25e98ee1…de55e9`). One transaction: preflight (runs as `postgres`;
   exactly one such function; body = the known faulty version, SHA-256
@@ -124,7 +238,11 @@ laptop was on battery (45% → 32%), so Sessions 3–5 wait for the charger.
   renames, so re-running it cannot bring the fault back.
 - **Acceptance:** AR-6 is E1, so W1 cannot be accepted while the fault is
   there (D-2), unless the owner decides otherwise (that would change D-2).
-- **Plan after approval:** the verified rebuild applies the fix right after
+  With the fix, AR-6 passed on 2026-12-11 in the Session 3 run of 14:19
+  UTC, which ended normally (and before that in two runs that ended VOID
+  and are not counted); see "Step 1".
+- **Plan (carried out locally on 2026-12-11, see "Step 1"; the shared part
+  is still to come):** the verified rebuild applies the fix right after
   Migration A (pinned like Migration A); the manifest's expected schema
   hash is derived from a reviewed evidence dump with only that function's
   body changed (the roles hash stays), never copied from an R0 export; R0
@@ -1703,23 +1821,25 @@ listed group. **Open:** WP-2 is defined with WP-0/WP-1 (R8.6 §4.2), but §9.3
 names only WP-0 and WP-1; its acceptance status needs clarification from the
 source design and is not decided here.
 
-**E1 status (updated 2026-12-11 after Sessions 3 and 4; one status per
-check; 39 of 40 run and passed; 1 failed: AR-6, pre-existing defect):**
+**E1 status (updated 2026-12-11, evening, after the Session 3 run with the
+last-admin fix; one status per check; 40 of 40 run and passed):**
 
 | Status | Checks | Count |
 |---|---|---|
 | Written and run | MG-2, MG-3, MG-4 (MG-2 local run) | 3 |
 | Written and run in Session 1 (all passed on `4b37c519…` and again on `114ea0a9…`) | MG-5, WK-0c, WM-0..WM-4, W-T1-e/f/g, P-T1-d, FP-4, W-L-a | 13 |
 | Written in Step D (9 tests), run and passed in Session 2 | W-RA-c, RA-1, RA-6, RA-9, W-T1-c (cases 1 and 3), AR-7, W-L-b, W-L-d, LK-2, LK-5, S1 | 11 |
-| STACK, run in Session 3 (2026-12-11; that run ended TESTS FAILED because of AR-6 and the count finding; the database tests of Sessions 1 and 2 passed again there) | W-T1-a, W-C-b, RE-8 passed | 3 |
-| STACK, run in Session 3: **failed** (pre-existing defect in `admin_update_staff_profile`, see "Session 3 findings"; needs the fix and a Session 3 re-run) | AR-6 | 1 |
+| STACK, run in Session 3 (2026-12-11, 03:16 UTC; that run ended TESTS FAILED because of AR-6 and the count finding) and passed again in the Session 3 run of 14:19 UTC (PASS, 63/63; the database tests of Sessions 1 and 2 passed again in both) | W-T1-a, W-C-b, RE-8 | 3 |
+| STACK: failed in the Session 3 run of 03:16 UTC (pre-existing defect in `admin_update_staff_profile`, see "Session 3 findings"); **passed** in the Session 3 run of 14:19 UTC, after the fix went into the local baseline (see "Step 1") | AR-6 | 1 |
 | Fixture session, run and passed in Session 4 (2026-12-11, 18/18) | W-T1-i, W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c, W-C-d, W-C-e | 8 |
 | **Satisfied by the D-3 replacement** (2026-12-10): the two W-T1-i fault fixtures and W-T1-j (Session 4) plus the TX coverage (transactions 11/11 in Session 3) | W-T1-h (as originally specified: plpgsql_check and `supabase_admin` feasibility unverified; the lock-witness proof is now in the Important residual group) | 1 |
 
-TX-4 (E2) passed in Session 3 (STACK-1). The Session 3 re-run after the
-fix must pass all 63 tests for a clean record; Sessions 4 and 5 do not
-call `admin_update_staff_profile`, so the fix does not touch what they
-prove.
+TX-4 (E2) passed in Session 3 (STACK-1), in the 03:16 run and again in the
+14:19 run. The Session 3 run after the fix (14:19 UTC) passed all 63
+tests and ended normally. Sessions 4 and 5 ran before the fix and were not
+repeated: they do not call `admin_update_staff_profile` (checked again on
+2026-12-11: no call in their test files; the publish test uses only the
+website-access route), so the fix does not touch what they prove.
 
 - **Merged checks** take the status of their target: RA-1 is satisfied only
   when W-RA-c passes; LK-2 only when W-L-d (which now includes the LK-2

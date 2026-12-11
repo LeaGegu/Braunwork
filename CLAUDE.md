@@ -85,6 +85,10 @@ one project record.
 - `backend/sql/`: manual SQL scripts. **Never run by the app.**
 - `supabase/`: local-only test database (config, roles, baseline + local
   helper migrations, fake seed). See "Local test database" below.
+- `tools/`: `offline-db-session/` (the protected local database sessions;
+  see the `offline-db-session` skill), `shared-db/` (the shared-database
+  stage runner; started by the owner only, see "Commands"),
+  `browser-checks/` (headless checks against a fake API).
 
 ## Commands
 
@@ -118,11 +122,33 @@ one project record.
   REVIEWED since 2026-12-11: `--r0` and `--rebuild` pass its gate (each
   still with its own approval and the marker rules); `--w1-tests`,
   `--w1-fixtures` and `--w1-publish` need a passing R0 recorded in it
-  (recorded 2026-12-11, not G3-reviewed).
+  (recorded 2026-12-11, not G3-reviewed). Since the afternoon of
+  2026-12-11 the rebuild also applies the last-admin fix after Migration A
+  (pinned file; manifest Revision 1, schema hash `7b9e4879…`; its R0
+  passed and is the one recorded). Before any local session: tell the
+  owner it is starting; charger in; no shutdown or sleep; and wait for a
+  calm PC (about 4 GB of free memory, no video render running,
+  `--check-protection` under about 12 s). An overloaded PC makes a
+  protection check fail and the run VOID. After a run that was cut off:
+  start Docker Desktop, stop any Supabase containers that came back by
+  themselves (pinned CLI, `supabase stop`), then `--resolve-session`, then
+  `--rebuild`.
   Don't use `npm run test:db:w1` (it globs). Unit tests
   of the session module (no database): `node --test tools/offline-db-session/`
   (25 of them start child processes or sockets; run those only with approval).
   See `backend/test-db/w1/README.md`.
+- Shared database stage (added and approved 2026-12-11, see "SQL
+  migrations"): `node tools/shared-db/apply.mjs`, **started only by the
+  owner** in their own terminal. They paste the Session pooler string and
+  type the database password at a hidden prompt; never ask for that
+  password and never read it. Phases P0–P7: read-only checks and an
+  optional backup copy; then Migration A, the last-admin fix and W1, each
+  as a dry run first; functional checks (rolled back) after every
+  committed change. Between phases it waits until Claude Code has read
+  `tools/shared-db/.out/<run>/phase-P*.json` (git-ignored) and created
+  `GO-<next phase>` there (a file named `STOP` ends it). Unit tests (no
+  database): `node --test tools/shared-db/`. `--rehearsal` works only
+  against a throwaway container named `bw-rehearsal-*`.
 - Frontend/shared tests: `node --test src shared` (from repo root).
 - Lint: `npm run lint`. Build: `npm run build`. Whitespace: `git diff --check`.
 - Dev: `npm run dev` (frontend), `cd backend && npm run dev` (backend, port 5000).
@@ -195,6 +221,16 @@ functions/policies; grants and RLS; impact on existing data; security
 concerns. Then wait for approval. Never rerun an applied migration without
 checking DB state first.
 
+**Approved for the shared DB on 2026-12-11 (owner):** Migration A, then the
+last-admin fix (`backend/sql/fix_admin_update_staff_profile_last_admin.sql`),
+then W1, in that order and only through `tools/shared-db/apply.mjs`, which
+the owner starts (see "Commands" and `PROJECT_DECISIONS.md`). Conditions:
+read-only preflight first; never assume nobody is using the application;
+the tested, pinned files with their transactional safeguards; no reset,
+wipe or truncate of shared data; inspect the result after each step; stop
+on any genuine unexpected risk. The approval covers these three files
+only. **Not applied yet** (as of 2026-12-11).
+
 Known state (verified from a structure-only export of the shared DB,
 2026-11-25):
 - Applied: `gmail_reply_outbound_enum.sql`, `gmail_reply_and_html_support.sql`,
@@ -211,9 +247,10 @@ Known state (verified from a structure-only export of the shared DB,
   (name, email, phone, category, subject, message) only — not `id`.
 
 **Migration A** (`backend/sql/public_inquiry_idempotency.sql`: idempotent
-public inquiries + durable confirmation queue) is **NOT APPROVED and NOT
-APPLIED on the shared DB**. Never apply it there without explicit approval
-(the user applies it). Status as of 2026-11-26:
+public inquiries + durable confirmation queue) is **approved for the shared
+DB since 2026-12-11 (see above) and NOT APPLIED there yet**. Never apply it
+by any other route. History (status as of 2026-11-26, when it was not
+approved):
 - Reviewed section by section; it includes a permanent `GRANT INSERT (id)` on
   `inquiries` and a temporary role membership (revoked in the same
   transaction) for the ownership transfer.
@@ -290,17 +327,19 @@ Local sessions run only through the `offline-db-session` skill (two-layer
 protection online, or offline). In the offline MG-2 run of 2026-12-09, with
 Docker "Localhost only" on, all five ports listened only on 127.0.0.1 and ::1.
 
-## Website CMS (W1) — implemented with mocks; migration and rollback verified locally (2026-12-09); fail-safe model approved (2026-12-10)
+## Website CMS (W1) — implemented with mocks; migration and rollback verified locally (2026-12-09); fail-safe model approved (2026-12-10); shared stage approved, not applied (2026-12-11)
 
 Contact and Footer content only (Option A, design Revisions 7–8.7 accepted
 2026-11-30; decisions in `PROJECT_DECISIONS.md`). The design text itself is
 not in the repository; the SQL drafts are the authoritative database contract.
 
 - **SQL drafts:** `backend/sql/w1_website_cms.sql` (migration) and
-  `backend/sql/w1_website_cms_rollback.sql`: NOT APPROVED and NOT APPLIED on
-  the shared DB; tested on the local DB only (MG-2, 2026-12-09, see "Tests so
-  far"). Never edit them without a new review; never apply them
-  to the shared DB (the user does, after approval, after Migration A).
+  `backend/sql/w1_website_cms_rollback.sql`: the migration is approved for
+  the shared DB since 2026-12-11 (after Migration A and the last-admin fix,
+  only through `tools/shared-db/apply.mjs`; see "SQL migrations") and NOT
+  APPLIED there yet; tested on the local DB only (MG-2, 2026-12-09, see
+  "Tests so far"). Never edit them without a new review; never apply them
+  to the shared DB by any other route.
   Reviewed SHA-256: migration `114ea0a9…016da7b` (2026-12-09: approved G5b
   correction after the TX-1 finding of Session 1, final `COMMIT` now on line
   2815; previously `4b37c519…1664f60`, the 2026-12-08 REG-6 bracket fix,
@@ -543,12 +582,29 @@ not in the repository; the SQL drafts are the authoritative database contract.
   CK-4, CK-6, W-C-c..e). **Session 5 (end-to-end publish): PASS 13/13.**
   Each ended with rollback, E3 = E0, a passing verified rebuild and no
   marker; none VOID. Quiet-check connection counts are evidence only since
-  2026-12-11 (`PROJECT_DECISIONS.md`). E1: 39 of 40. Reports:
+  2026-12-11 (`PROJECT_DECISIONS.md`). E1: 39 of 40 at that point. Reports:
   `tools/offline-db-session/.out/2026-12-11T03-*` (git-ignored).
-- **Still requires a real database:** AR-6 (after the fix is approved: the
-  rebuild applies it after Migration A, new derived manifest hash
-  `7b9e4879…`, R0 again, Session 3 again) and the shared-database stage
-  (Migration A, the fix, W1, MG-1, MG-6, EX-2). W1 is **not accepted**.
+- **2026-12-11 afternoon and evening, Step 1 (local only; shared database
+  not touched):** the owner approved the last-admin fix; the rebuild
+  applies it after Migration A (manifest Revision 1, `7b9e4879…`); **R0
+  with the fix: PASS** (05:29 UTC). **Session 3 with the fix: PASS, 63/63**
+  (14:19 UTC; AR-6 passed; rollback, E3 = E0, verified rebuild, no
+  marker). Three earlier attempts that day ended VOID and are not counted
+  (a Windows shutdown mid-run, resolved with `--resolve-session`; a false
+  "output held" safety stop in `runStepProcess`, fixed in `98308e4`
+  without changing the rule; a protection check that could not complete
+  on an overloaded PC). **E1: 40 of 40; TX-4 and the end-to-end publish
+  passed.** Session-module suite 204/204. Details:
+  `backend/test-db/w1/README.md`, "Step 1".
+- **Shared-stage runner (2026-12-11):** `tools/shared-db/apply.mjs` (see
+  "Commands"); unit tests 14/14; rehearsed on a throwaway container (every
+  stage equals the locally tested state: `e00f431a…` after Migration A,
+  `7b9e4879…` after the fix, `bd8f48e9…` after W1). **Not yet run against
+  the shared database.**
+- **Still open before W1 is accepted:** the owner's approval of the
+  residual-risk register (143 IDs, none counted as passed) and the
+  shared-database stage (Migration A, the fix, W1, MG-1, MG-6, EX-2).
+  W1 is **not accepted**.
 
 ## Security requirements
 
@@ -624,22 +680,27 @@ only for work that is implemented and verified.
    tree clean after the push). Later commits `01aff2e` and `c8464e6` (HEAD);
    the local tracking ref `origin/arvin` showed `c8464e6`, 0 ahead / 0
    behind, as of the last fetch or push (about 18:48 PHT, 2026-12-09); the
-   remote itself was not re-checked (UNVERIFIED). The consolidated G3
-   remediation and the 2026-12-10 fail-safe implementation (C1–C4) are
-   uncommitted, and so is G3 round 2 (2026-12-10). Push new commits only
-   when the user asks.
+   remote itself was not re-checked (UNVERIFIED). Since then (2026-12-10
+   and 2026-12-11) the W1 work is committed locally and **not pushed**:
+   `bc50f49`, `136b4fd`, `7cc9348`, `fd2fc0a`, `7f1c610`, `636f812`,
+   `98308e4`, `e9a75b5` and the documentation commit after them. The push
+   is held back on purpose until the last-admin fix (item 11) is applied
+   on the shared database, because these commits describe that weakness
+   and the repository is public. The owner's authorization of 2026-12-11
+   covers the push to `origin/arvin` after that.
 10. **Website Management (W1):** backend and frontend are implemented and
     tested with mocks only (see "Website CMS (W1)"). On the local database
     the migration and rollback passed MG-2 (2026-12-09), and Session 1 ran
     the W1 database tests (46 of 47 on the old migration hash; 48/48 after
     the G5b correction; Session 2: 57/57 with the Step D tests). W1 is not
-    accepted: on 2026-12-11 Sessions 3–5 ran locally (E1 39 of 40, TX-4
-    and the end-to-end publish passed); AR-6 fails until item 11 is fixed,
-    and the shared stage remains. Local
-    database sessions run through the `offline-db-session` skill. Migration
-    A goes to the shared database before W1 (and the item 11 fix, if
-    approved, between them); `WEBSITE_CMS_ENABLED` stays off until W1 is
-    applied there.
+    accepted: on 2026-12-11 Sessions 3–5 ran locally and, after the item 11
+    fix went into the local baseline, Session 3 passed 63/63 (E1 40 of 40,
+    TX-4 and the end-to-end publish passed); the owner's approval of the
+    residual-risk register and the shared stage remain. Local
+    database sessions run through the `offline-db-session` skill. On the
+    shared database the order is Migration A, the item 11 fix, W1 (approved
+    2026-12-11, through `tools/shared-db/apply.mjs`, not applied yet);
+    `WEBSITE_CMS_ENABLED` stays off until W1 is applied there.
 11. **Last-administrator protection broken in the database (pre-existing,
     found 2026-12-11 by AR-6):** `admin_update_staff_profile` (shared and
     local) declares a variable `current_role`, which inside SQL expressions
@@ -648,6 +709,10 @@ only for work that is implemented and verified.
     the backend's self-demotion/self-deactivation checks protect it now.
     Fix: `backend/sql/fix_admin_update_staff_profile_last_admin.sql`
     (renames the two variables; preflight and post-checks; tested in a
-    throwaway container) — **PROPOSED, NOT APPROVED, NOT APPLIED**. The
-    source `backend/sql/admin_update_staff_profile.sql` already has the
-    rename; never re-run the old version.
+    throwaway container) — **approved by the owner on 2026-12-11; applied
+    on the local baseline (the verified rebuild applies it; AR-6 passes);
+    NOT YET APPLIED on the shared database, where the weakness is still
+    live** (it goes there after Migration A and before W1, through
+    `tools/shared-db/apply.mjs`). The source
+    `backend/sql/admin_update_staff_profile.sql` already has the rename;
+    never re-run the old version.

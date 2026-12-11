@@ -130,8 +130,9 @@ silently convert them into requirements or assume they are already implemented.
     --w1-publish`); **run and passed on the local database 2026-12-11
     (13/13)**.
 - **Pre-existing defect in `admin_update_staff_profile` (found 2026-12-11 by
-  the W1 test AR-6 in Session 3; fix PROPOSED, needs the owner's
-  approval):** the last-administrator check never runs, because the
+  the W1 test AR-6 in Session 3; fix proposed that morning and approved by
+  the owner the same day, see the next entry):** the last-administrator
+  check never runs, because the
   function's variable `current_role` is a reserved SQL keyword inside
   expressions (it means the role running the function, `postgres`). The
   last active admin can therefore be demoted or deactivated and BW001 is
@@ -147,6 +148,55 @@ silently convert them into requirements or assume they are already implemented.
   derived `7b9e4879…cd709d`, which R0 must confirm) and for the shared
   database (order: Migration A, this fix, W1; run by the user), or (2) waive
   AR-6, which would change D-2. Until one of these, W1 is not accepted.
+- **Last-admin fix approved; shared stage authorized (owner, 2026-12-11):**
+  the owner chose option (1) of the entry above. The fix goes into the
+  local baseline ("Step 1": the verified rebuild applies it after Migration
+  A; baseline manifest Revision 1 with the derived hash `7b9e4879…cd709d`;
+  R0 again; Session 3 again) and, in principle, onto the shared database in
+  the exact order Migration A, the fix, the W1 migration ("Steps 2–4"),
+  with no routine approval between those steps. The owner's conditions for
+  the shared database: read-only preflight checks first (is a deployed
+  backend or an active application using the database; the migration
+  state, with Migration A not applied yet; the admin function still the
+  exact faulty version the fix expects; connectivity, open transactions,
+  locks and the available backup arrangements; the exact W1 migration and
+  its expected effects); never assume that nobody is using the application;
+  use the tested scripts and keep their transactional safeguards; never
+  reset, wipe or truncate shared company data; inspect the actual result
+  after each operation before continuing; verify inquiry handling,
+  administrator permissions and W1 functionality; stop only if a genuine
+  unexpected risk or failure makes continuing unsafe; keep local and shared
+  results separate in the report.
+  *How it is carried out:* `tools/shared-db/apply.mjs`, started by the
+  owner in their own terminal. The owner pastes the Session pooler string
+  and types the database password at a hidden prompt; the password stays
+  in that process's memory (never on disk, never shown to Claude Code).
+  Eight phases (P0 read-only checks and an optional backup copy; a dry run
+  and then the real run for each of the three reviewed, SHA-256-pinned
+  files; MG-1; functional checks after every committed change, all rolled
+  back). After each phase the runner waits until Claude Code has read the
+  results and allowed the next phase. Rehearsed on a throwaway container
+  (2026-12-11): every stage equals the locally tested state.
+- **Results of a VOID run are evidence, not acceptance (Claude Code under
+  the owner's full execution authorization, 2026-12-11; not reviewed by
+  G3):** D-1 makes every abnormal or uncertain run VOID. Tests that passed
+  inside such a run are recorded as evidence but are not counted for D-2,
+  also when the abnormal event came after the tests (Session 3 runs of
+  2026-12-11 at 05:33 and 14:00 UTC: all 63 tests had passed in both). An
+  acceptance item counts only from a run that ended normally; for AR-6
+  that is the Session 3 run of 2026-12-11, 14:19 UTC (PASS, 63/63).
+- **Step runner: `close` of the step process means its output is closed
+  (Claude Code under the owner's full execution authorization, 2026-12-11;
+  not reviewed by G3):** Node emits a child process's `close` from inside
+  the last output stream's own `close`, before the runner's stream
+  listeners have run; the runner then reported "output still open after
+  the exit" for a step that had ended normally (Session 3 at 13:44 UTC:
+  VOID). The handler now records both streams as closed at that moment.
+  Unchanged: output still open 30 s after the exit, or an exit without
+  `close`, is a SAFETY stop (VOID, REBUILD-REQUIRED). Evidence: a
+  regression test that failed before the change; the real runner showed 1
+  false stop in 30 runs before and 0 in 260 after.
+  `tools/offline-db-session/w1tests.mjs` (`runStepProcess`).
 - **W1 CK-4 reading (2026-12-11, for G3; used by `checkerFixtures.w1db.js`):**
   CK-4 asks for an extra W1 write after a valid change in the same
   transaction to end in the checker's `BWAUD`. In the migration as written,

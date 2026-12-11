@@ -21,8 +21,11 @@ Supabase used; not yet run) were recorded in the W1 section, the Git
 checkpoint, the validation record and the next steps. **Updated
 2026-12-11:** the W1 local runs of the day (R0, Sessions 3–5), the
 pre-existing `admin_update_staff_profile` defect found by AR-6 and its
-proposed fix, and the next steps were recorded. Anything not
-independently verified is marked UNVERIFIED.
+proposed fix, and the next steps were recorded. Later the same day: the
+owner's approval of that fix, Step 1 (the fix in the local baseline, R0
+again, the Session 3 runs), the shared-stage runner, the Git checkpoint
+and the validation record. Anything not independently verified is marked
+UNVERIFIED.
 **Status basis:** Repository inspection on the current `arvin` worktree. This
 document distinguishes code present in the repository from runtime or
 production state that could not be verified.
@@ -187,7 +190,23 @@ been applied only to the local Docker test database.
 
 ## Git and working-tree checkpoint
 
-**Re-checked 2026-12-09 (consolidated G3 remediation), locally only, no
+**Re-checked 2026-12-11 (evening), locally only, no fetch:** branch
+`arvin`. Local commits since `c8464e6`, none pushed: `bc50f49` (fail-safe
+harness, G3 round 2, reviewed baseline manifest), `136b4fd` (handle-only
+step termination), `7cc9348` (non-blocking guard, R0, Session 4/5 tests),
+`fd2fc0a` (Sessions 3–5 recorded, proposed last-admin fix), `7f1c610`
+(the fix in the local rebuild, shared-stage runner), `636f812` (the
+runner compares every stage with the local states), `98308e4` (R0 with
+the fix recorded; false "output held" stop fixed), `e9a75b5` (runner:
+backup copy, checks after every step), and the documentation commit that
+records this checkpoint. The local tracking ref `origin/arvin` still
+points to `c8464e6`; **the remote on GitHub was not re-checked:
+UNVERIFIED.** **The push is held back on purpose:** these commits describe
+the last-administrator weakness, which is still live on the shared
+database, and the repository is public; push after the fix is applied
+there. The working tree is clean apart from git-ignored report folders.
+
+**Earlier: re-checked 2026-12-09 (consolidated G3 remediation), locally only, no
 fetch:** branch `arvin`; `HEAD` is `c8464e6` (`test(w1): add Step D tests
 and record Session 2 pass`), after `01aff2e` (`docs: update pushed Git
 checkpoint`). The local remote-tracking ref `origin/arvin` also points to
@@ -367,7 +386,24 @@ that retry, so it may return HTTP 502 even though local cleanup succeeds.
 
 ## Validation record
 
-**Latest: 2026-12-11 (final full run; work of 2026-12-10/11), G3 consolidated remediation round 2, on the `arvin`
+**Latest: 2026-12-11 (evening), on the `arvin` working tree:** the session
+module's whole suite (`node --test tools/offline-db-session/`, nothing
+skipped, including the process-starting tests) **204/204** after the
+step-runner fix; the shared-stage runner's unit tests
+(`node --test tools/shared-db/`) **14/14**;
+`npx eslint tools/shared-db tools/offline-db-session` clean;
+`git diff --check` clean; SQL hashes unchanged (W1 `114ea0a9…`, rollback
+`7166d932…`, Migration A `4e2b0fee…`, last-admin fix `25e98ee1…`).
+Local database (through the protected session only): R0 with the fix
+PASS; four rebuilds PASS (plus the one inside Session 3); Session 3 three
+times VOID, then **PASS 63/63** (see the W1 section). The shared-stage
+runner was rehearsed on a throwaway container
+(pinned PostgreSQL image, internal Docker network, fake rows; never the
+shared database): all eight phases as expected. Build, backend and
+frontend/shared tests were not re-run: no backend, frontend or shared
+file changed since they last passed.
+
+**Previous: 2026-12-11 (final full run; work of 2026-12-10/11), G3 consolidated remediation round 2, on the `arvin`
 working tree with its uncommitted changes (no database, Docker, Supabase,
 R0, `--rebuild` or other service; no process-starting tests; nothing
 created in `tools/offline-db-session/.out/`):** session unit tests run per
@@ -454,6 +490,46 @@ verification.
 
 ## Website Management CMS (W1) — status (started 2026-11-30, updated 2026-12-11)
 
+- **2026-12-11, afternoon and evening: Step 1 (the last-admin fix in the
+  local baseline) and the shared-stage runner. Local database only; the
+  shared database was not touched.**
+  - The owner approved the fix for the local baseline and, in principle,
+    for the shared database in the order Migration A, the fix, W1, after
+    read-only preflight checks there (`PROJECT_DECISIONS.md`).
+  - The verified rebuild now applies the fix after Migration A (pinned
+    file); the baseline manifest is Revision 1 (schema hash
+    `7b9e4879…cd709d`, derived). **R0 with the fix: PASS** (05:29 UTC,
+    recorded in the manifest by Claude Code, not reviewed by G3).
+  - **Session 3 after the fix: PASS, 63/63** (14:19 UTC, the fourth
+    attempt): harness, inventory, probes, 57 database tests and all 6
+    stack tests passed, **AR-6 included** (demoting and deactivating the
+    only active admin are refused with BW001); rollback, E3 = E0, verified
+    rebuild, no marker, Supabase stopped. Three earlier attempts ended
+    **VOID** and are not counted (D-1): a Windows shutdown during the run;
+    a false safety stop in the step runner (fixed); a protection check
+    that could not complete on an overloaded PC. All 63 tests had passed
+    in the two of them that reached the tests.
+  - **Acceptance (D-2) after this run:** E1 **40 of 40**; TX-4 passed;
+    the end-to-end publish passed (Session 5). Still open before W1 is
+    accepted: the owner's approval of the residual-risk register (143
+    IDs, none counted as passed) and the shared stage. **W1 is not
+    accepted yet.**
+  - A real defect in the session harness was found and fixed on the way
+    (a false "output still open" safety stop; commit `98308e4`; the rule
+    itself is unchanged), and `--resolve-session` was used for the first
+    time (a run cut off by a Windows shutdown). Session-module suite
+    **204/204**, nothing skipped.
+  - **Shared-stage runner** (`tools/shared-db/apply.mjs`, commits
+    `7f1c610`, `636f812`, `e9a75b5`): started by the owner, who types the
+    database password at a hidden prompt; read-only checks and an optional
+    backup copy first; for each of the three pinned files a dry run and
+    then the real run; functional checks after every committed change
+    (rolled back); it waits for Claude Code's review between phases. Unit
+    tests 14/14; **rehearsed on a throwaway container** (every stage
+    equals the locally tested state). **Not yet run against the shared
+    database.**
+  - Details: `backend/test-db/w1/README.md`, "Runs on 2026-12-11" and
+    "Step 1".
 - **2026-12-11, local database runs (full execution authorization; the
   shared database was not touched):**
   - The first R0 was VOID: the in-process guard's synchronous PowerShell
@@ -470,7 +546,8 @@ verification.
     expressions, so the last-administrator check never runs and the last
     active admin can be demoted or deactivated (proven in a throwaway
     PostgreSQL 17.11 container). Fix proposed, tested in a throwaway
-    container, **not approved and not applied anywhere**:
+    container, **not approved and not applied anywhere** (that morning;
+    approved the same afternoon, see the entry above):
     `backend/sql/fix_admin_update_staff_profile_last_admin.sql`; the
     readable source `backend/sql/admin_update_staff_profile.sql` carries the
     same rename. The quiet check also recorded one extra idle PostgREST
@@ -483,10 +560,12 @@ verification.
     13/13**.
   - Every run ended with the W1 rollback (E3 = E0), a passing verified
     rebuild, Supabase stopped and no marker left; none was VOID.
-  - Acceptance (D-2): E1 39 of 40 passed, AR-6 failed (needs the fix and a
-    Session 3 re-run); TX-4 passed; the end-to-end publish passed. **W1 is
-    not accepted.** Details: `backend/test-db/w1/README.md`, "Runs on
-    2026-12-11" and "Session 3 findings".
+  - Acceptance (D-2) as of that morning: E1 39 of 40 passed, AR-6 failed
+    (needs the fix and a Session 3 re-run); TX-4 passed; the end-to-end
+    publish passed. **W1 is not accepted.** Details:
+    `backend/test-db/w1/README.md`, "Runs on 2026-12-11" and "Session 3
+    findings". *(That evening AR-6 passed after the fix: see the entry
+    above.)*
 - **2026-12-11 (full execution authorization by the owner):** the step
   termination no longer uses `taskkill /T`: only the registered step process
   is terminated, always through a process handle; its children end with its
@@ -796,13 +875,15 @@ verification.
     CK-6 and W-C-c..e not written. Session 5 designed (README), not
     written. Details: `backend/test-db/w1/README.md`, "G3 consolidated
     remediation, round 2".
-- **Not yet verified against a real database** *(updated 2026-12-11)*:
-  AR-6 (fails until `admin_update_staff_profile` is fixed); the shared
-  database stage (Migration A, the proposed function fix, W1, MG-1, MG-6,
-  EX-2). The 13 E1 checks outstanding before 2026-12-11, TX-4, the
+- **Not yet verified against a real database** *(updated 2026-12-11,
+  evening)*: the shared database stage (Migration A, the last-admin fix,
+  W1, MG-1, MG-6, EX-2), approved by the owner on 2026-12-11 and prepared,
+  not run yet. AR-6 passed locally with the fix on 2026-12-11 (Session 3,
+  14:19 UTC). The 13 E1 checks outstanding before 2026-12-11, TX-4, the
   end-to-end publish and the verified rebuild ran on the local database on
-  2026-12-11 (all passed except AR-6). The other 143 register IDs are
-  residual risks under D-2, not acceptance items. W1 is **not accepted**.
+  2026-12-11 (all passed; AR-6 after the fix). The other 143 register IDs
+  are residual risks under D-2, not acceptance items; the register still
+  needs the owner's approval. W1 is **not accepted**.
 - **Static review of the two SQL drafts (accepted 2026-11-30):** no critical
   blockers; run only on the local database so far (MG-2, 2026-12-09).
   Findings recorded:
@@ -851,7 +932,17 @@ verification.
   improvements → Production readiness.
 - Local database sessions run through the `offline-db-session` skill
   (verified 2026-12-09), each with its own approval; check free RAM before
-  each session. **Current next W1 steps (2026-12-11, after Sessions 3–5):**
+  each session. **Current next W1 steps (2026-12-11, evening; Session 3
+  passed 63/63 that evening):** (1) the shared stage, started by the owner
+  with `node tools/shared-db/apply.mjs` (read-only checks and a backup
+  copy, then Migration A, the last-admin fix and W1, each after a dry run,
+  with functional checks after every step), plus EX-2 in the dashboard;
+  (2) the push to `origin/arvin`, once the fix is live on the shared
+  database; (3) `WEBSITE_CMS_ENABLED=true` in the backend environment, set
+  by the owner, only after W1 is applied there; (4) the owner's approval
+  of the residual-risk register. Local sessions need a calm PC (charger
+  in, heavy programs closed, no shutdown during the run).
+  *(Older list, superseded the same day:)* Current next W1 steps (2026-12-11, after Sessions 3–5):
   the owner's decision on the `admin_update_staff_profile` fix (approve it
   for the local baseline and the shared database, or waive AR-6, which
   changes D-2); if approved: the rebuild applies the fix after Migration A
