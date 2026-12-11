@@ -1,4 +1,12 @@
-# W1 local database tests — R0 with the last-admin fix passed 2026-12-11; Session 3 passed 63/63 with the fix (2026-12-11, 14:19 UTC); Sessions 4 and 5 passed 2026-12-11; shared database stage passed 2026-12-12
+# W1 local database tests — R0 with the last-admin fix passed 2026-12-11; Session 3 passed 63/63 with the fix (2026-12-11, 14:19 UTC); Sessions 4 and 5 passed 2026-12-11; shared database stage passed 2026-12-12; W1 recorded as accepted 2026-12-12
+
+**Current status (2026-12-12): W1 is recorded as accepted.** E1 40 of 40,
+TX-4 and the end-to-end publish passed on the local database; the owner
+approved the residual-risk register (143 IDs, none run, none counted as
+passed); the shared database stage passed and EX-2 was confirmed by the
+owner. W1 is still switched off (`WEBSITE_CMS_ENABLED` is the owner's
+switch). The paragraphs below are the dated history, oldest first; where
+they differ, the later one is right.
 
 Written 2026-12-02 for the W1 Website CMS (`backend/sql/w1_website_cms.sql`).
 **Run against the local database on 2026-12-09: Session 1 passed 46 of 47
@@ -83,6 +91,14 @@ passed). The acceptance criteria of D-2 are met with that (see
 "Acceptance criteria (D-2)" for the status of each). **W1 is recorded as
 accepted once EX-2 is clean**; that dashboard check by the owner is the
 only item still open.
+
+**Update 2026-12-12, about 02:50 PHT (W1 recorded as accepted):** the
+owner confirmed EX-2 (asked whether the dashboard's "Exposed schemas" box
+lists only `public` and `graphql_public`, they answered "yup"; Claude Code
+did not see the page). **W1 is recorded as accepted.** That does not
+change any test result: the 143 residual-risk IDs were never run, and W1
+is still switched off on the shared database and has not been used there
+through the real backend and website.
 
 ## Shared database stage (2026-12-12): PASS
 
@@ -215,9 +231,12 @@ is the three W1 roles and their three memberships.
 database; TX-4 passed locally (Session 3). **EX-2 is open**: the
 dashboard's "Exposed schemas" must list only `public` and
 `graphql_public`. The database carries no such setting that could be
-read, so the owner checks it by eye.
+read, so the owner checks it by eye. *(Later that night the owner
+confirmed it; see "Acceptance criteria (D-2)".)*
 
-**Not done or unverified.** EX-2. The Supabase Backups page. Who applied
+**Not done or unverified.** EX-2 at the time of the stage (confirmed by
+the owner later that night; never seen by Claude Code). The Supabase
+Backups page. Who applied
 Migration A on the shared database and when. The status of the one
 confirmation job found there: if it is still `pending`, the worker sends
 it once a backend with Gmail connected and the Message-ID domain set
@@ -1288,16 +1307,19 @@ end-to-end publish; the owner approved the register on 2026-12-12, see
 tests 310/310, frontend and shared tests 121/121, `npm run lint` and
 `npm run build`; SQL hashes unchanged). 4 met (documents updated,
 committed and pushed under the owner's authorization of 2026-12-11).
-The shared-database stage that follows is done except for EX-2, and W1
-is recorded as accepted only once EX-2 is clean, as the owner was told.
+The shared-database stage that follows is done: EX-2 was confirmed by
+the owner's own look in the dashboard on 2026-12-12 (their answer "yup"
+to the question whether the box lists only `public` and
+`graphql_public`; not seen by Claude Code). **W1 is recorded as accepted
+on 2026-12-12** (`PROJECT_DECISIONS.md`, "W1 accepted").
 
 Afterwards, unchanged: Migration A on the shared database by the owner,
 then W1 with MG-1 and the hosted read-only checks (MG-6, EX-2), then
 `WEBSITE_CMS_ENABLED`. Each step needs its own approval. MG-1, MG-6 and
 EX-2 are E2 items for that shared-database stage, not local acceptance.
 *(2026-12-12: the shared stage ran under the owner's approval of
-2026-12-11. Migration A was already there; MG-1 and MG-6 passed; EX-2 is
-open. See "Shared database stage".)*
+2026-12-11. Migration A was already there; MG-1 and MG-6 passed; EX-2 was
+confirmed by the owner later that night. See "Shared database stage".)*
 
 ### Residual-risk register (D-2; 143 IDs; approved by the owner on 2026-12-12)
 

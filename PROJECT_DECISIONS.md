@@ -45,7 +45,7 @@ The following items are confirmed project direction:
 | W1 G5b staff identity guard | Approved 2026-12-09 after the TX-1 finding of Session 1 and a read-only SQL review: G5b (`staff_website_identity_guard`) stays SECURITY INVOKER but has no typed DECLARE and calls `PERFORM braunwork_private.website_require_registration(...)`, so a staff update that leaves website access alone never needs schema rights in `braunwork_private`. No grant changes; direct website-access changes stay refused. Regression test G5B-1 added outside the 187-ID register. Migration SHA-256 `114ea0a9…016da7b`; not yet verified on a database. |
 | W1 W-RA-c guard-set column exception (Option A) | Approved 2026-12-09 during Step D: `service_role` keeps its pre-existing whole-table INSERT and UPDATE on `public.staff_profiles` (baseline; the backend's staff writes use it). These grants also cover the W1 guard-set column `website_access_changed_txid`, and PostgreSQL cannot revoke one column from a table-level grant. W1 does not change these grants or backend staff writes. The protection is G5a, which refuses any direct change of the guard-managed values (42501). W-RA-c lists this as the only exception to "columns set by guards are granted to nobody": it reports the privilege as present and separately checks that G5a refuses the change through `service_role`. No SQL change; not yet verified on a database. |
 | W1 D-1 recovery model (fail safe) | Approved by the owner 2026-12-10 (W1 consolidated safety review, after the final G3 review of 2026-12-10 was NOT APPROVED with blockers P1/P2/P3). For local database sessions: any abnormal run is VOID; a permanent `REBUILD-REQUIRED` marker blocks every later ordinary session; nothing is claimed as cleaned up or restored after an abnormal or uncertain outcome; a verified rebuild is required before another session; manual intervention may be needed. Automatic crash recovery is not guaranteed or claimed. Replaces the requirement to prove automatic recovery through the P1/P2 Windows process experiments (Revision 9 of that plan is shelved, not deleted). Implemented as C1–C4 (harness only, 2026-12-10, not yet run; awaiting a new G3 review). |
-| W1 D-2 acceptance scope | Approved 2026-12-10: W1 is accepted locally after all 40 E1 checks, TX-4 and one end-to-end publish test pass. The other 143 register IDs (98 Important, 45 Optional) go into a residual-risk register (`backend/test-db/w1/README.md`); none is silently marked as passed. The register itself still needs the owner's approval as part of acceptance. MG-1, MG-6 and EX-2 (E2) stay required for the shared-database stage. |
+| W1 D-2 acceptance scope | Approved 2026-12-10: W1 is accepted locally after all 40 E1 checks, TX-4 and one end-to-end publish test pass. The other 143 register IDs (98 Important, 45 Optional) go into a residual-risk register (`backend/test-db/w1/README.md`); none is silently marked as passed. The register itself still needs the owner's approval as part of acceptance. MG-1, MG-6 and EX-2 (E2) stay required for the shared-database stage. **Status 2026-12-12:** the register is approved by the owner; MG-1 and MG-6 passed on the shared database; EX-2 was confirmed by the owner; W1 is recorded as accepted (see "W1 accepted" below). |
 | W1 D-3 W-T1-h | Approved 2026-12-10: the full lock-witness proof is replaced by the two W-T1-i fault fixtures, W-T1-j (source inspection of the six change functions for `EXCEPTION`) and the existing TX coverage. The lock-witness proof moves to the Important residual group. The fixtures and W-T1-j were written on 2026-12-10 (G3 round 2: `faultFixtures.w1db.js`, Session 4 plan `--w1-fixtures`); not yet run. |
 | W1 D-4 harness design | Approved 2026-12-10 (checked against the source the same day): keys over the Node IPC channel instead of fd 3; time limits 5 s graceful / 10 s forced termination, 30 s held output pipes, 10 s starting wait; the first process to claim the stop owns it and the other side runs one fallback stop; an unconfirmed process exit means VOID and REBUILD-REQUIRED (Supabase is still stopped). No further process experiments. |
 | W1 D-5 rebuild | Approved 2026-12-10: the verified rebuild (`db reset` → Migration A → schema/roles = baseline, seed profile = fresh seed, P-B markers, no W1 objects) is the standard end of Sessions 3 and 4. The `REBUILD-REQUIRED` marker is removed only after every check passes. Each session still needs its own runtime approval. |
@@ -212,7 +212,7 @@ silently convert them into requirements or assume they are already implemented.
   under the owner's approval of 2026-12-11 and their requests of
   2026-12-12; not reviewed by G3):** the stage ran on the shared database
   on 2026-12-12, 02:02–02:07 PHT, and passed (`PROJECT_STATUS.md`, W1
-  section, first entry).
+  section, the shared database stage entry).
   1. *Migration A was already on the shared database.* The read-only
      preflight found it applied, although the approval and the records
      assumed "not applied yet". It was not run again: an applied migration
@@ -266,6 +266,27 @@ silently convert them into requirements or assume they are already implemented.
   the approved register, the code checks on the final commit). **W1 is
   recorded as accepted only after EX-2**, the owner's look at "Exposed
   schemas" in the dashboard, as stated in the question.
+- **W1 accepted (recorded 2026-12-12, about 02:50 PHT):** Claude Code
+  opened the dashboard's Data API settings page in the owner's browser
+  and asked them to report what the "Exposed schemas" box lists ("It
+  should be only `public` and `graphql_public`"). The owner answered:
+  "yup". This is recorded as EX-2 confirmed by the owner's own look
+  (Claude Code's reading of that answer; Claude Code did not see the
+  page, and the box's exact text was not reported). With it everything
+  the owner was told is in place, and W1 (Contact and Footer) is recorded
+  as accepted: E1 40 of 40, TX-4 and the end-to-end publish on the local
+  database (2026-12-11); the residual-risk register approved (above); the
+  code checks on `3601686`; on the shared database Migration A present,
+  the last-admin fix and W1 applied, MG-1, MG-6 and the functional checks
+  passed (2026-12-12); EX-2 as just described.
+  *What the acceptance does not mean:* none of the 143 residual-risk IDs
+  was run or counts as passed; W1 is still switched off
+  (`WEBSITE_CMS_ENABLED` is the owner's switch) and has not been used
+  through the real backend and website on the shared database; the
+  judgement calls marked "not reviewed by G3" (Migration A not rerun, the
+  two-line export difference, the R0 record and others) remain
+  unreviewed; the company's confirmation of the Contact and Footer values
+  is still open.
 
 ## Implementation observations (not new product decisions)
 

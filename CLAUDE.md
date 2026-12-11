@@ -267,9 +267,11 @@ PASS, every phase.** Details: `PROJECT_STATUS.md` (W1 section) and
   older CHECK constraints are printed (nested brackets on shared and in
   the baseline file, flattened in the local replay). Same meaning; judged
   harmless by Claude Code, not G3-reviewed.
-- **Open:** EX-2 (the owner checks "Exposed schemas" in the dashboard:
-  `public` and `graphql_public` only; the database holds no such setting
-  to read); the Supabase Backups page was not looked at (the runner's own
+- **EX-2:** confirmed by the owner's own look on 2026-12-12 (asked whether
+  the dashboard's "Exposed schemas" box lists only `public` and
+  `graphql_public`, the owner answered "yup"; Claude Code did not see the
+  page, and the database holds no such setting to read).
+- **Open:** the Supabase Backups page was not looked at (the runner's own
   backup copy was saved); the status of the one confirmation job was not
   read (if it is still `pending`, the worker sends it once a backend with
   Gmail connected runs there; unsent jobs expire 30 days after they were
@@ -377,7 +379,7 @@ Local sessions run only through the `offline-db-session` skill (two-layer
 protection online, or offline). In the offline MG-2 run of 2026-12-09, with
 Docker "Localhost only" on, all five ports listened only on 127.0.0.1 and ::1.
 
-## Website CMS (W1) — implemented with mocks; migration and rollback verified locally (2026-12-09); fail-safe model approved (2026-12-10); applied on the shared database and residual-risk register approved (2026-12-12); EX-2 open
+## Website CMS (W1) — implemented with mocks; migration and rollback verified locally (2026-12-09); fail-safe model approved (2026-12-10); applied on the shared database, residual-risk register approved, recorded as accepted (2026-12-12); still switched off
 
 Contact and Footer content only (Option A, design Revisions 7–8.7 accepted
 2026-11-30; decisions in `PROJECT_DECISIONS.md`). The design text itself is
@@ -663,16 +665,25 @@ not in the repository; the SQL drafts are the authoritative database contract.
 - **Shared stage (2026-12-12, 02:02–02:07 PHT): PASS.** Migration A found
   already applied; the fix and W1 applied; MG-1 and MG-6 passed there; the
   functional checks after each change passed (see "SQL migrations"). E2:
-  3 of 4 (MG-1 and MG-6 on shared, TX-4 locally); **EX-2 is open**.
+  4 of 4 (MG-1 and MG-6 on shared, TX-4 locally, EX-2 by the owner's look
+  in the dashboard).
 - **Residual-risk register approved by the owner (2026-12-12):** the 143
   IDs stay untested and documented as risks, none counted as passed
   (`PROJECT_DECISIONS.md`). The D-2 criteria are met with that: E1 40 of
   40, TX-4, the end-to-end publish, the approved register, and the code
   checks on `3601686` (backend 310/310, frontend and shared 121/121, lint,
   build).
-- **Still open before W1 is recorded as accepted:** EX-2 (the owner's
-  look at "Exposed schemas" in the dashboard), as the owner was told when
-  asked for the approval.
+- **W1 is recorded as accepted (2026-12-12, about 02:50 PHT):** EX-2, the
+  last open item, was confirmed by the owner (see "SQL migrations";
+  `PROJECT_DECISIONS.md`, "W1 accepted"). **Not part of the acceptance:**
+  the 143 residual-risk IDs (none run, none counted as passed); W1 in use
+  through the real backend and website on the shared database (it is
+  still switched off there); the judgement calls marked "not
+  G3-reviewed". Next for W1: the owner sets `WEBSITE_CMS_ENABLED`; the
+  company confirms the Contact and Footer values. The content W1
+  published on the shared database equals the site's built-in content
+  (compared 2026-12-12), so switching on changes nothing visitors see
+  until someone publishes a change.
 
 ## Security requirements
 
@@ -769,16 +780,19 @@ only for work that is implemented and verified.
     tested with mocks only (see "Website CMS (W1)"). On the local database
     the migration and rollback passed MG-2 (2026-12-09), and Session 1 ran
     the W1 database tests (46 of 47 on the old migration hash; 48/48 after
-    the G5b correction; Session 2: 57/57 with the Step D tests). W1 is not
-    recorded as accepted yet: on 2026-12-11 Sessions 3–5 ran locally and, after the item 11
+    the G5b correction; Session 2: 57/57 with the Step D tests). W1 was
+    recorded as accepted on 2026-12-12: on 2026-12-11 Sessions 3–5 ran
+    locally and, after the item 11
     fix went into the local baseline, Session 3 passed 63/63 (E1 40 of 40,
     TX-4 and the end-to-end publish passed); on 2026-12-12 the shared stage
     passed (Migration A was already there; the item 11 fix and W1 were
     applied; see "SQL migrations"), and the owner approved the
-    residual-risk register. Remaining before W1 is recorded as accepted:
-    EX-2. Local database sessions run through the `offline-db-session`
-    skill. `WEBSITE_CMS_ENABLED` is set by the owner by hand; on the
-    shared database W1 is there to switch on.
+    residual-risk register and confirmed EX-2. Still a risk: the 143
+    register IDs that were never run, and W1 has not been used through
+    the real backend and website on the shared database yet (it is
+    switched off). Local database sessions run through the
+    `offline-db-session` skill. `WEBSITE_CMS_ENABLED` is set by the owner
+    by hand; on the shared database W1 is there to switch on.
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)
