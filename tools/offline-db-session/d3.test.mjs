@@ -108,8 +108,8 @@ test('W-T1-i fixtures: the CREATE statement copies the real header into the scra
   assert.ok(!FIXTURE_SCHEMA.startsWith('braunwork'));
 });
 
-test('Session 4 plan (--w1-fixtures): harness gate + faultFixtures only, every file pinned', () => {
-  assert.deepEqual(W1_FIXTURE_PLAN.map((s) => s.id), ['harness', 'faultFixtures']);
+test('Session 4 plan (--w1-fixtures): harness gate, faultFixtures, then checkerFixtures (2026-12-11); every file pinned', () => {
+  assert.deepEqual(W1_FIXTURE_PLAN.map((s) => s.id), ['harness', 'faultFixtures', 'checkerFixtures']);
   assert.deepEqual(planProblems(W1_FIXTURE_PLAN), []);
   assert.deepEqual(pinProblems(REPO), []);
   for (const f of ['backend/test-db/w1/faultFixtures.w1db.js', 'backend/test-db/w1/fixtureSource.js', 'backend/test-db/w1/helpers.js']) {
@@ -133,11 +133,11 @@ test('Session 4 completion: runW1Tests and run.mjs have nothing specific to the 
   const body = w.slice(start, w.indexOf('result.completed = true;', start));
   assert.ok(body.length > 1000);
   assert.match(body, /const plan = ctx\.plan \?\? W1_TEST_PLAN;/);
-  assert.match(body, /if \(plan !== W1_TEST_PLAN && plan !== W1_FIXTURE_PLAN\)/);
+  assert.match(body, /if \(!Object\.values\(W1_PLANS\)\.includes\(plan\)\)/);
   // Only generic kind checks (gate/stack); no step id, plan length or test count.
   assert.ok(!/W1_TEST_PLAN\.length|\.id === '|'catalog'|'inventory'|'probes'|expectedTests|EXPECTED_/.test(body), 'no Session 3 step ids or counts');
   assert.match(body, /for \(const step of plan\)/);
   const run = fs.readFileSync(new URL('./run.mjs', import.meta.url), 'utf8');
-  assert.match(run, /const W1_PLAN = W1_FIXTURES \? W1_FIXTURE_PLAN : W1_TEST_PLAN;/);
+  assert.match(run, /const W1_PLAN = W1_FIXTURES \? W1_FIXTURE_PLAN : W1_PUBLISH \? W1_PUBLISH_PLAN : W1_TEST_PLAN;/);
   assert.match(run, /report\.w1Tests\?\.completed === true && report\.mg2\?\.localDatabaseClean === true\s+&& report\.rebuild\?\.verified === true/);
 });

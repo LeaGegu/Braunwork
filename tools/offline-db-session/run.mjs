@@ -36,9 +36,14 @@
 //     observed): after a session crash nothing stops Supabase automatically
 //     (consistent with P1 and D-1: VOID, REBUILD-REQUIRED, manual
 //     intervention may be needed; automatic crash recovery is not claimed).
-//   - an in-process guard (every 5 s, only while this process's event loop is
-//     free); it also stops Supabase if the watchdog has tripped or died, or
-//     if its heartbeat is stale (older than 15 s), unreadable or not its own.
+//   - an in-process guard (guardLoop.mjs): one check at a time, started 5 s
+//     after the previous one started, or at once when that one took longer.
+//     Its PowerShell queries run asynchronously, so they no longer block this
+//     process's event loop (until 2026-12-11 they ran synchronously and
+//     starved it, which made the R0 of that day VOID; see guardLoop.mjs). It
+//     cannot run while this process is blocked in a synchronous step. It
+//     also stops Supabase if the watchdog has tripped or died, or if its
+//     heartbeat is stale (older than 15 s), unreadable or not its own.
 // Limit: if the watchdog process is killed outright (forced termination,
 // Node crash) or hangs, none of its code runs, so it stops nothing and writes
 // no record. The in-process guard notices (exit or stale heartbeat) only once
@@ -75,7 +80,12 @@
 //                  (rebuild.mjs; D-5) end it. D4 = D0 is not claimed (C3).
 //   --w1-fixtures  Session 4 (G3 round 2, 2026-12-10): the same sequence with
 //                  W1_FIXTURE_PLAN (harness gate, faultFixtures.w1db.js:
-//                  W-T1-j, W-T1-i-0 control, W-T1-i-1, W-T1-i-2).
+//                  W-T1-j, W-T1-i-0 control, W-T1-i-1, W-T1-i-2; then
+//                  checkerFixtures.w1db.js, 2026-12-11).
+//   --w1-publish   Session 5 (2026-12-11): the same sequence with
+//                  W1_PUBLISH_PLAN (harness gate, then publish.w1db.js as a
+//                  stack step through w1stack.mjs: one end-to-end publish
+//                  through the real routes, D-2).
 //   --rebuild      only the verified rebuild; the only session allowed while
 //                  the REBUILD-REQUIRED marker exists.
 //   --r0           R0, the first verification rebuild (G3 round 2): refused
@@ -95,8 +105,9 @@
 // Without status REVIEWED, every W1 session, --rebuild and --r0 is refused
 // before anything starts. It is REVIEWED since 2026-12-11, so --r0 and
 // --rebuild now pass this gate (each still with its own approval and the
-// marker rules); W1 sessions also need its reviewed R0 record (still
-// empty). .out/BASELINE-REFERENCE.json is no longer read or written.
+// marker rules); W1 sessions also need its R0 record (recorded 2026-12-11
+// after the passing R0). .out/BASELINE-REFERENCE.json is no longer read or
+// written.
 // Fail-safe model (D-1/C1/C2/C4, approved 2026-12-10; sessionGuards.mjs):
 //   - before anything starts: an unfinished earlier session
 //     (.out/SESSION-IN-PROGRESS) blocks everything except --check-protection
@@ -130,7 +141,7 @@
 //
 // Usage (from the repository root, started in the background):
 //   node tools/offline-db-session/run.mjs --online|--offline [outDir]   (read-only preflight)
-//   node tools/offline-db-session/run.mjs --online --w1-tests|--w1-fixtures|--rebuild|--r0 [outDir]
+//   node tools/offline-db-session/run.mjs --online --w1-tests|--w1-fixtures|--w1-publish|--rebuild|--r0 [outDir]
 //   node tools/offline-db-session/run.mjs --check-protection
 //   node tools/offline-db-session/run.mjs --resolve-session [outDir]
 // Default outDir: tools/offline-db-session/.out/<timestamp> (git-ignored);
@@ -148,7 +159,8 @@ import { CANDIDATE_NAMES, SESSION_MARKER_FILE, advanceSessionMarker, atomicWrite
   resolveDecision, sessionMarkerPreflight, sessionMarkerPresent, sessionResult, writeRebuildMarker } from './sessionGuards.mjs';
 import { cliHashProblems, resolvePaths, verifyCli } from './localPaths.mjs';
 import { commitTrip, runWatchdogTrip, settleStepRecord, tripCommitted } from './tripGate.mjs';
-import { W1_FIXTURE_PLAN, W1_TEST_PLAN, killRecordedStep, prepareW1Tests, readStepRecord, runW1Tests, runtimeProblem, sessionArgProblems,
+import { createGuardLoop, runPowerShell } from './guardLoop.mjs';
+import { W1_FIXTURE_PLAN, W1_PUBLISH_PLAN, W1_TEST_PLAN, killRecordedStep, prepareW1Tests, readStepRecord, runW1Tests, runtimeProblem, sessionArgProblems,
   terminateActiveSteps } from './w1tests.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -159,9 +171,10 @@ const ARG_PROBLEMS = sessionArgProblems(ARGS);
 // --mg2 is retired (G3 round 2, 2026-12-10; refused by sessionArgProblems).
 const W1_TESTS = ARGS.includes('--w1-tests');
 const W1_FIXTURES = ARGS.includes('--w1-fixtures');
-// Both W1 SQL sessions: the MG-2 sequence with a W1 plan (Session 3 or 4).
-const W1_SESSION = W1_TESTS || W1_FIXTURES;
-const W1_PLAN = W1_FIXTURES ? W1_FIXTURE_PLAN : W1_TEST_PLAN;
+const W1_PUBLISH = ARGS.includes('--w1-publish');
+// The W1 SQL sessions: the MG-2 sequence with a W1 plan (Session 3, 4 or 5).
+const W1_SESSION = W1_TESTS || W1_FIXTURES || W1_PUBLISH;
+const W1_PLAN = W1_FIXTURES ? W1_FIXTURE_PLAN : W1_PUBLISH ? W1_PUBLISH_PLAN : W1_TEST_PLAN;
 const REBUILD = ARGS.includes('--rebuild');
 // R0: the first verification rebuild against the reviewed manifest (G3
 // round 2); like --rebuild, but refused while REBUILD-REQUIRED exists.
@@ -178,7 +191,7 @@ const OFFLINE = ARGS.includes('--offline');
 const WATCHDOG = ARGS.includes('--watchdog');
 const RUN_ID_ARG = ARGS.find((a) => a.startsWith('--run-id='))?.slice('--run-id='.length);
 const OUT_ARG = ARGS.find((a) => !a.startsWith('--'));
-const OUT = path.resolve(OUT_ARG ?? path.join(HERE, '.out', `${new Date().toISOString().replace(/[:.]/g, '-')}${W1_TESTS ? '-w1tests' : W1_FIXTURES ? '-w1fixtures' : REBUILD ? '-rebuild' : R0 ? '-r0' : RESOLVE ? '-resolve' : ''}`));
+const OUT = path.resolve(OUT_ARG ?? path.join(HERE, '.out', `${new Date().toISOString().replace(/[:.]/g, '-')}${W1_TESTS ? '-w1tests' : W1_FIXTURES ? '-w1fixtures' : W1_PUBLISH ? '-w1publish' : REBUILD ? '-rebuild' : R0 ? '-r0' : RESOLVE ? '-resolve' : ''}`));
 fs.mkdirSync(OUT, { recursive: true });
 // Machine paths from LOCALAPPDATA/APPDATA (full local paths only) and the
 // pinned CLI; see localPaths.mjs. Missing or invalid: BLOCKED, nothing runs.
@@ -216,6 +229,7 @@ const report = {
   protection: ONLINE && !OFFLINE ? 'online (firewall rules + Docker Localhost only)' : OFFLINE && !ONLINE ? 'offline (network isolation)' : 'not chosen',
   mode: W1_TESTS ? 'preflight + W1 tests (MG-2 sequence, tests before the rollback, verified rebuild)'
     : W1_FIXTURES ? 'preflight + W1 fault fixtures (Session 4: MG-2 sequence, fixtures before the rollback, verified rebuild)'
+      : W1_PUBLISH ? 'preflight + W1 end-to-end publish (Session 5: MG-2 sequence, publish test before the rollback, verified rebuild)'
       : REBUILD ? 'preflight + verified rebuild (REBUILD-REQUIRED route)'
         : R0 ? 'preflight + R0 (first verification rebuild against the reviewed baseline manifest)'
           : RESOLVE ? 'resolve an interrupted session (read-only checks)' : 'preflight only',
@@ -233,11 +247,15 @@ const ps = (command, timeout = 30000) => {
   return { status: r.status, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
 };
 
+// Each check below is one PowerShell script plus the parsing of its result;
+// the synchronous form (ps) serves the main flow, the watchdog and
+// --check-protection, the asynchronous form (runPowerShell, guardLoop.mjs)
+// the in-process guard. Both parse the same way.
+
 // Isolation: no adapter up except WAN Miniports (no addresses) and vEthernet
 // (Docker/WSL internal); no address outside loopback / link-local / vEthernet;
 // no connected network profile; hotspot service not running.
-function isolation() {
-  const r = ps(`
+const ISOLATION_PS = `
     $up = Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object Name, InterfaceDescription, ifIndex;
     $upIdx = @($up | ForEach-Object { $_.ifIndex });
     # Only addresses on adapters that are Up: Windows keeps a disconnected
@@ -245,7 +263,9 @@ function isolation() {
     $ips = Get-NetIPAddress -ErrorAction SilentlyContinue | Where-Object { $upIdx -contains $_.InterfaceIndex } | Select-Object InterfaceAlias, IPAddress;
     $prof = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Select-Object Name, InterfaceAlias);
     $hs = (Get-Service icssvc -ErrorAction SilentlyContinue).Status.ToString();
-    [pscustomobject]@{ up = @($up); ips = @($ips); profiles = $prof; hotspot = $hs } | ConvertTo-Json -Depth 4 -Compress`);
+    [pscustomobject]@{ up = @($up); ips = @($ips); profiles = $prof; hotspot = $hs } | ConvertTo-Json -Depth 4 -Compress`;
+const isolation = () => parseIsolation(ps(ISOLATION_PS));
+function parseIsolation(r) {
   if (r.status !== 0 || !r.out) return { ok: false, reasons: ['isolation query failed'] };
   const d = JSON.parse(r.out);
   const reasons = [];
@@ -272,8 +292,7 @@ function listeners() {
 
 // Layer 1: both permanent Block rules exactly as verified on 2026-12-09, no
 // Allow rule that may override Block rules, and every firewall profile on.
-function firewallCheck() {
-  const r = ps(`
+const FIREWALL_PS = `
     $rules = @(Get-NetFirewallRule -Group '${FW_GROUP}' -PolicyStore ActiveStore -ErrorAction SilentlyContinue | ForEach-Object {
       $p = $_ | Get-NetFirewallPortFilter; $a = $_ | Get-NetFirewallAddressFilter
       $ap = $_ | Get-NetFirewallApplicationFilter; $i = $_ | Get-NetFirewallInterfaceTypeFilter
@@ -282,7 +301,9 @@ function firewallCheck() {
         remoteAddress = "$($a.RemoteAddress)"; program = "$($ap.Program)"; interfaceType = "$($i.InterfaceType)"; status = "$($_.PrimaryStatus)" } });
     $override = @(Get-NetFirewallRule -Direction Inbound -Action Allow -PolicyStore ActiveStore -ErrorAction SilentlyContinue | Where-Object OverrideBlockRules).Count;
     $profiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore | ForEach-Object { [pscustomobject]@{ name = $_.Name; enabled = "$($_.Enabled)" } });
-    [pscustomobject]@{ rules = $rules; override = $override; profiles = $profiles } | ConvertTo-Json -Depth 4 -Compress`);
+    [pscustomobject]@{ rules = $rules; override = $override; profiles = $profiles } | ConvertTo-Json -Depth 4 -Compress`;
+const firewallCheck = () => parseFirewall(ps(FIREWALL_PS));
+function parseFirewall(r) {
   if (r.status !== 0 || !r.out) return { ok: false, reasons: ['firewall query failed'] };
   const d = JSON.parse(r.out);
   const rules = d.rules ?? [];
@@ -323,8 +344,7 @@ function dockerSettingCheck() {
 // and owned by Docker. With requireAll, each port in PORTS must be listening
 // (IPv4/IPv6 presence per port is recorded). The problems are also returned
 // by kind (exposed / foreign / missing) for the offline evidence record.
-function listenerCheck(requireAll) {
-  const r = ps(`
+const LISTENER_PS = `
     $ids = @(Get-Process -Name com.docker.backend, wslrelay -ErrorAction SilentlyContinue | ForEach-Object Id);
     $name = { param($id) (Get-Process -Id $id -ErrorAction SilentlyContinue).ProcessName };
     Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
@@ -332,7 +352,9 @@ function listenerCheck(requireAll) {
       ForEach-Object { 'tcp|{0}|{1}|{2}' -f $_.LocalPort, $_.LocalAddress, (& $name $_.OwningProcess) };
     Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -ge 54321 -and $_.LocalPort -le 54327 } |
       ForEach-Object { 'udp|{0}|{1}|{2}' -f $_.LocalPort, $_.LocalAddress, (& $name $_.OwningProcess) };
-    exit 0`);
+    exit 0`;
+const listenerCheck = (requireAll) => parseListeners(ps(LISTENER_PS), requireAll);
+function parseListeners(r, requireAll) {
   if (r.status !== 0) return { ok: false, reasons: ['listener query failed'], queryFailed: true, exposed: [], foreign: [], missing: [], listeners: [], perPort: {} };
   const all = r.out.split(/\r?\n/).filter(Boolean).map((l) => {
     const [proto, port, address, name] = l.split('|');
@@ -359,17 +381,27 @@ function listenerCheck(requireAll) {
   return { ok: reasons.length === 0, reasons, exposed, foreign, missing, listeners: all, perPort };
 }
 
-// The protection that must hold before and while Supabase runs.
-function protection() {
-  if (OFFLINE) return isolation();
-  const reasons = [];
-  const fw = firewallCheck();
-  reasons.push(...fw.reasons);
-  const ds = dockerSettingCheck();
+// The protection that must hold before and while Supabase runs (online:
+// firewall, Docker setting, listeners, in this order; offline: isolation).
+function combineProtection(fw, ds, ls) {
+  const reasons = [...fw.reasons];
   if (!ds.ok) reasons.push(`Docker port binding behavior is ${ds.value}, not Localhost only`);
-  const ls = listenerCheck(false);
   reasons.push(...ls.reasons);
   return { ok: reasons.length === 0, reasons, up: [] };
+}
+function protection() {
+  if (OFFLINE) return isolation();
+  return combineProtection(firewallCheck(), dockerSettingCheck(), listenerCheck(false));
+}
+// The same checks for the in-process guard, without blocking this process's
+// event loop (guardLoop.mjs; finding of 2026-12-11). A parse error throws, as
+// in protection(); the guard treats it as a failed check.
+async function protectionAsync() {
+  if (OFFLINE) return parseIsolation(await runPowerShell(ISOLATION_PS));
+  const fw = parseFirewall(await runPowerShell(FIREWALL_PS));
+  const ds = dockerSettingCheck();
+  const ls = parseListeners(await runPowerShell(LISTENER_PS), false);
+  return combineProtection(fw, ds, ls);
 }
 
 const docker = (args, timeout = 60000) => {
@@ -425,7 +457,6 @@ const sessionAbnormal = (reason) => reason !== 'end of session' || report.blocke
   || (watchdogRunId !== null && tripSeen());
 // The running `supabase db reset` of the rebuild (terminated before a stop).
 let resetChild = null;
-let guardTimer = null;
 // Watchdog (separate process): files it shares with this process.
 const WD_BEAT = path.join(OUT, 'watchdog-heartbeat.json');
 const WD_TRIP = path.join(OUT, 'watchdog-tripped.json');
@@ -496,20 +527,32 @@ async function waitForWatchdog(ms = 60000) {
   }
   return { ok: false, why: 'no valid heartbeat within 60 s' };
 }
-// In-process guard: every 5 s while this process's event loop is free (it
-// cannot run during synchronous steps; the watchdog covers those). Stops
-// Supabase if the protection fails here, if the watchdog tripped or died, or
-// if its heartbeat is stale, unreadable or not this watchdog's. Limit: while
-// this process is blocked in a synchronous command it cannot see a stale
-// heartbeat (e.g. a hung watchdog); the firewall is the protection then.
-// One-shot: the first failure ends the guard (no further checks, one log
-// line, one blocker) and requests the single coordinated stop.
+// In-process guard (guardLoop.mjs, 2026-12-11): one check at a time; a check
+// starts 5 s after the previous one started, or at once when that one took
+// longer. Its PowerShell queries run asynchronously, so this process's event
+// loop (database connections, IPC, timers) stays free while they run; the
+// guard still cannot run during synchronous steps (the watchdog covers
+// those). Stops Supabase if the protection fails here, if the watchdog
+// tripped or died, or if its heartbeat is stale, unreadable or not this
+// watchdog's. Limit: while this process is blocked in a synchronous command
+// it cannot see a stale heartbeat (e.g. a hung watchdog); the firewall is the
+// protection then. One-shot: the first failure ends the guard (no further
+// checks, one log line, one blocker) and requests the single coordinated
+// stop. A check that started while Supabase may have been running always
+// reports its result, also if a stop was requested meanwhile (fail closed);
+// only after the guard has failed once are later results not reported again.
 let guardFailed = false;
+const guard = createGuardLoop({
+  intervalMs: 5000,
+  check: guardCheck,
+  // A check that throws (e.g. unreadable PowerShell output) is a failed check.
+  onError: (e) => guardFail(`${ONLINE ? 'protection' : 'isolation'} check error while Supabase may be running`, e.message,
+    `in-process guard check failed (${e.message})`, ONLINE ? 'protection check error' : 'isolation check error'),
+});
 function guardFail(step, detail, blocker, reason) {
   if (guardFailed) return;
   guardFailed = true;
-  clearInterval(guardTimer);
-  guardTimer = null;
+  guard.halt();
   log(step, false, detail);
   report.blockers.push(`${blocker}; Supabase stop requested (see the "supabase stop" step)`);
   stopSupabase(reason);
@@ -528,25 +571,26 @@ function sessionRunning() {
   if (watchdogRunId && (tripSeen() || watchdogExited)) { tripFail(); return false; }
   return true;
 }
+async function guardCheck() {
+  if (!supabaseStarted || guardFailed || stopRequested) return;
+  if (tripSeen() || watchdogExited) {
+    tripFail();
+    return;
+  }
+  const hb = heartbeatProblem(readHeartbeat(), thisWatchdog());
+  if (hb) {
+    guardFail('watchdog heartbeat not valid while Supabase may be running', hb, `watchdog heartbeat not valid (${hb})`, 'watchdog heartbeat not valid');
+    return;
+  }
+  const i = await protectionAsync();
+  if (!i.ok) {
+    guardFail(`${ONLINE ? 'protection' : 'isolation'} lost while Supabase may be running`, i.reasons,
+      ONLINE ? `protection failed while Supabase was running (${i.reasons.join('; ')})` : 'network came back while Supabase was running',
+      ONLINE ? 'protection failed' : 'isolation lost');
+  }
+}
 function startGuard() {
-  guardTimer = setInterval(() => {
-    if (!supabaseStarted || guardFailed || stopRequested) return;
-    if (tripSeen() || watchdogExited) {
-      tripFail();
-      return;
-    }
-    const hb = heartbeatProblem(readHeartbeat(), thisWatchdog());
-    if (hb) {
-      guardFail('watchdog heartbeat not valid while Supabase may be running', hb, `watchdog heartbeat not valid (${hb})`, 'watchdog heartbeat not valid');
-      return;
-    }
-    const i = protection();
-    if (!i.ok) {
-      guardFail(`${ONLINE ? 'protection' : 'isolation'} lost while Supabase may be running`, i.reasons,
-        ONLINE ? `protection failed while Supabase was running (${i.reasons.join('; ')})` : 'network came back while Supabase was running',
-        ONLINE ? 'protection failed' : 'isolation lost');
-    }
-  }, 5000);
+  guard.start();
 }
 
 // `supabase stop` coordination, used by both processes (see the header).
@@ -764,8 +808,10 @@ async function endWatchdog() {
 // What the SESSION-IN-PROGRESS marker's clearing depends on (G3 round 2).
 const endState = { stackStopped: true, watchdogConfirmed: true };
 async function finishSession() {
-  if (guardTimer) clearInterval(guardTimer);
-  guardTimer = null;
+  // The guard: no new check starts; a check already running finishes first
+  // and its result still counts (it started while Supabase may have been
+  // running). Bounded by the PowerShell time-outs (guardLoop.mjs).
+  await guard.stop();
   if (supabaseStarted || stopRequested || (watchdogRunId && fs.existsSync(WD_STOP))) await stopSupabase('end of session');
   if (supabaseEverStarted || report.steps.some((s) => s.step === 'supabase start')) {
     const left = listeners();
@@ -1008,12 +1054,15 @@ async function main() {
   const errLog = path.join(OUT, 'supabase-start-stderr.txt');
   const start = await new Promise((resolve) => {
     const child = spawn(SUPABASE, ['start'], { cwd: REPO, stdio: ['ignore', 'ignore', fs.openSync(errLog, 'w')], windowsHide: true });
-    const guard = setInterval(() => {
+    // Start-phase check (ends `supabase start` itself on a failure; the
+    // in-process guard runs as well). Synchronous: nothing in this process
+    // needs its event loop while it only waits for the start to end.
+    const startCheck = setInterval(() => {
       const i = protection();
-      if (!i.ok) { clearInterval(guard); log(`${protLabel} during start`, false, i.reasons); child.kill(); }
+      if (!i.ok) { clearInterval(startCheck); log(`${protLabel} during start`, false, i.reasons); child.kill(); }
     }, 15000);
     const timer = setTimeout(() => { child.kill(); }, 15 * 60 * 1000);
-    child.on('exit', (code) => { clearInterval(guard); clearTimeout(timer); resolve(code); });
+    child.on('exit', (code) => { clearInterval(startCheck); clearTimeout(timer); resolve(code); });
   });
   const stderr = fs.readFileSync(errLog, 'utf8');
   const downloadLines = stderr.split(/\r?\n/).filter((l) => /pull|download|no such host|dial tcp|registry|manifest/i.test(l));
@@ -1194,7 +1243,7 @@ async function main() {
     try {
       advanceSessionMarker(SESSION_RUN_ID, 'database-change');
       writeRebuildMarker({ at: new Date().toISOString(), by: 'session', pid: process.pid, out: OUT, kind: 'planned',
-        reasons: [`${W1_FIXTURES ? '--w1-fixtures' : '--w1-tests'} session is about to run SQL; cleared only by a verified rebuild (D-1/D-5)`] });
+        reasons: [`${W1_FIXTURES ? '--w1-fixtures' : W1_PUBLISH ? '--w1-publish' : '--w1-tests'} session is about to run SQL; cleared only by a verified rebuild (D-1/D-5)`] });
       log('REBUILD-REQUIRED marker written (planned; cleared only by the verified rebuild)', true, 'after E0, before the first SQL statement');
     } catch (e) {
       log('REBUILD-REQUIRED marker written (planned; cleared only by the verified rebuild)', false, e.message);
@@ -1238,8 +1287,9 @@ async function main() {
     }
     return;
   }
-  // 7b. W1 sessions (--w1-tests = Session 3, --w1-fixtures = Session 4; only
-  // if everything above passed): the MG-2 sequence with the explicit plan
+  // 7b. W1 sessions (--w1-tests = Session 3, --w1-fixtures = Session 4,
+  // --w1-publish = Session 5; only if everything above passed): the MG-2
+  // sequence with the explicit plan
   // before the rollback, then the verified rebuild against the manifest.
   if (W1_SESSION) {
     if (report.blockers.length) { log('W1 tests not started', false, 'an earlier check failed'); return; }
@@ -1295,10 +1345,15 @@ if (ARGS.includes('--check-protection')) {
   const fw = firewallCheck();
   const ds = dockerSettingCheck();
   const lc = listenerCheck(false);
-  const ok = MACHINE.ok && fw.ok && ds.ok && lc.ok;
+  // The in-process guard's asynchronous form of the same checks (2026-12-11),
+  // so it is proven on this PC before a session: it must pass as well.
+  let guardCheckResult;
+  try { guardCheckResult = await protectionAsync(); } catch (e) { guardCheckResult = { ok: false, reasons: [`check error: ${e.message}`] }; }
+  const ok = MACHINE.ok && fw.ok && ds.ok && lc.ok && guardCheckResult.ok;
   // The REBUILD-REQUIRED marker is shown (read-only); it does not change "ok".
   console.log(JSON.stringify({ ok, machinePaths: MACHINE.ok ? 'ok' : MACHINE.errors, firewall: fw, dockerPortBinding: ds, listeners: lc.listeners,
-    listenerProblems: lc.reasons, rebuildRequiredMarker: rebuildMarkerPresent(), sessionInProgressMarker: sessionMarkerPresent() }, null, 2));
+    listenerProblems: lc.reasons, inProcessGuardCheck: { ok: guardCheckResult.ok, reasons: guardCheckResult.reasons },
+    rebuildRequiredMarker: rebuildMarkerPresent(), sessionInProgressMarker: sessionMarkerPresent() }, null, 2));
   // Remove only the auto-created output folder, and only if it is empty.
   if (!OUT_ARG) { try { fs.rmdirSync(OUT); } catch { /* not empty or already gone: keep it */ } }
   process.exit(ok ? 0 : 1);

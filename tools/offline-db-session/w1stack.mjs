@@ -6,7 +6,10 @@
 // end of the session replaces them). NOT YET RUN against the local stack.
 //
 // runW1Tests() (w1tests.mjs) calls runStackStep() for the one plan step of
-// kind `stack` (backend/test-db/w1/stack.w1db.js). Around that child process
+// kind `stack`: backend/test-db/w1/stack.w1db.js (Session 3, step `stack`) or,
+// since 2026-12-11, backend/test-db/w1/publish.w1db.js (Session 5, step
+// `publish`; NOT YET RUN). Each step id has its own expected test list
+// (STEP_TESTS); everything else is the same. Around that child process
 // this module:
 //   1. prepares, without starting the child on any failure (a blocker):
 //      the PostgREST and GoTrue container addresses (docker inspect), their
@@ -81,6 +84,15 @@ export const STACK_TESTS = Object.freeze([
   { prefix: 'RE-8:', ids: ['RE-8'] },
   { prefix: 'STACK-A1 (ancillary, not an acceptance item):', ids: [], ancillary: true },
 ].map((t) => Object.freeze(t)));
+// Session 5 (publish.w1db.js, run.mjs --online --w1-publish; written
+// 2026-12-11, NOT YET RUN): the D-2 end-to-end publish test. P0-P10 together
+// are that test (PUB-0 is its preflight, P11 its evidence); it has no ID in
+// the 187-ID register, so no register IDs are mapped.
+export const PUBLISH_TESTS = Object.freeze(['PUB-0', 'P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11']
+  .map((id) => Object.freeze({ prefix: `${id}:`, ids: [] })));
+// The expected tests of each stack step, by plan step id (w1tests.mjs). A
+// stack step without an entry here is never started (a blocker).
+export const STEP_TESTS = Object.freeze({ stack: STACK_TESTS, publish: PUBLISH_TESTS });
 const RUN_TAG = /^[0-9a-f]{8}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -331,18 +343,19 @@ export function parseTapTests(text) {
   return tests;
 }
 
-// Per-test results of the stack file, mapped to the register IDs. A missing
-// or unexpected test is reported, never guessed; a skipped test is
-// "skipped", never "passed" (and evaluateStep fails the step for it).
-export function stackTestResults(text) {
+// Per-test results of a stack-step file (default: stack.w1db.js; tests:
+// another STEP_TESTS list), mapped to the register IDs. A missing or
+// unexpected test is reported, never guessed; a skipped test is "skipped",
+// never "passed" (and evaluateStep fails the step for it).
+export function stackTestResults(text, tests = STACK_TESTS) {
   const found = parseTapTests(text);
-  const results = STACK_TESTS.map((t) => {
+  const results = tests.map((t) => {
     const match = found.filter((f) => f.title.startsWith(t.prefix));
     const one = match[0];
     return { test: t.prefix.replace(/:$/, ''), ids: t.ids, ancillary: t.ancillary === true,
       result: match.length === 1 ? (one.skipped ? 'skipped' : one.ok ? 'passed' : 'failed') : match.length === 0 ? 'not run' : 'duplicate' };
   });
-  const unexpected = found.filter((f) => !STACK_TESTS.some((t) => f.title.startsWith(t.prefix))).map((f) => f.title);
+  const unexpected = found.filter((f) => !tests.some((t) => f.title.startsWith(t.prefix))).map((f) => f.title);
   return { results, unexpected };
 }
 
@@ -447,8 +460,11 @@ export async function runStackStep(step, ctx) {
   let ips;
   let s0;
   let ids;
+  let expectedTests;
   const held = {}; // the keys, only between readKeys() and the child start
   try {
+    if (!Object.hasOwn(STEP_TESTS, step?.id)) throw fail(`no expected test list for the stack step ${String(step?.id).slice(0, 40)}`);
+    expectedTests = STEP_TESTS[step.id];
     if (!ops) throw ctx.opsError ?? fail('no stack operations (pinned CLI, Docker and read-only connection are required)');
     ips = await ops.containerIps();
     s0 = summarizeBackends(await ops.backends(ips), ips);
@@ -535,15 +551,15 @@ export async function runStackStep(step, ctx) {
   if (run.ipcProblem) block(`STACK: session channel: ${run.ipcProblem}`);
   if (run.leakFound) block('STACK: a key, a piece of a key or a key-like value appeared in the stack step output (redacted in the log)');
   if (run.overflow) block('STACK: the stack step output exceeded 32 MB and could not be fully scanned');
-  const tests = stackTestResults(run.stdout ?? '');
+  const tests = stackTestResults(run.stdout ?? '', expectedTests);
   detail.tests = tests;
-  log('W1 tests: stack test results (STACK-A1 is ancillary, not an acceptance item)',
+  log(step.id === 'stack' ? 'W1 tests: stack test results (STACK-A1 is ancillary, not an acceptance item)' : `W1 tests: ${step.id} test results`,
     tests.results.every((t) => t.result === 'passed') && tests.unexpected.length === 0, tests);
-  // Exactly the six expected tests, each once (a missing one is never read
-  // as passed; an unknown one is never ignored).
+  // Exactly the expected tests (six for stack.w1db.js), each once (a missing
+  // one is never read as passed; an unknown one is never ignored).
   const notReported = tests.results.filter((t) => t.result === 'not run' || t.result === 'duplicate');
   if (notReported.length || tests.unexpected.length) {
-    reasons.push(`the stack test file did not report exactly the ${STACK_TESTS.length} expected tests once each`
+    reasons.push(`the ${step.id} test file did not report exactly the ${expectedTests.length} expected tests once each`
       + ` (${notReported.map((t) => `${t.test}: ${t.result}`).concat(tests.unexpected.length ? [`${tests.unexpected.length} unexpected`] : []).join(', ')})`);
   }
   const out = parseStackOutput(run.stdout ?? '');

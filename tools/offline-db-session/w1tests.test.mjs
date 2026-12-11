@@ -127,7 +127,9 @@ test('pins: every pinned file matches the working tree (the reviewed versions)',
 
 test('packages: the installed versions are the reviewed ones; a different, missing or nested copy is refused', () => {
   assert.deepEqual(packageProblems(REPO), []);
-  assert.deepEqual(Object.keys(PINNED_PACKAGES).sort(), ['@supabase/auth-js', '@supabase/postgrest-js', '@supabase/supabase-js', 'express', 'pg']);
+  // express-rate-limit added 2026-12-11 (Session 5: the public website router).
+  assert.deepEqual(Object.keys(PINNED_PACKAGES).sort(),
+    ['@supabase/auth-js', '@supabase/postgrest-js', '@supabase/supabase-js', 'express', 'express-rate-limit', 'pg']);
   assert.ok(Object.isFrozen(PINNED_PACKAGES));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'w1pkg-'));
   try {

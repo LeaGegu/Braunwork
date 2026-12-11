@@ -422,7 +422,7 @@ test('C4 wiring in run.mjs (static): the result comes from sessionResult; the tr
   const seq = ["leftoverRecheck('right before the first SQL statement')", 'compareWithManifest(E0)', 'pg_catalog.pg_stat_activity',
     "advanceSessionMarker(SESSION_RUN_ID, 'database-change')", "kind: 'planned'"];
   for (let i = 1; i < seq.length; i += 1) assert.ok(ab.indexOf(seq[i - 1]) > 0 && ab.indexOf(seq[i - 1]) < ab.indexOf(seq[i]), `${seq[i - 1]} before ${seq[i]}`);
-  assert.match(ab, /\$\{W1_FIXTURES \? '--w1-fixtures' : '--w1-tests'\} session is about to run SQL/);
+  assert.match(ab, /\$\{W1_FIXTURES \? '--w1-fixtures' : W1_PUBLISH \? '--w1-publish' : '--w1-tests'\} session is about to run SQL/);
   assert.match(ab, /throw new StepError\(`the database-change phase or the REBUILD-REQUIRED marker could not be recorded/);
   // The planned marker: afterBaseline and R0 (before its db reset) only.
   assert.equal(run.split("kind: 'planned'").length, 3);

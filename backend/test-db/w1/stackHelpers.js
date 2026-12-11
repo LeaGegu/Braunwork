@@ -3,7 +3,13 @@
 // (G2 remediation). NOT YET RUN against a database.
 //
 // Used only by stack.w1db.js, which runs only as the `stack` step of the
-// protected session (tools/offline-db-session/run.mjs --online --w1-tests).
+// protected session (tools/offline-db-session/run.mjs --online --w1-tests),
+// and (since 2026-12-11) by publish.w1db.js, the one step of Session 5
+// (run.mjs --online --w1-publish). The guard has two rule sets: `stack`
+// (the default, unchanged) and `publish` (Session 5 only: the real website
+// routes, the two W1 read functions they call and the six change functions;
+// no invite, no user deletion, no mail catcher). Each test file names its
+// profile; nothing else differs.
 //
 // Network rules (all fail closed):
 //   - Layer 1, guarded fetch: every HTTP request of the test (supabase-js
@@ -99,6 +105,19 @@ export const W1_RPC_KEYS = Object.freeze({
 });
 // admin_update_staff_profile, exactly as backend/routes/staff.js calls it.
 const STAFF_UPDATE_KEYS = ['p_can_manage_inquiries', 'p_full_name', 'p_is_active', 'p_role', 'p_user_id'];
+// Publish profile only (Session 5): the two W1 read functions the website
+// routes call (websiteContentStore.js getDocument / getPublished); the stack
+// profile still refuses them.
+export const W1_READ_RPC_KEYS = Object.freeze({
+  website_admin_get_document: ['p_actor_id', 'p_doc_key'],
+  website_get_published: [],
+});
+// loadWebsiteAccess's own-flag read (backend/routes/websiteAdmin.js).
+export const WEBSITE_ACCESS_SELECT = 'can_manage_website';
+// The Contact document's fields (backend/services/websiteCms.js).
+export const CONTACT_FIELDS = Object.freeze(['email', 'instagram_handle', 'location', 'phone_e164']);
+export const GUARD_PROFILES = Object.freeze(['stack', 'publish']);
+const PREVIEW_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 // ---- Keys ----
 
@@ -274,8 +293,11 @@ const INIT_KEYS = new Set(['body', 'headers', 'method', 'signal']);
 // runPrefix: the e-mail prefix of this run's STACK users
 // (`w1-test-<run>-stack-`); protectedUserIds: auth user IDs that existed
 // before the test (never deleted, upserted or read through the admin API);
-// apiKeys: the two session keys (the only allowed `apikey` values).
-export function createNetworkGuard({ ledger, runPrefix, protectedUserIds, apiKeys }) {
+// apiKeys: the two session keys (the only allowed `apikey` values);
+// profile: 'stack' (default: the rule list of stack.w1db.js) or 'publish'
+// (Session 5, publish.w1db.js).
+export function createNetworkGuard({ ledger, runPrefix, protectedUserIds, apiKeys, profile = 'stack' }) {
+  if (!GUARD_PROFILES.includes(profile)) throw new Error('STACK: unknown guard profile');
   if (!/^w1-test-[0-9a-z-]+-stack-$/.test(runPrefix)) throw new Error('STACK: invalid run prefix');
   if (!Array.isArray(apiKeys) || apiKeys.length !== 2 || !apiKeys.every((k) => typeof k === 'string' && k.length >= 32)
     || apiKeys[0] === apiKeys[1]) {
@@ -291,7 +313,7 @@ export function createNetworkGuard({ ledger, runPrefix, protectedUserIds, apiKey
   let closed = false;
 
   const noQuery = (q) => (Object.keys(q).length === 0 ? null : 'unexpected query');
-  const rules = [
+  const stackRules = [
     // STACK-0: the OpenAPI document (schema-cache check).
     { origin: KONG_URL, method: 'GET', path: /^\/rest\/v1\/$/, check: ({ q, body }) => noQuery(q) ?? (body === null ? null : 'unexpected body') },
     // STACK-0 same-database read, and requireAuth's own-profile read.
@@ -366,10 +388,84 @@ export function createNetworkGuard({ ledger, runPrefix, protectedUserIds, apiKey
       ?? (sameKeys(body, ['can_manage_inquiries', 'email', 'full_name', 'role']) && runEmail(body.email) && body.role === 'staff' ? null : 'unexpected staff request') },
   ];
 
+  // Session 5 (publish.w1db.js): the real website routes, end to end. The
+  // Kong requests are the ones those routes (requireAuth, loadWebsiteAccess,
+  // the content store) and the test's own setup make; the Express requests
+  // are the test's calls of the real routes. Rule `headers`: 'user' = a
+  // bearer token, plus Content-Type application/json exactly when there is
+  // a body; 'public' = only Accept: application/json (what the frontend
+  // loader sends). No invite, no user read or deletion, no mail catcher.
+  const revision = (v) => Number.isInteger(v) && v >= 0;
+  const createdId = (id) => typeof id === 'string' && UUID.test(id) && !protectedIds.has(id);
+  const contactContent = (c) => sameKeys(c, CONTACT_FIELDS) && Object.values(c).every((v) => typeof v === 'string');
+  const publishRules = [
+    // PUB-0: the OpenAPI document (schema-cache check).
+    { origin: KONG_URL, method: 'GET', path: /^\/rest\/v1\/$/, check: ({ q, body }) => noQuery(q) ?? (body === null ? null : 'unexpected body') },
+    // requireAuth's own-profile read and loadWebsiteAccess's own-flag read
+    // (both with the signed-in user's token).
+    { origin: KONG_URL, method: 'GET', path: /^\/rest\/v1\/staff_profiles$/, check: ({ q, body }) => {
+      if (body !== null) return 'unexpected body';
+      if (!/^eq\.[0-9a-f-]{36}$/.test(q.id ?? '') || !UUID.test(q.id.slice(3))) return 'bad id filter';
+      if (sameKeys(q, ['select', 'id', 'is_active']) && q.select === AUTH_PROFILE_SELECT && q.is_active === 'eq.true') return null;
+      if (sameKeys(q, ['select', 'id']) && q.select === WEBSITE_ACCESS_SELECT) return null;
+      return 'unexpected query';
+    } },
+    // The six W1 change functions (each with the next issued request ID) and
+    // the two read functions the routes call.
+    { origin: KONG_URL, method: 'POST', path: /^\/rest\/v1\/rpc\/[a-z_]+$/, check: ({ url, q, body }) => {
+      if (noQuery(q)) return 'unexpected query';
+      const fn = url.pathname.slice('/rest/v1/rpc/'.length);
+      if (Object.hasOwn(W1_RPC_KEYS, fn)) {
+        if (!sameKeys(body, W1_RPC_KEYS[fn])) return `unexpected arguments for ${fn}`;
+        if (!ledger.consume(body.p_request_id)) return `request ID for ${fn} is not the next issued one`;
+        return null;
+      }
+      if (Object.hasOwn(W1_READ_RPC_KEYS, fn)) return sameKeys(body, W1_READ_RPC_KEYS[fn]) ? null : `unexpected arguments for ${fn}`;
+      return `function ${fn} is not on the allow-list`;
+    } },
+    // P0: the two test users through the Auth admin API, and their sign-in.
+    { origin: KONG_URL, method: 'POST', path: /^\/auth\/v1\/admin\/users$/, check: ({ q, body }) => noQuery(q)
+      ?? (sameKeys(body, ['email', 'email_confirm', 'password']) && runEmail(body.email) && body.email_confirm === true ? null : 'unexpected user') },
+    { origin: KONG_URL, method: 'POST', path: /^\/auth\/v1\/token$/, check: ({ q, body }) => {
+      if (!sameKeys(q, ['grant_type']) || q.grant_type !== 'password') return 'unexpected query';
+      if (!sameKeys(body, ['email', 'gotrue_meta_security', 'password']) || !runEmail(body.email)) return 'unexpected sign-in';
+      return Object.keys(body.gotrue_meta_security ?? {}).every((k) => k === 'captcha_token') ? null : 'unexpected sign-in';
+    } },
+    // requireAuth's token check.
+    { origin: KONG_URL, method: 'GET', path: /^\/auth\/v1\/user$/, check: ({ q, body }) => noQuery(q) ?? (body === null ? null : 'unexpected body') },
+    // The public content route: the enabled app (P1, P2, P7, P9) and the
+    // second app with the switch off, mounted under /disabled (P10).
+    { origin: () => expressOrigin, method: 'GET', path: /^(\/disabled)?\/api\/website\/content$/, headers: 'public',
+      check: ({ q, body }) => noQuery(q) ?? (body === null ? null : 'unexpected body') },
+    // P0: website access for the test's own staff user, through the staff route.
+    { origin: () => expressOrigin, method: 'PUT', path: /^\/api\/admin\/staff\/[0-9a-f-]{36}\/website-access$/, headers: 'user',
+      check: ({ url, q, body }) => noQuery(q)
+        ?? (createdId(url.pathname.split('/')[4]) && sameKeys(body, ['enabled']) && body.enabled === true ? null : 'unexpected website access change') },
+    // The website admin routes, Contact only (/disabled: P10).
+    { origin: () => expressOrigin, method: 'GET', path: /^(\/disabled)?\/api\/admin\/website\/documents\/contact$/, headers: 'user',
+      check: ({ q, body }) => noQuery(q) ?? (body === null ? null : 'unexpected body') },
+    { origin: () => expressOrigin, method: 'PUT', path: /^\/api\/admin\/website\/documents\/contact\/draft$/, headers: 'user',
+      check: ({ q, body }) => noQuery(q)
+        ?? (sameKeys(body, ['confirm_fields', 'content', 'expected_revision']) && revision(body.expected_revision) && contactContent(body.content)
+          && Array.isArray(body.confirm_fields) && body.confirm_fields.every((f) => CONTACT_FIELDS.includes(f)) ? null : 'unexpected draft') },
+    { origin: () => expressOrigin, method: 'POST', path: /^\/api\/admin\/website\/documents\/contact\/preview$/, headers: 'user',
+      check: ({ q, body }) => noQuery(q) ?? (sameKeys(body, ['expected_revision']) && revision(body.expected_revision) ? null : 'unexpected preview request') },
+    { origin: () => expressOrigin, method: 'POST', path: /^\/api\/admin\/website\/documents\/contact\/publish$/, headers: 'user',
+      check: ({ q, body }) => noQuery(q)
+        ?? (sameKeys(body, ['preview_token']) && typeof body.preview_token === 'string' && PREVIEW_TOKEN.test(body.preview_token) ? null : 'unexpected publish request') },
+    { origin: () => expressOrigin, method: 'POST', path: /^\/api\/admin\/website\/documents\/contact\/restore$/, headers: 'user',
+      check: ({ q, body }) => noQuery(q)
+        ?? (sameKeys(body, ['expected_revision', 'version_id']) && revision(body.expected_revision) && typeof body.version_id === 'string'
+          && UUID.test(body.version_id) ? null : 'unexpected restore request') },
+  ];
+  const rules = profile === 'publish' ? publishRules : stackRules;
+
   // Header rules per destination. Kong: known names only, apikey = one of
   // the session keys, a bearer token, schema "public". Mailpit and Express:
   // never a session key in any header; Mailpit gets no headers at all.
-  function headerProblem(origin, headers) {
+  // Express rules of the publish profile name their own policy (see above);
+  // without one, the stack profile's rule applies (bearer + JSON).
+  function headerProblem(origin, headers, policy, body) {
     const names = [...headers.keys()];
     if (origin === KONG_URL) {
       if (!names.every((n) => KONG_HEADERS.has(n))) return 'unexpected header';
@@ -382,8 +478,14 @@ export function createNetworkGuard({ ledger, runPrefix, protectedUserIds, apiKey
     }
     if (names.some((n) => keys.some((k) => headers.get(n).includes(k)))) return 'a session key in a header';
     if (origin === MAILPIT_URL) return names.length === 0 ? null : 'unexpected header';
+    const bearer = /^Bearer [A-Za-z0-9._-]+$/.test(headers.get('authorization') ?? '');
+    if (policy === 'public') return names.length === 1 && headers.get('accept') === 'application/json' ? null : 'unexpected header';
+    if (policy === 'user') {
+      const json = body === null ? !headers.has('content-type') : headers.get('content-type') === 'application/json';
+      return bearer && json && names.every((n) => n === 'authorization' || n === 'content-type') ? null : 'unexpected header';
+    }
     const ok = names.every((n) => n === 'authorization' || n === 'content-type')
-      && headers.get('content-type') === 'application/json' && /^Bearer [A-Za-z0-9._-]+$/.test(headers.get('authorization') ?? '');
+      && headers.get('content-type') === 'application/json' && bearer;
     return ok ? null : 'unexpected header';
   }
 
@@ -420,7 +522,8 @@ export function createNetworkGuard({ ledger, runPrefix, protectedUserIds, apiKey
     const rule = rules.find((r) => (typeof r.origin === 'function' ? r.origin() : r.origin) === url.origin
       && r.method === method && r.path.test(url.pathname));
     if (!rule) refuse('no allow-list entry', where);
-    const problem = rule.check({ url, q, body }) ?? headerProblem(rule.origin === KONG_URL || rule.origin === MAILPIT_URL ? rule.origin : 'express', headers);
+    const problem = rule.check({ url, q, body })
+      ?? headerProblem(rule.origin === KONG_URL || rule.origin === MAILPIT_URL ? rule.origin : 'express', headers, rule.headers, body);
     if (problem) refuse(problem, where);
     requests.push(where);
     const signals = [AbortSignal.timeout(15000)];

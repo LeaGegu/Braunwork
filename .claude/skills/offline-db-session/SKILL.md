@@ -42,10 +42,15 @@ protection and stop Supabase if anything fails:
   it together with the session. After a session crash nothing stops
   Supabase automatically (consistent with P1 and D-1: VOID,
   REBUILD-REQUIRED, manual intervention may be needed).
-- the **in-process guard** (every 5 s, but only while the session's event loop
-  is free). It also stops Supabase if the watchdog tripped or exited, or if
+- the **in-process guard** (`guardLoop.mjs`, since 2026-12-11): one check at
+  a time, started 5 s after the previous one started (at once if that one
+  took longer). Its PowerShell queries run **asynchronously**, so the
+  session's event loop stays free for its database connections, IPC and
+  timers; it still cannot run while the session is blocked in a synchronous
+  step. It also stops Supabase if the watchdog tripped or exited, or if
   the watchdog's heartbeat is stale (older than 15 s), unreadable or not its
   own; the session is then VOID (before 2026-12-10: BLOCKED).
+  `--check-protection` also runs this asynchronous form and needs it to pass.
 Neither is instant: detection can take about 5–7 s, then `supabase stop`
 takes its own time (about 5 s with nothing running, in the 2026-12-09 test).
 Layer 1 (the firewall) protects throughout.
@@ -403,6 +408,24 @@ online run checks the real addresses, and it still does.
   2026-12-09). Always check real addresses.
 - **File names must not contain `:`** on Windows (it creates a hidden NTFS
   stream); `mg2.mjs` sanitizes its log names.
+- **Never run a periodic synchronous check in the session process**
+  (2026-12-11, R0 VOID). The old guard ran its PowerShell checks with
+  `spawnSync` from a 5 s `setInterval`; Node schedules the next run from the
+  start of the callback, so once a check took longer than 5 s the session's
+  event loop got about one turn per check. Every database round trip waited
+  for such a turn; a connection after `db reset` exceeded PostgreSQL's 60 s
+  `authentication_timeout` ("Connection terminated unexpectedly"). Earlier
+  runs passed only because a check then took under 5 s. The guard is now
+  asynchronous (`guardLoop.mjs`); keep it that way.
+- **Check times vary a lot on this PC** (2026-12-11: one online protection
+  check 5–7 s in sessions, once 14 s right after an idle period; Defender,
+  background apps and battery power all play a part). The watchdog's
+  heartbeat limit is 15 s, so a slow PC can VOID a session (2026-12-10:
+  two VOID runs with RAM 98% full). Before a session: close heavy apps,
+  keep the charger plugged in, and check the free memory.
+- **WSL2 CPU limit:** `%USERPROFILE%\.wslconfig` has `[wsl2] processors=8`
+  (approved by the owner 2026-12-11) so the Supabase containers cannot take
+  every CPU from Windows and the checkers.
 - Cached CLI: `%LOCALAPPDATA%\npm-cache\_npx\<folder>\node_modules\@supabase\cli-windows-x64\bin\supabase.exe`,
   where `<folder>` is computed from `supabase@2.122.1` (the same on every PC). The script checks the
   package version, the SHA-256 of both executables and `--version` before using it; anything else is a blocker.

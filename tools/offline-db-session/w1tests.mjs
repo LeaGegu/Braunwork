@@ -11,8 +11,9 @@
 // replaces D4 = D0 (not claimed). Nothing in this file runs `db reset`.
 //
 // Safety rules enforced in this file:
-//   - Only the steps in W1_TEST_PLAN (Session 3, --w1-tests) or
-//     W1_FIXTURE_PLAN (Session 4, --w1-fixtures; G3 round 2) run, in that
+//   - Only the steps in W1_TEST_PLAN (Session 3, --w1-tests),
+//     W1_FIXTURE_PLAN (Session 4, --w1-fixtures; G3 round 2) or
+//     W1_PUBLISH_PLAN (Session 5, --w1-publish; 2026-12-11) run, in that
 //     order, each named explicitly (no globbing). pending.w1db.js (TODO list) and the
 //     Migration A *.localdb.js tests can never be part of the plan.
 //   - Every plan file and every repository file they import is pinned by
@@ -83,15 +84,26 @@ export const W1_TEST_PLAN = Object.freeze([
 
 // Session 4 (D-3, G3 round 2, 2026-12-10; run.mjs --online --w1-fixtures;
 // NOT YET RUN): the harness gate, then the fault fixtures and W-T1-j
-// (faultFixtures.w1db.js). Destructive (scratch schema, fixture copies, one
-// committed control save); like Session 3 it ends with the W1 rollback and
-// the verified rebuild. CK-4, CK-6 and W-C-c to W-C-e are not written yet
-// and are not in this plan.
+// (faultFixtures.w1db.js), then the checker tests W-C-c..e, CK-6 and CK-4
+// (checkerFixtures.w1db.js, added 2026-12-11). Destructive (scratch schemas,
+// fixture copies, one committed control save); like Session 3 it ends with
+// the W1 rollback and the verified rebuild.
 export const W1_FIXTURE_PLAN = Object.freeze([
   W1_TEST_PLAN[0],
   { id: 'faultFixtures', kind: 'test', file: `${W1}/faultFixtures.w1db.js`, timeoutMs: 10 * MIN },
+  { id: 'checkerFixtures', kind: 'test', file: `${W1}/checkerFixtures.w1db.js`, timeoutMs: 10 * MIN },
 ].map((s) => Object.freeze(s)));
-export const W1_PLANS = Object.freeze({ tests: W1_TEST_PLAN, fixtures: W1_FIXTURE_PLAN });
+// Session 5 (D-2 end-to-end publish; run.mjs --online --w1-publish; written
+// 2026-12-11, NOT YET RUN): the harness gate, then one stack step running
+// publish.w1db.js through w1stack.mjs (the same key handover, guard, socket
+// audit, redaction, quiet check and Auth evidence as the Session 3 stack
+// step; guard profile 'publish'). Like Sessions 3 and 4 it ends with the W1
+// rollback and the verified rebuild.
+export const W1_PUBLISH_PLAN = Object.freeze([
+  W1_TEST_PLAN[0],
+  { id: 'publish', kind: 'stack', file: `${W1}/publish.w1db.js`, timeoutMs: 10 * MIN },
+].map((s) => Object.freeze(s)));
+export const W1_PLANS = Object.freeze({ tests: W1_TEST_PLAN, fixtures: W1_FIXTURE_PLAN, publish: W1_PUBLISH_PLAN });
 
 // SHA-256 of every plan file and every repository file they import (text
 // with LF line endings, see textSha256). Reviewed 2026-12-09. Any change to
@@ -122,7 +134,9 @@ export const PINNED_FILES = Object.freeze({
   'backend/services/websiteCms.js': '2e8a8a64e1448557c7dc1551662dc1c4c1c3293ca2c2335320e5d309faa88158',
   'src/data/siteContent.js': '0efaeca0300a5c91e2af231f8f5d0be40ef32aae2be51727667a8b6efd6e5e3a',
   // Imported by stack.w1db.js (directly or through the files below).
-  'backend/test-db/w1/stackHelpers.js': '494a1b24efb1698776abee5b5fcfb9aac1578c07fd90eda79a9af189e087bdaf',
+  // stackHelpers.js re-pinned 2026-12-11 (Session 5: guard profile
+  // 'publish'; the stack profile's rules are unchanged).
+  'backend/test-db/w1/stackHelpers.js': '487ed3c8d2195cf513eadd24afac51c6ca152e19b917f72c16d2ad710b7fb22d',
   'backend/services/websiteContentStore.js': 'e8d9f6b2764d42438527f2fcb3e05e73571eb303f3f2015fd0aaca467ea7b073',
   'backend/routes/staff.js': 'c142013b1ec2bf69b0247a4182914c169b9757e82d8975f00e769c0c17d4c089',
   'backend/middleware/requireAuth.js': 'b6725caecc467ecc5b2b10efa1b2949fe372e2e48e2a281090e8863cf0e8dac7',
@@ -130,6 +144,16 @@ export const PINNED_FILES = Object.freeze({
   // Session 4 (W1_FIXTURE_PLAN; G3 round 2, 2026-12-10, awaiting review).
   'backend/test-db/w1/faultFixtures.w1db.js': '1a2b1a35b808bc38bd1abeaa9ab412a3ab26758021a0f931f4a36ad0505c041b',
   'backend/test-db/w1/fixtureSource.js': '9dfcefc4b0eaf6a0ac08df1eeee2f94090e45e958d89854a0946d88c5c986621',
+  // Session 4 checker tests (W-C-c..e, CK-6, CK-4; 2026-12-11).
+  'backend/test-db/w1/checkerFixtures.w1db.js': '4efed9c15f970d751b92fbeb60088c22cd7111ee343cd2cb3426f2e03389993a',
+  'backend/test-db/w1/checkerFixtureSource.js': '599aa79275b1ee6ee41da9c894bc10123f14a43d5941532848e9f6709b4669e5',
+  // Session 5 (W1_PUBLISH_PLAN, D-2 end-to-end publish; 2026-12-11): the
+  // test file and the website routes it runs (the store, staff route,
+  // middleware, websiteCms.js and src/data/siteContent.js are pinned above).
+  'backend/test-db/w1/publish.w1db.js': 'b72c0ffef699df5378e07a91411620f28ba73ebe1fa72f5df1e45f36ccad7e98',
+  'backend/routes/websiteAdmin.js': 'a2f033c60604cce650271b0b0647570d9ac1abf7dcfc816171d852c8c1d63fba',
+  'backend/routes/websitePublic.js': '551259e658be898f0ed5e963fe4bbcf1e678c9c798868250f401d45b5183a53d',
+  'backend/services/websiteCreatorLabels.js': 'c4f82b25382ef194db3815e8c350575fd3f166c7f7a617b9cc4af18c1a4e3919',
 });
 
 // The W1 SQL itself is pinned in mg2.mjs (reused, not copied) and checked by
@@ -148,6 +172,8 @@ export const PINNED_PACKAGES = Object.freeze({
   '@supabase/auth-js': '2.119.0',
   express: '5.3.0',
   pg: '8.23.1',
+  // Session 5: the public website router's rate limiter (websitePublic.js).
+  'express-rate-limit': '8.7.4',
 });
 
 export function packageProblems(repo, pins = PINNED_PACKAGES) {
@@ -176,9 +202,10 @@ export const textSha256 = (buf) => sha256(Buffer.from(buf.toString('utf8').repla
 // sequence; it stays a known flag only to give a clear refusal.
 // --w1-fixtures (Session 4), --r0 (the first verification rebuild) and
 // --resolve-session (the interrupted-session route) added the same day.
-const KNOWN_FLAGS = new Set(['--online', '--offline', '--mg2', '--w1-tests', '--w1-fixtures', '--rebuild', '--r0',
+const KNOWN_FLAGS = new Set(['--online', '--offline', '--mg2', '--w1-tests', '--w1-fixtures', '--w1-publish', '--rebuild', '--r0',
   '--resolve-session', '--watchdog', '--check-protection']);
-const SESSIONS = ['--w1-tests', '--w1-fixtures', '--rebuild', '--r0'];
+// --w1-publish (Session 5) added 2026-12-11.
+const SESSIONS = ['--w1-tests', '--w1-fixtures', '--w1-publish', '--rebuild', '--r0'];
 const RUN_ID = /^--run-id=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // Returns a list of problems; empty means the combination is allowed.
@@ -275,7 +302,8 @@ export function pinProblems(repo, pins = PINNED_FILES) {
 }
 
 // Called by run.mjs before Docker starts. Throws (StepError) on any problem.
-// plan: W1_TEST_PLAN (Session 3) or W1_FIXTURE_PLAN (Session 4).
+// plan: W1_TEST_PLAN (Session 3), W1_FIXTURE_PLAN (Session 4) or
+// W1_PUBLISH_PLAN (Session 5).
 export function prepareW1Tests(repo, plan = W1_TEST_PLAN) {
   const problems = [...planProblems(plan), ...pinProblems(repo), ...packageProblems(repo)];
   if (problems.length) throw new StepError(`W1 test plan: ${problems.join('; ')}`);
@@ -1038,7 +1066,7 @@ const SETTLE_POLL_MS = 5000;
 export async function runW1Tests(ctx) {
   const { repo, out, log, report, isRunning, alive, readOnly, runTag } = ctx;
   const plan = ctx.plan ?? W1_TEST_PLAN;
-  if (plan !== W1_TEST_PLAN && plan !== W1_FIXTURE_PLAN) throw new StepError('W1 tests: only the two reviewed plans can run');
+  if (!Object.values(W1_PLANS).includes(plan)) throw new StepError('W1 tests: only the reviewed plans (W1_PLANS) can run');
   const runStep = ctx.runStep ?? runStepProcess;
   const sleep = ctx.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   const result = { runTag, plan: plan.map((s) => s.id), steps: [], failed: [], skipped: [], completed: false };

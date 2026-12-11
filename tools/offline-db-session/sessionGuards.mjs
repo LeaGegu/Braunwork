@@ -278,7 +278,7 @@ export const CANDIDATE_NAMES = Object.freeze(['node.exe', 'docker.exe', 'psql.ex
   'pg_dump.exe', 'pg_dumpall.exe', 'pg_restore.exe']);
 const HOST_PG_CLIENTS = new Set(['psql.exe', 'pg_dump.exe', 'pg_dumpall.exe', 'pg_restore.exe']);
 const CANDIDATES = new Set(CANDIDATE_NAMES);
-const SESSION_FLAGS = /(^|\s)--(online|offline|watchdog|mg2|w1-tests|w1-fixtures|rebuild|r0|resolve-session|check-protection)(\s|=|$)/;
+const SESSION_FLAGS = /(^|\s)--(online|offline|watchdog|mg2|w1-tests|w1-fixtures|w1-publish|rebuild|r0|resolve-session|check-protection)(\s|=|$)/;
 
 // processes: [{ pid, ppid, name, commandLine }] (commandLine null when it
 // cannot be read). Two outcomes besides "unrelated", and both block (nothing

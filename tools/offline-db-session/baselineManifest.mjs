@@ -1,7 +1,8 @@
 // The reviewed baseline manifest (G3 consolidated remediation, round 2,
 // 2026-12-10). Replaces the trust-on-first-use baseline reference
 // (.out/BASELINE-REFERENCE.json, no longer read or written anywhere).
-// Written 2026-12-10 without any database, Docker or Supabase; NOT YET RUN.
+// Written 2026-12-10 without any database, Docker or Supabase. R0 passed on
+// 2026-12-11 and is recorded in r0 below.
 //
 // Rule: the trusted baseline lives ONLY in this reviewed file. No session,
 // rebuild or R0 run ever writes, records or updates it; a mismatch always
@@ -12,11 +13,11 @@
 // 2026-12-11 after two confirmations (postgres-version pinning; E_BEFORE_R0
 // is evidence only); the owner instructed the activation. The values below
 // are exactly those in backend/test-db/w1/README.md, "G3 consolidated
-// remediation, round 2", section 1 (unchanged by the activation). Gates now:
-// --r0 and --rebuild may pass the manifest gate (each still needs its own
-// runtime approval and its marker preconditions); --w1-tests and
-// --w1-fixtures stay refused until a passing R0 report has been reviewed and
-// recorded in r0 below (a separate reviewed change).
+// remediation, round 2", section 1 (unchanged by the activation). Gates:
+// --r0 and --rebuild pass the manifest gate (each with its marker
+// preconditions); --w1-tests, --w1-fixtures and --w1-publish also need the R0
+// record, which was added on 2026-12-11 after the passing R0 report was read
+// (see r0 below).
 //
 // What the manifest pins and how each part is checked:
 //   inputs     the committed files a rebuild is built from (static: hashed
@@ -102,7 +103,20 @@ export const BASELINE_MANIFEST = Object.freeze({
     schema: 'e00f431a4f4392a9a11bcf0630e5c7e2b64fcc89633d91e76f596ef8ca711365',
     roles: '61288d6ef35f9cdd98f9030d03488c307e43ac0730b229bbb3ca24478eada118',
   }),
-  r0: null, // { report, at, reviewedBy } after a passing R0 report was reviewed
+  // R0 (2026-12-11, PASS): a fresh rebuild from the committed files equals
+  // `expected`. The report was read step by step: 43 steps, all OK, no
+  // blocker; E_BEFORE_R0 and E_REBUILD both equal `expected`; db reset exit 0
+  // without a download attempt; P-B before and after the reset; Migration A
+  // applied (pinned file, COMMIT); seed profile 14 tables; no W1 objects;
+  // planned REBUILD-REQUIRED written before the reset and cleared by the
+  // verified rebuild; clean stop, no listener or container left, watchdog
+  // ended on request. Recorded under the owner's full execution
+  // authorization of 2026-12-11; not reviewed by G3.
+  r0: Object.freeze({
+    report: '2026-12-11T03-04-29-443Z-r0',
+    at: '2026-12-11T03:08:41.441Z',
+    reviewedBy: "Claude Code (report read step by step) under the owner's full execution authorization of 2026-12-11; not reviewed by G3",
+  }),
 });
 
 const inputHash = (spec) => (spec.sha256 === 'MIGRATION_A' ? MIGRATION_A.sha256 : spec.sha256);

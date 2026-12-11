@@ -60,12 +60,36 @@ const REVIEWED_VALUES = {
 const EVIDENCE = ['2026-12-08T14-01-25-620Z-mg2', '2026-12-08T18-19-26-172Z-mg2', '2026-12-09T09-16-59-072Z-w1tests',
   '2026-12-09T09-41-12-610Z-w1tests', '2026-12-09T10-39-04-851Z-w1tests'];
 
-test('manifest as committed: REVIEWED with the approved values unchanged; --r0/--rebuild pass the manifest gate; W1 SQL sessions stay refused until the R0 record exists', () => {
+// The R0 record (2026-12-11): the passing R0 report, read step by step.
+const R0_RECORD = {
+  report: '2026-12-11T03-04-29-443Z-r0',
+  at: '2026-12-11T03:08:41.441Z',
+  reviewedBy: "Claude Code (report read step by step) under the owner's full execution authorization of 2026-12-11; not reviewed by G3",
+};
+
+test('manifest as committed: REVIEWED with the approved values unchanged; the R0 record of the passing R0 opens the W1 SQL sessions too', () => {
   assert.equal(BASELINE_MANIFEST.status, 'REVIEWED');
   assert.equal(BASELINE_MANIFEST.reviewed.at, '2026-12-11');
   assert.match(BASELINE_MANIFEST.reviewed.by, /G3/);
   assert.deepEqual([...BASELINE_MANIFEST.reviewed.evidence], EVIDENCE);
-  assert.equal(BASELINE_MANIFEST.r0, null, 'the R0 record is written only after a passing R0 report was reviewed');
+  assert.deepEqual({ ...BASELINE_MANIFEST.r0 }, R0_RECORD);
+  assert.ok(Object.isFrozen(BASELINE_MANIFEST.r0));
+  assert.deepEqual(r0Problems(), []);
+  // On this PC the recorded report folder exists (.out is git-ignored, so it
+  // is checked only where present): it must be a passing R0 that finished at
+  // the recorded time, with no blocker and the rebuilt export equal to the
+  // manifest.
+  const r0Dir = path.join(HERE, '.out', R0_RECORD.report);
+  if (fs.existsSync(r0Dir)) {
+    const rep = JSON.parse(fs.readFileSync(path.join(r0Dir, 'report.json'), 'utf8'));
+    assert.equal(rep.result, 'PASS');
+    assert.equal(rep.finished, R0_RECORD.at);
+    assert.deepEqual(rep.blockers, []);
+    assert.ok(rep.steps.every((s) => s.ok === true));
+    assert.ok(rep.steps.some((s) => s.step.startsWith('R0 passed: a fresh rebuild from committed files equals the reviewed manifest')));
+    const exp = rep.steps.find((s) => s.step === 'rebuild: schema and roles export = baseline');
+    assert.deepEqual(exp.detail.rebuilt, { schema: REVIEWED_VALUES.schema.slice(0, 16), roles: REVIEWED_VALUES.roles.slice(0, 16) });
+  }
   assert.deepEqual({ ...BASELINE_MANIFEST.expected }, { schema: REVIEWED_VALUES.schema, roles: REVIEWED_VALUES.roles });
   assert.equal(BASELINE_MANIFEST.machine.postgresVersion, REVIEWED_VALUES.postgresVersion);
   for (const [f, spec] of Object.entries(BASELINE_MANIFEST.inputs)) {
@@ -77,17 +101,17 @@ test('manifest as committed: REVIEWED with the approved values unchanged; --r0/-
   assert.deepEqual(manifestProblems(), []);
   // The committed inputs and this PC's postgres-version file match (file hashing only).
   assert.deepEqual(inputProblems(REPO), []);
-  // Intended to open (manifest level only; each run still needs its own
-  // approval and the marker rules: --r0 without any marker, --rebuild only
-  // while REBUILD-REQUIRED exists).
-  for (const mode of ['r0', 'rebuild']) {
+  // Open at manifest level (each run still has the marker rules: --r0
+  // without any marker, --rebuild only while REBUILD-REQUIRED exists, a W1
+  // session only without it); the W1 SQL sessions ('sql') since the R0 record.
+  for (const mode of ['r0', 'rebuild', 'sql']) {
     assert.deepEqual(baselineGate(mode, REPO), { ok: true, problems: [], expected: { schema: REVIEWED_VALUES.schema, roles: REVIEWED_VALUES.roles } }, mode);
   }
-  // Still closed: --w1-tests and --w1-fixtures, for exactly one reason.
-  const sql = baselineGate('sql', REPO);
-  assert.equal(sql.ok, false);
-  assert.equal(sql.expected, null);
-  assert.deepEqual(sql.problems, ['no reviewed R0 record in the baseline manifest (R0 has not passed and been reviewed yet)']);
+  // Without the R0 record the W1 SQL sessions would be refused, for exactly one reason.
+  const noR0 = baselineGate('sql', REPO, { ...BASELINE_MANIFEST, r0: null });
+  assert.equal(noR0.ok, false);
+  assert.equal(noR0.expected, null);
+  assert.deepEqual(noR0.problems, ['no reviewed R0 record in the baseline manifest (R0 has not passed and been reviewed yet)']);
   assert.deepEqual(baselineGate('none', REPO), { ok: true, problems: [], expected: null });
   // E0 and every rebuild export are compared with exactly these values.
   assert.deepEqual(compareWithManifest({ schema: REVIEWED_VALUES.schema, roles: REVIEWED_VALUES.roles }), { ok: true, how: 'equals the reviewed baseline manifest' });

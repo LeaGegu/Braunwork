@@ -1,4 +1,4 @@
-# W1 local database tests — Session 2 passed 2026-12-09 (57/57); fail-safe model approved 2026-12-10; G3 round 2 implemented, not run
+# W1 local database tests — Session 2 passed 2026-12-09 (57/57); fail-safe model approved 2026-12-10; R0 passed 2026-12-11
 
 Written 2026-12-02 for the W1 Website CMS (`backend/sql/w1_website_cms.sql`).
 **Run against the local database on 2026-12-09: Session 1 passed 46 of 47
@@ -31,6 +31,27 @@ next section; it supersedes older text where they differ.
 end-to-end, 2026-12-11) covers the process tests, R0, the rebuilds and
 Sessions 3–5. The `taskkill /T` termination was replaced (next section) and
 the session module's whole test suite ran with nothing skipped: **160/160**.
+The first R0 of the day was VOID (event-loop starvation by the in-process
+guard; fixed, see "In-process guard made asynchronous"); after the fix the
+whole suite passed **200/200** (nothing skipped), the verified rebuild
+passed and **R0 passed** (recorded in the manifest). See "Runs on
+2026-12-11".
+
+## Runs on 2026-12-11 (local database only; the shared database was not touched)
+
+| Run (UTC) | Report folder (`tools/offline-db-session/.out/`) | Result |
+|---|---|---|
+| R0, 02:34 | `2026-12-11T02-34-03-507Z-r0` | **VOID**: P-B after `db reset` failed ("Connection terminated unexpectedly"); cause and fix: "In-process guard made asynchronous". Supabase stopped cleanly; REBUILD-REQUIRED written |
+| Rebuild, 03:00 | `2026-12-11T03-00-51-260Z-rebuild` | **PASS**: export = manifest, seed profile 14 tables, no W1 objects; marker cleared. P-B after the reset took 0.1 s (it had exceeded 60 s before the fix) |
+| R0, 03:04 | `2026-12-11T03-04-29-443Z-r0` | **PASS**: 43 steps, all OK, no blocker. E_BEFORE_R0 = manifest (evidence); `db reset` exit 0, no download attempt; P-B before and after; Migration A (pinned, COMMIT); E_REBUILD = manifest (`e00f431a…`, `61288d6e…`); seed profile 14 tables; no W1 objects; planned marker written before the reset and cleared; clean stop; watchdog ended on request |
+
+The R0 record in `baselineManifest.mjs` (`r0`) was added after the R0
+report was read step by step. It was recorded by Claude Code under the
+owner's full execution authorization, **not reviewed by G3**. The W1 SQL
+sessions (`--w1-tests`, `--w1-fixtures`, `--w1-publish`) pass the manifest
+gate since then. The watchdog's checks averaged 11.4 s per cycle during
+this R0 (6.8 s during the morning's rebuild; heartbeat limit 15 s). The
+laptop was on battery (45% → 32%), so Sessions 3–5 wait for the charger.
 
 ## Termination design (implemented and tested 2026-12-11)
 
@@ -84,6 +105,51 @@ watchdog helper confirmed identity through its handle, `CloseMainWindow`
 had no effect, `Kill()` ended the process (6.5 s in all), start time inside
 the recorded window. Handle and Win32_Process start times agreed to the
 millisecond.
+
+## In-process guard made asynchronous (2026-12-11)
+
+**Finding (R0 of 2026-12-11, VOID, `.out/2026-12-11T02-34-03-507Z-r0`):**
+right after `db reset`, the P-B connection failed with "Connection
+terminated unexpectedly". Cause: the session's in-process guard ran its
+PowerShell checks with `spawnSync` from a 5 s `setInterval`. Node
+schedules the next run of an interval from the start of the callback; one
+online check took about 6–7 s that day, so the next run was already due
+whenever one ended and the session's event loop got about one turn per
+check. Every database round trip waited for such a turn (one connection
+with its SCRAM handshake and the P-B queries took 74–84 s that day, about
+5 s on 2026-12-09), and the handshake after the reset exceeded PostgreSQL's
+`authentication_timeout` (60 s), so the server closed it. The same
+starvation most likely explains the two "P-B connection cut off" attempts
+of 2026-12-09 (RAM 98% full then). Not a protection failure: the watchdog
+(separate process) was not affected, and the firewall, the Docker setting
+and the listeners were checked throughout and passed.
+
+**Fix** (`tools/offline-db-session/guardLoop.mjs`, `run.mjs`): the same
+three PowerShell scripts and the same parsing, now run as child processes
+the session waits for asynchronously (`runPowerShell`: 30 s time-out, kill
+on Node's handle, 1 MiB output limit like `spawnSync`). One check at a
+time (`createGuardLoop`): a check starts 5 s after the previous one
+started, or at once if that one took longer, so checks run at least as
+often as before. Same order (watchdog trip or exit, heartbeat,
+protection), same one-shot failure and coordinated stop, same D-1 result
+(VOID + REBUILD-REQUIRED). A check that started while Supabase may have been
+running always reports its result, also after a stop request;
+`finishSession` waits for a running check before the stop. A check error
+(e.g. unreadable output) is a failed check (before: an uncaught exception).
+Unchanged: the watchdog (its own synchronous loop) and the start-phase
+check around `supabase start` (synchronous; nothing else needs the event
+loop then). `--check-protection` now also runs the asynchronous form and
+needs it to pass.
+
+**Tests:** `guardLoop.test.mjs`, 15 tests. They cover the scheduling rules
+(with fake timers) and a real-timer check: a 20 ms timer runs less than
+150 ms late during an asynchronous check, and at least 300 ms late with a
+400 ms synchronous one, as the old guard did. There are also 5 process
+tests for `runCommand`/`runPowerShell` and 3 source checks of the wiring.
+Read-only measurement on this PC (2026-12-11): the asynchronous and
+synchronous forms gave identical output. The firewall script took
+3.3–3.5 s (once 11–12 s, right after an idle period) and the listener
+script 1.7–3.0 s. `--check-protection` passed with both forms.
 
 ## G3 consolidated remediation, round 2 (2026-12-10): implemented, NOT RUN
 
@@ -367,21 +433,79 @@ REBUILD-REQUIRED make any such run VOID-safe, they do not prevent it).
   empty. Cleanup: `DROP SCHEMA … CASCADE`, then the editor owns exactly the
   migration's 8 functions and the membership is unchanged; a failed cleanup
   makes the W1 rollback fail → VOID + REBUILD-REQUIRED.
-- **Not written:** CK-4, CK-6, W-C-c, W-C-d, W-C-e (the other Session 4 E1
-  checks). Session 4 needs them, a review and its own approval.
+- **Written 2026-12-11 (full execution authorization; pinned; not yet
+  run):** CK-4, CK-6, W-C-c, W-C-d (CK-3 merged), W-C-e (CK-2 merged) in
+  `checkerFixtures.w1db.js` with the fixture builder `checkerFixtureSource.js`,
+  run in the Session 4 plan after `faultFixtures.w1db.js`. Scratch schema
+  `w1_checker_fixture` with copies of the six change functions, each with
+  one cut, owned by the real owner role (the migration's temporary-access
+  technique; membership checked before and after); a catalog equivalence
+  check first (each fixture equals its real function except for its cut),
+  and all results count only if it passed. Every call runs in an explicit
+  transaction ending in ROLLBACK or a failed COMMIT (no W1 row written).
+  Pass: `BWAUD` with the checker's own message ("Website operation
+  incomplete or inconsistent."): W-C-e from the call (save without P1);
+  W-C-c from the call (no document UPDATE); W-C-d at COMMIT (like W-C-c
+  without P5); CK-6 for each of the six functions with P3 and P4 cut out.
+  CK-4 (a valid save, then an extra version insert in the same
+  transaction): the guards refuse that write first (`42501` from G2,
+  recorded as evidence), so the checker is reached only with G2 disabled
+  inside the doomed transaction (rolled back with it; all 22 W1 triggers
+  are checked to be `ENABLE ALWAYS` again). This reading is recorded in
+  `PROJECT_DECISIONS.md` for G3. Every case also checks: no registry row
+  for its request, W1 row counts and the draft revision unchanged. Unit
+  tests: `tools/offline-db-session/checkerFixtures.test.mjs`.
 
-### 6. Session 5: end-to-end publish (design only; not written, not run)
+### 6. Session 5: end-to-end publish (written 2026-12-11; see "Session 5 written" below for the code)
 
 **Goal (D-2):** one end-to-end publish through the real HTTP routes:
 `requireAuth` with a real local GoTrue session → `/api/admin/website`
 router → `websiteContentStore` → PostgREST → W1 functions, then the public
 `GET /api/website/content` and the frontend's own loader.
 
-**Route (proposed):** `run.mjs --online --w1-publish`, plan = harness gate
-+ one `stack` step `backend/test-db/w1/publish.w1db.js`, run through the
+**Route (implemented 2026-12-11):** `run.mjs --online --w1-publish`, plan
+`W1_PUBLISH_PLAN` = harness gate + one `stack` step
+`backend/test-db/w1/publish.w1db.js`, run through the
 existing `w1stack.mjs` (keys in memory over IPC, guarded fetch, socket
 audit, random test port, redaction; no new key handling). Same session
 frame: markers, MG-2 sequence, W1 rollback, verified rebuild.
+
+**Session 5 written (2026-12-11, owner's full execution authorization):**
+
+- `publish.w1db.js` (13 tests: PUB-0 preflight, P0–P10 = the end-to-end
+  publish, P11 evidence; P11 always runs, every other test is skipped
+  when its prerequisite did not pass, and a skip is never read as a pass).
+  The users are `w1-test-<run>-stack-pub-a-…@example.test` and
+  `…-pub-s-…@example.test` (the guard only admits this run's
+  `w1-test-<run>-stack-` addresses; `@example.invalid` in the table below
+  was the design wording). P10 uses the same app: the two website routers
+  are mounted a second time with the switch off under `/disabled`. The
+  frontend loader (`loadSiteContent`) runs through the guarded fetch in P7,
+  P9 and P10. Tokens and passwords stay in memory; the only diagnostics are
+  the port owners and the P11 evidence (statuses, request IDs, counts,
+  events).
+- Guard profile `publish` in `stackHelpers.js` (the `stack` profile is
+  unchanged): exactly the Kong requests of the routes (requireAuth,
+  loadWebsiteAccess, the store's six change functions with the next issued
+  request ID and the two read functions) and of the test's setup, and the
+  test app's own routes (Contact only, website access only for this run's
+  users, `enabled: true` only; public calls with `Accept` only). No invite,
+  user read or deletion, mail catcher or upsert.
+- `w1stack.mjs`: `STEP_TESTS` holds the expected tests of each stack step
+  (`stack`: the six of `stack.w1db.js`; `publish`: these 13); a stack step
+  without an entry is a blocker and never starts. `w1tests.mjs`:
+  `W1_PUBLISH_PLAN`, `W1_PLANS` (the only plans `runW1Tests` accepts),
+  `--w1-publish`, new pins for `publish.w1db.js`, `websiteAdmin.js`,
+  `websitePublic.js`, `websiteCreatorLabels.js`, a re-pin of
+  `stackHelpers.js`, and `express-rate-limit` 8.7.4 as a checked package.
+  `run.mjs` and `sessionGuards.mjs` (C2) know the new flag. The SQL hashes
+  and every other pin are unchanged.
+- Database-free tests: `tools/offline-db-session/publish.test.mjs` (plan,
+  arguments, wiring, C2, the expected test list, the step with fake
+  operations, the guard's publish profile allowed/refused lists, a replay
+  of the whole P0–P10 request sequence through the real routers, clients,
+  middleware, store and frontend loader against a fake Kong behind the
+  guard, the file inventory and its import graph).
 
 **Prerequisites:** G3 approval of this design and of its code and pins;
 manifest reviewed and R0 passed and recorded; Sessions 3 and 4 PASS (they
