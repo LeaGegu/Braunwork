@@ -244,6 +244,18 @@ export function judgeVerify(level, v, before, after) {
   return problems;
 }
 
+// The first connection decides whether anything else is tried: a failed
+// sign-in is never repeated by this program (Supabase blocks an address for
+// a while after repeated wrong passwords). The text comes from psql and
+// names at most the host and the user, never the password.
+export function firstConnectionProblem(pre) {
+  if (pre?.status === 0 && pre.values?.identity) return null;
+  const detail = pre?.errors?.length ? pre.errors.join(' | ') : pre?.timeout ? `no answer (${pre.timeout})` : 'no details; see P0_preflight.err.txt';
+  const signIn = /authentication|SASL|circuit breaker/i.test(detail);
+  return `could not read the database (psql exit ${pre?.status}: ${detail})${signIn
+    ? '. The database password was not accepted: do not try again several times in a row, tell Claude Code first' : ''}`;
+}
+
 // ---- Process plumbing ----
 
 export function makeRunner({ conn, out, spawn = spawnSync, log = console.log }) {
@@ -373,6 +385,32 @@ function askHidden(question) {
   });
 }
 
+// The three questions of a real run, in order: the connection string and
+// the backup question (visible), then the password (hidden). Nothing is
+// connected or changed here.
+export async function askConnection(say = console.log) {
+  say('Shared database stage: Migration A, then the last-admin fix, then W1.\n');
+  say('Paste the "Session pooler" connection string from the Supabase dashboard,');
+  say('exactly as shown, with [YOUR-PASSWORD] still in it (do not type the password here).');
+  // The two visible questions share one reader; the hidden one comes last.
+  const visible = visiblePrompts();
+  let parsed;
+  let wantBackup;
+  try {
+    parsed = parsePoolerString(await visible.ask('Connection string: '));
+    if (!parsed) throw new Error('that is not a Session pooler connection string with [YOUR-PASSWORD] (port 5432). Nothing was done.');
+    say('\nBackup copy (recommended): before any change, the project tables can be copied');
+    say('into a file on this PC. It stays in a results folder of this project that Git ignores.');
+    for (wantBackup = null; wantBackup === null;) {
+      wantBackup = parseYesNo(await visible.ask('Save a backup copy first? Type y or n, then press Enter: '));
+    }
+  } finally { visible.close(); }
+  say('');
+  const password = cleanSecret(await askHidden('Database password (nothing appears while you type or paste; then press Enter): '));
+  if (!password) throw new Error('no password entered. Nothing was done.');
+  return { conn: { ...parsed, password }, wantBackup };
+}
+
 // ---- Phases ----
 
 export const PHASES = Object.freeze([
@@ -411,25 +449,7 @@ async function main() {
     }
     wantBackup = argv.includes('--backup');
   } else {
-    console.log('Shared database stage: Migration A, then the last-admin fix, then W1.\n');
-    console.log('Paste the "Session pooler" connection string from the Supabase dashboard,');
-    console.log('exactly as shown, with [YOUR-PASSWORD] still in it (do not type the password here).');
-    // The two visible questions share one reader; the hidden one comes last.
-    const visible = visiblePrompts();
-    let parsed;
-    try {
-      parsed = parsePoolerString(await visible.ask('Connection string: '));
-      if (!parsed) throw new Error('that is not a Session pooler connection string with [YOUR-PASSWORD] (port 5432). Nothing was done.');
-      console.log('\nBackup copy (recommended): before any change, the project tables can be copied');
-      console.log('into a file on this PC. It stays in a results folder of this project that Git ignores.');
-      for (wantBackup = null; wantBackup === null;) {
-        wantBackup = parseYesNo(await visible.ask('Save a backup copy first? Type y or n, then press Enter: '));
-      }
-    } finally { visible.close(); }
-    console.log('');
-    const password = cleanSecret(await askHidden('Database password (nothing appears while you type or paste; then press Enter): '));
-    if (!password) throw new Error('no password entered. Nothing was done.');
-    conn = { ...parsed, password };
+    ({ conn, wantBackup } = await askConnection());
   }
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -502,12 +522,14 @@ async function main() {
     // P0 always: read-only only.
     say(`\n${PHASES[0].id}: ${PHASES[0].title}`);
     const pre = run.readOnly('P0_preflight', sql('preflight.sql'));
+    // A failed first connection ends the run here, before any second attempt.
+    const noConnection = firstConnectionProblem(pre);
+    if (noConnection) stopIf('P0', [noConnection], { preflight: pre.values, preflightErrors: pre.errors });
     const st0 = state('P0_state');
     stateBefore = st0.values;
     exports.E0 = run.exportE('E0');
     const p0 = [];
-    if (pre.status !== 0 || !pre.values.identity) p0.push(`could not read the database (psql exit ${pre.status}${pre.errors.length ? `: ${pre.errors.join(' | ')}` : ''})`);
-    else if (pre.values.identity.current_user !== 'postgres') p0.push(`connected as ${pre.values.identity.current_user}, not postgres`);
+    if (pre.values.identity.current_user !== 'postgres') p0.push(`connected as ${pre.values.identity.current_user}, not postgres`);
     if (!exports.E0.schema) p0.push(`the schema export failed: ${exports.E0.schemaError}`);
     // The backup copy, if asked for, must exist before any change: a failed
     // backup stops here (only when nothing else has failed already).

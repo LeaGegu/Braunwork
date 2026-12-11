@@ -8,7 +8,8 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   BACKUP_SCHEMAS, CHANGES, LOCAL_EXPECTED, MG1_EXPECTED, MG1_PROBE, PHASES, REPO, VERIFY_BW001, VERIFY_DENIED, cleanSecret, dryRunCopy, errorsOf,
-  judgeChange, judgeVerify, lastTag, makeRunner, mg1Copy, noticesOf, parseKv, parsePoolerString, parseYesNo, pinProblems, tablesInToc,
+  firstConnectionProblem, judgeChange, judgeVerify, lastTag, makeRunner, mg1Copy, noticesOf, parseKv, parsePoolerString, parseYesNo, pinProblems,
+  tablesInToc,
 } from './apply.mjs';
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
@@ -345,4 +346,29 @@ test('judging the functional checks: exact results per level; anything missing, 
   bad(3, (v) => { v.values.verify_w1_documents.size = 0; }, /verify_w1_documents/);
   bad(3, (v) => { v.errors = [VERIFY_DENIED.submit]; }, /expected exactly once: permission denied for function website_get_published/);
   bad(3, (v) => { v.values.verify_anon_published = {}; }, /verify_anon_published: anon was allowed/);
+});
+
+test('first connection: a failed sign-in stops the run before any second attempt', () => {
+  const ok = { status: 0, values: { identity: { current_user: 'postgres' } }, errors: [] };
+  assert.equal(firstConnectionProblem(ok), null);
+  const wrong = firstConnectionProblem({ status: 2, values: {}, errors: ['password authentication failed for user "postgres"'] });
+  assert.match(wrong, /^could not read the database \(psql exit 2: password authentication failed for user "postgres"\)\. /);
+  assert.match(wrong, /do not try again several times in a row, tell Claude Code first$/);
+  for (const text of ['SASL authentication failed', 'Circuit breaker open: Too many authentication errors']) {
+    assert.match(firstConnectionProblem({ status: 2, values: {}, errors: [text] }), /tell Claude Code first$/);
+  }
+  // Not a sign-in problem: no such advice.
+  assert.equal(firstConnectionProblem({ status: 2, values: {}, errors: ['Tenant or user not found'] }),
+    'could not read the database (psql exit 2: Tenant or user not found)');
+  assert.equal(firstConnectionProblem({ status: null, values: {}, errors: [], timeout: 'spawnSync docker ETIMEDOUT' }),
+    'could not read the database (psql exit null: no answer (spawnSync docker ETIMEDOUT))');
+  assert.equal(firstConnectionProblem({ status: 2, values: {}, errors: [] }),
+    'could not read the database (psql exit 2: no details; see P0_preflight.err.txt)');
+  // Connected, but nothing could be read: a stop as well.
+  assert.match(firstConnectionProblem({ status: 0, values: {}, errors: [] }), /^could not read the database \(psql exit 0: /);
+  // In the program the stop comes before the second connection is opened.
+  const src = fs.readFileSync(path.join(REPO, 'tools/shared-db/apply.mjs'), 'utf8');
+  const order = ["run.readOnly('P0_preflight'", "stopIf('P0', [noConnection]", "state('P0_state')", "run.exportE('E0')"].map((t) => src.indexOf(t));
+  assert.ok(order.every((at) => at > 0));
+  assert.deepEqual([...order].sort((x, y) => x - y), order);
 });
