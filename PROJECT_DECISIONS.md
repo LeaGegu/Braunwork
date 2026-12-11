@@ -53,6 +53,7 @@ The following items are confirmed project direction:
 | W1 step termination (replaces `taskkill /T`) | Designed 2026-12-11 (static source review) and implemented under the full execution authorization the same day: only the registered step process is terminated, always through a process handle (session: Node's own; watchdog: a handle opened before the identity check); its non-detached children end with its libuv job; a read-only check after every abnormal end reports survivors as SAFETY (VOID, REBUILD-REQUIRED), never terminating them; `spawnedAt` added to the step record; W1 sessions require Node v26.13.0 with libuv 1.52.1. Known limits stated in `backend/test-db/w1/README.md` (detached children, non-Node children, incomplete check; the watchdog ends with the session process, so no automatic action after a session crash, consistent with D-1). Tested: session-module suite 160/160 with nothing skipped. |
 | W1 in-process guard (asynchronous) | Implemented under the full execution authorization on 2026-12-11 after the first R0 of that day was VOID: the session's 5 s guard ran its PowerShell checks synchronously and starved the session's event loop (a database connection after `db reset` exceeded PostgreSQL's 60 s authentication timeout). Same checks, same order, same one-shot failure and stop; now asynchronous (`tools/offline-db-session/guardLoop.mjs`), one check at a time, started 5 s after the previous one started (at once if it took longer). The watchdog is unchanged. Tested: session-module suite 200/200, nothing skipped. |
 | WSL2 CPU limit | Approved by the owner 2026-12-11: `%USERPROFILE%\.wslconfig` with `[wsl2] processors=8`, so the local Supabase containers cannot take every CPU from Windows and the session's checkers. |
+| W1 quiet check: connection counts | Decided by Claude Code under the full execution authorization on 2026-12-11 (not reviewed by G3), after Session 3: after a stack step, PostgREST or GoTrue connection counts still above S0 are evidence only (logged on their own line and stored as `aboveS0`), no longer a finding. Unchanged: the 90 s wait, the safety stop for any busy connection, open transaction, granted lock or prepared transaction, positive identification and the "cannot be told apart" blocker. Reason: every counted connection is already identified, idle, outside a transaction and without a lock; Sessions 3 and 5 both showed one extra idle PostgREST pool connection (2 against 1). This was a change to a G3-reviewed rule, made deliberately and recorded here; details and the remaining snapshot limitation in `backend/test-db/w1/README.md`, "Quiet check: connection counts". |
 | W1 Website menu | Accepted (2026-12-02): the Website Management menu item is visible to all signed-in staff. It is navigation only; the page checks website access with the server, and the backend and database authorize every operation. |
 | Phone display format | Accepted (W1 design): one shared formatter shows the phone everywhere on the public site as `+63 905 452 8100` (stored as `+639054528100`), subject to company confirmation. |
 | Git workflow | Continue work on the existing `arvin` branch. |
@@ -126,7 +127,26 @@ silently convert them into requirements or assume they are already implemented.
   - *Session 5 design* (end-to-end publish through the real HTTP routes,
     then the W1 rollback and the verified rebuild): written and pinned on
     2026-12-11 (`backend/test-db/w1/publish.w1db.js`, `run.mjs --online
-    --w1-publish`), not yet run.
+    --w1-publish`); **run and passed on the local database 2026-12-11
+    (13/13)**.
+- **Pre-existing defect in `admin_update_staff_profile` (found 2026-12-11 by
+  the W1 test AR-6 in Session 3; fix PROPOSED, needs the owner's
+  approval):** the last-administrator check never runs, because the
+  function's variable `current_role` is a reserved SQL keyword inside
+  expressions (it means the role running the function, `postgres`). The
+  last active admin can therefore be demoted or deactivated and BW001 is
+  never raised. The backend's self-demotion and self-deactivation checks
+  still apply. Proven in a throwaway PostgreSQL 17.11 container; the shared
+  database has the same function (baseline lines 206–283). Proposed fix:
+  `backend/sql/fix_admin_update_staff_profile_last_admin.sql` (only the two
+  variables renamed; preflight, post-checks; tested in a throwaway
+  container: behaviour fixed, owner/grants/settings unchanged, a second run
+  and an unknown body change nothing). Not applied anywhere. Decision
+  needed: (1) approve the fix for the local baseline (the rebuild applies it
+  after Migration A; the manifest's expected schema hash becomes the
+  derived `7b9e4879…cd709d`, which R0 must confirm) and for the shared
+  database (order: Migration A, this fix, W1; run by the user), or (2) waive
+  AR-6, which would change D-2. Until one of these, W1 is not accepted.
 - **W1 CK-4 reading (2026-12-11, for G3; used by `checkerFixtures.w1db.js`):**
   CK-4 asks for an extra W1 write after a valid change in the same
   transaction to end in the checker's `BWAUD`. In the migration as written,

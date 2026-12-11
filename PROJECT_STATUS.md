@@ -18,7 +18,10 @@ reconciled with the repository. **Updated 2026-12-10:** the final G3 review
 (NOT APPROVED, blockers P1/P2/P3), the owner's decisions D-1 to D-5 (fail-safe
 model) and their harness-only implementation C1–C4 (no database, Docker or
 Supabase used; not yet run) were recorded in the W1 section, the Git
-checkpoint, the validation record and the next steps. Anything not
+checkpoint, the validation record and the next steps. **Updated
+2026-12-11:** the W1 local runs of the day (R0, Sessions 3–5), the
+pre-existing `admin_update_staff_profile` defect found by AR-6 and its
+proposed fix, and the next steps were recorded. Anything not
 independently verified is marked UNVERIFIED.
 **Status basis:** Repository inspection on the current `arvin` worktree. This
 document distinguishes code present in the repository from runtime or
@@ -451,6 +454,39 @@ verification.
 
 ## Website Management CMS (W1) — status (started 2026-11-30, updated 2026-12-11)
 
+- **2026-12-11, local database runs (full execution authorization; the
+  shared database was not touched):**
+  - The first R0 was VOID: the in-process guard's synchronous PowerShell
+    checks starved the session's event loop. Fixed (same checks, now
+    asynchronous, `tools/offline-db-session/guardLoop.mjs`); session-module
+    suite 200/200, nothing skipped. Then the verified rebuild passed and
+    **R0 passed** (recorded in `baselineManifest.mjs` by Claude Code, not
+    reviewed by G3). Commit `7cc9348`.
+  - **Session 3** (`--w1-tests`): **TESTS FAILED, 62 of 63 passed.** All 57
+    database tests, STACK-0, STACK-1 (W-T1-a, W-C-b, TX-4), STACK-2, RE-8
+    and STACK-A1 passed. **AR-6 failed because of a pre-existing defect** in
+    `admin_update_staff_profile` (live on the shared database, not caused by
+    W1): its variable `current_role` is a reserved SQL keyword inside
+    expressions, so the last-administrator check never runs and the last
+    active admin can be demoted or deactivated (proven in a throwaway
+    PostgreSQL 17.11 container). Fix proposed, tested in a throwaway
+    container, **not approved and not applied anywhere**:
+    `backend/sql/fix_admin_update_staff_profile_last_admin.sql`; the
+    readable source `backend/sql/admin_update_staff_profile.sql` carries the
+    same rename. The quiet check also recorded one extra idle PostgREST
+    connection; since 2026-12-11 that count is evidence only (decision in
+    `PROJECT_DECISIONS.md`; busy, transaction, lock and prepared-transaction
+    checks unchanged).
+  - **Session 4** (`--w1-fixtures`): **PASS, 18/18** (W-T1-j, W-T1-i-0/1/2,
+    CK-4, CK-6 for all six change functions, W-C-c, W-C-d, W-C-e).
+  - **Session 5** (`--w1-publish`, the D-2 end-to-end publish): **PASS,
+    13/13**.
+  - Every run ended with the W1 rollback (E3 = E0), a passing verified
+    rebuild, Supabase stopped and no marker left; none was VOID.
+  - Acceptance (D-2): E1 39 of 40 passed, AR-6 failed (needs the fix and a
+    Session 3 re-run); TX-4 passed; the end-to-end publish passed. **W1 is
+    not accepted.** Details: `backend/test-db/w1/README.md`, "Runs on
+    2026-12-11" and "Session 3 findings".
 - **2026-12-11 (full execution authorization by the owner):** the step
   termination no longer uses `taskkill /T`: only the registered step process
   is terminated, always through a process handle; its children end with its
@@ -760,11 +796,13 @@ verification.
     CK-6 and W-C-c..e not written. Session 5 designed (README), not
     written. Details: `backend/test-db/w1/README.md`, "G3 consolidated
     remediation, round 2".
-- **Not yet verified against a real database:** the 13 outstanding E1
-  checks (4 full stack, 8 fixture session, 1 W-T1-h through its D-3
-  replacement), TX-4, the end-to-end publish to the public site and the
-  verified rebuild. The other 143 register IDs are residual risks under
-  D-2, not acceptance items. W1 is **not accepted**.
+- **Not yet verified against a real database** *(updated 2026-12-11)*:
+  AR-6 (fails until `admin_update_staff_profile` is fixed); the shared
+  database stage (Migration A, the proposed function fix, W1, MG-1, MG-6,
+  EX-2). The 13 E1 checks outstanding before 2026-12-11, TX-4, the
+  end-to-end publish and the verified rebuild ran on the local database on
+  2026-12-11 (all passed except AR-6). The other 143 register IDs are
+  residual risks under D-2, not acceptance items. W1 is **not accepted**.
 - **Static review of the two SQL drafts (accepted 2026-11-30):** no critical
   blockers; run only on the local database so far (MG-2, 2026-12-09).
   Findings recorded:
@@ -813,8 +851,16 @@ verification.
   improvements → Production readiness.
 - Local database sessions run through the `offline-db-session` skill
   (verified 2026-12-09), each with its own approval; check free RAM before
-  each session. **Current next W1 steps (G3 round 2, 2026-12-10; each
-  needs approval):** G3 review of round 2; review of the proposed baseline
+  each session. **Current next W1 steps (2026-12-11, after Sessions 3–5):**
+  the owner's decision on the `admin_update_staff_profile` fix (approve it
+  for the local baseline and the shared database, or waive AR-6, which
+  changes D-2); if approved: the rebuild applies the fix after Migration A
+  with the derived manifest hash, R0 again, Session 3 again (expected
+  63/63); then the shared stage, run by the user (read-only checks,
+  Migration A, the fix, the W1 migration dry run MG-6 and apply, EX-2 in
+  the dashboard, MG-1); the owner's approval of the residual-risk register.
+  *(Older list, superseded 2026-12-11:)* Current next W1 steps (G3 round 2, 2026-12-10; each
+  needs approval): G3 review of round 2; review of the proposed baseline
   manifest values and the reviewed change that fills them in; the 25
   process-starting unit tests; R0 and its review record; Session 3; writing
   CK-4, CK-6, W-C-c..e, then Session 4 (`--w1-fixtures`); writing Session

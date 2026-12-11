@@ -1,3 +1,10 @@
+-- 2026-12-11: the two local variables are now named v_current_role and
+-- v_current_is_active. With the old names (current_role, current_is_active)
+-- the last-administrator check never ran: CURRENT_ROLE is a reserved SQL
+-- keyword, so inside expressions it meant the role running the function
+-- ('postgres'), not the variable. The shared database still has the old
+-- version; it gets the fix only through
+-- fix_admin_update_staff_profile_last_admin.sql, after approval.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.admin_update_staff_profile(
@@ -20,8 +27,8 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $function$
 DECLARE
-  current_role text;
-  current_is_active boolean;
+  v_current_role text;
+  v_current_is_active boolean;
   next_role text;
   next_is_active boolean;
   active_admin_count bigint;
@@ -44,7 +51,7 @@ BEGIN
   PERFORM pg_catalog.pg_advisory_xact_lock(710249834, 1);
 
   SELECT profile.role, profile.is_active
-  INTO current_role, current_is_active
+  INTO v_current_role, v_current_is_active
   FROM public.staff_profiles AS profile
   WHERE profile.id = p_user_id
   FOR UPDATE;
@@ -53,11 +60,11 @@ BEGIN
     RETURN;
   END IF;
 
-  next_role := COALESCE(p_role, current_role);
-  next_is_active := COALESCE(p_is_active, current_is_active);
+  next_role := COALESCE(p_role, v_current_role);
+  next_is_active := COALESCE(p_is_active, v_current_is_active);
 
-  IF current_role = 'admin'
-    AND current_is_active IS TRUE
+  IF v_current_role = 'admin'
+    AND v_current_is_active IS TRUE
     AND (next_role <> 'admin' OR next_is_active IS NOT TRUE) THEN
     SELECT count(*)
     INTO active_admin_count

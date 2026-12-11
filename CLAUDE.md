@@ -101,8 +101,9 @@ one project record.
   2026-12-09; each run needs approval). It runs the MG-2 sequence and, while
   W1 is applied, an explicit SHA-256-pinned plan: `harness.mjs` (gate),
   `inventory.mjs`, `probes.mjs`, then 7 `*.w1db.js` files, then the
-  `stack` step (`stack.w1db.js`, written 2026-12-09, not yet run; it reads
-  the local CLI keys in memory, see "Website CMS (W1)"); never
+  `stack` step (`stack.w1db.js`, written 2026-12-09, first run 2026-12-11
+  in Session 3; it reads the local CLI keys in memory, see "Website CMS
+  (W1)"); never
   `pending.w1db.js` or the Migration A tests. Cleanup (since 2026-12-10,
   D-5): the reviewed W1 rollback (E3 = E0) and then the verified rebuild
   (`tools/offline-db-session/rebuild.mjs`); D4 = D0 is no longer claimed
@@ -115,8 +116,9 @@ one project record.
   (a killed run's `.out/SESSION-IN-PROGRESS` marker) were added, each with
   its own approval. The baseline manifest (`baselineManifest.mjs`) is
   REVIEWED since 2026-12-11: `--r0` and `--rebuild` pass its gate (each
-  still with its own approval and the marker rules); `--w1-tests` and
-  `--w1-fixtures` stay blocked until a passing R0 is recorded in it.
+  still with its own approval and the marker rules); `--w1-tests`,
+  `--w1-fixtures` and `--w1-publish` need a passing R0 recorded in it
+  (recorded 2026-12-11, not G3-reviewed).
   Don't use `npm run test:db:w1` (it globs). Unit tests
   of the session module (no database): `node --test tools/offline-db-session/`
   (25 of them start child processes or sockets; run those only with approval).
@@ -531,13 +533,22 @@ not in the repository; the SQL drafts are the authoritative database contract.
   `fixtureSource.js` (W-T1-j, W-T1-i-0/1/2, Session 4 plan
   `--w1-fixtures`); CK-4, CK-6, W-C-c..e still not written. Session 5
   (end-to-end publish) designed in the README, not written.
-- **Still requires a real database:** the 13 outstanding E1 checks (4 STACK
-  in Session 3; 8 fixture checks plus the D-3 replacement of W-T1-h in
-  Session 4: the W-T1-i tests and W-T1-j written 2026-12-10, CK-4, CK-6,
-  W-C-c..e not written), TX-4, the end-to-end publish test (Session 5,
-  designed 2026-12-10, not written), R0 (the first verified rebuild), and
-  later the shared-database stage (MG-1, MG-6, EX-2). W1 is **not
-  accepted**.
+- **2026-12-11 local runs (full execution authorization; shared database
+  not touched):** the in-process guard was made asynchronous after a VOID
+  R0 (suite 200/200); rebuild PASS; **R0 PASS** (recorded, not
+  G3-reviewed). **Session 3: TESTS FAILED, 62 of 63** (57 database tests,
+  STACK-0, STACK-1 = W-T1-a/W-C-b/TX-4, STACK-2, RE-8, STACK-A1 passed;
+  **AR-6 failed: pre-existing defect** in `admin_update_staff_profile`,
+  see "Known risks" 11). **Session 4: PASS 18/18** (W-T1-j, W-T1-i-0/1/2,
+  CK-4, CK-6, W-C-c..e). **Session 5 (end-to-end publish): PASS 13/13.**
+  Each ended with rollback, E3 = E0, a passing verified rebuild and no
+  marker; none VOID. Quiet-check connection counts are evidence only since
+  2026-12-11 (`PROJECT_DECISIONS.md`). E1: 39 of 40. Reports:
+  `tools/offline-db-session/.out/2026-12-11T03-*` (git-ignored).
+- **Still requires a real database:** AR-6 (after the fix is approved: the
+  rebuild applies it after Migration A, new derived manifest hash
+  `7b9e4879…`, R0 again, Session 3 again) and the shared-database stage
+  (Migration A, the fix, W1, MG-1, MG-6, EX-2). W1 is **not accepted**.
 
 ## Security requirements
 
@@ -622,10 +633,21 @@ only for work that is implemented and verified.
     the migration and rollback passed MG-2 (2026-12-09), and Session 1 ran
     the W1 database tests (46 of 47 on the old migration hash; 48/48 after
     the G5b correction; Session 2: 57/57 with the Step D tests). W1 is not
-    accepted: 13 E1 checks and the other D-2 acceptance requirements remain
-    (fail-safe model D-1 to D-5 approved 2026-12-10, implemented, not yet
-    run, awaiting a new G3 review). Local
-    database sessions run through the `offline-db-session` skill, each with
-    its own approval. Migration A goes to the shared
-    database before W1, each with its own approval; `WEBSITE_CMS_ENABLED`
-    stays off until W1 is applied there.
+    accepted: on 2026-12-11 Sessions 3–5 ran locally (E1 39 of 40, TX-4
+    and the end-to-end publish passed); AR-6 fails until item 11 is fixed,
+    and the shared stage remains. Local
+    database sessions run through the `offline-db-session` skill. Migration
+    A goes to the shared database before W1 (and the item 11 fix, if
+    approved, between them); `WEBSITE_CMS_ENABLED` stays off until W1 is
+    applied there.
+11. **Last-administrator protection broken in the database (pre-existing,
+    found 2026-12-11 by AR-6):** `admin_update_staff_profile` (shared and
+    local) declares a variable `current_role`, which inside SQL expressions
+    means the keyword CURRENT_ROLE (`postgres` there), so BW001 is never
+    raised and the last active admin can be demoted or deactivated. Only
+    the backend's self-demotion/self-deactivation checks protect it now.
+    Fix: `backend/sql/fix_admin_update_staff_profile_last_admin.sql`
+    (renames the two variables; preflight and post-checks; tested in a
+    throwaway container) — **PROPOSED, NOT APPROVED, NOT APPLIED**. The
+    source `backend/sql/admin_update_staff_profile.sql` already has the
+    rename; never re-run the old version.

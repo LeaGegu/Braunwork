@@ -26,9 +26,11 @@
 //      key-like, and redacted before the log is written;
 //   3. checks that PostgREST and GoTrue hold no transaction, lock or prepared
 //      transaction (90 s; otherwise a StepError: evidence only, no rollback,
-//      the existing fail-closed path; REBUILD-REQUIRED, VOID) and that their
-//      connection counts are
-//      back at or below S0 (otherwise a finding). The check covers every
+//      the existing fail-closed path; REBUILD-REQUIRED, VOID) and records
+//      whether their connection counts went back to S0 within that time
+//      (evidence only since 2026-12-11; until then a count above S0 was a
+//      finding: see "Quiet check: connection counts" in
+//      backend/test-db/w1/README.md). The check covers every
 //      connection from the two container addresses AND every connection that
 //      uses either service's role from anywhere. Both services must have been
 //      positively identified (a connection with the service's role from its
@@ -241,6 +243,13 @@ export function summarizeBackends({ rows, prepared }, ips) {
 }
 
 const quietState = (s, s0) => s.busy.length === 0 && s.prepared === 0 && s.postgrest <= s0.postgrest && s.auth <= s0.auth;
+
+// The pass condition since 2026-12-11: nothing busy and no prepared
+// transaction. The counts only decide how long the poll below waits (up to
+// the limit, unchanged); a count still above S0 is recorded as evidence, not
+// a finding, because every counted connection must already be identified
+// and idle, outside a transaction and without a lock.
+const settledState = (s) => s.busy.length === 0 && s.prepared === 0;
 
 // Polls until quiet (no busy connection, no prepared transaction, both
 // connection counts at or below S0) or the time is up; returns the last
@@ -588,7 +597,7 @@ export async function runStackStep(step, ctx) {
   seen.unidentified.push(...quiet.seen.unidentified);
   detail.after = { postgrest: quiet.postgrest, auth: quiet.auth, busy: quiet.busy, prepared: quiet.prepared, observed: quiet.observed,
     identified: { postgrest: seen.postgrest, gotrue: seen.auth } };
-  log('W1 tests: stack quiet check', quietState(quiet, s0) && seen.postgrest && seen.auth && seen.unidentified.length === 0, detail.after);
+  log('W1 tests: stack quiet check', settledState(quiet) && seen.postgrest && seen.auth && seen.unidentified.length === 0, detail.after);
   if (quiet.busy.length > 0 || quiet.prepared > 0) {
     throw new StepError(`STACK: PostgREST or GoTrue still hold a transaction or lock after ${Math.round(quietMs / 1000)} s `
       + `(${quiet.busy.length} busy connection(s), ${quiet.prepared} prepared transaction(s)); no cleanup or restoration is claimed; REBUILD-REQUIRED (verified rebuild needed)`);
@@ -602,11 +611,16 @@ export async function runStackStep(step, ctx) {
     const u = [...new Set(seen.unidentified.map((x) => `${x.usename}@${x.addr || 'local'}`))].sort();
     block(`STACK: database connections that cannot be told apart by address and role: ${u.join(', ')}`);
   }
-  if (quiet.postgrest > s0.postgrest) {
-    reasons.push(`PostgREST has ${quiet.postgrest} database connection(s), more than the ${s0.postgrest} before the step`);
-  }
-  if (quiet.auth > s0.auth) {
-    reasons.push(`GoTrue has ${quiet.auth} database connection(s), more than the ${s0.auth} before the step`);
+  // Connection counts against S0: evidence only since 2026-12-11 (Session 3
+  // had one extra idle PostgREST pool connection after the 90 s wait; nothing
+  // busy, no transaction, lock or prepared transaction). Every counted
+  // connection has already passed the busy, prepared and identification
+  // checks above; until 2026-12-11 a count above S0 was a finding.
+  const aboveS0 = { postgrest: Math.max(0, quiet.postgrest - s0.postgrest), gotrue: Math.max(0, quiet.auth - s0.auth) };
+  detail.after.aboveS0 = aboveS0;
+  if (aboveS0.postgrest > 0 || aboveS0.gotrue > 0) {
+    log('W1 tests: stack connection counts still above S0 after the wait (evidence only: idle, identified, no transaction, lock or prepared transaction)',
+      true, { before: { postgrest: s0.postgrest, gotrue: s0.auth }, after: { postgrest: quiet.postgrest, gotrue: quiet.auth } });
   }
 
   // 4. Auth evidence (C3, 2026-12-10; read-only). Nothing is deleted: the

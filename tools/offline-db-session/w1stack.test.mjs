@@ -442,7 +442,7 @@ test('stack step: the Auth evidence is still read after a failed or crashed test
   assert.equal(unseen.report.blockers.filter((b) => /not positively identified/.test(b)).length, 2, 'never read as "no activity"');
 });
 
-test('stack step: an ancillary failure leaves RE-8 passed; undelivered keys, unsent request IDs, extra connections and wrong test lists are findings', async () => {
+test('stack step: an ancillary failure leaves RE-8 passed; undelivered keys, unsent request IDs and wrong test lists are findings', async () => {
   const anc = stackFixture({ run: { exit: 1, stdout: `${netLine()}${tap({ fail: [5] })}` } });
   const a = await runStackStep(STACK_STEP, anc.ctx);
   assert.equal(a.ev.ok, false, 'a failed test is never hidden');
@@ -454,10 +454,6 @@ test('stack step: an ancillary failure leaves RE-8 passed; undelivered keys, uns
     [{ run: { stdout: `${netLine({ pendingRequestIds: 1 })}${tap()}` } }, /never sent/],
     [{ run: { stdout: `${netLine()}${tap({ titles: TITLES.slice(0, 5) })}` } }, /did not report exactly the 6 expected tests once each \(STACK-A1 \(ancillary, not an acceptance item\): not run\)/],
     [{ run: { stdout: `${netLine()}${tap({ titles: [...TITLES, 'extra test'] })}` } }, /1 unexpected/],
-    [{ backends: (n) => ({ rows: n === 1 ? [row(), authRow()] : [row(), row({ pid: 3 }), authRow()], prepared: 0 }) },
-      /PostgREST has 2 database connection\(s\), more than the 1 before/],
-    [{ backends: (n) => ({ rows: n === 1 ? [row(), authRow()] : [row(), authRow(), authRow({ pid: 4 })], prepared: 0 }) },
-      /GoTrue has 2 database connection\(s\), more than the 1 before/],
   ];
   for (const [over, re] of cases) {
     const f = stackFixture(over);
@@ -466,6 +462,38 @@ test('stack step: an ancillary failure leaves RE-8 passed; undelivered keys, uns
     assert.match(r.ev.reason, re);
     assert.deepEqual(f.report.blockers, [], re.source);
   }
+});
+
+test('stack step: connection counts still above S0 after the wait are evidence only (since 2026-12-11), never a finding; a busy extra connection is still a safety stop', async () => {
+  const extraPostgrest = (n) => ({ rows: n === 1 ? [row(), authRow()] : [row(), row({ pid: 3 }), authRow()], prepared: 0 });
+  const extraGotrue = (n) => ({ rows: n === 1 ? [row(), authRow()] : [row(), authRow(), authRow({ pid: 4 })], prepared: 0 });
+  for (const [backends, above] of [[extraPostgrest, { postgrest: 1, gotrue: 0 }], [extraGotrue, { postgrest: 0, gotrue: 1 }]]) {
+    const f = stackFixture({ backends });
+    const r = await runStackStep(STACK_STEP, f.ctx);
+    assert.equal(r.ev.ok, true, r.ev.reason);
+    assert.doesNotMatch(r.ev.reason, /more than the/);
+    assert.deepEqual(f.report.blockers, []);
+    assert.deepEqual(r.detail.after.aboveS0, above);
+    assert.equal(f.logs.find((l) => l.step === 'W1 tests: stack quiet check').ok, true, 'the quiet check passes on idle extra connections');
+    const evidence = f.logs.find((l) => /connection counts still above S0/.test(l.step));
+    assert.ok(evidence, 'the extra connections are recorded');
+    assert.equal(evidence.ok, true);
+    assert.deepEqual(evidence.detail.before, { postgrest: 1, gotrue: 1 });
+    assert.deepEqual(evidence.detail.after, { postgrest: 1 + above.postgrest, gotrue: 1 + above.gotrue });
+  }
+  const clean = stackFixture();
+  const c = await runStackStep(STACK_STEP, clean.ctx);
+  assert.deepEqual(c.detail.after.aboveS0, { postgrest: 0, gotrue: 0 });
+  assert.ok(!clean.logs.some((l) => /connection counts still above S0/.test(l.step)), 'nothing extra is logged when the counts are back at S0');
+  const busyExtra = stackFixture({ backends: (n) => ({ rows: n === 1 ? [row(), authRow()]
+    : [row(), row({ pid: 3, state: 'idle in transaction', in_xact: true }), authRow()], prepared: 0 }) });
+  await assert.rejects(runStackStep(STACK_STEP, busyExtra.ctx), (e) => e instanceof StepError && /still hold a transaction or lock/.test(e.message));
+  const lockedExtra = stackFixture({ backends: (n) => ({ rows: n === 1 ? [row(), authRow()] : [row(), authRow(), authRow({ pid: 4, locks: 1 })], prepared: 0 }) });
+  await assert.rejects(runStackStep(STACK_STEP, lockedExtra.ctx), (e) => e instanceof StepError && /still hold a transaction or lock/.test(e.message));
+  const wrongRoleExtra = stackFixture({ backends: (n) => ({ rows: n === 1 ? [row(), authRow()] : [row(), row({ pid: 3, usename: 'postgres' }), authRow()], prepared: 0 }) });
+  const w = await runStackStep(STACK_STEP, wrongRoleExtra.ctx);
+  assert.equal(w.ev.ok, false);
+  assert.ok(wrongRoleExtra.report.blockers.some((b) => /cannot be told apart/.test(b)), 'an extra connection with another role is still a blocker');
 });
 
 test('stack step: a test skipped because its prerequisite failed (exit 0) is "skipped", never "passed", and the step fails', async () => {

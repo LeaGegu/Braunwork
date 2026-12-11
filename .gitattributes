@@ -3,3 +3,6 @@
 # and Migration A must match the validated checksum.)
 supabase/migrations/*.sql -text
 backend/sql/*.sql -text
+# The function body inside this fix keeps the live function's CR LF line
+# endings on purpose (stored text = live text except the renamed variables).
+backend/sql/fix_admin_update_staff_profile_last_admin.sql -text whitespace=cr-at-eol

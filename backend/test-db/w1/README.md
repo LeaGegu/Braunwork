@@ -1,4 +1,4 @@
-# W1 local database tests — Session 2 passed 2026-12-09 (57/57); fail-safe model approved 2026-12-10; R0 passed 2026-12-11
+# W1 local database tests — R0 passed 2026-12-11; Session 3 TESTS FAILED (AR-6: pre-existing defect); Sessions 4 and 5 passed 2026-12-11
 
 Written 2026-12-02 for the W1 Website CMS (`backend/sql/w1_website_cms.sql`).
 **Run against the local database on 2026-12-09: Session 1 passed 46 of 47
@@ -37,6 +37,20 @@ whole suite passed **200/200** (nothing skipped), the verified rebuild
 passed and **R0 passed** (recorded in the manifest). See "Runs on
 2026-12-11".
 
+**Update 2026-12-11, Sessions 3 and 4:** Session 3 (`--w1-tests`) ended
+**TESTS FAILED, 62 of 63 tests passed**: the 57 database tests, STACK-0,
+STACK-1 (W-T1-a, W-C-b, TX-4), STACK-2, RE-8 and STACK-A1 passed; **AR-6
+failed because of a pre-existing defect** in `admin_update_staff_profile`
+(the last-administrator rule never runs; not caused by W1), and the quiet
+check recorded one extra idle PostgREST connection. Cleanup was correct
+(rollback, E3 = E0, verified rebuild; not VOID). Session 4
+(`--w1-fixtures`) **passed 18/18** and Session 5 (`--w1-publish`, the
+end-to-end publish) **passed 13/13**. See "Session 3 findings" and "Runs on
+2026-12-11". The proposed fix
+(`backend/sql/fix_admin_update_staff_profile_last_admin.sql`) changes a
+live function outside W1 and is **not approved and not applied** anywhere.
+**W1 is not accepted** (D-2 needs all 40 E1 checks, AR-6 included).
+
 ## Runs on 2026-12-11 (local database only; the shared database was not touched)
 
 | Run (UTC) | Report folder (`tools/offline-db-session/.out/`) | Result |
@@ -44,6 +58,9 @@ passed and **R0 passed** (recorded in the manifest). See "Runs on
 | R0, 02:34 | `2026-12-11T02-34-03-507Z-r0` | **VOID**: P-B after `db reset` failed ("Connection terminated unexpectedly"); cause and fix: "In-process guard made asynchronous". Supabase stopped cleanly; REBUILD-REQUIRED written |
 | Rebuild, 03:00 | `2026-12-11T03-00-51-260Z-rebuild` | **PASS**: export = manifest, seed profile 14 tables, no W1 objects; marker cleared. P-B after the reset took 0.1 s (it had exceeded 60 s before the fix) |
 | R0, 03:04 | `2026-12-11T03-04-29-443Z-r0` | **PASS**: 43 steps, all OK, no blocker. E_BEFORE_R0 = manifest (evidence); `db reset` exit 0, no download attempt; P-B before and after; Migration A (pinned, COMMIT); E_REBUILD = manifest (`e00f431a…`, `61288d6e…`); seed profile 14 tables; no W1 objects; planned marker written before the reset and cleared; clean stop; watchdog ended on request |
+| Session 3, 03:16 | `2026-12-11T03-16-27-268Z-w1tests` | **TESTS FAILED, 62 of 63**: harness, inventory, probes; catalog 17/17, content 2/2, transactions 11/11, operations 10/10, staffAndGuards 9/9, concurrency 6/6, paging 2/2; stack 5 of 6: STACK-0, STACK-1 (W-T1-a, W-C-b, TX-4), STACK-2, RE-8, STACK-A1 passed, **AR-6 failed** (expected BW001, the call succeeded: pre-existing defect, see "Session 3 findings"). Quiet check: busy 0, prepared 0, both services identified; PostgREST 2 idle connections against 1 before the step (a finding under the rule of that day). Rollback, E3 = E0, verified rebuild PASS, marker cleared; not VOID; clean stop; watchdog ended on request |
+| Session 4, 03:32 | `2026-12-11T03-32-41-365Z-w1fixtures` | **PASS, 18/18**: harness gate; `faultFixtures` 6/6 (W-T1-j; W-T1-i setup, equivalence, W-T1-i-0 control, W-T1-i-1, W-T1-i-2: exactly BWTXN, nothing left behind); `checkerFixtures` 12/12 (setup, equivalence, W-C-e, W-C-c, W-C-d, CK-6 for all six change functions, CK-4). Rollback, E3 = E0, verified rebuild PASS (export = manifest), marker cleared; every log line OK; clean stop; watchdog ended on request |
+| Session 5, 03:41 | `2026-12-11T03-41-16-578Z-w1publish` | **PASS, 13/13** (the D-2 end-to-end publish): harness gate; `publish.w1db.js` PUB-0, P0–P11 all passed (real GoTrue sign-in, real staff and website routes, preview, publish, public content and the frontend loader, BW410 on reuse, restore to the seed, switch off → `data: null` and 503); network audit clean (79 requests, 0 refused, 0 unexpected, no DNS or UDP). Quiet check OK (busy 0, prepared 0, both services identified); PostgREST again 2 idle connections against 1, logged as evidence under the rule changed that morning. Rollback, E3 = E0, verified rebuild PASS, marker cleared; every log line OK; clean stop; watchdog ended on request |
 
 The R0 record in `baselineManifest.mjs` (`r0`) was added after the R0
 report was read step by step. It was recorded by Claude Code under the
@@ -52,6 +69,105 @@ sessions (`--w1-tests`, `--w1-fixtures`, `--w1-publish`) pass the manifest
 gate since then. The watchdog's checks averaged 11.4 s per cycle during
 this R0 (6.8 s during the morning's rebuild; heartbeat limit 15 s). The
 laptop was on battery (45% → 32%), so Sessions 3–5 wait for the charger.
+
+## Session 3 findings (2026-12-11)
+
+### AR-6: pre-existing defect in `admin_update_staff_profile`
+
+- **What failed:** AR-6 calls `admin_update_staff_profile` through PostgREST
+  to demote and to deactivate the only active admin and expects BW001 with
+  nothing changed. The first call succeeded (no error, `actual: ~`); the
+  test stopped there. The tests after it use their own users and passed.
+- **Cause (proven):** the function declares a PL/pgSQL variable named
+  `current_role`. `CURRENT_ROLE` is a reserved SQL keyword: `SELECT … INTO`
+  fills the variable, but in SQL expressions the name means the keyword,
+  i.e. the role running the function. The function is SECURITY DEFINER and
+  owned by `postgres`, so `IF current_role = 'admin'` compares `'postgres'`
+  and is never true; BW001 can never be raised.
+- **Proof:** a throwaway PostgreSQL 17.11 container (the pinned image
+  `17.11.0.006`, `--network none`, `initdb` in `/tmp`, Unix socket only; not
+  the Supabase stack, not the shared database): a NOTICE showed the
+  variable as `admin` and the expression `current_role` as `postgres`; the
+  original function demoted the only active admin; a copy with only the two
+  variables renamed raised BW001 ("At least one active administrator must
+  remain") and the row stayed `admin`.
+- **Where it comes from:** the function is in the shared database exactly
+  like this (`supabase/migrations/20261126000000_baseline_schema.sql`,
+  lines 206–283, byte-identical to the reviewed export) and in
+  `backend/sql/admin_update_staff_profile.sql`. W1 does not change it.
+- **Impact:** the database-level last-admin protection has never worked.
+  Still in place: the backend refuses self-demotion and self-deactivation
+  (`backend/routes/staff.js`). Not protected: two admins demoting each other,
+  or any direct service-role call.
+- **No other case:** no other function in the baseline, Migration A or the
+  W1 SQL declares a variable or parameter named like a SQL value keyword
+  (`current_role`, `current_user`, `session_user`, `user`, `system_user`,
+  `current_date`, `current_time`, `current_timestamp`, `localtime`,
+  `localtimestamp`, `current_catalog`, `current_schema`; searched 2026-12-11).
+- **The test was not changed:** the register rule is "BW001 unchanged";
+  reading it as "unchanged from a broken baseline" would hide a real fault.
+- **Proposed fix (PROPOSED; NOT APPROVED, NOT APPLIED anywhere):**
+  `backend/sql/fix_admin_update_staff_profile_last_admin.sql` (SHA-256
+  `25e98ee1…de55e9`). One transaction: preflight (runs as `postgres`;
+  exactly one such function; body = the known faulty version, SHA-256
+  `fdfc9310…c0988` with CR characters ignored; owner, SECURITY DEFINER,
+  `search_path`, grants, arguments and result as in the baseline; if the fix
+  is already there (`4234e7ed…41ccb`) it stops and changes nothing; reports
+  the number of active admins, no names), then `CREATE OR REPLACE` with the
+  same text except `current_role` → `v_current_role` and
+  `current_is_active` → `v_current_is_active` (8 places on 7 lines; the
+  body keeps its CR LF line endings, so the stored text differs only in the
+  renames), then post-checks (same object, still one function, body = old
+  body with only the renames, owner, grants and every other property
+  unchanged). No GRANT, REVOKE, table, row, policy or role change. The
+  readable source `backend/sql/admin_update_staff_profile.sql` has the same
+  renames, so re-running it cannot bring the fault back.
+- **Acceptance:** AR-6 is E1, so W1 cannot be accepted while the fault is
+  there (D-2), unless the owner decides otherwise (that would change D-2).
+- **Plan after approval:** the verified rebuild applies the fix right after
+  Migration A (pinned like Migration A); the manifest's expected schema
+  hash is derived from a reviewed evidence dump with only that function's
+  body changed (the roles hash stays), never copied from an R0 export; R0
+  must then match it independently; then Session 3 runs again. On the
+  shared database: Migration A, then this fix, then W1, each run by the
+  user. A test other than AR-6 that fails with BW001 after the fix relied on
+  the fault and is a consequence of the fix, not a new problem.
+
+### Quiet check: connection counts (decision 2026-12-11)
+
+- **Rule until 2026-12-11:** after the stack step, PostgREST and GoTrue must
+  hold no busy connection, open transaction, lock or prepared transaction
+  (otherwise a safety stop: VOID, REBUILD-REQUIRED), and their connection
+  counts must be back at or below S0 within 90 s (otherwise a finding,
+  TESTS FAILED). "Open points" (STACK step) already said the count could be
+  a false finding.
+- **Session 3:** PostgREST kept 2 connections against 1 at S0 after the
+  90 s wait. Both were `authenticator` from the PostgREST container
+  (application `PostgREST 16.5`), idle, outside a transaction, without a
+  lock; no prepared transaction; both services identified. The check before
+  the rollback was clean, E3 = E0 and the verified rebuild passed.
+- **Decision (Claude Code under the owner's full execution authorization;
+  not reviewed by G3):** the counts are **evidence only**. The poll still
+  waits up to 90 s for them to settle, and a count still above S0 is logged
+  as its own OK line and stored as `aboveS0` in the step detail. Unchanged:
+  busy, open transaction, granted lock and prepared transaction (safety
+  stop), positive identification and "cannot be told apart" (blockers), the
+  Auth evidence. Reason: every counted connection must already be
+  identified and idle with no transaction or lock, so a higher count shows
+  only that a connection pool kept an idle connection; it proves no
+  activity, and the count rule never covered activity after the check
+  anyway (see the residual-risk note below).
+- **Residual risk (unchanged by the decision):** the quiet check is a
+  snapshot. A service connection that is idle at the check can become
+  active afterwards (for example PostgREST reloading its schema cache after
+  the rollback's DDL). The rollback's own checks (E3 = E0) and the verified
+  rebuild that ends every session are the protection against that, as
+  before.
+- **Code:** `tools/offline-db-session/w1stack.mjs` (`settledState`, the
+  `aboveS0` evidence); tests in `w1stack.test.mjs` (51/51 on 2026-12-11,
+  including a new test: idle extra connections are evidence; a busy or
+  locked extra connection is still a safety stop; an extra connection with
+  another role is still a blocker). Recorded in `PROJECT_DECISIONS.md`.
 
 ## Termination design (implemented and tested 2026-12-11)
 
@@ -402,7 +518,7 @@ reaches PostgREST on 54321 with the well-known local keys; a process that
 starts after the last check (the session marker and the planned
 REBUILD-REQUIRED make any such run VOID-safe, they do not prevent it).
 
-### 5. D-3 implementation (written, pinned, NOT RUN)
+### 5. D-3 implementation (written, pinned; run and passed in Session 4, 2026-12-11, 18/18)
 
 - `backend/test-db/w1/fixtureSource.js` (pure helpers) and
   `backend/test-db/w1/faultFixtures.w1db.js` (Session 4 only), both pinned
@@ -433,8 +549,8 @@ REBUILD-REQUIRED make any such run VOID-safe, they do not prevent it).
   empty. Cleanup: `DROP SCHEMA … CASCADE`, then the editor owns exactly the
   migration's 8 functions and the membership is unchanged; a failed cleanup
   makes the W1 rollback fail → VOID + REBUILD-REQUIRED.
-- **Written 2026-12-11 (full execution authorization; pinned; not yet
-  run):** CK-4, CK-6, W-C-c, W-C-d (CK-3 merged), W-C-e (CK-2 merged) in
+- **Written 2026-12-11 (full execution authorization; pinned; run and
+  passed in Session 4, 12/12):** CK-4, CK-6, W-C-c, W-C-d (CK-3 merged), W-C-e (CK-2 merged) in
   `checkerFixtures.w1db.js` with the fixture builder `checkerFixtureSource.js`,
   run in the Session 4 plan after `faultFixtures.w1db.js`. Scratch schema
   `w1_checker_fixture` with copies of the six change functions, each with
@@ -456,7 +572,7 @@ REBUILD-REQUIRED make any such run VOID-safe, they do not prevent it).
   for its request, W1 row counts and the draft revision unchanged. Unit
   tests: `tools/offline-db-session/checkerFixtures.test.mjs`.
 
-### 6. Session 5: end-to-end publish (written 2026-12-11; see "Session 5 written" below for the code)
+### 6. Session 5: end-to-end publish (written 2026-12-11; run and passed 2026-12-11, 13/13; see "Session 5 written" below for the code)
 
 **Goal (D-2):** one end-to-end publish through the real HTTP routes:
 `requireAuth` with a real local GoTrue session → `/api/admin/website`
@@ -568,6 +684,14 @@ unchanged (`114ea0a9…`, `7166d932…`, Migration A `4e2b0fee…`); the STACK
 pins unchanged; `pending.w1db.js` still lists 187 TODOs.
 
 ### 8. Runtime approvals still required (each separately; none given)
+
+*Superseded on 2026-12-11 by the owner's full execution authorization
+(process tests, R0, rebuilds and Sessions 3–5 without routine approvals).
+Status: 3 done (whole suite 200/200); 4 done (R0 PASS, recorded, not
+G3-reviewed); 5 run (TESTS FAILED, AR-6); 6 run (PASS 18/18); 7 see the
+"Runs on 2026-12-11" table; 2 done (G3 approved the manifest values,
+activated with the review record of 2026-12-11); 1 is not recorded as a
+separate G3 verdict. The list below is kept as written.*
 
 1. A new **G3 review** of round 2 (this section and the code).
 2. The manifest review: G3 and the owner confirm or reject the proposed
@@ -1071,7 +1195,7 @@ files, 5. cleanup — exactly what the session does.
 | `scripts/probes.mjs` | R8.2 §2.2 classes F, E (parameters and literals), S; R8.3 controls; rules I-1..I-6 | Rolled back |
 | `tools/offline-db-session/rebuild.mjs` | (2026-12-10, D-5) the verified rebuild: Migration A pin, `db reset` result, P-B, Migration A apply, schema/roles = baseline, seed profile, no W1 objects; database-free tests in `rebuild.test.mjs` | `db reset`, Migration A (local only) |
 | `tools/offline-db-session/sessionGuards.mjs` | (2026-12-10, C1/C2/C4; round 2) the REBUILD-REQUIRED and SESSION-IN-PROGRESS markers, the resolve decision, the leftover-process check, the VOID result; tests in `sessionGuards.test.mjs` | Marker files only |
-| `tools/offline-db-session/baselineManifest.mjs` | (2026-12-10, round 2) the reviewed baseline manifest (REVIEWED since 2026-12-11: values approved by G3, activated with the review record; `r0` record still empty) and its gates; tests in `baselineManifest.test.mjs` | Nothing (reads only) |
+| `tools/offline-db-session/baselineManifest.mjs` | (2026-12-10, round 2) the reviewed baseline manifest (REVIEWED since 2026-12-11: values approved by G3, activated with the review record; `r0` recorded 2026-12-11 after the passing R0, not G3-reviewed) and its gates; tests in `baselineManifest.test.mjs` | Nothing (reads only) |
 
 OK-*, SV-*, RS-*, DC-1, AR-1..3 and RE-* are tested here at database level
 (the authenticator → service_role path). Their STACK runs (PostgREST over HTTP)
@@ -1579,17 +1703,23 @@ listed group. **Open:** WP-2 is defined with WP-0/WP-1 (R8.6 §4.2), but §9.3
 names only WP-0 and WP-1; its acceptance status needs clarification from the
 source design and is not decided here.
 
-**E1 status (updated 2026-12-09 after Session 2; one status per check; 27
-of 40 covered, all run and passed; 13 outstanding):**
+**E1 status (updated 2026-12-11 after Sessions 3 and 4; one status per
+check; 39 of 40 run and passed; 1 failed: AR-6, pre-existing defect):**
 
 | Status | Checks | Count |
 |---|---|---|
 | Written and run | MG-2, MG-3, MG-4 (MG-2 local run) | 3 |
 | Written and run in Session 1 (all passed on `4b37c519…` and again on `114ea0a9…`) | MG-5, WK-0c, WM-0..WM-4, W-T1-e/f/g, P-T1-d, FP-4, W-L-a | 13 |
 | Written in Step D (9 tests), run and passed in Session 2 | W-RA-c, RA-1, RA-6, RA-9, W-T1-c (cases 1 and 3), AR-7, W-L-b, W-L-d, LK-2, LK-5, S1 | 11 |
-| Requires STACK (tests written 2026-12-09, not yet run; see "STACK step") | W-T1-a, W-C-b, AR-6, RE-8 | 4 |
-| Requires a dedicated fixture session with a mandatory rebuild | W-T1-i, W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c, W-C-d, W-C-e | 8 |
-| Blocked by an unresolved prerequisite; **since D-3 (2026-12-10) satisfied instead by** the two W-T1-i fault fixtures, W-T1-j and the existing TX coverage (Session 4, tests not written yet) | W-T1-h (as originally specified: plpgsql_check and `supabase_admin` feasibility unverified; the lock-witness proof is now in the Important residual group) | 1 |
+| STACK, run in Session 3 (2026-12-11; that run ended TESTS FAILED because of AR-6 and the count finding; the database tests of Sessions 1 and 2 passed again there) | W-T1-a, W-C-b, RE-8 passed | 3 |
+| STACK, run in Session 3: **failed** (pre-existing defect in `admin_update_staff_profile`, see "Session 3 findings"; needs the fix and a Session 3 re-run) | AR-6 | 1 |
+| Fixture session, run and passed in Session 4 (2026-12-11, 18/18) | W-T1-i, W-T1-i-1, W-T1-i-2, CK-4, CK-6, W-C-c, W-C-d, W-C-e | 8 |
+| **Satisfied by the D-3 replacement** (2026-12-10): the two W-T1-i fault fixtures and W-T1-j (Session 4) plus the TX coverage (transactions 11/11 in Session 3) | W-T1-h (as originally specified: plpgsql_check and `supabase_admin` feasibility unverified; the lock-witness proof is now in the Important residual group) | 1 |
+
+TX-4 (E2) passed in Session 3 (STACK-1). The Session 3 re-run after the
+fix must pass all 63 tests for a clean record; Sessions 4 and 5 do not
+call `admin_update_staff_profile`, so the fix does not touch what they
+prove.
 
 - **Merged checks** take the status of their target: RA-1 is satisfied only
   when W-RA-c passes; LK-2 only when W-L-d (which now includes the LK-2
