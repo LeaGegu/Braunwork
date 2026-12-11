@@ -8,7 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   BACKUP_SCHEMAS, CHANGES, LOCAL_EXPECTED, MAX_TEXT_TRIES, MG1_EXPECTED, MG1_PROBE, PHASES, REPO, VERIFY_BW001, VERIFY_DENIED, cleanSecret,
-  connectionTextProblem, dryRunCopy, errorsOf,
+  connectionTextProblem, dryRunCopy, errorsOf, parseFilledPoolerString,
   firstConnectionProblem, judgeChange, judgeVerify, lastTag, makeRunner, mg1Copy, noteStart, noticesOf, parseKv, parsePoolerString, parseYesNo,
   pinProblems, tablesInToc,
 } from './apply.mjs';
@@ -109,9 +109,22 @@ test('connection: only the Session pooler string with the [YOUR-PASSWORD] placeh
   ]) assert.equal(parsePoolerString(bad), null, bad);
   // Each refusal gets a fixed reason; the pasted text is never repeated.
   assert.equal(connectionTextProblem(` ${good} `), null);
+  // The same text with the password already filled in is accepted as well:
+  // read as libpq reads a URI, brackets left around it dropped.
+  const filled = (pw) => parseFilledPoolerString(good.replace('[YOUR-PASSWORD]', pw));
+  assert.deepEqual(filled('secret123'), { user: 'postgres.abcdefghijklmnopqrst', host: 'aws-0-ap-southeast-1.pooler.supabase.com', port: 5432,
+    database: 'postgres', sslmode: 'require', password: 'secret123' });
+  assert.equal(filled('se:cr@et/1?23').password, 'se:cr@et/1?23');
+  assert.equal(filled('p%40ss%3Aw%2Frd').password, 'p@ss:w/rd');
+  assert.equal(filled('100%sure').password, '100%sure'); // not percent-encoded: taken as it is
+  assert.equal(filled('[secret123]').password, 'secret123');
+  assert.equal(parseFilledPoolerString(good), null); // the placeholder is not a password
+  assert.equal(parseFilledPoolerString(good.replace('[YOUR-PASSWORD]', 'x').replace(':5432/', ':6543/')), null);
+  assert.equal(parseFilledPoolerString('postgresql://postgres:secret123@db.abcdefghijklmnopqrst.supabase.co:5432/postgres'), null);
+  assert.equal(connectionTextProblem(good.replace('[YOUR-PASSWORD]', 'secret123')), null);
   const reasons = [
-    [good.replace('[YOUR-PASSWORD]', 'secret123'), /^the text must still contain \[YOUR-PASSWORD\] exactly as Supabase shows it/],
-    [good.replace('[YOUR-PASSWORD]', 'se:cr@et/1?23'), /^the text /],
+    [good.replace('[YOUR-PASSWORD]', ''), /^the text must still contain \[YOUR-PASSWORD\] exactly as Supabase shows it/],
+    [good.replace('[YOUR-PASSWORD]', 'secret123').replace(':5432/', ':6543/'), /^that is the "Transaction pooler" text \(port 6543\)/],
     [good.replace(':5432/', ':6543/'), /^that is the "Transaction pooler" text \(port 6543\)/],
     ['postgresql://postgres:[YOUR-PASSWORD]@db.abcdefghijklmnopqrst.supabase.co:5432/postgres', /^that is the "Direct connection" text/],
     [`${good}?sslmode=disable`, /^the text has extra settings after \/postgres/],
@@ -414,8 +427,12 @@ test('start note: stage names and fixed messages only; a failed write never stop
   const ask = src.slice(src.indexOf('export async function askConnection'), src.indexOf('// ---- Phases ----'));
   const notes = ask.match(/\bnote\([^)]*\)/g);
   assert.deepEqual(notes, ["note('waiting for the connection text', refused ? { tries, refused } : {})", "note('waiting for the backup answer')",
-    "note('waiting for the password')", "note('questions answered')"]);
+    "note('questions answered')", "note('waiting for the password')", "note('questions answered')"]);
   assert.match(ask, /refused = connectionTextProblem\(text\);/);
+  // The pasted text is cleared from the screen before anything else is shown,
+  // and the reader keeps no history of answers.
+  assert.match(ask, /const text = await visible\.ask\('Connection string: '\);\n\s+write\(CLEAR_SCREEN\);/);
+  assert.match(src, /readline\.createInterface\(\{ input: process\.stdin, output: process\.stdout, historySize: 0 \}\)/);
   assert.equal(ask.match(/\brefused = /g).length, 2); // the initial null and that one assignment
   // Outside the questions: the results folder's name, or this program's own message.
   assert.deepEqual(src.match(/\bnoteStart\('[^']+'[^;]*\)(?=;)/g), ["noteStart('running', { folder: path.basename(out) })",

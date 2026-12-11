@@ -334,11 +334,29 @@ export function parsePoolerString(s) {
   return m ? { user: m[1], host: m[2], port: 5432, database: 'postgres', sslmode: 'require' } : null;
 }
 
+// The same Session pooler text with the password already in the place of
+// [YOUR-PASSWORD] (people follow Supabase's own hint and fill it in). The
+// password is read as libpq reads a connection URI (percent-decoded; square
+// brackets left around it are dropped). It is used for this run only and is
+// never shown, stored or logged by this program.
+const POOLER_FILLED = /^postgres(?:ql)?:\/\/(postgres\.[a-z0-9]{20}):(.+)@(aws-\d+-[a-z0-9-]+\.pooler\.supabase\.com):5432\/postgres$/;
+export function parseFilledPoolerString(s) {
+  const t = String(s ?? '').trim();
+  if (parsePoolerString(t)) return null;
+  const m = t.match(POOLER_FILLED);
+  if (!m) return null;
+  let password = m[2];
+  if (/^\[.+\]$/.test(password)) password = password.slice(1, -1);
+  try { password = decodeURIComponent(password); } catch { /* not percent-encoded: taken as it is */ }
+  password = cleanSecret(password);
+  return password ? { user: m[1], host: m[3], port: 5432, database: 'postgres', sslmode: 'require', password } : null;
+}
+
 // Why a pasted text is not accepted: one of a few fixed sentences. The text
 // itself is never repeated or stored (it may contain a password).
 export function connectionTextProblem(s) {
   const t = String(s ?? '').trim();
-  if (parsePoolerString(t)) return null;
+  if (parsePoolerString(t) || parseFilledPoolerString(t)) return null;
   if (!t) return 'nothing was pasted';
   if (!/^postgres(?:ql)?:\/\//.test(t)) return 'that is not a connection text (it does not start with postgresql://)';
   if (/@db\.[a-z0-9]+\.supabase\.co:/.test(t)) return 'that is the "Direct connection" text; the "Session pooler" text is needed';
@@ -369,7 +387,7 @@ export function cleanSecret(raw) {
 // One reader for all visible questions (closing and re-opening a reader on
 // the same input can lose typed-ahead text).
 function visiblePrompts() {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, historySize: 0 });
   let closed = false;
   let pending = null;
   rl.on('close', () => { closed = true; if (pending) pending(new Error('input closed. Nothing was done.')); });
@@ -415,15 +433,19 @@ export function noteStart(stage, extra = {}, file = START_NOTE) {
   } catch { /* a note only */ }
 }
 
-// The three questions of a real run, in order: the connection string and
-// the backup question (visible), then the password (hidden). Nothing is
-// connected or changed here. A text that is not accepted is asked for again
-// (with the reason), a few times. note() gets fixed stage names and the
-// fixed reason sentences only.
-export async function askConnection(say = console.log, note = () => {}) {
+// Clears the window and what can be scrolled back to: a pasted text may
+// contain a password and must not stay on the screen.
+const CLEAR_SCREEN = '\u001b[2J\u001b[3J\u001b[H';
+
+// The questions of a real run, in order: the connection string and the
+// backup question (visible), then the password (hidden; not asked when the
+// pasted text already contains it). Nothing is connected or changed here.
+// A text that is not accepted is asked for again (with the reason), a few
+// times. note() gets fixed stage names and the fixed reason sentences only.
+export async function askConnection(say = console.log, note = () => {}, write = (t) => process.stdout.write(t)) {
   say('Shared database stage: Migration A, then the last-admin fix, then W1.\n');
-  say('Paste the "Session pooler" connection string from the Supabase dashboard,');
-  say('exactly as shown, with [YOUR-PASSWORD] still in it (do not type the password here).');
+  say('Paste the "Session pooler" connection string from the Supabase dashboard');
+  say('(as it is shown there, or with the database password already filled in).');
   // The two visible questions share one reader; the hidden one comes last.
   const visible = visiblePrompts();
   let parsed;
@@ -433,12 +455,14 @@ export async function askConnection(say = console.log, note = () => {}) {
     for (let tries = 1; !parsed; tries += 1) {
       note('waiting for the connection text', refused ? { tries, refused } : {});
       const text = await visible.ask('Connection string: ');
+      write(CLEAR_SCREEN);
       refused = connectionTextProblem(text);
-      if (!refused) { parsed = parsePoolerString(text); break; }
+      if (!refused) { parsed = parsePoolerString(text) ?? parseFilledPoolerString(text); break; }
       if (tries >= MAX_TEXT_TRIES) throw new Error(`the connection text was not accepted ${tries} times (last reason: ${refused}). Nothing was done.`);
-      say(`\nNot accepted: ${refused}.`);
+      say(`Not accepted: ${refused}.`);
       say('Nothing was done. Copy the "Session pooler" text again, paste it here and press Enter.');
     }
+    say(`Connection text accepted${parsed.password ? ' (with the password that was in it; it is not saved anywhere)' : ''}.`);
     say('\nBackup copy (recommended): before any change, the project tables can be copied');
     say('into a file on this PC. It stays in a results folder of this project that Git ignores.');
     note('waiting for the backup answer');
@@ -447,6 +471,10 @@ export async function askConnection(say = console.log, note = () => {}) {
     }
   } finally { visible.close(); }
   say('');
+  if (parsed.password) {
+    note('questions answered');
+    return { conn: parsed, wantBackup };
+  }
   note('waiting for the password');
   const password = cleanSecret(await askHidden('Database password (nothing appears while you type or paste; then press Enter): '));
   if (!password) throw new Error('no password entered. Nothing was done.');
