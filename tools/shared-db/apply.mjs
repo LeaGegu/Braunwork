@@ -385,10 +385,21 @@ function askHidden(question) {
   });
 }
 
+// A note about where a real start stands, for Claude Code to read instead
+// of the screen: stage names and this program's own fixed messages only,
+// never anything that was typed or pasted. Writing it never stops a run.
+const START_NOTE = path.join(HERE, '.out', 'last-start.json');
+export function noteStart(stage, extra = {}, file = START_NOTE) {
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify({ at: new Date().toISOString(), pid: process.pid, stage, ...extra })}\n`);
+  } catch { /* a note only */ }
+}
+
 // The three questions of a real run, in order: the connection string and
 // the backup question (visible), then the password (hidden). Nothing is
-// connected or changed here.
-export async function askConnection(say = console.log) {
+// connected or changed here. note() gets fixed stage names only.
+export async function askConnection(say = console.log, note = () => {}) {
   say('Shared database stage: Migration A, then the last-admin fix, then W1.\n');
   say('Paste the "Session pooler" connection string from the Supabase dashboard,');
   say('exactly as shown, with [YOUR-PASSWORD] still in it (do not type the password here).');
@@ -397,17 +408,21 @@ export async function askConnection(say = console.log) {
   let parsed;
   let wantBackup;
   try {
+    note('waiting for the connection text');
     parsed = parsePoolerString(await visible.ask('Connection string: '));
     if (!parsed) throw new Error('that is not a Session pooler connection string with [YOUR-PASSWORD] (port 5432). Nothing was done.');
     say('\nBackup copy (recommended): before any change, the project tables can be copied');
     say('into a file on this PC. It stays in a results folder of this project that Git ignores.');
+    note('waiting for the backup answer');
     for (wantBackup = null; wantBackup === null;) {
       wantBackup = parseYesNo(await visible.ask('Save a backup copy first? Type y or n, then press Enter: '));
     }
   } finally { visible.close(); }
   say('');
+  note('waiting for the password');
   const password = cleanSecret(await askHidden('Database password (nothing appears while you type or paste; then press Enter): '));
   if (!password) throw new Error('no password entered. Nothing was done.');
+  note('questions answered');
   return { conn: { ...parsed, password }, wantBackup };
 }
 
@@ -449,12 +464,13 @@ async function main() {
     }
     wantBackup = argv.includes('--backup');
   } else {
-    ({ conn, wantBackup } = await askConnection());
+    ({ conn, wantBackup } = await askConnection(console.log, noteStart));
   }
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const out = path.join(HERE, '.out', `${stamp}-${rehearsal ? 'rehearsal' : 'shared'}`);
   fs.mkdirSync(out, { recursive: true });
+  if (!rehearsal) noteStart('running', { folder: path.basename(out) });
   const status = { started: new Date().toISOString(), target: rehearsal ? 'rehearsal container' : 'shared database (Session pooler)', from, phases: {} };
   const writeStatus = () => fs.writeFileSync(path.join(out, 'status.json'), `${JSON.stringify(status, null, 2)}\n`);
   writeStatus();
@@ -616,5 +632,9 @@ async function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch((e) => { console.error(`Not started: ${e.message}`); process.exitCode = 1; });
+  main().catch((e) => {
+    console.error(`Not started: ${e.message}`);
+    if (!process.argv.includes('--rehearsal')) noteStart('not started', { message: e.message });
+    process.exitCode = 1;
+  });
 }

@@ -8,8 +8,8 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   BACKUP_SCHEMAS, CHANGES, LOCAL_EXPECTED, MG1_EXPECTED, MG1_PROBE, PHASES, REPO, VERIFY_BW001, VERIFY_DENIED, cleanSecret, dryRunCopy, errorsOf,
-  firstConnectionProblem, judgeChange, judgeVerify, lastTag, makeRunner, mg1Copy, noticesOf, parseKv, parsePoolerString, parseYesNo, pinProblems,
-  tablesInToc,
+  firstConnectionProblem, judgeChange, judgeVerify, lastTag, makeRunner, mg1Copy, noteStart, noticesOf, parseKv, parsePoolerString, parseYesNo,
+  pinProblems, tablesInToc,
 } from './apply.mjs';
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
@@ -371,4 +371,29 @@ test('first connection: a failed sign-in stops the run before any second attempt
   const order = ["run.readOnly('P0_preflight'", "stopIf('P0', [noConnection]", "state('P0_state')", "run.exportE('E0')"].map((t) => src.indexOf(t));
   assert.ok(order.every((at) => at > 0));
   assert.deepEqual([...order].sort((x, y) => x - y), order);
+});
+
+test('start note: stage names and fixed messages only; a failed write never stops anything', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-note-'));
+  try {
+    const file = path.join(dir, 'sub', 'last-start.json');
+    noteStart('waiting for the password', {}, file);
+    const note = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.deepEqual(Object.keys(note), ['at', 'pid', 'stage']);
+    assert.equal(note.stage, 'waiting for the password');
+    assert.equal(note.pid, process.pid);
+    noteStart('not started', { message: 'no password entered. Nothing was done.' }, file);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).message, 'no password entered. Nothing was done.');
+    // A path that cannot be written (a file where a folder is needed): no error.
+    assert.doesNotThrow(() => noteStart('running', {}, path.join(file, 'below-a-file', 'x.json')));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  // In the questions, every note is a fixed text: no variable can reach it.
+  const src = fs.readFileSync(path.join(REPO, 'tools/shared-db/apply.mjs'), 'utf8');
+  const ask = src.slice(src.indexOf('export async function askConnection'), src.indexOf('// ---- Phases ----'));
+  const notes = ask.match(/\bnote\([^)]*\)/g);
+  assert.deepEqual(notes, ["note('waiting for the connection text')", "note('waiting for the backup answer')", "note('waiting for the password')",
+    "note('questions answered')"]);
+  // Outside the questions: the results folder's name, or this program's own message.
+  assert.deepEqual(src.match(/\bnoteStart\('[^']+'[^;]*\)(?=;)/g), ["noteStart('running', { folder: path.basename(out) })",
+    "noteStart('not started', { message: e.message })"]);
 });
