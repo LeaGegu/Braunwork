@@ -198,8 +198,10 @@ step termination), `7cc9348` (non-blocking guard, R0, Session 4/5 tests),
 (the fix in the local rebuild, shared-stage runner), `636f812` (the
 runner compares every stage with the local states), `98308e4` (R0 with
 the fix recorded; false "output held" stop fixed), `e9a75b5` (runner:
-backup copy, checks after every step), and the documentation commit that
-records this checkpoint. The local tracking ref `origin/arvin` still
+backup copy, checks after every step), `17a92aa` (Step 1 recorded),
+`e2aa00e` (runner: one sign-in attempt only; its questions in one
+function), and the documentation commit that records this checkpoint.
+The local tracking ref `origin/arvin` still
 points to `c8464e6`; **the remote on GitHub was not re-checked:
 UNVERIFIED.** **The push is held back on purpose:** these commits describe
 the last-administrator weakness, which is still live on the shared
@@ -390,7 +392,7 @@ that retry, so it may return HTTP 502 even though local cleanup succeeds.
 module's whole suite (`node --test tools/offline-db-session/`, nothing
 skipped, including the process-starting tests) **204/204** after the
 step-runner fix; the shared-stage runner's unit tests
-(`node --test tools/shared-db/`) **14/14**;
+(`node --test tools/shared-db/`) **15/15** (after `e2aa00e`);
 `npx eslint tools/shared-db tools/offline-db-session` clean;
 `git diff --check` clean; SQL hashes unchanged (W1 `114ea0a9…`, rollback
 `7166d932…`, Migration A `4e2b0fee…`, last-admin fix `25e98ee1…`).
@@ -520,13 +522,19 @@ verification.
     time (a run cut off by a Windows shutdown). Session-module suite
     **204/204**, nothing skipped.
   - **Shared-stage runner** (`tools/shared-db/apply.mjs`, commits
-    `7f1c610`, `636f812`, `e9a75b5`): started by the owner, who types the
-    database password at a hidden prompt; read-only checks and an optional
-    backup copy first; for each of the three pinned files a dry run and
-    then the real run; functional checks after every committed change
-    (rolled back); it waits for Claude Code's review between phases. Unit
-    tests 14/14; **rehearsed on a throwaway container** (every stage
-    equals the locally tested state). **Not yet run against the shared
+    `7f1c610`, `636f812`, `e9a75b5`, `e2aa00e`): started by the owner,
+    who types the database password at a hidden prompt; read-only checks
+    and an optional backup copy first; for each of the three pinned
+    files a dry run and then the real run; functional checks after every
+    committed change (rolled back); it waits for Claude Code's review
+    between phases. A failed first sign-in ends the run with no second
+    attempt (Supabase blocks an address after repeated wrong passwords).
+    Unit tests 15/15; the three questions were exercised on an emulated
+    Windows console (made-up input, no connection: paste, a repeated
+    question, Backspace, special characters, Ctrl+C, an empty password;
+    the password is never shown); **rehearsed on a throwaway container**
+    (every stage equals the locally tested state; a wrong password gives
+    one attempt and a clear message). **Not yet run against the shared
     database.**
   - Details: `backend/test-db/w1/README.md`, "Runs on 2026-12-11" and
     "Step 1".

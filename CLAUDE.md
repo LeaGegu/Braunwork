@@ -597,10 +597,13 @@ not in the repository; the SQL drafts are the authoritative database contract.
   passed.** Session-module suite 204/204. Details:
   `backend/test-db/w1/README.md`, "Step 1".
 - **Shared-stage runner (2026-12-11):** `tools/shared-db/apply.mjs` (see
-  "Commands"); unit tests 14/14; rehearsed on a throwaway container (every
-  stage equals the locally tested state: `e00f431a…` after Migration A,
-  `7b9e4879…` after the fix, `bd8f48e9…` after W1). **Not yet run against
-  the shared database.**
+  "Commands"); unit tests 15/15; a failed first sign-in ends the run with
+  no second attempt (Supabase blocks an address after repeated wrong
+  passwords); its three questions were exercised on an emulated Windows
+  console (made-up input, no connection); rehearsed on a throwaway
+  container (every stage equals the locally tested state: `e00f431a…`
+  after Migration A, `7b9e4879…` after the fix, `bd8f48e9…` after W1).
+  **Not yet run against the shared database.**
 - **Still open before W1 is accepted:** the owner's approval of the
   residual-risk register (143 IDs, none counted as passed) and the
   shared-database stage (Migration A, the fix, W1, MG-1, MG-6, EX-2).
@@ -683,7 +686,8 @@ only for work that is implemented and verified.
    remote itself was not re-checked (UNVERIFIED). Since then (2026-12-10
    and 2026-12-11) the W1 work is committed locally and **not pushed**:
    `bc50f49`, `136b4fd`, `7cc9348`, `fd2fc0a`, `7f1c610`, `636f812`,
-   `98308e4`, `e9a75b5` and the documentation commit after them. The push
+   `98308e4`, `e9a75b5`, `17a92aa`, `e2aa00e` and the documentation commit
+   after them. The push
    is held back on purpose until the last-admin fix (item 11) is applied
    on the shared database, because these commits describe that weakness
    and the repository is public. The owner's authorization of 2026-12-11
