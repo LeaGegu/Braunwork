@@ -27,8 +27,10 @@ again, the Session 3 runs), the shared-stage runner, the Git checkpoint
 and the validation record. **Updated 2026-12-12:** the shared-database
 stage (Migration A found already applied there; the last-admin fix and W1
 applied; every check passed), the Git checkpoint, the validation record
-and the next steps were recorded. Anything not independently verified is
-marked UNVERIFIED.
+and the next steps were recorded; later that night, the owner's approval
+of the residual-risk register, the code checks on the final commit and
+the verified push. Anything not independently verified is marked
+UNVERIFIED.
 **Status basis:** Repository inspection on the current `arvin` worktree. This
 document distinguishes code present in the repository from runtime or
 production state that could not be verified.
@@ -198,7 +200,17 @@ test database.
 
 ## Git and working-tree checkpoint
 
-**Re-checked 2026-12-12 (about 02:30 PHT), locally only, no fetch before
+**Verified 2026-12-12, 02:23 PHT (after the push, with a fetch and
+`git ls-remote`):** branch `arvin`; local `HEAD` and `origin/arvin` on
+GitHub both at `36016865d320df30d59d43192a6308a17f050adb` (`3601686`, the
+documentation commit that records the shared stage); 0 ahead, 0 behind;
+working tree clean apart from git-ignored report folders. Before the
+push the remote was at `c8464e6` (fetched), and the 15 local commits went
+up as a fast-forward. The commit that records the owner's approval of the
+residual-risk register was made after this check and is pushed the same
+way; for the state after it, use `git fetch` and `git status -sb`.
+
+**Earlier that night: re-checked 2026-12-12 (about 02:20 PHT), locally only, no fetch before
 this commit:** branch `arvin`. Local commits since `c8464e6`: the ten
 listed in the next paragraph, then `80a834a` (the runner's one-attempt
 sign-in rule recorded), `444b777` (runner: a progress note with stage
@@ -416,10 +428,11 @@ runner's unit tests (`node --test tools/shared-db/`) **16/16** (after
 `06ddb8a`, and again with the documentation commit); `npm run lint`
 passed; `git diff --check` clean; SQL hashes unchanged (W1 `114ea0a9…`,
 rollback `7166d932…`, Migration A `4e2b0fee…`, last-admin fix
-`25e98ee1…`). On `80a834a` (2026-12-11, late evening): backend tests
-**310/310**, frontend and shared tests **121/121**, lint and build passed;
-they were not repeated afterwards, because only `tools/shared-db/` and
-documents changed. The runner's questions were exercised again on an
+`25e98ee1…`). On `80a834a` (2026-12-11, late evening) and again on the
+final commit `3601686` (2026-12-12, about 02:45 PHT, for acceptance
+criterion 3): backend tests **310/310**, frontend and shared tests
+**121/121**, `npm run lint` and `npm run build` passed. The runner's
+questions were exercised again on an
 emulated Windows console (11 scenarios with made-up input, no
 connection), and its `--from=P3` path was rehearsed on a throwaway
 container that copied the shared starting point (Migration A applied,
@@ -531,6 +544,18 @@ verification.
 
 ## Website Management CMS (W1) — status (started 2026-11-30, updated 2026-12-12)
 
+- **2026-12-12, about 02:40 PHT: the owner approved the residual-risk
+  register.** Asked whether the 143 untested W1 checks may stay documented
+  as untested risks with none counted as passed, the owner answered "okay
+  go please" (`PROJECT_DECISIONS.md`). With that the acceptance criteria
+  of D-2 are met: E1 40 of 40, TX-4 and the end-to-end publish passed
+  (local database, 2026-12-11); the register is approved; backend tests
+  310/310, frontend and shared tests 121/121, lint and build passed on the
+  final commit `3601686`; the SQL hashes are unchanged. None of the 143
+  IDs was run or is counted as passed. **Still open before W1 is recorded
+  as accepted: EX-2** (the owner's look at "Exposed schemas" in the
+  Supabase dashboard), as the owner was told when asked.
+  `WEBSITE_CMS_ENABLED` remains the owner's switch.
 - **2026-12-12, 02:02–02:07 PHT (2026-12-11 18:02–18:07 UTC): the shared
   database stage — PASS. The last-admin fix and W1 are applied on the
   shared database; Migration A was already there. The local database was
@@ -621,7 +646,9 @@ verification.
     nothing saved). Decisions: `PROJECT_DECISIONS.md`. Full record:
     `backend/test-db/w1/README.md`, "Shared database stage".
   - **W1 is not accepted yet:** the owner's approval of the residual-risk
-    register (143 IDs, none counted as passed) and EX-2 remain.
+    register (143 IDs, none counted as passed) and EX-2 remain. *(Later
+    that night the owner approved the register; see the entry above. EX-2
+    remains.)*
 - **2026-12-11, afternoon and evening: Step 1 (the last-admin fix in the
   local baseline) and the shared-stage runner. Local database only; the
   shared database was not touched.**
@@ -1025,8 +1052,9 @@ verification.
   2026-12-12. The 13 E1 checks outstanding before 2026-12-11, TX-4, the
   end-to-end publish and the verified rebuild ran on the local database on
   2026-12-11 (all passed; AR-6 after the fix). The other 143 register IDs
-  are residual risks under D-2, not acceptance items; the register still
-  needs the owner's approval. W1 is **not accepted**.
+  are residual risks under D-2, not acceptance items; the owner approved
+  the register on 2026-12-12. W1 is recorded as accepted once EX-2 is
+  clean.
 - **Static review of the two SQL drafts (accepted 2026-11-30):** no critical
   blockers; run only on the local database so far (MG-2, 2026-12-09).
   Findings recorded:
@@ -1076,10 +1104,11 @@ verification.
 - Local database sessions run through the `offline-db-session` skill
   (verified 2026-12-09), each with its own approval; check free RAM before
   each session. **Current next W1 steps (2026-12-12, after the shared
-  stage passed):** (1) the owner looks at EX-2 in the Supabase dashboard
-  ("Exposed schemas": only `public` and `graphql_public`); (2) the owner's
-  approval of the residual-risk register (143 IDs), the last step before
-  W1 can be called accepted; (3) when the owner wants W1 live:
+  stage passed and the register was approved):** (1) the owner looks at
+  EX-2 in the Supabase dashboard ("Exposed schemas": only `public` and
+  `graphql_public`), the last step before W1 is recorded as accepted;
+  (2) *done 2026-12-12:* the owner's approval of the residual-risk
+  register (143 IDs); (3) when the owner wants W1 live:
   `WEBSITE_CMS_ENABLED=true` in the environment of the backend that runs
   against the shared database, set by the owner, then a first look at
   `/admin/website`; (4) the company's confirmation of the Contact and

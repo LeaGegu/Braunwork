@@ -77,6 +77,13 @@ each change passed. See the next section. The local database was not
 used. **W1 is not accepted yet:** the residual-risk register still needs
 the owner's approval, and EX-2 (the dashboard's exposed schemas) is open.
 
+**Update 2026-12-12, later that night (register approved):** the owner
+approved the residual-risk register (143 IDs, none run, none counted as
+passed). The acceptance criteria of D-2 are met with that (see
+"Acceptance criteria (D-2)" for the status of each). **W1 is recorded as
+accepted once EX-2 is clean**; that dashboard check by the owner is the
+only item still open.
+
 ## Shared database stage (2026-12-12): PASS
 
 Everything in this section is about the **shared** database. Nothing here
@@ -1273,6 +1280,17 @@ W1 is accepted locally only when all of these hold:
 4. **Records:** the documents are updated and the work is committed (with
    the owner's approval).
 
+**Status on 2026-12-12:** 1 met (Session 3 PASS 63/63 at 14:19 UTC on
+2026-12-11, Session 4 PASS 18/18, Session 5 PASS 13/13; each ended with
+its verified rebuild and a stopped stack). 2 met (E1 40 of 40, TX-4, the
+end-to-end publish; the owner approved the register on 2026-12-12, see
+`PROJECT_DECISIONS.md`). 3 met on the final commit `3601686` (backend
+tests 310/310, frontend and shared tests 121/121, `npm run lint` and
+`npm run build`; SQL hashes unchanged). 4 met (documents updated,
+committed and pushed under the owner's authorization of 2026-12-11).
+The shared-database stage that follows is done except for EX-2, and W1
+is recorded as accepted only once EX-2 is clean, as the owner was told.
+
 Afterwards, unchanged: Migration A on the shared database by the owner,
 then W1 with MG-1 and the hosted read-only checks (MG-6, EX-2), then
 `WEBSITE_CMS_ENABLED`. Each step needs its own approval. MG-1, MG-6 and
@@ -1281,7 +1299,11 @@ EX-2 are E2 items for that shared-database stage, not local acceptance.
 2026-12-11. Migration A was already there; MG-1 and MG-6 passed; EX-2 is
 open. See "Shared database stage".)*
 
-### Residual-risk register (D-2; 143 IDs; approval pending)
+### Residual-risk register (D-2; 143 IDs; approved by the owner on 2026-12-12)
+
+**Approved by the owner on 2026-12-12 as a register of untested risks**
+(`PROJECT_DECISIONS.md`). The approval changes no test result: none of
+these IDs was run.
 
 Not tested before local acceptance; **none counts as passed**. W1 stays off
 (`WEBSITE_CMS_ENABLED`) until it is switched on deliberately. The IDs are

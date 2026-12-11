@@ -377,7 +377,7 @@ Local sessions run only through the `offline-db-session` skill (two-layer
 protection online, or offline). In the offline MG-2 run of 2026-12-09, with
 Docker "Localhost only" on, all five ports listened only on 127.0.0.1 and ::1.
 
-## Website CMS (W1) — implemented with mocks; migration and rollback verified locally (2026-12-09); fail-safe model approved (2026-12-10); applied on the shared database (2026-12-12); not accepted yet
+## Website CMS (W1) — implemented with mocks; migration and rollback verified locally (2026-12-09); fail-safe model approved (2026-12-10); applied on the shared database and residual-risk register approved (2026-12-12); EX-2 open
 
 Contact and Footer content only (Option A, design Revisions 7–8.7 accepted
 2026-11-30; decisions in `PROJECT_DECISIONS.md`). The design text itself is
@@ -664,10 +664,15 @@ not in the repository; the SQL drafts are the authoritative database contract.
   already applied; the fix and W1 applied; MG-1 and MG-6 passed there; the
   functional checks after each change passed (see "SQL migrations"). E2:
   3 of 4 (MG-1 and MG-6 on shared, TX-4 locally); **EX-2 is open**.
-- **Still open before W1 is accepted:** the owner's approval of the
-  residual-risk register (143 IDs, none counted as passed) and EX-2 (the
-  owner's look at "Exposed schemas" in the dashboard). W1 is **not
-  accepted**.
+- **Residual-risk register approved by the owner (2026-12-12):** the 143
+  IDs stay untested and documented as risks, none counted as passed
+  (`PROJECT_DECISIONS.md`). The D-2 criteria are met with that: E1 40 of
+  40, TX-4, the end-to-end publish, the approved register, and the code
+  checks on `3601686` (backend 310/310, frontend and shared 121/121, lint,
+  build).
+- **Still open before W1 is recorded as accepted:** EX-2 (the owner's
+  look at "Exposed schemas" in the dashboard), as the owner was told when
+  asked for the approval.
 
 ## Security requirements
 
@@ -753,24 +758,27 @@ only for work that is implemented and verified.
    the documentation commit that records the shared stage. The push was
    held back on purpose until the last-admin fix (item 11) was applied on
    the shared database, because these commits describe that weakness and
-   the repository is public. **The hold is released since 2026-12-12**
-   (the fix is live there); the owner's authorization of 2026-12-11
-   covers the push to `origin/arvin`, which follows that documentation
-   commit. This file cannot record its own push: check with `git fetch`
-   and `git status -sb`.
+   the repository is public. **The hold was released on 2026-12-12** (the
+   fix is live there) and these 15 commits were pushed under the owner's
+   authorization of 2026-12-11 (verified 2026-12-12, 02:23 PHT, with a
+   fetch and `git ls-remote`: local and remote at
+   `36016865d320df30d59d43192a6308a17f050adb`, 0 ahead, 0 behind). The
+   commit that records the register approval came after that check; for
+   the current state use `git fetch` and `git status -sb`.
 10. **Website Management (W1):** backend and frontend are implemented and
     tested with mocks only (see "Website CMS (W1)"). On the local database
     the migration and rollback passed MG-2 (2026-12-09), and Session 1 ran
     the W1 database tests (46 of 47 on the old migration hash; 48/48 after
     the G5b correction; Session 2: 57/57 with the Step D tests). W1 is not
-    accepted: on 2026-12-11 Sessions 3–5 ran locally and, after the item 11
+    recorded as accepted yet: on 2026-12-11 Sessions 3–5 ran locally and, after the item 11
     fix went into the local baseline, Session 3 passed 63/63 (E1 40 of 40,
     TX-4 and the end-to-end publish passed); on 2026-12-12 the shared stage
     passed (Migration A was already there; the item 11 fix and W1 were
-    applied; see "SQL migrations"). Remaining: the owner's approval of the
-    residual-risk register and EX-2. Local database sessions run through
-    the `offline-db-session` skill. `WEBSITE_CMS_ENABLED` is set by the
-    owner by hand; on the shared database W1 is there to switch on.
+    applied; see "SQL migrations"), and the owner approved the
+    residual-risk register. Remaining before W1 is recorded as accepted:
+    EX-2. Local database sessions run through the `offline-db-session`
+    skill. `WEBSITE_CMS_ENABLED` is set by the owner by hand; on the
+    shared database W1 is there to switch on.
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

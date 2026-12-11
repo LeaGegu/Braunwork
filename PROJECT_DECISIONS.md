@@ -252,6 +252,20 @@ silently convert them into requirements or assume they are already implemented.
   6. *Still open after the stage:* EX-2 (the owner, in the dashboard); the
      owner's approval of the residual-risk register; `WEBSITE_CMS_ENABLED`
      (set by the owner).
+- **Residual-risk register approved (owner, 2026-12-12, about 02:40
+  PHT):** after the final report Claude Code asked: "Do you approve the
+  residual-risk register, meaning the 143 untested W1 checks stay
+  documented as untested risks with none counted as passed? With that
+  approval and a clean dashboard check, I will record W1 as accepted."
+  The owner answered: "okay go please". This is recorded as approval of
+  the register (Claude Code's reading of that answer). Meaning: the 98
+  Important and 45 Optional checks of `pending.w1db.js` stay untested and
+  documented as residual risks (`backend/test-db/w1/README.md`,
+  "Residual-risk register"); none is counted as passed. With this the D-2
+  acceptance criteria are met (E1 40 of 40, TX-4, the end-to-end publish,
+  the approved register, the code checks on the final commit). **W1 is
+  recorded as accepted only after EX-2**, the owner's look at "Exposed
+  schemas" in the dashboard, as stated in the question.
 
 ## Implementation observations (not new product decisions)
 

@@ -244,8 +244,8 @@ history.
   TX-4 and the end-to-end publish passed), and W1 was applied to the
   shared database on 2026-12-12, after Migration A and the last-admin fix
   (see PROJECT_STATUS.md).
-- Remaining before W1 is accepted: the owner's approval of the
-  residual-risk register and the EX-2 dashboard check.
+- The owner approved the residual-risk register on 2026-12-12. Remaining
+  before W1 is recorded as accepted: the EX-2 dashboard check.
 - The 187 design checks are classified (40 essential, 4 before the shared
   database, 98 important, 45 optional); the 143 important and optional
   ones are documented as residual risks, none counted as passed.
