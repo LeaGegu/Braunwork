@@ -62,6 +62,13 @@ SELECT 'usage_sessions', jsonb_build_object('sessions', count(*), 'last_updated'
   'updated_24h', count(*) FILTER (WHERE updated_at > now() - interval '24 hours'))
   FROM auth.sessions;
 
+-- Sign-in activity log (token refreshes show a browser session in use).
+SELECT 'usage_auth_log', jsonb_build_object('last', max(created_at),
+  'last_1h', count(*) FILTER (WHERE created_at > now() - interval '1 hour'),
+  'last_24h', count(*) FILTER (WHERE created_at > now() - interval '24 hours'),
+  'last_7d', count(*) FILTER (WHERE created_at > now() - interval '7 days'))
+  FROM auth.audit_log_entries;
+
 SELECT 'staff', jsonb_build_object(
   'active_admins', count(*) FILTER (WHERE role = 'admin' AND is_active),
   'active_staff', count(*) FILTER (WHERE role = 'staff' AND is_active),

@@ -55,6 +55,25 @@ SELECT 'private_schema_access', jsonb_build_object(
   'authenticated_usage', has_schema_privilege('authenticated', 'braunwork_private', 'USAGE'),
   'service_role_usage', has_schema_privilege('service_role', 'braunwork_private', 'USAGE'));
 
+-- EX-2 evidence: the schemas the API (PostgREST) is configured to expose,
+-- where the platform keeps that as a role or database setting. Only these
+-- two setting names are read (other settings can hold secrets). An empty
+-- list means the platform keeps it elsewhere: the dashboard then decides.
+SELECT 'api_settings', coalesce(jsonb_agg(jsonb_build_object('role', coalesce(r.rolname::text, '(all roles)'),
+  'database', coalesce(d.datname::text, '(all databases)'), 'setting', c.cfg) ORDER BY r.rolname, c.cfg), '[]'::jsonb)
+  FROM pg_db_role_setting AS s
+  LEFT JOIN pg_roles AS r ON r.oid = s.setrole
+  LEFT JOIN pg_database AS d ON d.oid = s.setdatabase
+  CROSS JOIN LATERAL unnest(s.setconfig) AS c(cfg)
+ WHERE c.cfg LIKE 'pgrst.db\_schemas=%' OR c.cfg LIKE 'pgrst.db\_extra\_search\_path=%';
+
+-- Migration history kept by the Supabase CLI, if any (shared-database SQL
+-- is applied by hand, so the table is expected to be missing or empty).
+SELECT 'migration_history', jsonb_build_object(
+  'table', to_regclass('supabase_migrations.schema_migrations')::text,
+  'rows', CASE WHEN to_regclass('supabase_migrations.schema_migrations') IS NULL THEN NULL
+               ELSE (xpath('/row/n/text()', query_to_xml('SELECT count(*) AS n FROM supabase_migrations.schema_migrations', false, true, '')))[1]::text::bigint END);
+
 SELECT 'stats', jsonb_build_object(
   'stats_reset', (SELECT stats_reset FROM pg_stat_database WHERE datname = current_database()),
   'inquiries', (SELECT jsonb_build_object('ins', n_tup_ins, 'upd', n_tup_upd, 'del', n_tup_del,

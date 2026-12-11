@@ -7,8 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
-  CHANGES, LOCAL_EXPECTED, MG1_EXPECTED, MG1_PROBE, PHASES, REPO, dryRunCopy, errorsOf, judgeChange, lastTag, makeRunner, mg1Copy,
-  noticesOf, parseKv, parsePoolerString, pinProblems,
+  BACKUP_SCHEMAS, CHANGES, LOCAL_EXPECTED, MG1_EXPECTED, MG1_PROBE, PHASES, REPO, VERIFY_BW001, VERIFY_DENIED, cleanSecret, dryRunCopy, errorsOf,
+  judgeChange, judgeVerify, lastTag, makeRunner, mg1Copy, noticesOf, parseKv, parsePoolerString, parseYesNo, pinProblems, tablesInToc,
 } from './apply.mjs';
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
@@ -134,6 +134,84 @@ test('plumbing: docker gets the password only by name (-e PGPASSWORD), the pinne
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 
+test('backup copy: custom-format dump of the two project schemas, read back by its table of contents only; failures are reported, nothing is printed', () => {
+  assert.deepEqual([...BACKUP_SCHEMAS], ['public', 'braunwork_private']);
+  const listing = [
+    ';', '; Archive created at 2026-12-11', ';     Format: CUSTOM', '',
+    '233; 1259 16501 TABLE public inquiries postgres',
+    '4012; 0 16501 TABLE DATA public inquiries postgres',
+    '4013; 0 16520 TABLE DATA public staff_profiles postgres',
+    '4014; 0 16600 TABLE DATA braunwork_private gmail_oauth_states postgres',
+    '4100; 0 0 SEQUENCE SET public some_seq postgres',
+  ].join('\r\n');
+  assert.deepEqual(tablesInToc(listing), ['braunwork_private.gmail_oauth_states', 'public.inquiries', 'public.staff_profiles']);
+  assert.deepEqual(tablesInToc(''), []);
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-shared-test-'));
+  try {
+    const dump = Buffer.from([0x50, 0x47, 0x44, 0x4d, 0x50, 0x00, 0xff, 0x01]);
+    const make = (replies) => {
+      const calls = [];
+      const spawn = (cmd, args, opts) => { calls.push({ args, input: opts.input, env: opts.env }); return replies[calls.length - 1]; };
+      const run = makeRunner({ conn: { host: 'h', port: 5432, user: 'u', database: 'postgres', sslmode: 'require', password: 'pw-secret' }, out, spawn, log: () => {} });
+      return { run, calls };
+    };
+    const good = make([{ status: 0, stdout: dump, stderr: Buffer.alloc(0) }, { status: 0, stdout: Buffer.from(listing), stderr: Buffer.alloc(0) }]);
+    const b = good.run.backup('P0_backup');
+    assert.equal(b.ok, true);
+    assert.equal(b.file, 'P0_backup.dump');
+    assert.equal(b.bytes, dump.length);
+    assert.match(b.sha256, /^[0-9a-f]{64}$/);
+    assert.equal(b.tables.length, 3);
+    assert.ok(fs.readFileSync(path.join(out, 'P0_backup.dump')).equals(dump), 'saved byte for byte');
+    const tool = (c) => c.args[c.args.indexOf('--entrypoint') + 1];
+    const toolArgs = (c) => c.args.slice(c.args.indexOf('ghcr.io/supabase/postgres:17.11.0.006') + 1);
+    assert.deepEqual(good.calls.map(tool), ['pg_dump', 'pg_restore']);
+    assert.deepEqual(toolArgs(good.calls[0]), ['-Fc', '-n', 'public', '-n', 'braunwork_private']);
+    assert.deepEqual(toolArgs(good.calls[1]), ['-l']);
+    assert.ok(good.calls[1].input.equals(dump), 'the listing reads the saved archive, not the database');
+    for (const c of good.calls) assert.ok(!c.args.some((a) => a.includes('pw-secret')));
+    // pg_dump fails: reported, no file claimed.
+    const failed = make([{ status: 1, stdout: Buffer.alloc(0), stderr: Buffer.from('pg_dump: error: FATAL:  password authentication failed\n') }]);
+    const f = failed.run.backup('X');
+    assert.equal(f.ok, false);
+    assert.match(f.error, /password authentication failed/);
+    assert.equal(failed.calls.length, 1);
+    // The archive cannot be read back, or lists no table data: not ok.
+    const unreadable = make([{ status: 0, stdout: dump, stderr: Buffer.alloc(0) }, { status: 1, stdout: Buffer.alloc(0), stderr: Buffer.from('x') }]);
+    assert.match(unreadable.run.backup('Y').error, /could not be read back/);
+    const empty = make([{ status: 0, stdout: dump, stderr: Buffer.alloc(0) }, { status: 0, stdout: Buffer.from('; nothing\n'), stderr: Buffer.alloc(0) }]);
+    assert.match(empty.run.backup('Z').error, /lists no table data/);
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});
+
+test('prompts: yes/no answers and what a terminal may add around a pasted password', () => {
+  for (const a of ['y', 'Y', ' yes ', 'YES']) assert.equal(parseYesNo(a), true, a);
+  for (const a of ['n', 'N', 'no ', 'No']) assert.equal(parseYesNo(a), false, a);
+  for (const a of ['', ' ', 'maybe', 'yy', undefined, null]) assert.equal(parseYesNo(a), null, String(a));
+  assert.equal(cleanSecret('\u001b[200~S3cret pa$$ [x]~\u001b[201~'), 'S3cret pa$$ [x]~');
+  assert.equal(cleanSecret('abc\u0000\u0007def\u007f'), 'abcdef');
+  assert.equal(cleanSecret('plain-Password_123!'), 'plain-Password_123!');
+  assert.equal(cleanSecret(undefined), '');
+});
+
+test('verify.sql: the staff check runs as service_role inside a savepoint that is rolled back, for any number of administrators', () => {
+  const v = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', 'verify.sql'), 'utf8').replace(/\r\n/g, '\n');
+  const a = v.indexOf('SAVEPOINT verify_staff;');
+  const b = v.indexOf('ROLLBACK TO SAVEPOINT verify_staff;');
+  assert.ok(a > 0 && b > a);
+  const block = v.slice(a, b);
+  assert.match(block, /SET LOCAL ROLE service_role;\nDO \$verify_bw001\$/);
+  assert.match(block, /\$verify_bw001\$;\nRESET ROLE;\n$/);
+  // Four calls: keep the role, demote all but the last, demote the last, deactivate the last.
+  assert.equal(block.split('public.admin_update_staff_profile(').length - 1, 4);
+  assert.match(block, /admin_update_staff_profile\(v_ids\[1\], NULL, 'admin', NULL, NULL\)/);
+  assert.match(block, /admin_update_staff_profile\(v_ids\[i\], NULL, 'staff', NULL, NULL\)/);
+  assert.match(block, /admin_update_staff_profile\(v_ids\[v_n\], NULL, 'staff', NULL, NULL\)/);
+  assert.match(block, /admin_update_staff_profile\(v_ids\[v_n\], NULL, NULL, false, NULL\)/);
+  // Counts and codes only: no column that identifies a person is reported.
+  assert.ok(!/RAISE NOTICE[^;]*\b(full_name|email|v_ids)\b/.test(block));
+});
+
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
   assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']);
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
@@ -150,4 +228,121 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.match(vcode.trim(), /ROLLBACK;$/);
   assert.ok(!/\bCOMMIT\b/i.test(vcode));
   assert.ok(!/\b(TRUNCATE|DROP|ALTER|GRANT|REVOKE|DELETE)\b/i.test(vcode.replace(/'[^']*'/g, "''")));
+});
+
+test('verify.sql levels: inquiries always; staff checks from level 2; W1 checks only at level 3; everything without a level', () => {
+  const v = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', 'verify.sql'), 'utf8').replace(/\r\n/g, '\n');
+  const code = v.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  // Default: everything; the flags come from the level; the level is reported.
+  assert.match(code, /\\if :\{\?verify_level\}\n\\else\n {2}\\set verify_level 3\n\\endif\n/);
+  assert.match(code, /SELECT :verify_level >= 2 AS verify_staff_checks, :verify_level >= 3 AS verify_w1_checks \\gset\nBEGIN;\n/);
+  assert.match(code, /SELECT 'verify_level', jsonb_build_object\('level', :verify_level\);/);
+  // Which lines are inside which \if block.
+  const inside = { always: [], staff: [], w1: [] };
+  let where = 'always';
+  let seenBegin = false;
+  for (const line of code.split('\n')) {
+    if (line === 'BEGIN;') { seenBegin = true; continue; }
+    if (!seenBegin) continue;
+    if (line === '\\if :verify_staff_checks') { assert.equal(where, 'always'); where = 'staff'; continue; }
+    if (line === '\\if :verify_w1_checks') { assert.equal(where, 'always'); where = 'w1'; continue; }
+    if (line === '\\endif') { assert.notEqual(where, 'always'); where = 'always'; continue; }
+    assert.ok(!/^\\(if|else|elif)/.test(line), line);
+    inside[where].push(line);
+  }
+  assert.equal(where, 'always');
+  const text = (k) => inside[k].join('\n');
+  assert.match(text('always'), /'verify_submit_first'/);
+  assert.match(text('always'), /'verify_submit_again'/);
+  assert.match(text('always'), /'verify_submit_rows'/);
+  assert.match(text('always'), /SET LOCAL ROLE anon;\nSELECT 'verify_anon_submit'/);
+  assert.match(text('always').trim(), /ROLLBACK;$/);
+  assert.ok(!/admin_update_staff_profile|website_/.test(text('always')));
+  assert.match(text('staff'), /^SAVEPOINT verify_staff;\n/);
+  assert.match(text('staff'), /ROLLBACK TO SAVEPOINT verify_staff;\nSELECT 'verify_staff_restored'/);
+  assert.ok(!/website_/.test(text('staff')));
+  assert.match(text('w1'), /public\.website_get_published\(\)/);
+  assert.match(text('w1'), /public\.website_admin_list_documents\(/);
+  assert.match(text('w1'), /SET LOCAL ROLE anon;\nSELECT 'verify_anon_published'/);
+  // Every role change is undone before the next section.
+  for (const k of ['always', 'staff', 'w1']) assert.equal(text(k).split('SET LOCAL ROLE ').length - 1, text(k).split('RESET ROLE;').length - 1, k);
+});
+
+test('verify levels: the runner hands the level to psql as a variable; other read-only files get none', () => {
+  const calls = [];
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-shared-test-'));
+  try {
+    const spawn = (cmd, args) => { calls.push(args); return { status: 0, stdout: Buffer.from(''), stderr: Buffer.alloc(0) }; };
+    const run = makeRunner({ conn: { host: 'h', port: 5432, user: 'u', database: 'postgres', sslmode: 'require', password: 'pw' }, out, spawn, log: () => {} });
+    const file = path.join(REPO, 'tools', 'shared-db', 'sql', 'verify.sql');
+    run.readOnly('a', file, { verify_level: 2 });
+    run.readOnly('b', file);
+    const tail = (args) => args.slice(args.indexOf('ghcr.io/supabase/postgres:17.11.0.006') + 1);
+    assert.deepEqual(tail(calls[0]), ['-X', '-q', '-A', '-t', '-F', '|', '-v', 'verify_level=2']);
+    assert.deepEqual(tail(calls[1]), ['-X', '-q', '-A', '-t', '-F', '|']);
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});
+
+test('judging the functional checks: exact results per level; anything missing, extra or kept is a problem', () => {
+  const f1 = { rows: 3, sha256: 'a'.repeat(64) };
+  const before = { staff_f1: f1, usage_inquiries: { self_test_rows: 0 }, staff: { active_admins: 2, active_staff: 1, inactive: 0 } };
+  const after = () => structuredClone(before);
+  const submit = { verify_submit_first: { result: 'created', has_id: true }, verify_submit_again: { result: 'duplicate', has_id: true },
+    verify_submit_rows: { inquiries: 1, jobs: 1, job_status: 'pending', reservations: 1 } };
+  const staffNotices = (n) => [`VERIFY active administrators: ${n}`, 'VERIFY staff update allowed (role kept): 1 row(s)',
+    `VERIFY demotions allowed while another administrator remained: ${n - 1}`,
+    `VERIFY BW001 result (demote): ${VERIFY_BW001}`, `VERIFY BW001 result (deactivate): ${VERIFY_BW001}`];
+  const good = (level) => {
+    const values = { verify_level: { level }, ...structuredClone(submit) };
+    if (level >= 2) values.verify_staff_restored = { active_admins: 2, active_staff: 1, inactive: 0 };
+    if (level >= 3) { values.verify_w1_published = { contact: { email: 'x' }, footer: { company_name: 'y' } }; values.verify_w1_documents = { type: 'array', size: 2 }; }
+    return { status: 0, values, notices: level >= 2 ? staffNotices(2) : [],
+      errors: level >= 3 ? [VERIFY_DENIED.submit, VERIFY_DENIED.published] : [VERIFY_DENIED.submit] };
+  };
+  for (const level of [1, 2, 3]) assert.deepEqual(judgeVerify(level, good(level), before, after()), [], `level ${level}`);
+  // Other NOTICEs (not ours) are ignored; one administrator is fine too.
+  const one = good(2);
+  one.notices = ['some other notice', ...staffNotices(1)];
+  one.values.verify_staff_restored = { active_admins: 1, active_staff: 2, inactive: 0 };
+  assert.deepEqual(judgeVerify(2, one, before, { ...after(), staff: { active_admins: 1, active_staff: 2, inactive: 0 } }), []);
+
+  const bad = (level, change, match, b = before, a = after()) => {
+    const v = good(level);
+    change(v, a);
+    const problems = judgeVerify(level, v, b, a);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad(1, (v) => { v.status = 3; }, /psql exit 3/);
+  bad(1, (v) => { v.values.verify_level.level = 3; }, /ran at level 3, expected 1/);
+  bad(1, (v) => { delete v.values.verify_level; }, /level unknown/);
+  bad(1, (v) => { v.values.verify_submit_first.result = 'duplicate'; }, /verify_submit_first/);
+  bad(1, (v) => { delete v.values.verify_submit_again; }, /verify_submit_again: null/);
+  bad(1, (v) => { v.values.verify_submit_rows.jobs = 2; }, /verify_submit_rows/);
+  bad(1, (v) => { v.values.verify_submit_rows.extra = 1; }, /verify_submit_rows/);
+  bad(1, (v) => { v.errors = []; }, /expected exactly once: permission denied for function submit_public_inquiry_idempotent/);
+  bad(1, (v) => { v.errors.push(VERIFY_DENIED.submit); }, /expected exactly once/);
+  bad(1, (v) => { v.errors.push('relation "x" does not exist'); }, /unexpected error: relation/);
+  bad(1, (v) => { v.values.verify_anon_submit = { result: 'created' }; }, /anon was allowed/);
+  bad(1, (v) => { v.notices = staffNotices(2); }, /staff checks ran at level 1/);
+  bad(1, (v) => { v.values.verify_staff_restored = {}; }, /verify_staff_restored present at level 1/);
+  bad(1, (v) => { v.values.verify_w1_published = {}; }, /verify_w1_published present at level 1/);
+  bad(1, (v, a) => { a.staff_f1.sha256 = 'b'.repeat(64); }, /fingerprint differs/);
+  bad(1, (v, a) => { a.usage_inquiries.self_test_rows = 1; }, /test inquiries/);
+  bad(1, () => {}, /fingerprint differs/, {});
+  bad(2, (v) => { v.notices = []; }, /not exercised/);
+  bad(2, (v) => { v.notices = ['VERIFY BW001 not exercised: no active administrator']; }, /not exercised/);
+  bad(2, (v) => { v.notices[3] = 'VERIFY BW001 FAILED (demote): the last active administrator could be demoted (rolled back)'; }, /NOTICE missing: VERIFY BW001 result \(demote\)/);
+  bad(2, (v) => { v.notices[3] = 'VERIFY BW001 FAILED (demote): the last active administrator could be demoted (rolled back)'; }, /unexpected NOTICE: VERIFY BW001 FAILED/);
+  bad(2, (v) => { v.notices[4] = 'VERIFY BW001 result (deactivate): 42501 permission denied'; }, /NOTICE missing: VERIFY BW001 result \(deactivate\)/);
+  bad(2, (v) => { v.notices[1] = 'VERIFY staff update allowed (role kept): 0 row(s)'; }, /NOTICE missing: VERIFY staff update allowed/);
+  bad(2, (v) => { v.notices[2] = 'VERIFY demotions allowed while another administrator remained: 0'; }, /NOTICE missing: VERIFY demotions allowed/);
+  bad(2, (v) => { v.values.verify_staff_restored.active_admins = 1; }, /verify_staff_restored/);
+  bad(2, (v, a) => { a.staff.active_admins = 1; }, /active administrators afterwards: 1, during the check: 2/);
+  bad(2, (v) => { v.errors.push(VERIFY_DENIED.published); }, /unexpected error: permission denied for function website_get_published/);
+  bad(2, (v) => { v.values.verify_w1_documents = { type: 'array', size: 2 }; }, /verify_w1_documents present at level 2/);
+  bad(3, (v) => { delete v.values.verify_w1_published.footer; }, /no contact and footer content/);
+  bad(3, (v) => { v.values.verify_w1_published = null; }, /no contact and footer content/);
+  bad(3, (v) => { v.values.verify_w1_documents.size = 0; }, /verify_w1_documents/);
+  bad(3, (v) => { v.errors = [VERIFY_DENIED.submit]; }, /expected exactly once: permission denied for function website_get_published/);
+  bad(3, (v) => { v.values.verify_anon_published = {}; }, /verify_anon_published: anon was allowed/);
 });

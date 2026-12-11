@@ -20,10 +20,12 @@
 // each of them runs in one transaction with its own preflight and
 // post-checks (all-or-nothing). Dry runs are exact copies with only the
 // final COMMIT line changed to ROLLBACK. The read-only files run in
-// BEGIN READ ONLY ... ROLLBACK; verify.sql runs in one transaction that
-// always ends in ROLLBACK. Nothing here resets, drops, truncates or deletes
-// company data. Any unexpected result stops the runner before the next
-// phase.
+// BEGIN READ ONLY ... ROLLBACK; verify.sql (the functional checks) runs in
+// one transaction that always ends in ROLLBACK, after every committed
+// change: public inquiries after Migration A, also staff updates and the
+// last-administrator rule after the fix, also the W1 read paths after W1.
+// Nothing here resets, drops, truncates or deletes company data. Any
+// unexpected result stops the runner before the next phase.
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -75,7 +77,19 @@ const exportArgs = Object.freeze({
   roles: ['pg_dumpall', '--roles-only', '--no-role-passwords', '--restrict-key=w1dryrun'],
 });
 
+// The optional backup copy before the first change: these two schemas hold
+// every table the three changes touch. Not included (the changes do not
+// touch them): sign-in accounts (auth) and uploaded files (storage).
+export const BACKUP_SCHEMAS = Object.freeze(['public', 'braunwork_private']);
+
 // ---- Pure helpers (unit-tested) ----
+
+// "schema.table" for every TABLE DATA entry of a pg_restore -l listing
+// (lines like "4012; 0 16501 TABLE DATA public inquiries postgres").
+export function tablesInToc(listing) {
+  return listing.split(/\r?\n/).map((l) => l.match(/^\d+; \d+ \d+ TABLE DATA (\S+) (\S+) \S+$/)).filter(Boolean)
+    .map((m) => `${m[1]}.${m[2]}`).sort();
+}
 
 export function pinProblems(repo = REPO, fsi = fs) {
   const problems = [];
@@ -160,6 +174,76 @@ export function judgeChange(kind, change, r) {
   return problems;
 }
 
+// What the functional checks (sql/verify.sql) must show. level: 1 after
+// Migration A (public inquiries), 2 after the fix (plus staff updates and
+// the last-administrator rule), 3 after W1 (plus the W1 read paths).
+// v: the result of the read-only run; before, after: the state snapshots
+// taken before the first change and right after the checks.
+export const VERIFY_BW001 = 'BW001 At least one active administrator must remain';
+export const VERIFY_DENIED = Object.freeze({
+  submit: 'permission denied for function submit_public_inquiry_idempotent',
+  published: 'permission denied for function website_get_published',
+});
+export function judgeVerify(level, v, before, after) {
+  const problems = [];
+  const val = v.values ?? {};
+  const notices = (v.notices ?? []).filter((n) => n.startsWith('VERIFY '));
+  const errors = v.errors ?? [];
+  const is = (key, want) => {
+    const got = val[key];
+    const same = got !== null && typeof got === 'object' && Object.keys(got).length === Object.keys(want).length
+      && Object.keys(want).every((k) => got[k] === want[k]);
+    if (!same) problems.push(`${key}: ${JSON.stringify(got ?? null)}, expected ${JSON.stringify(want)}`);
+  };
+  if (v.status !== 0) problems.push(`psql exit ${v.status}`);
+  if (val.verify_level?.level !== level) problems.push(`the checks ran at level ${val.verify_level?.level ?? 'unknown'}, expected ${level}`);
+
+  // Level 1 and up: public inquiries (created once, then 'duplicate').
+  is('verify_submit_first', { result: 'created', has_id: true });
+  is('verify_submit_again', { result: 'duplicate', has_id: true });
+  is('verify_submit_rows', { inquiries: 1, jobs: 1, job_status: 'pending', reservations: 1 });
+
+  // Level 2 and up: staff updates and the last-administrator rule.
+  if (level >= 2) {
+    const n = Number(notices.map((x) => x.match(/^VERIFY active administrators: (\d+)$/)?.[1]).find(Boolean) ?? NaN);
+    if (!Number.isInteger(n) || n < 1) {
+      problems.push('the last-administrator rule was not exercised (no active administrator reported)');
+    } else {
+      const want = [`VERIFY active administrators: ${n}`, 'VERIFY staff update allowed (role kept): 1 row(s)',
+        `VERIFY demotions allowed while another administrator remained: ${n - 1}`,
+        `VERIFY BW001 result (demote): ${VERIFY_BW001}`, `VERIFY BW001 result (deactivate): ${VERIFY_BW001}`];
+      for (const w of want) if (!notices.includes(w)) problems.push(`NOTICE missing: ${w}`);
+      for (const x of notices) if (!want.includes(x)) problems.push(`unexpected NOTICE: ${x}`);
+      if (after?.staff?.active_admins !== n) problems.push(`active administrators afterwards: ${after?.staff?.active_admins}, during the check: ${n}`);
+    }
+    is('verify_staff_restored', { active_admins: after?.staff?.active_admins, active_staff: after?.staff?.active_staff, inactive: after?.staff?.inactive });
+  } else {
+    if (notices.length) problems.push(`staff checks ran at level ${level}: ${notices.join(' | ')}`);
+    if ('verify_staff_restored' in val) problems.push(`verify_staff_restored present at level ${level}`);
+  }
+
+  // Level 3: the W1 read paths (the two documents, published content).
+  if (level >= 3) {
+    const p = val.verify_w1_published;
+    const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+    if (!(isObject(p) && isObject(p.contact) && isObject(p.footer))) problems.push('verify_w1_published: no contact and footer content');
+    is('verify_w1_documents', { type: 'array', size: 2 });
+  } else {
+    for (const k of ['verify_w1_published', 'verify_w1_documents']) if (k in val) problems.push(`${k} present at level ${level}`);
+  }
+
+  // anon must be refused: exactly these errors, each once, and no result.
+  const wantErrors = level >= 3 ? [VERIFY_DENIED.submit, VERIFY_DENIED.published] : [VERIFY_DENIED.submit];
+  for (const w of wantErrors) if (errors.filter((e) => e === w).length !== 1) problems.push(`expected exactly once: ${w}`);
+  for (const e of errors) if (!wantErrors.includes(e)) problems.push(`unexpected error: ${e}`.slice(0, 300));
+  for (const k of ['verify_anon_submit', 'verify_anon_published']) if (k in val) problems.push(`${k}: anon was allowed to call the function`);
+
+  // Nothing was kept: staff data as before the first change, no test rows.
+  if (!before?.staff_f1?.sha256 || after?.staff_f1?.sha256 !== before.staff_f1.sha256) problems.push('the staff_profiles data fingerprint differs from the one before the first change');
+  if (!Number.isInteger(before?.usage_inquiries?.self_test_rows) || after?.usage_inquiries?.self_test_rows !== before.usage_inquiries.self_test_rows) problems.push('the number of test inquiries (example.test addresses) changed or could not be read');
+  return problems;
+}
+
 // ---- Process plumbing ----
 
 export function makeRunner({ conn, out, spawn = spawnSync, log = console.log }) {
@@ -173,11 +257,13 @@ export function makeRunner({ conn, out, spawn = spawnSync, log = console.log }) 
   };
   const save = (name, content) => fs.writeFileSync(path.join(out, name), content);
   return {
-    readOnly(label, file) {
+    // vars: psql variables for the file (-v name=value); the names and
+    // values are fixed in this program, never typed in.
+    readOnly(label, file, vars = {}) {
       // Our own check files: line endings normalised (Git may check them
       // out with CR LF on Windows; psql meta-commands must see plain LF).
       const input = Buffer.from(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), 'utf8');
-      const r = docker('psql', ['-X', '-q', '-A', '-t', '-F', '|'], input, 120000);
+      const r = docker('psql', ['-X', '-q', '-A', '-t', '-F', '|', ...Object.entries(vars).flatMap(([k, v]) => ['-v', `${k}=${v}`])], input, 120000);
       const stdout = r.stdout.toString('utf8');
       save(`${label}.out.txt`, stdout);
       save(`${label}.err.txt`, r.stderr);
@@ -205,6 +291,24 @@ export function makeRunner({ conn, out, spawn = spawnSync, log = console.log }) 
       log(`  export ${label}: schema ${result.schema?.slice(0, 16) ?? 'FAILED'}…, roles ${result.roles?.slice(0, 16) ?? 'not available'}…`);
       return result;
     },
+    // A copy (structure and data) of the two project schemas in pg_dump's
+    // custom format, saved in the git-ignored results folder. The content
+    // is confidential company data: it is never printed, parsed or logged
+    // here. Only the archive's table of contents is read back (object
+    // names, no rows), which also proves the file is a readable archive.
+    backup(label) {
+      const r = docker('pg_dump', ['-Fc', ...BACKUP_SCHEMAS.flatMap((s) => ['-n', s])], undefined, 600000);
+      if (r.status !== 0 || r.stdout.length === 0) {
+        return { ok: false, error: errorsOf(r.stderr).join(' | ').slice(0, 300) || `pg_dump exit ${r.status} ${r.error ?? ''}`.trim() };
+      }
+      const file = `${label}.dump`;
+      save(file, r.stdout);
+      const toc = docker('pg_restore', ['-l'], r.stdout, 120000);
+      const tables = toc.status === 0 ? tablesInToc(toc.stdout.toString('utf8')) : [];
+      const ok = toc.status === 0 && tables.length > 0;
+      return { ok, file, bytes: r.stdout.length, sha256: sha256(r.stdout), tables,
+        ...(ok ? {} : { error: toc.status === 0 ? 'the archive lists no table data' : `the archive could not be read back (pg_restore exit ${toc.status})` }) };
+    },
   };
 }
 
@@ -218,9 +322,34 @@ export function parsePoolerString(s) {
   return m ? { user: m[1], host: m[2], port: 5432, database: 'postgres', sslmode: 'require' } : null;
 }
 
-function askVisible(question) {
+// 'y'/'yes' → true, 'n'/'no' → false, anything else → null (asked again).
+export function parseYesNo(answer) {
+  const a = String(answer ?? '').trim().toLowerCase();
+  return a === 'y' || a === 'yes' ? true : a === 'n' || a === 'no' ? false : null;
+}
+
+// What a terminal may add around a pasted secret: bracketed-paste markers
+// and stray control characters. Everything printable is kept as typed.
+export function cleanSecret(raw) {
+  // eslint-disable-next-line no-control-regex
+  return String(raw ?? '').replace(/\u001b\[20[01]~/g, '').replace(/[\u0000-\u001f\u007f]/g, '');
+}
+
+// One reader for all visible questions (closing and re-opening a reader on
+// the same input can lose typed-ahead text).
+function visiblePrompts() {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  return new Promise((resolve) => rl.question(question, (a) => { rl.close(); resolve(a); }));
+  let closed = false;
+  let pending = null;
+  rl.on('close', () => { closed = true; if (pending) pending(new Error('input closed. Nothing was done.')); });
+  return {
+    ask: (question) => new Promise((resolve, reject) => {
+      if (closed) { reject(new Error('input closed. Nothing was done.')); return; }
+      pending = reject;
+      rl.question(question, (a) => { pending = null; resolve(a); });
+    }),
+    close: () => { pending = null; rl.close(); },
+  };
 }
 function askHidden(question) {
   return new Promise((resolve, reject) => {
@@ -249,12 +378,12 @@ function askHidden(question) {
 export const PHASES = Object.freeze([
   { id: 'P0', title: 'Read-only checks and the "before" export' },
   { id: 'P1', title: 'Migration A dry run (ends in ROLLBACK; nothing kept)' },
-  { id: 'P2', title: 'Migration A (COMMIT)' },
+  { id: 'P2', title: 'Migration A (COMMIT), then the inquiry checks (rolled back)' },
   { id: 'P3', title: 'Last-admin fix dry run (ends in ROLLBACK; nothing kept)' },
-  { id: 'P4', title: 'Last-admin fix (COMMIT)' },
+  { id: 'P4', title: 'Last-admin fix (COMMIT), then the inquiry and staff checks (rolled back)' },
   { id: 'P5', title: 'W1 checks: MG-1 (refuses when a W1 role exists) and MG-6 dry run (ROLLBACK)' },
   { id: 'P6', title: 'W1 (COMMIT)' },
-  { id: 'P7', title: 'Functional checks (one transaction, always ROLLBACK)' },
+  { id: 'P7', title: 'Functional checks: inquiries, staff, W1 (one transaction, always ROLLBACK)' },
 ]);
 
 class Stop extends Error {}
@@ -273,19 +402,32 @@ async function main() {
   if (img.status !== 0) throw new Error(`the pinned image ${IMAGE} is not available locally (no download is allowed)`);
 
   let conn;
+  let wantBackup;
   if (rehearsal) {
     conn = { host: process.env.BW_REHEARSAL_HOST, port: 5432, user: 'postgres', database: 'postgres', sslmode: 'disable',
       network: process.env.BW_REHEARSAL_NETWORK, password: process.env.BW_REHEARSAL_PASSWORD };
     if (!conn.host || !conn.network || !conn.password || !/^bw-rehearsal-/.test(conn.host) || !/^bw-rehearsal-/.test(conn.network)) {
       throw new Error('rehearsal needs BW_REHEARSAL_HOST, BW_REHEARSAL_NETWORK (both bw-rehearsal-*) and BW_REHEARSAL_PASSWORD');
     }
+    wantBackup = argv.includes('--backup');
   } else {
     console.log('Shared database stage: Migration A, then the last-admin fix, then W1.\n');
     console.log('Paste the "Session pooler" connection string from the Supabase dashboard,');
     console.log('exactly as shown, with [YOUR-PASSWORD] still in it (do not type the password here).');
-    const parsed = parsePoolerString(await askVisible('Connection string: '));
-    if (!parsed) throw new Error('that is not a Session pooler connection string with [YOUR-PASSWORD] (port 5432). Nothing was done.');
-    const password = await askHidden('Database password (hidden while you type or paste): ');
+    // The two visible questions share one reader; the hidden one comes last.
+    const visible = visiblePrompts();
+    let parsed;
+    try {
+      parsed = parsePoolerString(await visible.ask('Connection string: '));
+      if (!parsed) throw new Error('that is not a Session pooler connection string with [YOUR-PASSWORD] (port 5432). Nothing was done.');
+      console.log('\nBackup copy (recommended): before any change, the project tables can be copied');
+      console.log('into a file on this PC. It stays in a results folder of this project that Git ignores.');
+      for (wantBackup = null; wantBackup === null;) {
+        wantBackup = parseYesNo(await visible.ask('Save a backup copy first? Type y or n, then press Enter: '));
+      }
+    } finally { visible.close(); }
+    console.log('');
+    const password = cleanSecret(await askHidden('Database password (nothing appears while you type or paste; then press Enter): '));
     if (!password) throw new Error('no password entered. Nothing was done.');
     conn = { ...parsed, password };
   }
@@ -324,14 +466,33 @@ async function main() {
     if (problems.length) { phaseResult(id, { ok: false, problems, ...data }); throw new Stop(`${id} stopped: ${problems.join('; ')}`); }
   };
   const state = (label) => run.readOnly(label, sql('state.sql'));
+  // The functional checks after a committed change (everything they do is
+  // rolled back), then the state snapshot, judged against the state before
+  // the first change.
+  let stateBefore = null;
+  const verify = (id, level, data) => {
+    say(`  functional checks (level ${level}): running…`);
+    const v = run.readOnly(`${id}_verify`, sql('verify.sql'), { verify_level: level });
+    data.verify = v.values;
+    data.verifyNotices = v.notices;
+    data.verifyErrors = v.errors;
+    data.state = state(`${id}_state`).values;
+    data.verifyProblems = judgeVerify(level, v, stateBefore, data.state);
+    say(`  functional checks (level ${level}): ${data.verifyProblems.length ? `PROBLEM: ${data.verifyProblems.join('; ')}` : 'as expected, nothing kept'}`);
+    return data.verifyProblems;
+  };
   const change = (id, key, kind) => {
     const c = CHANGES[key];
     const input = kind === 'apply' ? bytesOf(key) : kind === 'dry' ? dryRunCopy(bytesOf(key), c) : mg1Copy(bytesOf(key));
     say(`  ${key} ${kind}: running…`);
+    // Wall time of the whole psql run (evidence: a W1 dry run holds the
+    // staff_profiles lock about as long as the real apply will).
+    const t0 = Date.now();
     const r = run.change(`${id}_${key}_${kind}`, input);
+    const ms = Date.now() - t0;
     const problems = judgeChange(kind, c, r);
-    say(`  ${key} ${kind}: ${problems.length ? `PROBLEM: ${problems.join('; ')}` : 'as expected'}`);
-    return { problems, notices: noticesOf(r.stderr), errors: errorsOf(r.stderr), lastTag: lastTag(r.stdout), exit: r.status };
+    say(`  ${key} ${kind}: ${problems.length ? `PROBLEM: ${problems.join('; ')}` : 'as expected'} (${(ms / 1000).toFixed(1)} s)`);
+    return { problems, notices: noticesOf(r.stderr), errors: errorsOf(r.stderr), lastTag: lastTag(r.stdout), exit: r.status, ms };
   };
   const sameAs = (a, b) => a?.schema && a.schema === b?.schema && (a.roles ?? null) === (b?.roles ?? null);
 
@@ -342,15 +503,25 @@ async function main() {
     say(`\n${PHASES[0].id}: ${PHASES[0].title}`);
     const pre = run.readOnly('P0_preflight', sql('preflight.sql'));
     const st0 = state('P0_state');
+    stateBefore = st0.values;
     exports.E0 = run.exportE('E0');
     const p0 = [];
     if (pre.status !== 0 || !pre.values.identity) p0.push(`could not read the database (psql exit ${pre.status}${pre.errors.length ? `: ${pre.errors.join(' | ')}` : ''})`);
     else if (pre.values.identity.current_user !== 'postgres') p0.push(`connected as ${pre.values.identity.current_user}, not postgres`);
     if (!exports.E0.schema) p0.push(`the schema export failed: ${exports.E0.schemaError}`);
-    stopIf('P0', p0, { preflight: pre.values, state: st0.values });
+    // The backup copy, if asked for, must exist before any change: a failed
+    // backup stops here (only when nothing else has failed already).
+    let backup = { requested: wantBackup === true };
+    if (wantBackup && p0.length === 0) {
+      say('  backup: copying the project tables…');
+      backup = { requested: true, ...run.backup('P0_backup') };
+      say(`  backup: ${backup.ok ? `saved (${backup.tables.length} tables, ${Math.ceil(backup.bytes / 1024)} KB)` : `FAILED: ${backup.error}`}`);
+      if (!backup.ok) p0.push(`the backup copy failed: ${backup.error}`);
+    }
+    stopIf('P0', p0, { preflight: pre.values, state: st0.values, backup });
     const local0 = { expectedSchema: LOCAL_EXPECTED.before, matches: exports.E0.schema === LOCAL_EXPECTED.before };
     say(`  schema export ${local0.matches ? 'EQUALS' : 'DIFFERS FROM'} the committed baseline as replayed locally (before any change)`);
-    phaseResult('P0', { ok: true, preflight: pre.values, preflightErrors: pre.errors, state: st0.values, stateErrors: st0.errors, export: exports.E0, localComparison: local0 });
+    phaseResult('P0', { ok: true, preflight: pre.values, preflightErrors: pre.errors, state: st0.values, stateErrors: st0.errors, export: exports.E0, localComparison: local0, backup });
     say('  P0 done (read-only).');
 
     for (const ph of PHASES.slice(1)) {
@@ -366,11 +537,11 @@ async function main() {
         stopIf('P1', sameAs(exports.E0b, exports.E0) ? [] : ['the export after the dry run differs from E0'], data);
       } else if (ph.id === 'P2') {
         data.steps.apply = change('P2', 'migration_a', 'apply');
-        data.state = state('P2_state').values;
+        if (data.steps.apply.problems.length === 0) verify('P2', 1, data); else data.state = state('P2_state').values;
         data.export = exports.E1 = run.exportE('E1_after_migration_a');
         data.localComparison = { expectedSchema: LOCAL_EXPECTED.afterMigrationA, matches: exports.E1.schema === LOCAL_EXPECTED.afterMigrationA };
         say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (Migration A)`);
-        stopIf('P2', data.steps.apply.problems, data);
+        stopIf('P2', [...data.steps.apply.problems, ...(data.verifyProblems ?? [])], data);
       } else if (ph.id === 'P3') {
         data.steps.dry = change('P3', 'fix', 'dry');
         stopIf('P3', data.steps.dry.problems, data);
@@ -379,11 +550,11 @@ async function main() {
         if (exports.E1) stopIf('P3', sameAs(exports.E1b, exports.E1) ? [] : ['the export after the dry run differs from E1'], data);
       } else if (ph.id === 'P4') {
         data.steps.apply = change('P4', 'fix', 'apply');
-        data.state = state('P4_state').values;
+        if (data.steps.apply.problems.length === 0) verify('P4', 2, data); else data.state = state('P4_state').values;
         data.export = exports.E2 = run.exportE('E2_after_fix');
         data.localComparison = { expectedSchema: LOCAL_EXPECTED.afterFix, matches: exports.E2.schema === LOCAL_EXPECTED.afterFix };
         say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (Migration A + fix)`);
-        stopIf('P4', data.steps.apply.problems, data);
+        stopIf('P4', [...data.steps.apply.problems, ...(data.verifyProblems ?? [])], data);
       } else if (ph.id === 'P5') {
         data.steps.mg1 = change('P5', 'w1', 'mg1');
         stopIf('P5', data.steps.mg1.problems, data);
@@ -403,11 +574,7 @@ async function main() {
         say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (Migration A + fix + W1)`);
         stopIf('P6', data.steps.apply.problems, data);
       } else if (ph.id === 'P7') {
-        const v = run.readOnly('P7_verify', sql('verify.sql'));
-        data.verify = v.values;
-        data.verifyNotices = v.notices;
-        data.verifyErrors = v.errors;
-        data.state = state('P7_state').values;
+        stopIf('P7', verify('P7', 3, data), data);
       }
       phaseResult(ph.id, data);
       say(`  ${ph.id} done.`);
