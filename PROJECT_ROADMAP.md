@@ -250,7 +250,8 @@ history.
   (`WEBSITE_CMS_ENABLED=true`): the public content route was checked
   through the real backend; the signed-in admin pages have not been used
   there yet. The company's confirmation of the Contact and Footer values
-  is still open.
+  is still open. At the owner's request (2026-12-12) the Website page no
+  longer shows "not yet confirmed" markers or "Confirm" tick boxes.
 - The 187 design checks are classified (40 essential, 4 before the shared
   database, 98 important, 45 optional); the 143 important and optional
   ones are documented as residual risks, none counted as passed.

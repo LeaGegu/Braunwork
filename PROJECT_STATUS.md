@@ -435,7 +435,11 @@ rollback `7166d932…`, Migration A `4e2b0fee…`, last-admin fix
 `25e98ee1…`). On `80a834a` (2026-12-11, late evening) and again on the
 final commit `3601686` (2026-12-12, about 02:45 PHT, for acceptance
 criterion 3): backend tests **310/310**, frontend and shared tests
-**121/121**, `npm run lint` and `npm run build` passed. The runner's
+**121/121**, `npm run lint` and `npm run build` passed. After the
+confirm tick boxes were removed from the Website page (2026-12-12, about
+21:45 PHT): frontend and shared tests **119/119**, lint, build and the
+headless browser checks (15/15, 36/36, 21/21) passed; backend tests not
+re-run (no backend change). The runner's
 questions were exercised again on an
 emulated Windows console (11 scenarios with made-up input, no
 connection), and its `--from=P3` path was rehearsed on a throwaway
@@ -548,6 +552,35 @@ verification.
 
 ## Website Management CMS (W1) — status (started 2026-11-30, updated 2026-12-12)
 
+- **2026-12-12, about 21:45 PHT: the "Confirm" tick boxes and the "not
+  yet confirmed" notices are removed from the Website page (owner's
+  decision).** The owner opened `/admin/website` while signed in, with
+  their own backend and website running, quoted the Footer notice ("Not
+  yet confirmed by the company: Services list. Tick “Confirm” next to a
+  value once the company has confirmed it.") and wrote: "i think you do
+  not need to add this tick boxes on the footer and contact form". That
+  is also the first time the signed-in page was seen working through
+  the real backend on the shared database (it loads; saving, preview,
+  restore and publish were not reported).
+  - *Changed (frontend only):* `WebsiteManagement.jsx` no longer shows
+    the notice, the "Unconfirmed" tags, the admin tick boxes, the
+    "saved as unconfirmed" hint or the warning before publishing; the
+    publish dialog now says "Visitors see the new content as soon as you
+    publish." The helpers `confirmableFields`, `hasSomethingToSave` and
+    `publishWarning` and their two tests were removed; the page no
+    longer sends `confirm_fields`.
+  - *Not changed:* the database (it still keeps `unconfirmed_fields`;
+    every changed value stays "unconfirmed" there, unseen), the backend
+    (it still accepts `confirm_fields` from admins), the SQL files and
+    their hashes. Which values the company has confirmed is now tracked
+    outside the system.
+  - *Checks:* frontend and shared tests 119/119 (121 minus the two
+    removed tests), `npm run lint`, `npm run build`, and the headless
+    browser checks against the fake API (public 15/15, website 36/36
+    with the five confirmation checks rewritten to expect nothing shown,
+    staff 21/21). Backend tests were not re-run (no backend change). Not
+    looked at in the real page by Claude Code (no login); the owner's
+    running website picks the change up on reload.
 - **2026-12-12: W1 is switched on in the owner's backend settings, and
   its public side works through the real backend.**
   - *03:09 PHT, the switch.* The owner was given the four manual steps
@@ -846,7 +879,9 @@ verification.
   from a preview with an unconfirmed-values warning, and clear conflict,
   expired-preview and unknown-outcome messages. Shows a notice when W1 is
   off or the user has no website access. Frontend tests 110/110; a headless
-  browser check against a fake API passed 36/36.
+  browser check against a fake API passed 36/36. *(2026-12-12: the
+  unconfirmed markers, the confirmation tick boxes and the warning were
+  removed from the page at the owner's request; see the W1 section.)*
 - **Frontend Step 3 (2026-12-02, mock data only):** Staff Management shows
   each member's website access and lets admins give or remove it
   (`staffWebsiteAccess.js`, `setStaffWebsiteAccess` in
@@ -1176,9 +1211,10 @@ verification.
 - Local database sessions run through the `offline-db-session` skill
   (verified 2026-12-09), each with its own approval; check free RAM before
   each session. **Current next steps (2026-12-12, W1 switched on):**
-  (1) the owner's first look at `/admin/website` while signed in as
-  admin, with the backend and the website running (the first real use of
-  the admin side); (2) the company's confirmation of the Contact and
+  (1) the owner's first save, preview and publish on `/admin/website`
+  (the page itself opened for them on 2026-12-12; the tick boxes they
+  did not want are gone after a reload); (2) the company's confirmation
+  of the Contact and
   Footer values; (3) then the roadmap's next objective, Projects
   (internal). *Done on 2026-12-12:* the owner's approval of the
   residual-risk register (143 IDs); EX-2 (confirmed by the owner); the

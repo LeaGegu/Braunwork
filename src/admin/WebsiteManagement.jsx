@@ -11,13 +11,10 @@ import { PageHeader } from './AdminUi.jsx'
 import { formatInquiryDateTime } from './inquiryList.js'
 import {
   changedWebsiteFields,
-  confirmableFields,
   contentToForm,
   describeWebsiteError,
   fieldLabel,
   formToContent,
-  hasSomethingToSave,
-  publishWarning,
   validateWebsiteForm,
   versionCreatorText,
   versionSourceLabel,
@@ -62,7 +59,6 @@ function WebsiteManagement() {
   const [isLoadingDoc, setIsLoadingDoc] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [form, setForm] = useState(null)
-  const [confirmFields, setConfirmFields] = useState([])
   const [versions, setVersions] = useState([])
   const [hasMoreVersions, setHasMoreVersions] = useState(false)
   const [versionsError, setVersionsError] = useState('')
@@ -113,7 +109,6 @@ function WebsiteManagement() {
       setSummaries(list)
       setDoc(detail)
       setForm(contentToForm(key, detail.draft_content))
-      setConfirmFields([])
     } catch (error) {
       if (sequence !== loadSequence.current) return
       setDoc(null)
@@ -140,15 +135,9 @@ function WebsiteManagement() {
     () => (doc && form ? changedWebsiteFields(docKey, form, doc.draft_content) : []),
     [doc, form, docKey],
   )
-  const confirmable = useMemo(
-    () => (doc ? confirmableFields(docKey, doc.unconfirmed_fields, changed) : []),
-    [doc, changed, docKey],
-  )
-  const selectedConfirm = confirmFields.filter((key) => confirmable.includes(key))
   const formErrors = form ? validateWebsiteForm(docKey, form) : {}
-  const isDirty = changed.length > 0 || selectedConfirm.length > 0
-  const canSave = Boolean(doc) && !preview && !busy && Object.keys(formErrors).length === 0 &&
-    hasSomethingToSave(changed, selectedConfirm)
+  const isDirty = changed.length > 0
+  const canSave = Boolean(doc) && !preview && !busy && Object.keys(formErrors).length === 0 && isDirty
 
   const resetMessages = () => {
     setNotice('')
@@ -182,7 +171,6 @@ function WebsiteManagement() {
       await saveWebsiteDraft(request, docKey, {
         expectedRevision: doc.draft_revision,
         content: formToContent(docKey, form),
-        confirmFields: isAdmin ? selectedConfirm : [],
       })
       setNotice('Draft saved. It is not on the public website until an admin previews and publishes it.')
       await loadDocument(docKey)
@@ -208,7 +196,6 @@ function WebsiteManagement() {
         docKey,
         token: opened.preview_token,
         expiresAt: opened.expires_at,
-        unconfirmed: Array.isArray(version.unconfirmed_fields) ? version.unconfirmed_fields : [],
         content: { ...published, [docKey]: version.content },
       })
     } catch (error) {
@@ -327,7 +314,6 @@ function WebsiteManagement() {
   }
 
   const summary = summaries.find((item) => item.doc_key === docKey)
-  const unconfirmed = doc?.unconfirmed_fields ?? []
   const draftDiffers = doc?.draft_differs === true
 
   return (
@@ -385,22 +371,10 @@ function WebsiteManagement() {
             </div>
             <p className="adm-help adm-w-pad">{definition.description}</p>
 
-            {unconfirmed.length > 0 && (
-              <p className="adm-notice adm-w-pad">
-                <Icon name="info" />
-                <span>
-                  <b>Not yet confirmed by the company:</b>{' '}
-                  {unconfirmed.map((key) => fieldLabel(docKey, key)).join(', ')}.
-                  {isAdmin ? ' Tick “Confirm” next to a value once the company has confirmed it.' : ' An administrator confirms values.'}
-                </span>
-              </p>
-            )}
-
             <form className="adm-w-form" noValidate onSubmit={handleSave}>
               <fieldset disabled={Boolean(preview) || Boolean(busy)}>
                 {definition.fields.map((field) => {
                   const id = `website-${docKey}-${field.key}`
-                  const isUnconfirmed = unconfirmed.includes(field.key)
                   const isChanged = changed.includes(field.key)
                   const error = formErrors[field.key]
                   return (
@@ -408,7 +382,6 @@ function WebsiteManagement() {
                       <div className="adm-w-field-h">
                         <label className="adm-label" htmlFor={id}>{field.label}</label>
                         {isChanged && <span className="adm-tag is-admin">Changed</span>}
-                        {isUnconfirmed && !isChanged && <span className="adm-tag is-plan">Unconfirmed</span>}
                       </div>
                       {field.input === 'lines' ? (
                         <textarea
@@ -433,24 +406,9 @@ function WebsiteManagement() {
                       )}
                       <p className="adm-help" id={`${id}-help`}>{field.help}</p>
                       {error && <p className="adm-w-err">{error}</p>}
-                      {isAdmin && confirmable.includes(field.key) && (
-                        <label className="adm-check">
-                          <input
-                            checked={selectedConfirm.includes(field.key)}
-                            onChange={(event) => setConfirmFields((current) => (event.target.checked
-                              ? [...new Set([...current, field.key])]
-                              : current.filter((key) => key !== field.key)))}
-                            type="checkbox"
-                          />
-                          Confirm: the company has confirmed this value
-                        </label>
-                      )}
                     </div>
                   )
                 })}
-                {changed.length > 0 && (
-                  <p className="adm-help">Changed values are saved as unconfirmed unless an administrator confirms them.</p>
-                )}
                 <div className="adm-w-actions">
                   <button className="adm-btn adm-btn-bronze" disabled={!canSave} type="submit">
                     {busy === 'save' ? 'Saving…' : 'Save draft'}
@@ -458,10 +416,7 @@ function WebsiteManagement() {
                   <button
                     className="adm-btn adm-btn-soft"
                     disabled={!isDirty}
-                    onClick={() => {
-                      setForm(contentToForm(docKey, doc.draft_content))
-                      setConfirmFields([])
-                    }}
+                    onClick={() => setForm(contentToForm(docKey, doc.draft_content))}
                     type="button"
                   >
                     Undo edits
@@ -504,9 +459,6 @@ function WebsiteManagement() {
                     <p className="adm-help">
                       Preview open until {formatInquiryDateTime(preview.expiresAt)}. The form is locked while the preview is open.
                     </p>
-                    {publishWarning(docKey, preview.unconfirmed) && (
-                      <p className="adm-notice"><Icon name="info" /><span>{publishWarning(docKey, preview.unconfirmed)}</span></p>
-                    )}
                     <div className="adm-w-actions">
                       <button
                         className="adm-btn adm-btn-bronze"
@@ -634,7 +586,7 @@ function WebsiteManagement() {
           reload: 'Reload the latest version?',
         }[dialog?.type] ?? ''}
         warning={dialog?.type === 'publish'
-          ? (publishWarning(docKey, preview?.unconfirmed) ?? 'All values in this version are confirmed.')
+          ? 'Visitors see the new content as soon as you publish.'
           : dialog?.type === 'restore'
             ? `Version from ${formatInquiryDateTime(dialog.version.created_at)} (${versionCreatorText(dialog.version)}).`
             : dialog?.type === 'discard'

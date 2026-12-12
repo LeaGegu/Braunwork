@@ -305,6 +305,21 @@ silently convert them into requirements or assume they are already implemented.
   backend that followed (20:37 PHT, after the owner paused and resumed
   the work) and what it did not cover are in `PROJECT_STATUS.md` (W1
   section).
+- **No "Confirm" tick boxes on the Website page (owner, 2026-12-12,
+  about 21:40 PHT):** looking at the Footer section of `/admin/website`
+  the owner quoted its notice ("Not yet confirmed by the company:
+  Services list. Tick “Confirm” next to a value once the company has
+  confirmed it.") and wrote: "i think you do not need to add this tick
+  boxes on the footer and contact form". Claude Code's reading: the
+  whole confirmation display goes from both sections (the notice, the
+  "Unconfirmed" tags, the tick boxes and the warning before publishing),
+  because a notice with no way to clear it would make no sense. This
+  changes the accepted W1 design in the page only. The database contract
+  is untouched: it still records every changed value as unconfirmed and
+  still lets an admin confirm values; the page no longer shows or uses
+  that. Consequence: the system no longer shows which Contact and Footer
+  values the company has confirmed; that is tracked outside it (the
+  company's confirmation is still an open item).
 
 ## Implementation observations (not new product decisions)
 

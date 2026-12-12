@@ -111,26 +111,9 @@ export function changedWebsiteFields(docKey, form, draftContent) {
     .filter((key) => JSON.stringify(content[key]) !== JSON.stringify(draftContent?.[key]))
 }
 
-// An admin may confirm a field that is unconfirmed in the draft or changed in
-// the form (the same rule as the database).
-export function confirmableFields(docKey, unconfirmed, changed) {
-  const set = new Set([...(unconfirmed ?? []), ...(changed ?? [])])
-  return websiteDocuments[docKey].fields.map((field) => field.key).filter((key) => set.has(key))
-}
-
-// Whether "Save draft" has anything to send.
-export function hasSomethingToSave(changed, confirmFields) {
-  return changed.length > 0 || confirmFields.length > 0
-}
-
-// Publishing with unconfirmed values is allowed, with a warning.
-export function publishWarning(docKey, unconfirmed) {
-  if (!Array.isArray(unconfirmed) || unconfirmed.length === 0) {
-    return null
-  }
-  const names = unconfirmed.map((key) => fieldLabel(docKey, key)).join(', ')
-  return `${unconfirmed.length === 1 ? 'This value has' : 'These values have'} not been confirmed by the company yet: ${names}. They will appear on the public website if you publish.`
-}
+// The database still keeps a list of values "not yet confirmed by the
+// company" (unconfirmed_fields) and accepts confirm_fields from admins. The
+// page no longer shows or sets it (owner's decision, 2026-12-12).
 
 const sourceLabels = { seed: 'Initial content', draft: 'Draft saved', restore: 'Restored' }
 

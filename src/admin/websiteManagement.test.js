@@ -4,13 +4,10 @@ import { validateWebsiteContent } from '../../backend/services/websiteCms.js'
 import { builtInSiteContent } from '../data/siteContent.js'
 import {
   changedWebsiteFields,
-  confirmableFields,
   contentToForm,
   describeWebsiteError,
   fieldLabel,
   formToContent,
-  hasSomethingToSave,
-  publishWarning,
   validateWebsiteForm,
   versionCreatorText,
   versionSourceLabel,
@@ -77,20 +74,6 @@ test('changed fields compare the trimmed form with the saved draft', () => {
   )
   const footerForm = contentToForm('footer', footer)
   assert.deepEqual(changedWebsiteFields('footer', { ...footerForm, service_labels: 'Closet' }, footer), ['service_labels'])
-})
-
-test('admins may confirm unconfirmed or changed fields (the database rule)', () => {
-  assert.deepEqual(confirmableFields('contact', ['phone_e164'], ['email']), ['email', 'phone_e164'])
-  assert.deepEqual(confirmableFields('contact', [], []), [])
-  assert.equal(hasSomethingToSave([], []), false)
-  assert.equal(hasSomethingToSave([], ['email']), true)
-  assert.equal(hasSomethingToSave(['email'], []), true)
-})
-
-test('publishing with unconfirmed values shows a warning naming them', () => {
-  assert.equal(publishWarning('contact', []), null)
-  assert.match(publishWarning('contact', ['email', 'phone_e164']), /These values .*Email address, Phone number/)
-  assert.match(publishWarning('footer', ['company_name']), /^This value has not been confirmed.*Company name/)
 })
 
 test('FE-D8-1: history shows a name only when the server supplies one', () => {

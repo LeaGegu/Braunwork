@@ -425,9 +425,14 @@ not in the repository; the SQL drafts are the authoritative database contract.
   fixed creator labels only; only role exactly `admin` gets names and IDs).
   Preview tokens appear only in request/response bodies, never in logs.
 - **Frontend:** public Contact/Footer load published content and fall back to
-  the built-in content; `/admin/website` (forms, unconfirmed markers,
-  admin-only confirm/restore/preview/publish, history, conflicts); the staff
-  website-access switch in Staff Management (admin only).
+  the built-in content; `/admin/website` (forms, admin-only
+  restore/preview/publish, history, conflicts); the staff
+  website-access switch in Staff Management (admin only). Since
+  2026-12-12 (owner's decision) the page no longer shows the "not yet
+  confirmed by the company" notices and tags or the admin "Confirm" tick
+  boxes. The database still keeps `unconfirmed_fields` and the backend
+  still accepts `confirm_fields`; the page simply does not show or send
+  them. Do not bring them back without the owner asking.
 - **Tests so far:** backend and frontend tests with mocks; headless browser
   checks against a fake API (`tools/browser-checks/`, `npm run check:browser`;
   fake API only, not the real backend or database). The W1 database tests in
@@ -704,7 +709,10 @@ not in the repository; the SQL drafts are the authoritative database contract.
   login (no longer 503 `WEBSITE_CMS_DISABLED`). **Not checked:** the
   signed-in `/admin/website` page, saving, preview, restore and publish
   through the real backend, and the staff website-access switch (all
-  need a login; the owner's first look is next). Also open: the
+  need a login). That evening the owner opened the signed-in page with
+  their own backend and website running and quoted the Footer notice
+  from it, so the page loads; saving, preview, restore, publish and the
+  staff website-access switch are still unused there. Also open: the
   company's confirmation of the Contact and Footer values. Side finding,
   older than W1 and unchanged: `GET /api/supabase/health` answers 503
   because it reads `staff_profiles` as `anon`, which has no SELECT
@@ -816,9 +824,10 @@ only for work that is implemented and verified.
     owner's `backend/.env` since 2026-12-12; through the real backend
     only the public content route and the 401 answers of the admin
     routes were checked (see "Website CMS (W1)"). Still a risk: the 143
-    register IDs that were never run, and the signed-in admin pages
-    (edit, preview, restore, publish, staff website access) have not
-    been used through the real backend on the shared database yet. Local
+    register IDs that were never run; and on the signed-in admin page,
+    which the owner has opened through the real backend (it loads),
+    saving, preview, restore, publish and staff website access have not
+    been used on the shared database yet. Local
     database sessions run through the `offline-db-session` skill; a
     backend run against the local database needs
     `WEBSITE_CMS_ENABLED=false` in the shell.

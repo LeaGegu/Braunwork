@@ -116,7 +116,7 @@ export async function loadWebsiteVersion(request, versionId) {
   return data
 }
 
-export async function saveWebsiteDraft(request, docKey, { expectedRevision, content, confirmFields }) {
+export async function saveWebsiteDraft(request, docKey, { expectedRevision, content, confirmFields = [] }) {
   const body = { expected_revision: expectedRevision, content }
   if (confirmFields.length > 0) {
     body.confirm_fields = confirmFields
