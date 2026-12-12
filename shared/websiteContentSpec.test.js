@@ -93,3 +93,10 @@ test('the size limit uses the database\'s own text form', () => {
   assert.ok(jsonbTextLength(big) > websitePageSpecs.reviews.maxBytes)
   assert.equal(validateWebsitePageContent('reviews', big), null)
 })
+
+test('text with half of a character pair is refused; whole pairs are fine', () => {
+  assert.equal(textProblem('a\uD83Db', ['s', 1, 20]), 'characters')
+  assert.equal(textProblem('a\uDE0Db', ['s', 1, 20]), 'characters')
+  assert.equal(textProblem('\uDE0D', ['t', 1, 20]), 'characters')
+  assert.equal(textProblem('a\uD83D\uDE0Db \uD83D\uDE0D', ['s', 1, 20]), null)
+})

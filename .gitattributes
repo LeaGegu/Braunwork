@@ -8,3 +8,5 @@ backend/sql/*.sql -text
 backend/sql/fix_admin_update_staff_profile_last_admin.sql -text whitespace=cr-at-eol
 # The shared-stage check files are fed to psql byte for byte.
 tools/shared-db/sql/*.sql -text
+# Shell scripts must keep LF line endings on every checkout.
+tools/website-sql/*.sh text eol=lf

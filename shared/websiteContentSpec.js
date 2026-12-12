@@ -114,6 +114,8 @@ export function websitePageFields(docKey) {
 
 // [[:cntrl:]<>] in the database.
 const forbiddenCharacters = /[\p{Cc}<>]/u
+// Half of a character pair on its own: JSON the database cannot store.
+const brokenPair = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:[^\uD800-\uDBFF]|^)[\uDC00-\uDFFF]/
 
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -130,7 +132,7 @@ export function textProblem(value, [type, min, max]) {
   const multiline = type === 't'
   const edge = multiline ? /^[ \n]|[ \n]$/ : /^ | $/
   if (edge.test(value)) return 'edge'
-  if (forbiddenCharacters.test(multiline ? value.replaceAll('\n', '') : value)) return 'characters'
+  if (forbiddenCharacters.test(multiline ? value.replaceAll('\n', '') : value) || brokenPair.test(value)) return 'characters'
   const length = characterLength(value)
   if (length < min) return length === 0 ? 'required' : 'short'
   if (length > max) return 'long'
