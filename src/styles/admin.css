@@ -369,6 +369,17 @@
 .adm-w-field-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .adm-w-field-h .adm-label { margin-bottom: 6px; }
 .adm-w-err { margin: 6px 0 0; font-size: 12.5px; color: #8a3f1f; }
+.adm-w-optional { margin-bottom: 6px; font-size: 11.5px; color: var(--muted); }
+.adm-textarea.is-short { min-height: 78px; }
+.adm-w-list-help { margin: 0 0 4px 4px; }
+.adm-w-list { display: grid; gap: 12px; margin-top: 10px; }
+.adm-w-none { margin: 0; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 12px; font-size: 13.5px; color: var(--muted); }
+.adm-w-form .adm-w-item { min-width: 0; margin: 0; padding: 2px 16px 16px; border: 1px solid var(--line); border-radius: 14px; background: #fdfaf5; }
+.adm-w-form .adm-w-item.is-hidden { background: #f6f1ea; }
+.adm-w-item legend { display: inline-flex; align-items: center; gap: 8px; padding: 0 8px; font: 600 13px/1.4 var(--bw-sans); color: var(--bronze-d); }
+.adm-w-item .adm-w-field { margin-top: 12px; }
+.adm-w-item-actions { margin-top: 14px; }
+.adm-w-add { justify-self: start; }
 .adm-w-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .adm-w-publish { margin-top: 24px; padding-top: 18px; border-top: 1px solid #f0e9df; }
 .adm-w-publish h3 { margin: 0 0 4px; font: 400 16px/1.2 var(--bw-serif); letter-spacing: 0.05em; text-transform: uppercase; }
@@ -382,6 +393,12 @@
 .adm-w-view { margin-top: 10px; }
 .adm-w-preview-card { margin-top: 18px; overflow: hidden; }
 .adm-w-preview { margin-top: 14px; border-top: 1px solid var(--line); background: var(--bg-ivory); }
+.adm-w-preview-list { padding: 18px 24px 22px; border-top: 1px solid var(--line); }
+.adm-w-preview-list h3 { margin: 0 0 10px; font: 600 13.5px/1.4 var(--bw-sans); color: var(--charcoal); }
+.adm-w-preview-list p { margin: 0; font-size: 13.5px; color: var(--muted); }
+.adm-w-preview-list ol { display: grid; gap: 10px; margin: 0; padding-left: 22px; font-size: 13.5px; }
+.adm-w-preview-list li b { display: block; font-weight: 600; }
+.adm-w-preview-list li span { display: block; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1279px) {

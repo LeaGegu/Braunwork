@@ -1,10 +1,15 @@
-// Public Contact and Footer content (W1).
+// Public website content: Contact and Footer (W1) and the page sections
+// Home, About, Services, Materials, Process and Reviews (W2).
 //
-// The site always starts with the built-in content below, which matches the
-// W1 seed values (the content the site shipped with). When the backend has
+// The site always starts with the built-in content, which matches the seed
+// values (the content the site shipped with). When the backend has
 // published content (GET /api/website/content), that replaces it. Any problem
-// (W1 switched off, network error, bad response) keeps the built-in content.
+// (CMS switched off, network error, bad response) keeps the built-in
+// content; a page section that is missing or not valid keeps its own
+// built-in content while the others use what was published.
 // Only plain values are stored; links are built here, never taken from data.
+import { validateWebsitePageContent, websitePageKeys } from '../../shared/websiteContentSpec.js'
+import { builtInPageContent } from './sitePageContent.js'
 
 export const siteContentPath = '/api/website/content'
 
@@ -26,6 +31,7 @@ export const builtInSiteContent = Object.freeze({
       'Official / Store Installations',
     ]),
   }),
+  ...builtInPageContent,
 })
 
 const contactKeys = ['email', 'instagram_handle', 'location', 'phone_e164']
@@ -47,8 +53,9 @@ function isText(value, maxLength) {
   return typeof value === 'string' && value.trim().length > 0 && [...value].length <= maxLength
 }
 
-// Returns { contact, footer } copied field by field, or null if the published
-// data doesn't have the expected shape.
+// Returns the content copied field by field, or null if the published Contact
+// or Footer doesn't have the expected shape. Page sections fall back one by
+// one.
 export function normalizeSiteContent(data) {
   if (!isRecord(data) || !isRecord(data.contact) || !isRecord(data.footer)) {
     return null
@@ -83,6 +90,10 @@ export function normalizeSiteContent(data) {
       company_name: footer.company_name,
       service_labels: [...footer.service_labels],
     },
+    ...Object.fromEntries(websitePageKeys.map((key) => [
+      key,
+      validateWebsitePageContent(key, data[key]) ?? builtInPageContent[key],
+    ])),
   }
 }
 

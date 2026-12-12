@@ -1,0 +1,204 @@
+// Content rules for the Website Management page documents (W2): Home, About,
+// Services, Materials, Process and Reviews. Contact and Footer (W1) keep
+// their own rules.
+//
+// One description, used three times: the admin form checks it, the backend
+// checks it, and the database checks it (the W2 migration embeds this same
+// JSON; a test compares the two). Field types:
+//   ['s', min, max]                      one line of text
+//   ['t', min, max]                      text that may contain line breaks
+//   ['b']                                true or false
+//   ['l', minItems, maxItems, min, max]  list of one-line texts
+//   ['o', minItems, maxItems, {fields}]  list of items; fields are s, t, b or l
+// Lengths count characters. Text has no spaces (or line breaks) at either
+// end and never contains control characters or the characters < and >.
+
+export const websitePageSpecs = Object.freeze({
+  home: {
+    maxBytes: 8192,
+    fields: {
+      hero_script: ['s', 0, 40],
+      hero_kicker: ['s', 1, 80],
+      hero_title: ['s', 1, 80],
+      hero_title_accent: ['s', 0, 80],
+      hero_lead: ['s', 1, 400],
+      cta_primary: ['s', 1, 40],
+      cta_secondary: ['s', 1, 40],
+      hero_facts: ['l', 1, 4, 1, 60],
+      hero_side: ['s', 0, 60],
+      slides: ['o', 4, 4, { caption: ['s', 1, 60] }],
+      cards: ['o', 3, 3, { label: ['s', 1, 40], title: ['s', 1, 60], description: ['s', 1, 200] }],
+    },
+  },
+  about: {
+    maxBytes: 16384,
+    fields: {
+      label: ['s', 1, 60],
+      heading: ['s', 1, 80],
+      heading_accent: ['s', 0, 80],
+      motto: ['s', 0, 120],
+      intro: ['l', 1, 3, 1, 500],
+      story: ['o', 1, 5, { marker: ['s', 1, 20], title: ['s', 1, 80], description: ['s', 1, 500] }],
+      badge_label: ['s', 1, 30],
+      badge_value: ['s', 1, 20],
+      badge_text: ['s', 1, 60],
+      vision_label: ['s', 1, 60],
+      vision_title: ['s', 1, 60],
+      vision_text: ['s', 1, 500],
+      mission_label: ['s', 1, 60],
+      mission_title: ['s', 1, 60],
+      mission_text: ['s', 1, 500],
+      values: ['o', 2, 6, { title: ['s', 1, 60], description: ['s', 1, 300] }],
+      team_label: ['s', 1, 60],
+      team_title: ['s', 1, 60],
+      team_text: ['s', 1, 400],
+    },
+  },
+  services: {
+    maxBytes: 8192,
+    fields: {
+      label: ['s', 1, 60],
+      heading: ['s', 1, 80],
+      heading_accent: ['s', 0, 80],
+      intro: ['s', 1, 500],
+      link_label: ['s', 1, 40],
+      products: ['o', 6, 6, { title: ['s', 1, 60], description: ['s', 1, 200] }],
+      other_label: ['s', 1, 40],
+      other_services: ['l', 1, 8, 1, 60],
+      cta_label: ['s', 1, 60],
+      cta_title: ['s', 1, 80],
+      cta_button: ['s', 1, 40],
+    },
+  },
+  materials: {
+    maxBytes: 8192,
+    fields: {
+      label: ['s', 1, 60],
+      heading: ['s', 1, 80],
+      heading_accent: ['s', 0, 80],
+      intro: ['s', 1, 500],
+      categories: ['o', 1, 6, { title: ['s', 1, 60], items: ['l', 1, 8, 1, 120] }],
+      swatches: ['o', 6, 6, { name: ['s', 1, 40], note: ['s', 1, 40] }],
+    },
+  },
+  process: {
+    maxBytes: 8192,
+    fields: {
+      label: ['s', 1, 60],
+      heading: ['s', 1, 80],
+      heading_accent: ['s', 0, 80],
+      intro: ['s', 1, 500],
+      steps: ['o', 2, 6, { title: ['s', 1, 60], description: ['s', 1, 400] }],
+    },
+  },
+  reviews: {
+    maxBytes: 65536,
+    fields: {
+      label: ['s', 1, 60],
+      heading: ['s', 1, 80],
+      heading_accent: ['s', 0, 80],
+      intro: ['s', 1, 500],
+      reviews: ['o', 0, 30, { author: ['s', 1, 80], quote: ['t', 1, 1500], hidden: ['b'] }],
+      mentions_label: ['s', 1, 60],
+      mentions: ['o', 0, 12, { author: ['s', 1, 80], quote: ['t', 1, 1500], hidden: ['b'] }],
+    },
+  },
+})
+
+export const websitePageKeys = Object.freeze(Object.keys(websitePageSpecs))
+
+export function websitePageFields(docKey) {
+  const spec = Object.hasOwn(websitePageSpecs, docKey) ? websitePageSpecs[docKey] : null
+  return spec ? Object.keys(spec.fields).sort() : null
+}
+
+// [[:cntrl:]<>] in the database.
+const forbiddenCharacters = /[\p{Cc}<>]/u
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function characterLength(value) {
+  return [...value].length
+}
+
+// The same rule as the database: null when the text is fine, otherwise a
+// short reason code.
+export function textProblem(value, [type, min, max]) {
+  if (typeof value !== 'string') return 'type'
+  const multiline = type === 't'
+  const edge = multiline ? /^[ \n]|[ \n]$/ : /^ | $/
+  if (edge.test(value)) return 'edge'
+  if (forbiddenCharacters.test(multiline ? value.replaceAll('\n', '') : value)) return 'characters'
+  const length = characterLength(value)
+  if (length < min) return length === 0 ? 'required' : 'short'
+  if (length > max) return 'long'
+  return null
+}
+
+function copyValue(value, rule) {
+  const type = rule[0]
+  if (type === 's' || type === 't') {
+    return textProblem(value, rule) === null ? value : undefined
+  }
+  if (type === 'b') {
+    return typeof value === 'boolean' ? value : undefined
+  }
+  if (type === 'l') {
+    const [, minItems, maxItems, min, max] = rule
+    if (!Array.isArray(value) || value.length < minItems || value.length > maxItems) return undefined
+    return value.every((item) => textProblem(item, ['s', min, max]) === null) ? [...value] : undefined
+  }
+  if (type === 'o') {
+    const [, minItems, maxItems, fields] = rule
+    if (!Array.isArray(value) || value.length < minItems || value.length > maxItems) return undefined
+    const items = value.map((item) => copyRecord(item, fields))
+    return items.every((item) => item !== null) ? items : undefined
+  }
+  return undefined
+}
+
+function copyRecord(record, fields) {
+  if (!isRecord(record)) return null
+  const expected = Object.keys(fields)
+  const actual = Object.keys(record)
+  if (actual.length !== expected.length || !expected.every((key) => Object.hasOwn(record, key))) {
+    return null
+  }
+  const copy = {}
+  for (const key of expected) {
+    const value = copyValue(record[key], fields[key])
+    if (value === undefined) return null
+    copy[key] = value
+  }
+  return copy
+}
+
+function utf8Length(text) {
+  return new TextEncoder().encode(text).length
+}
+
+// Length in bytes of the text PostgreSQL prints for a jsonb value (it puts a
+// space after every colon and comma), which is what the database limits.
+export function jsonbTextLength(value) {
+  if (Array.isArray(value)) {
+    return 2 + value.reduce((sum, item) => sum + jsonbTextLength(item), 0) + 2 * Math.max(0, value.length - 1)
+  }
+  if (isRecord(value)) {
+    const keys = Object.keys(value)
+    return 2 + keys.reduce((sum, key) => sum + utf8Length(JSON.stringify(key)) + 2 + jsonbTextLength(value[key]), 0) +
+      2 * Math.max(0, keys.length - 1)
+  }
+  return utf8Length(JSON.stringify(value))
+}
+
+// Returns a clean copy (keys in the spec's order), or null when the database
+// would reject the content.
+export function validateWebsitePageContent(docKey, content) {
+  const spec = Object.hasOwn(websitePageSpecs, docKey) ? websitePageSpecs[docKey] : null
+  if (!spec) return null
+  const copy = copyRecord(content, spec.fields)
+  if (copy === null) return null
+  return jsonbTextLength(copy) <= spec.maxBytes ? copy : null
+}

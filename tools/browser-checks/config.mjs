@@ -48,6 +48,7 @@ export function requireLocalUrl(value, label) {
 export const PORTS = Object.freeze({
   apiOn: Number(process.env.BROWSER_CHECK_PORT_ON ?? 5098),
   apiOff: Number(process.env.BROWSER_CHECK_PORT_OFF ?? 5097),
+  apiW1Only: Number(process.env.BROWSER_CHECK_PORT_W1 ?? 5096),
   debugPublic: 9341,
   debugWebsite: 9342,
   debugStaff: 9343,

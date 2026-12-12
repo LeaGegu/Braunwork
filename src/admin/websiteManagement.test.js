@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { validateWebsiteContent } from '../../backend/services/websiteCms.js'
+import { validateWebsitePageContent, websitePageKeys } from '../../shared/websiteContentSpec.js'
 import { builtInSiteContent } from '../data/siteContent.js'
 import {
   changedWebsiteFields,
@@ -8,10 +9,14 @@ import {
   describeWebsiteError,
   fieldLabel,
   formToContent,
+  itemToForm,
+  summarizeWebsiteValue,
   validateWebsiteForm,
   versionCreatorText,
   versionSourceLabel,
+  websiteDocumentKeys,
   websiteDocuments,
+  websiteTabOrder,
 } from './websiteManagement.js'
 import { WebsiteApiError } from './websiteManagementApi.js'
 
@@ -115,4 +120,82 @@ test('errors: conflicts, expired previews and unknown outcomes are told apart', 
     describeWebsiteError(new WebsiteApiError('Nothing to save.', { status: 400 }), { change: true }),
     { kind: 'error', message: 'Nothing to save.' },
   )
+})
+
+// ---- Page sections (Home, About, Services, Materials, Process, Reviews) ----
+
+test('every section form round-trips the built-in content without errors or changes', () => {
+  assert.deepEqual(websiteTabOrder.toSorted(), websiteDocumentKeys.toSorted())
+  for (const key of websiteDocumentKeys) {
+    const form = contentToForm(key, builtInSiteContent[key])
+    assert.deepEqual(formToContent(key, form), builtInSiteContent[key], key)
+    assert.deepEqual(validateWebsiteForm(key, form), {}, key)
+    assert.deepEqual(changedWebsiteFields(key, form, builtInSiteContent[key]), [], key)
+  }
+})
+
+test('page form content is accepted by the shared rules the server uses', () => {
+  for (const key of websitePageKeys) {
+    const content = formToContent(key, contentToForm(key, builtInSiteContent[key]))
+    assert.deepEqual(validateWebsitePageContent(key, content), builtInSiteContent[key], key)
+  }
+})
+
+test('page form: required, too long and forbidden characters are reported per value', () => {
+  const form = contentToForm('home', builtInSiteContent.home)
+  form.hero_title = '   '
+  form.hero_script = ''
+  form.hero_kicker = 'a <b> tag'
+  form.cta_primary = 'x'.repeat(41)
+  form.cards = form.cards.map((card, index) => (index === 1 ? { ...card, title: '' } : card))
+  assert.deepEqual(validateWebsiteForm('home', form), {
+    hero_title: 'Required.',
+    hero_kicker: 'Remove line breaks and the characters < and >.',
+    cta_primary: 'Use at most 40 characters.',
+    'cards.1.title': 'Required.',
+  })
+  assert.deepEqual(changedWebsiteFields('home', form, builtInSiteContent.home).toSorted(),
+    ['cards', 'cta_primary', 'hero_kicker', 'hero_script', 'hero_title'])
+})
+
+test('page form: list sizes follow the rules', () => {
+  const reviews = contentToForm('reviews', builtInSiteContent.reviews)
+  const list = websiteDocuments.reviews.fields.find((field) => field.key === 'reviews')
+  assert.equal(list.fixed, false)
+  assert.deepEqual(itemToForm(list), { author: '', quote: '', hidden: false })
+  // No reviews at all is allowed; 31 are not.
+  assert.deepEqual(validateWebsiteForm('reviews', { ...reviews, reviews: [], mentions: [] }), {})
+  const many = Array.from({ length: 31 }, () => ({ author: 'A', quote: 'Q', hidden: false }))
+  assert.deepEqual(validateWebsiteForm('reviews', { ...reviews, reviews: many }),
+    { reviews: 'This list needs 0 to 30 entries.' })
+  // The six service tiles follow the photos: exactly six.
+  const services = contentToForm('services', builtInSiteContent.services)
+  assert.equal(websiteDocuments.services.fields.find((field) => field.key === 'products').fixed, true)
+  assert.deepEqual(validateWebsiteForm('services', { ...services, products: services.products.slice(0, 5) }),
+    { products: 'This list needs exactly 6 entries.' })
+  const lines = contentToForm('home', builtInSiteContent.home)
+  assert.deepEqual(validateWebsiteForm('home', { ...lines, hero_facts: 'a\nb\nc\nd\ne' }),
+    { hero_facts: 'Enter 1 to 4 lines, one per line.' })
+})
+
+test('page form: text is tidied the way the server expects', () => {
+  const form = contentToForm('reviews', builtInSiteContent.reviews)
+  form.intro = '  Two lines\n  pasted.  '
+  form.reviews = [{ author: '  Ana  ', quote: '\n First line.  \r\n\r\nSecond line. \n\n', hidden: true }]
+  const content = formToContent('reviews', form)
+  assert.equal(content.intro, 'Two lines pasted.')
+  assert.deepEqual(content.reviews, [{ author: 'Ana', quote: 'First line.\n\nSecond line.', hidden: true }])
+  assert.deepEqual(validateWebsiteForm('reviews', form), {})
+  assert.notEqual(validateWebsitePageContent('reviews', content), null)
+})
+
+test('history summary of list values is short and marks hidden entries', () => {
+  const field = (docKey, key) => websiteDocuments[docKey].fields.find((item) => item.key === key)
+  assert.equal(summarizeWebsiteValue(field('reviews', 'reviews'), [
+    { author: 'Ana', quote: 'Q', hidden: false }, { author: 'Ben', quote: 'Q', hidden: true },
+  ]), 'Ana · Ben (hidden)')
+  assert.equal(summarizeWebsiteValue(field('reviews', 'reviews'), []), 'None')
+  assert.equal(summarizeWebsiteValue(field('footer', 'service_labels'), ['A', 'B']), 'A · B')
+  assert.equal(summarizeWebsiteValue(field('home', 'hero_title'), 'Title'), 'Title')
+  assert.equal(summarizeWebsiteValue(field('home', 'hero_title'), undefined), '')
 })

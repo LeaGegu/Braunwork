@@ -1,4 +1,4 @@
-// FAKE local API for checking the W1 admin Website page in a browser.
+// FAKE local API for checking the admin Website page in a browser.
 // Serves dist/ and imitates /api/auth and /api/admin/website with in-memory
 // data, following the SQL contracts in simplified form. No database, no .env,
 // no real backend, Supabase or Gmail; fake people and fake passwords only.
@@ -9,11 +9,15 @@ import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { validateWebsitePageContent, websitePageFields, websitePageKeys } from '../../shared/websiteContentSpec.js'
+import { builtInPageContent } from '../../src/data/sitePageContent.js'
 import { LOCAL_HOST, PORTS, REPO_ROOT } from './config.mjs'
 
 const repo = path.resolve(process.argv[2] ?? REPO_ROOT)
 const port = Number(process.argv[3] ?? PORTS.apiOn)
 const enabled = process.argv[4] !== 'off'
+// "w1": a database that only has Contact and Footer (no page sections yet).
+const docKeys = process.argv[4] === 'w1' ? ['contact', 'footer'] : ['contact', 'footer', ...websitePageKeys]
 const dist = path.join(repo, 'dist')
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
 
@@ -38,11 +42,15 @@ const seed = {
   footer: { company_name: 'Braunwork Builders Corporation', service_labels: ['Modular Kitchen', 'Closet', 'Vanity', 'Entertainment Cabinet', 'Countertops', 'Official / Store Installations'] },
 }
 const fields = { contact: ['email', 'instagram_handle', 'location', 'phone_e164'], footer: ['company_name', 'service_labels'] }
+for (const key of websitePageKeys) {
+  seed[key] = JSON.parse(JSON.stringify(builtInPageContent[key]))
+  fields[key] = websitePageFields(key)
+}
 let clock = Date.parse('2026-11-30T08:00:00Z')
 const nextTime = () => new Date((clock += 60_000)).toISOString()
 const versions = []
 const docs = {}
-for (const key of ['contact', 'footer']) {
+for (const key of docKeys) {
   const id = randomUUID()
   versions.push({ id, doc_key: key, content: seed[key], unconfirmed: [...fields[key]], confirmed: [], changed: [], source: 'seed', restored_from: null, created_by: null, created_at: nextTime() })
   docs[key] = { draft: id, revision: 0, published: id, generation: 0 }
@@ -82,7 +90,7 @@ async function api(req, res, url) {
   const p = url.pathname, m = req.method
   if (p === '/api/website/content') {
     if (!enabled) return send(res, 200, { success: true, data: null })
-    return send(res, 200, { success: true, data: { contact: version(docs.contact.published).content, footer: version(docs.footer.published).content } })
+    return send(res, 200, { success: true, data: Object.fromEntries(docKeys.map((key) => [key, version(docs[key].published).content])) })
   }
   if (p === '/api/auth/login' && m === 'POST') {
     const body = await readBody(req)
@@ -140,12 +148,12 @@ async function api(req, res, url) {
   if (!canEdit(me)) return fail(res, 403, 'Website management access is required.')
 
   if (p === '/api/admin/website/documents') {
-    return send(res, 200, { success: true, data: ['contact', 'footer'].map((key) => { const d = docs[key]; return { doc_key: key, draft_revision: d.revision, draft_differs: d.draft !== d.published, draft_unconfirmed_count: version(d.draft).unconfirmed.length, published_unconfirmed_count: version(d.published).unconfirmed.length, published_generation: d.generation, draft_updated_at: null, published_at: null } }) })
+    return send(res, 200, { success: true, data: docKeys.map((key) => { const d = docs[key]; return { doc_key: key, draft_revision: d.revision, draft_differs: d.draft !== d.published, draft_unconfirmed_count: version(d.draft).unconfirmed.length, published_unconfirmed_count: version(d.published).unconfirmed.length, published_generation: d.generation, draft_updated_at: null, published_at: null } }) })
   }
   const vm = /^\/api\/admin\/website\/versions\/([0-9a-f-]+)$/.exec(p)
   if (vm) { const v = version(vm[1]); return v ? send(res, 200, { success: true, data: versionView(v, me, true) }) : fail(res, 404, 'Version not found.') }
-  const dm = /^\/api\/admin\/website\/documents\/(contact|footer)(\/[a-z]+)?$/.exec(p)
-  if (!dm) return fail(res, 404, 'Unknown website document.')
+  const dm = /^\/api\/admin\/website\/documents\/([a-z]+)(\/[a-z]+)?$/.exec(p)
+  if (!dm || !docKeys.includes(dm[1])) return fail(res, 404, 'Unknown website document.')
   const key = dm[1], action = dm[2] ?? '', d = docs[key]
   if (action === '' && m === 'GET') {
     const dv = version(d.draft), pv = version(d.published)
@@ -163,6 +171,7 @@ async function api(req, res, url) {
     if (checkRevision()) return fail(res, 409, 'This content was changed meanwhile. Reload and try again.')
     const confirm = body.confirm_fields ?? []
     if (confirm.length && me.role !== 'admin') return fail(res, 403, 'Only an admin can confirm fields.')
+    if (websitePageKeys.includes(key) && !validateWebsitePageContent(key, body.content)) return fail(res, 400, 'Invalid request.')
     const cur = version(d.draft)
     const changed = fields[key].filter((f) => JSON.stringify(body.content[f]) !== JSON.stringify(cur.content[f]))
     const unconf = [...new Set([...cur.unconfirmed, ...changed])].filter((f) => !confirm.includes(f)).sort()

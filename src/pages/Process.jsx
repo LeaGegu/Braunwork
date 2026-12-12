@@ -1,33 +1,11 @@
 import SampleTag from '../components/SampleTag.jsx'
+import { useSiteContent } from '../components/useSiteContent.js'
 import { sitePhotos } from '../data/sitePhotos.js'
 
+const formatIndex = (value) => String(value).padStart(2, '0')
+
 function Process() {
-  const steps = [
-    {
-      number: '01',
-      title: 'Consultation',
-      description:
-        'We discuss your ideas, requirements, preferred style, budget, and project goals to understand what you need.',
-    },
-    {
-      number: '02',
-      title: 'Planning & Design',
-      description:
-        'We develop the project approach, discuss materials and specifications, and prepare the necessary designs and plans.',
-    },
-    {
-      number: '03',
-      title: 'Execution',
-      description:
-        'Our team carries out the agreed construction, fabrication, or installation work with attention to detail and quality.',
-    },
-    {
-      number: '04',
-      title: 'Completion & Turnover',
-      description:
-        'We complete the project, review the finished work, and prepare the space for handover.',
-    },
-  ]
+  const { process } = useSiteContent()
 
   return (
     <section id="process" className="bw-process bw-grain">
@@ -40,20 +18,17 @@ function Process() {
             style={{ backgroundImage: `url(${sitePhotos.blueprint.src})` }}
           />
           <SampleTag photo={sitePhotos.blueprint} />
-          <p className="bw-label">04 — Our process</p>
+          <p className="bw-label">{process.label}</p>
           <h2 className="bw-h2">
-            A clear, practical path <em>from concept to completion.</em>
+            {process.heading}{process.heading_accent && <> <em>{process.heading_accent}</em></>}
           </h2>
-          <p className="bw-intro">
-            Every project starts with understanding your needs and ends with
-            delivering a space built with care and purpose.
-          </p>
+          <p className="bw-intro">{process.intro}</p>
         </div>
 
         <ol className="bw-steps">
-          {steps.map((step) => (
-            <li key={step.number} className="bw-step">
-              <span className="n">{step.number}</span>
+          {process.steps.map((step, index) => (
+            <li key={index} className="bw-step">
+              <span className="n">{formatIndex(index + 1)}</span>
               <div>
                 <h3>{step.title}</h3>
                 <p>{step.description}</p>

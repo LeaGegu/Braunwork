@@ -1,16 +1,29 @@
-// Shared W1 Website CMS rules for the backend.
+import {
+  validateWebsitePageContent,
+  websitePageFields,
+  websitePageKeys,
+} from '../../shared/websiteContentSpec.js';
+
+// Shared Website CMS rules for the backend: Contact and Footer (W1) and the
+// page sections Home, About, Services, Materials, Process, Reviews (W2).
 //
-// The database (backend/sql/w1_website_cms.sql) is the authority for
+// The database (backend/sql/w1_website_cms.sql, w2_website_pages.sql) is the authority for
 // permissions and validation. The checks here mirror
 // braunwork_private.website_validate_content and the API functions' input
 // checks so obviously bad requests get a clear 400 before any database call;
 // they may be stricter than the database, never looser.
 
-export const WEBSITE_DOC_KEYS = Object.freeze(['contact', 'footer']);
+// The page documents exist only on a database with the W2 migration. On a
+// W1-only database it simply does not list or return them, and refuses them
+// with "Invalid request."; nothing here needs a second switch.
+export const WEBSITE_PAGE_DOC_KEYS = websitePageKeys;
+
+export const WEBSITE_DOC_KEYS = Object.freeze(['contact', 'footer', ...websitePageKeys]);
 
 export const WEBSITE_DOC_FIELDS = Object.freeze({
   contact: Object.freeze(['email', 'instagram_handle', 'location', 'phone_e164']),
   footer: Object.freeze(['company_name', 'service_labels']),
+  ...Object.fromEntries(websitePageKeys.map((key) => [key, Object.freeze(websitePageFields(key))])),
 });
 
 const MAX_CONTENT_BYTES = 8192;
@@ -78,6 +91,9 @@ function hasExactKeys(record, keys) {
 export function validateWebsiteContent(docKey, content) {
   if (!isWebsiteDocKey(docKey) || !isRecord(content)) {
     return null;
+  }
+  if (WEBSITE_PAGE_DOC_KEYS.includes(docKey)) {
+    return validateWebsitePageContent(docKey, content);
   }
 
   let serialized;

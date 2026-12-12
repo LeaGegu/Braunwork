@@ -121,7 +121,7 @@ export function createWebsiteAdminRouter({
     throw new Error('A website content store is required.');
   }
 
-  const jsonBody = express.json({ limit: '16kb' });
+  const jsonBody = express.json({ limit: '128kb' });
 
   async function respond(res, operation, result, { mutation = false, serialize } = {}) {
     if (result.error) {

@@ -1,0 +1,239 @@
+// Built-in text of the public page sections (Home, About, Services,
+// Materials, Process, Reviews): the content the site shipped with. It is
+// shown until published content arrives from Website Management, and
+// whenever that content is missing or not valid. The W2 database seed is
+// generated from this file (backend/sql/w2_website_pages.sql).
+
+function deepFreeze(value) {
+  if (value !== null && typeof value === 'object') {
+    Object.values(value).forEach(deepFreeze)
+    Object.freeze(value)
+  }
+  return value
+}
+
+export const builtInPageContent = deepFreeze({
+  home: {
+    hero_script: 'Since 2019',
+    hero_kicker: 'Braunwork Builders Corporation',
+    hero_title: 'Built on experience.',
+    hero_title_accent: 'Driven by craft.',
+    hero_lead:
+      'Braunwork Builders Corporation creates residential construction, modular cabinetry, and interior fit-out solutions rooted in craftsmanship, practical thinking, and dependable execution.',
+    cta_primary: 'Request a Consultation',
+    cta_secondary: 'View Projects',
+    hero_facts: ['Dasmariñas City, Cavite', 'Est. 2019', 'Construction · Cabinetry · Fit-out'],
+    hero_side: 'Kitchen · Closet · Vanity',
+    slides: [
+      { caption: 'Residential construction' },
+      { caption: 'Modular kitchen' },
+      { caption: 'Closet' },
+      { caption: 'Vanity' },
+    ],
+    cards: [
+      {
+        label: '01 — Kitchen',
+        title: 'Modular Kitchen',
+        description: 'Custom-designed kitchen cabinets and storage solutions made to fit your space.',
+      },
+      {
+        label: '02 — Closet',
+        title: 'Closet',
+        description: 'Functional and customized closet systems designed for organized living.',
+      },
+      {
+        label: '03 — Vanity',
+        title: 'Vanity',
+        description: 'Custom vanity cabinets that combine practical storage and clean design.',
+      },
+    ],
+  },
+  about: {
+    label: '01 — About / Our story',
+    heading: 'Adapt, improve, and',
+    heading_accent: 'build better.',
+    motto: 'Built on Experience. Driven by Systems. Focused on Quality.',
+    intro: [
+      'From the start, Braunwork has approached every project with a practical understanding of how spaces need to function in real life.',
+      'That same philosophy guides the company today as it continues to deliver thoughtful construction, cabinetry, and interior improvements with consistency and care.',
+    ],
+    story: [
+      {
+        marker: '2019',
+        title: 'Our Story',
+        description:
+          'Founded by Harley Julian on July 12, 2019, Braunwork began as a construction company, building its foundation through hands-on experience, craftsmanship, and a commitment to quality.',
+      },
+      {
+        marker: 'Growth',
+        title: 'Expanding Our Capabilities',
+        description:
+          'As the industry evolved during the pandemic, the company expanded into modular cabinetry and built-in solutions. Over the years, it refined its production systems, fabrication processes, and quality standards.',
+      },
+      {
+        marker: 'Today',
+        title: 'Building the Next Chapter',
+        description:
+          'With experience in design, fabrication, and construction, Braunwork now offers modular cabinetry, interior fit-outs, renovations, and complete residential construction.',
+      },
+    ],
+    badge_label: 'Founded',
+    badge_value: '2019',
+    badge_text: 'Dasmariñas City, Cavite',
+    vision_label: 'Where we want to go',
+    vision_title: 'Our Vision',
+    vision_text:
+      'To be a trusted name in construction and interior solutions, recognized for quality workmanship, thoughtful design, and reliable project delivery.',
+    mission_label: 'What guides our work',
+    mission_title: 'Our Mission',
+    mission_text:
+      'To provide practical and well-crafted construction and interior solutions through skilled workmanship, organized processes, and a commitment to customer satisfaction.',
+    values: [
+      { title: 'Quality', description: 'We aim to deliver work that reflects care, consistency, and attention to detail.' },
+      { title: 'Integrity', description: 'We value honesty, accountability, and doing what is right in every project.' },
+      { title: 'Craftsmanship', description: 'We take pride in the skill, effort, and precision behind the work we do.' },
+      {
+        title: 'Continuous Improvement',
+        description: 'We keep learning, refining our processes, and finding better ways to work.',
+      },
+    ],
+    team_label: 'The people behind the work',
+    team_title: 'Meet the Team',
+    team_text:
+      'Every project is made possible by the people who bring experience, skill, and dedication to the work.',
+  },
+  services: {
+    label: '02 — Services & Solutions',
+    heading: 'Thoughtful solutions',
+    heading_accent: 'for every space.',
+    intro:
+      'From custom cabinetry and carefully selected materials to interior design and renovation, Braunwork provides practical solutions built around your space and needs.',
+    link_label: 'Request a consultation',
+    products: [
+      {
+        title: 'Modular Kitchen',
+        description: 'Custom-designed kitchen cabinets and storage solutions made to fit your space.',
+      },
+      { title: 'Closet', description: 'Functional and customized closet systems designed for organized living.' },
+      { title: 'Vanity', description: 'Custom vanity cabinets that combine practical storage and clean design.' },
+      {
+        title: 'Entertainment Cabinet',
+        description: 'Built-in entertainment units designed to complement your interior.',
+      },
+      {
+        title: 'Countertops',
+        description: 'Countertop solutions available in solid surface and quartz materials.',
+      },
+      {
+        title: 'Official / Store Installations',
+        description: 'Installation solutions for official stores and commercial spaces.',
+      },
+    ],
+    other_label: 'Other services',
+    other_services: ['Interior Design', 'Renovation', 'Interior Fit-out', '2D & 3D Design Layout and Visualization'],
+    cta_label: 'Have a project in mind?',
+    cta_title: 'Let\'s discuss your space.',
+    cta_button: 'Get in Touch',
+  },
+  materials: {
+    label: '03 — Materials & Specifications',
+    heading: 'What goes into',
+    heading_accent: 'our work.',
+    intro: 'Explore the materials, finishes, and hardware options used in our cabinetry and interior solutions.',
+    categories: [
+      {
+        title: 'System Door Fronts',
+        items: [
+          'Melamine-faced marine plywood laminate',
+          'Glass doors',
+          'Lacquered doors (automotive paint)',
+          'Aluminum-framed glass doors',
+          'Solid wood doors',
+        ],
+      },
+      {
+        title: 'Cabinet Carcass',
+        items: ['Melamine marine plywood', 'High-moisture-resistant material for kitchen durability'],
+      },
+      { title: 'Countertop Materials', items: ['Solid surface', 'Quartz'] },
+      {
+        title: 'Hardware & Accessories',
+        items: ['Blum German-brand hinges and drawer systems', 'Wall fixing units', 'Plinth'],
+      },
+    ],
+    swatches: [
+      { name: 'Solid wood doors', note: 'Door fronts' },
+      { name: 'Lacquered doors', note: 'Automotive paint finish' },
+      { name: 'Glass doors', note: 'Door fronts' },
+      { name: 'Melamine laminate', note: 'Marine plywood' },
+      { name: 'Quartz', note: 'Countertops' },
+      { name: 'Solid surface', note: 'Countertops' },
+    ],
+  },
+  process: {
+    label: '04 — Our process',
+    heading: 'A clear, practical path',
+    heading_accent: 'from concept to completion.',
+    intro:
+      'Every project starts with understanding your needs and ends with delivering a space built with care and purpose.',
+    steps: [
+      {
+        title: 'Consultation',
+        description:
+          'We discuss your ideas, requirements, preferred style, budget, and project goals to understand what you need.',
+      },
+      {
+        title: 'Planning & Design',
+        description:
+          'We develop the project approach, discuss materials and specifications, and prepare the necessary designs and plans.',
+      },
+      {
+        title: 'Execution',
+        description:
+          'Our team carries out the agreed construction, fabrication, or installation work with attention to detail and quality.',
+      },
+      {
+        title: 'Completion & Turnover',
+        description: 'We complete the project, review the finished work, and prepare the space for handover.',
+      },
+    ],
+  },
+  reviews: {
+    label: '06 — Reviews / Client feedback',
+    heading: 'What clients say',
+    heading_accent: 'about Braunwork.',
+    intro:
+      'The experiences and feedback shared by clients reflect the care and attention that go into every project.',
+    reviews: [
+      {
+        author: 'Janice Bartolome',
+        quote:
+          'I saw your work, ang ganda at polido! I will certainly refer to brownworks to my friends! I am so happy and thank you again!',
+        hidden: false,
+      },
+      {
+        author: 'Patricia Mae Tamayo',
+        quote:
+          'I\'m so happy with the FEEL, MOOD, and TONE of my condo. I love my kitchen, dresser, TV console, closet, shoe rack, bed, and bathroom storage — everything I wanted was achieved!\n\nIt\'s the little details that made my heart smile. Thank you for making my new home feel so special and for turning what I envisioned into reality. We are forever grateful that you were the contractor for this project!',
+        hidden: false,
+      },
+      { author: 'Van Damme', quote: 'Sooo good!✨', hidden: false },
+      {
+        author: 'Il_lusso',
+        quote:
+          'Seeing all the details finally come together makes me appreciate the work of braunwork even more. Grabe, sobrang pulido! Every little request - from the vault, lighting, storage, down to the colors - was thoughtfully executed. They really paid attention to every detail and brought my vision to life. I can\'t wait to show you the finished space.',
+        hidden: false,
+      },
+    ],
+    mentions_label: 'Notable mentions',
+    mentions: [
+      { author: 'Joycepring', quote: '😍🙌', hidden: false },
+      {
+        author: 'Alex Gonzaga',
+        quote:
+          'Sobrang good din sila, sobrang bait ng owner and then sobra din yung after service nila, pag meron kang problema nagpapapunta kaagad sila ng mga staff, thank you so much brownwork for giving me the best deal and discount',
+        hidden: false,
+      },
+    ],
+  },
+})

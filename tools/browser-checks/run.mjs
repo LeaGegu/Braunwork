@@ -16,7 +16,7 @@ if (!fs.existsSync(path.join(REPO_ROOT, 'dist', 'index.html'))) {
 
 function startMock(port, mode) {
   const args = [path.join(HERE, 'mock-api.mjs'), REPO_ROOT, String(port)]
-  if (mode === 'off') args.push('off')
+  if (mode !== 'on') args.push(mode)
   return spawn(process.execPath, args, { stdio: 'ignore' })
 }
 
@@ -42,13 +42,17 @@ function runScript(file, args) {
 async function withMocks(run) {
   const on = startMock(PORTS.apiOn, 'on')
   const off = startMock(PORTS.apiOff, 'off')
+  // A database that only has Contact and Footer (no page sections).
+  const w1Only = startMock(PORTS.apiW1Only, 'w1')
   try {
     await waitForServer(PORTS.apiOn)
     await waitForServer(PORTS.apiOff)
-    return await run(`http://${LOCAL_HOST}:${PORTS.apiOn}`, `http://${LOCAL_HOST}:${PORTS.apiOff}`)
+    await waitForServer(PORTS.apiW1Only)
+    return await run(`http://${LOCAL_HOST}:${PORTS.apiOn}`, `http://${LOCAL_HOST}:${PORTS.apiOff}`, `http://${LOCAL_HOST}:${PORTS.apiW1Only}`)
   } finally {
     on.kill()
     off.kill()
+    w1Only.kill()
     await sleep(300)
   }
 }
@@ -57,7 +61,7 @@ const outcomes = []
 console.log('\n=== Public Contact and Footer ===')
 outcomes.push(['public', await runScript('check-public.mjs', [])])
 console.log('\n=== Admin Website page ===')
-outcomes.push(['website', await withMocks((on, offUrl) => runScript('drive-website.mjs', [on, offUrl]))])
+outcomes.push(['website', await withMocks((on, offUrl, w1Only) => runScript('drive-website.mjs', [on, offUrl, path.join(HERE, '.out', 'website'), w1Only]))])
 console.log('\n=== Staff Management website access ===')
 outcomes.push(['staff', await withMocks((on, offUrl) => runScript('drive-staff.mjs', [on, offUrl]))])
 

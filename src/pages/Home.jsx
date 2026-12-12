@@ -2,42 +2,30 @@ import { useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import PlanLines from '../components/PlanLines.jsx'
 import SampleTag from '../components/SampleTag.jsx'
+import { useSiteContent } from '../components/useSiteContent.js'
 import { sitePhotos } from '../data/sitePhotos.js'
 
-const slides = [
-  { caption: 'Residential construction', photo: sitePhotos.heroDuskHouse, position: '62% 60%' },
-  { caption: 'Modular kitchen', photo: sitePhotos.kitchenDark, position: '60% 28%' },
-  { caption: 'Closet', photo: sitePhotos.closetIsland, position: '62% 50%' },
-  { caption: 'Vanity', photo: sitePhotos.vanityWood, position: '40% 60%' },
+// The photo spots are fixed by the layout; the text comes from the Home
+// content (Website Management), in the same order.
+const slidePhotos = [
+  { photo: sitePhotos.heroDuskHouse, position: '62% 60%' },
+  { photo: sitePhotos.kitchenDark, position: '60% 28%' },
+  { photo: sitePhotos.closetIsland, position: '62% 50%' },
+  { photo: sitePhotos.vanityWood, position: '40% 60%' },
 ]
 
-const categories = [
-  {
-    label: '01 — Kitchen',
-    title: 'Modular Kitchen',
-    description: 'Custom-designed kitchen cabinets and storage solutions made to fit your space.',
-    photo: sitePhotos.kitchenDark,
-    position: '50% 30%',
-  },
-  {
-    label: '02 — Closet',
-    title: 'Closet',
-    description: 'Functional and customized closet systems designed for organized living.',
-    photo: sitePhotos.closetIsland,
-    position: '72% 50%',
-  },
-  {
-    label: '03 — Vanity',
-    title: 'Vanity',
-    description: 'Custom vanity cabinets that combine practical storage and clean design.',
-    photo: sitePhotos.vanityWood,
-    position: '30% 70%',
-  },
+const cardPhotos = [
+  { photo: sitePhotos.kitchenDark, position: '50% 30%' },
+  { photo: sitePhotos.closetIsland, position: '72% 50%' },
+  { photo: sitePhotos.vanityWood, position: '30% 70%' },
 ]
 
 const formatIndex = (value) => String(value).padStart(2, '0')
 
 function Home() {
+  const { home } = useSiteContent()
+  const slides = slidePhotos.map((spot, index) => ({ ...spot, caption: home.slides[index]?.caption ?? '' }))
+  const categories = cardPhotos.map((spot, index) => ({ ...spot, ...home.cards[index] }))
   const [activeSlide, setActiveSlide] = useState(0)
   const slide = slides[activeSlide]
 
@@ -50,7 +38,7 @@ function Home() {
       <div className="bw-hero">
         {slides.map((item, index) => (
           <img
-            key={item.caption}
+            key={item.photo.src}
             alt={index === activeSlide ? item.photo.alt : ''}
             aria-hidden={index === activeSlide ? undefined : true}
             className={`bw-hero-img ${index === activeSlide ? 'is-active' : ''}`}
@@ -64,33 +52,27 @@ function Home() {
         <SampleTag className="bw-hero-sample" photo={slide.photo} />
 
         <div className="bw-hero-content">
-          <p className="bw-script">Since 2019</p>
-          <p className="bw-kicker">Braunwork Builders Corporation</p>
+          {home.hero_script && <p className="bw-script">{home.hero_script}</p>}
+          <p className="bw-kicker">{home.hero_kicker}</p>
           <h1 className="bw-hero-title">
-            Built on experience. <span>Driven by craft.</span>
+            {home.hero_title}{home.hero_title_accent && <> <span>{home.hero_title_accent}</span></>}
           </h1>
-          <p className="bw-hero-lead">
-            Braunwork Builders Corporation creates residential construction,
-            modular cabinetry, and interior fit-out solutions rooted in
-            craftsmanship, practical thinking, and dependable execution.
-          </p>
+          <p className="bw-hero-lead">{home.hero_lead}</p>
           <div className="bw-hero-ctas">
             <a href="#contact" className="bw-btn bw-btn-bronze">
-              Request a Consultation
+              {home.cta_primary}
               <Icon name="arrow" />
             </a>
             <a href="#projects" className="bw-btn bw-btn-ghost">
-              View Projects
+              {home.cta_secondary}
             </a>
           </div>
           <ul className="bw-hero-facts">
-            <li>Dasmariñas City, Cavite</li>
-            <li>Est. 2019</li>
-            <li>Construction · Cabinetry · Fit-out</li>
+            {home.hero_facts.map((fact) => <li key={fact}>{fact}</li>)}
           </ul>
         </div>
 
-        <p aria-hidden="true" className="bw-hero-side">Kitchen · Closet · Vanity</p>
+        {home.hero_side && <p aria-hidden="true" className="bw-hero-side">{home.hero_side}</p>}
 
         <div className="bw-hero-slider" role="group" aria-label="Featured photos">
           <p aria-live="polite" className="cap">{slide.caption}</p>
@@ -121,8 +103,8 @@ function Home() {
         </div>
 
         <div className="bw-trio">
-          {categories.map((category) => (
-            <a key={category.title} className="bw-trio-card" href="#services">
+          {categories.map((category, index) => (
+            <a key={index} className="bw-trio-card" href="#services">
               <span className="bw-photo">
                 <img
                   alt={category.photo.alt}

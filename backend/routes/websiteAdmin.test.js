@@ -332,8 +332,8 @@ test('rejects invalid input before calling the database', async () => {
         assert.equal((await fetch(`${url}/documents/contact/versions?${query}`, { headers: auth })).status, 400, query);
       }
       assert.equal((await fetch(`${url}/versions/not-a-uuid`, { headers: auth })).status, 400);
-      assert.equal((await fetch(`${url}/documents/home`, { headers: auth })).status, 404);
-      assert.equal((await send(`${url}/documents/home/draft`, 'PUT', { expected_revision: 0, content: contact })).status, 404);
+      assert.equal((await fetch(`${url}/documents/blog`, { headers: auth })).status, 404);
+      assert.equal((await send(`${url}/documents/blog/draft`, 'PUT', { expected_revision: 0, content: contact })).status, 404);
       assert.deepEqual(calls, []);
     },
   });

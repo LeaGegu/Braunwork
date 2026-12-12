@@ -1,4 +1,4 @@
-// Drives the W1 admin Website page in headless Edge against mock-api.mjs.
+// Drives the admin Website page in headless Edge against mock-api.mjs.
 // Usage: node tools/browser-checks/drive-website.mjs <baseUrlOn> <baseUrlOff> [outDir]
 // (normally started by run.mjs). Both base URLs must be http://127.0.0.1:<port>.
 import { spawn } from 'node:child_process'
@@ -9,6 +9,7 @@ import { OUT_DIR, PORTS, browserArgs, browserPath, profileDir, requireLocalUrl }
 const ON = requireLocalUrl(process.argv[2], 'baseUrlOn')
 const OFF = requireLocalUrl(process.argv[3], 'baseUrlOff')
 const OUT = path.resolve(process.argv[4] ?? path.join(OUT_DIR, 'website'))
+const W1ONLY = process.argv[5] ? requireLocalUrl(process.argv[5], 'baseUrlW1Only') : null
 fs.mkdirSync(OUT, { recursive: true })
 const DEBUG_PORT = PORTS.debugWebsite
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -34,6 +35,9 @@ async function waitFor(expression, timeout = 6000) {
 const text = (sel) => js(`document.querySelector(${JSON.stringify(sel)})?.innerText ?? ''`)
 const bodyText = () => js('document.body.innerText')
 const clickButton = (label) => js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)} && !x.disabled); if (!b) return false; b.click(); return true })()`)
+const clickTab = (title) => js(`(() => { const t = [...document.querySelectorAll('[role=tab]')].find((x) => x.textContent.startsWith(${JSON.stringify(title)})); if (!t) return false; t.click(); return true })()`)
+const tabTitles = () => js(`[...document.querySelectorAll('[role=tab]')].map((t) => t.firstChild.textContent.trim()).join(',')`)
+const clickWhenReady = async (label) => { await waitFor(`[...document.querySelectorAll('button')].some((x) => x.textContent.trim() === ${JSON.stringify(label)} && !x.disabled)`); return clickButton(label) }
 const clickDialog = (label) => js(`(() => { const b = [...document.querySelectorAll('dialog[open] button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)} && !x.disabled); if (!b) return false; b.click(); return true })()`)
 const buttonState = (label) => js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); return b ? (b.disabled ? 'disabled' : 'enabled') : 'missing' })()`)
 const setValue = (sel, value) => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
@@ -74,6 +78,10 @@ try {
 
   // ---- Admin ----
   await login(ON, 'admin@example.com')
+  await waitFor(`document.querySelector('#website-home-hero_title')`)
+  check('admin: tabs follow the website, Home first', (await tabTitles()) === 'Home,About,Services,Materials,Process,Reviews,Contact,Footer', await tabTitles())
+  check('admin: Home form shows the current headline', (await js(`document.querySelector('#website-home-hero_title').value`)) === 'Built on experience.')
+  await clickTab('Contact')
   await waitFor(`document.querySelector('#website-contact-email')`)
   check('admin: form shows saved Contact values', (await js(`document.querySelector('#website-contact-email').value`)) === 'braunwork.hcorp@gmail.com')
   check('admin: no "not yet confirmed" notice', !/not yet confirmed|unconfirmed/i.test(await bodyText()))
@@ -105,7 +113,7 @@ try {
   const latest = await js(`document.querySelector('.adm-w-history li')?.innerText ?? ''`)
   check('admin: newest history entry is "You"', latest.includes('You') && latest.includes('Current draft'), latest)
 
-  await clickButton('Preview draft')
+  await clickWhenReady('Preview draft')
   await waitFor(`document.querySelector('.adm-w-preview')`)
   const previewText = await text('.adm-w-preview')
   check('preview: real Contact section shows the draft location', previewText.includes('Imus City, Cavite, Philippines') && previewText.includes('+63 905 452 8100'))
@@ -153,7 +161,7 @@ try {
   check('restore: draft now holds the old location', (await js(`document.querySelector('#website-contact-location').value`)) === 'Old Location, Cavite')
 
   // Discard (back to published).
-  await clickButton('Discard draft')
+  await clickWhenReady('Discard draft')
   await waitFor(`document.querySelector('dialog[open]')`)
   check('discard: dialog says the draft stays in history', (await text('dialog[open]')).includes('stays in the version history'))
   await clickDialog('Discard draft')
@@ -162,9 +170,111 @@ try {
   check('discard: form back to published content', (await js(`document.querySelector('#website-contact-location').value`)) === 'Imus City, Cavite, Philippines')
 
   // Footer tab.
-  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('Footer')).click()`)
+  await clickTab('Footer')
   await waitFor(`document.querySelector('#website-footer-service_labels')?.value.split(String.fromCharCode(10)).length === 6`)
   check('footer: services list one per line', (await js(`document.querySelector('#website-footer-service_labels').value.split('\\n').length`)) === 6)
+
+  // ---- Page sections ----
+  // Home: edit the headline, save, preview through the real Home section, publish.
+  await clickTab('Home')
+  await waitFor(`document.querySelector('#website-home-hero_title')`)
+  check('home: fixed lists have no add or remove buttons', (await js(`[...document.querySelectorAll('.adm-w-form button')].filter((b) => /^(Add|Remove|Move)/.test(b.textContent.trim())).length`)) === 0)
+  check('home: three cards and four photo captions', (await js(`document.querySelectorAll('.adm-w-item').length`)) === 7)
+  await setValue('#website-home-hero_title', '')
+  await sleep(150)
+  check('home: an empty required value blocks saving with a message', (await buttonState('Save draft')) === 'disabled' && (await text('.adm-w-form')).includes('Required.'))
+  await setValue('#website-home-hero_title', 'Design. Build. Checked.')
+  await setValue('#website-home-cards-1-title', 'Checked card title')
+  await sleep(150)
+  await clickButton('Save draft')
+  await waitFor(`document.body.innerText.includes('Draft saved.')`)
+  await waitFor(`document.body.innerText.includes('Draft differs from the website')`)
+  const homeEntry = await js(`document.querySelector('.adm-w-history li')?.innerText ?? ''`)
+  check('home: history names the changed values', homeEntry.includes('Changed:') && homeEntry.includes('Headline') && homeEntry.includes('Three cards'), homeEntry)
+  await clickWhenReady('Preview draft')
+  await waitFor(`document.querySelector('.adm-w-preview')`)
+  const homePreview = await text('.adm-w-preview')
+  check('home: preview shows the real Home section with the draft text', homePreview.toUpperCase().includes('DESIGN. BUILD. CHECKED.') && homePreview.toUpperCase().includes('CHECKED CARD TITLE'), homePreview.slice(0, 200))
+  check('home: preview keeps the sample photo labels', (await js(`document.querySelectorAll('.adm-w-preview .bw-sample, .adm-w-preview [class*=sample]').length`)) > 0)
+  await shot('admin-1440-home-preview', '.adm-w-preview-card')
+  await clickButton('Publish to website')
+  await waitFor(`document.querySelector('dialog[open]')`)
+  await clickDialog('Publish now')
+  await waitFor(`document.body.innerText.includes('Home published.')`)
+  const publishedHome = await js(`fetch('/api/website/content').then((r) => r.json())`)
+  check('home: public content has the new headline', publishedHome.data.home.hero_title === 'Design. Build. Checked.')
+
+  // Reviews: add one, hide one, reorder, remove.
+  await clickTab('Reviews')
+  await waitFor(`document.querySelector('#website-reviews-reviews-0-author')`)
+  const reviewCount = await js(`document.querySelectorAll('[id^=website-reviews-reviews-][id$=-author]').length`)
+  await js(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Add review').click()`)
+  await sleep(150)
+  check('reviews: Add review adds an empty entry', (await js(`document.querySelectorAll('[id^=website-reviews-reviews-][id$=-author]').length`)) === reviewCount + 1)
+  check('reviews: an empty entry blocks saving', (await buttonState('Save draft')) === 'disabled' && (await text('.adm-w-form')).includes('Required.'))
+  await setValue(`#website-reviews-reviews-${reviewCount}-author`, 'Check Person')
+  await setValue(`#website-reviews-reviews-${reviewCount}-quote`, 'First line of the check review.\nSecond line.')
+  await js(`document.querySelector('#website-reviews-reviews-0-hidden').click()`)
+  await sleep(150)
+  check('reviews: a hidden review is marked in the form', (await js(`document.querySelector('.adm-w-item.is-hidden')?.innerText ?? ''`)).toUpperCase().includes('HIDDEN'))
+  const firstAuthor = await js(`document.querySelector('#website-reviews-reviews-0-author').value`)
+  const secondAuthor = await js(`document.querySelector('#website-reviews-reviews-1-author').value`)
+  await js(`document.querySelector('[aria-label="Move review 2 up"]').click()`)
+  await sleep(150)
+  check('reviews: Move up changes the order', (await js(`document.querySelector('#website-reviews-reviews-0-author').value`)) === secondAuthor && (await js(`document.querySelector('#website-reviews-reviews-1-author').value`)) === firstAuthor)
+  await clickButton('Save draft')
+  await waitFor(`document.body.innerText.includes('Draft saved.')`)
+  await waitFor(`document.body.innerText.includes('Draft differs from the website')`)
+  await clickWhenReady('Preview draft')
+  await waitFor(`document.querySelector('.adm-w-preview')`)
+  const reviewsPreview = await js(`document.querySelector('.adm-w-preview-card').textContent`)
+  check('reviews: preview lists every shown review, not the hidden one', reviewsPreview.includes('Check Person') && reviewsPreview.includes(secondAuthor) && !reviewsPreview.includes(firstAuthor), firstAuthor)
+  check('reviews: preview keeps the line break of a review', (await js(`[...document.querySelectorAll('.adm-w-preview-list li')].some((li) => li.innerText.includes('First line of the check review.\\nSecond line.'))`)))
+  await shot('admin-1440-reviews-preview', '.adm-w-preview-card')
+  await clickButton('Close preview')
+  await sleep(150)
+  await js(`document.querySelector('[aria-label="Remove review ${reviewCount + 1}"]').click()`)
+  await sleep(150)
+  check('reviews: Remove takes the entry out', (await js(`document.querySelectorAll('[id^=website-reviews-reviews-][id$=-author]').length`)) === reviewCount)
+  await clickButton('Undo edits')
+  await shot('admin-1440-reviews')
+
+  // The other sections load, validate and can be previewed.
+  for (const [title, key, fieldId] of [['About', 'about', 'heading'], ['Services', 'services', 'heading'], ['Materials', 'materials', 'heading'], ['Process', 'process', 'heading']]) {
+    await clickTab(title)
+    if ((await js(`Boolean(document.querySelector('dialog[open]'))`))) await clickDialog('Leave without saving')
+    await waitFor(`document.querySelector('#website-${key}-${fieldId}')`)
+    const original = await js(`document.querySelector('#website-${key}-${fieldId}').value`)
+    check(`${key}: form loads with no errors`, original.length > 0 && !(await text('.adm-w-form')).includes('Required.') && (await js(`document.querySelectorAll('.adm-w-err').length`)) === 0)
+    await setValue(`#website-${key}-${fieldId}`, `${original} checked`)
+    await sleep(120)
+    await clickButton('Save draft')
+    const saved = await waitFor(`document.body.innerText.includes('Draft saved.')`)
+    check(`${key}: draft saved`, saved, await js(`[...document.querySelectorAll('.adm-alert, .adm-w-err')].map((el) => el.innerText).join(' | ')`))
+    await waitFor(`document.body.innerText.includes('Draft differs from the website')`)
+    await clickWhenReady('Preview draft')
+    await waitFor(`document.querySelector('.adm-w-preview')`)
+    check(`${key}: preview shows the real section with the draft heading`, (await js(`document.querySelector('.adm-w-preview').textContent`)).includes(`${original} checked`))
+    await shot(`admin-1440-${key}-preview`, '.adm-w-preview-card')
+    await clickButton('Close preview')
+    await sleep(120)
+    await clickWhenReady('Discard draft')
+    await waitFor(`document.querySelector('dialog[open]')`)
+    await clickDialog('Discard draft')
+    await waitFor(`document.body.innerText.includes('Draft discarded.')`)
+    await waitFor(`document.querySelector('#website-${key}-${fieldId}')?.value === ${JSON.stringify('')} + ${JSON.stringify(original)}`)
+  }
+
+  // Mobile layout: a long form with lists.
+  await clickTab('Reviews')
+  await waitFor(`document.querySelector('#website-reviews-reviews-0-author')`)
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true })
+  await sleep(400)
+  check('mobile: reviews form has no horizontal overflow', !(await js('document.documentElement.scrollWidth > document.documentElement.clientWidth')))
+  await shot('admin-390-reviews')
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
+  await clickTab('Footer')
+  await waitFor(`document.querySelector('#website-footer-service_labels')`)
 
   // Mobile layout.
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true })
@@ -175,6 +285,8 @@ try {
 
   // ---- Staff with website access ----
   await login(ON, 'staff@example.com')
+  await waitFor(`document.querySelector('#website-home-hero_title')`)
+  await clickTab('Contact')
   await waitFor(`document.querySelector('#website-contact-email')`)
   const staffHistory = await text('.adm-w-history')
   check('staff: history shows labels only, no names', !/Sample Admin|Other Admin Person|Sample Editor/.test(staffHistory) && staffHistory.includes('Admin'), staffHistory.slice(0, 200))
@@ -196,8 +308,18 @@ try {
   // ---- W1 switched off ----
   await login(OFF, 'admin@example.com')
   await waitFor(`document.body.innerText.includes('not switched on yet')`)
-  check('off: page explains website management is off', (await bodyText()).includes('built-in Contact and Footer content'))
+  check('off: page explains website management is off', (await bodyText()).includes('built-in content'))
   await shot('off-1440')
+
+  // ---- A database that only has Contact and Footer ----
+  if (W1ONLY) {
+    await login(W1ONLY, 'admin@example.com')
+    await waitFor(`document.querySelector('#website-contact-email')`)
+    check('w1 only: just the Contact and Footer tabs, Contact first', (await tabTitles()) === 'Contact,Footer', await tabTitles())
+    await send('Page.navigate', { url: `${W1ONLY}/` })
+    await waitFor(`document.querySelector('#home h1')`)
+    check('w1 only: the public site shows its built-in Home text', (await text('#home h1')).toUpperCase().includes('BUILT ON EXPERIENCE.'))
+  }
 } catch (error) {
   problems.push(`driver: ${error.message}`)
 } finally {

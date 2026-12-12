@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { validateWebsiteContent } from '../../backend/services/websiteCms.js'
+import { websitePageKeys } from '../../shared/websiteContentSpec.js'
+import { builtInPageContent } from './sitePageContent.js'
 import {
   builtInSiteContent,
   emailHref,
@@ -31,7 +33,9 @@ function jsonResponse(body, { ok = true } = {}) {
 }
 
 test('built-in content equals the values the site shipped with (the W1 seed)', () => {
-  assert.deepEqual(builtInSiteContent, {
+  const { contact, footer, ...pages } = builtInSiteContent
+  assert.deepEqual(pages, builtInPageContent)
+  assert.deepEqual({ contact, footer }, {
     contact: {
       email: 'braunwork.hcorp@gmail.com',
       phone_e164: '+639054528100',
@@ -53,6 +57,9 @@ test('built-in content equals the values the site shipped with (the W1 seed)', (
 test('built-in content passes the backend (database-mirroring) content rules', () => {
   assert.ok(validateWebsiteContent('contact', builtInSiteContent.contact))
   assert.ok(validateWebsiteContent('footer', builtInSiteContent.footer))
+  for (const key of websitePageKeys) {
+    assert.deepEqual(validateWebsiteContent(key, builtInSiteContent[key]), builtInSiteContent[key], key)
+  }
 })
 
 test('the built-in content renders exactly today\'s footer bottom line', () => {
@@ -78,9 +85,35 @@ test('links are built from plain values', () => {
 })
 
 test('normalizes valid published content field by field', () => {
-  assert.deepEqual(normalizeSiteContent(published), published)
+  // Contact and Footer only (a database without the page sections): the
+  // page sections keep their built-in text.
+  assert.deepEqual(normalizeSiteContent(published), { ...published, ...builtInPageContent })
   const copy = normalizeSiteContent(published)
   assert.notEqual(copy.footer.service_labels, published.footer.service_labels)
+})
+
+test('page sections: published ones are used, missing or invalid ones keep their built-in text', () => {
+  const process = {
+    ...builtInPageContent.process,
+    heading: 'A new heading',
+    steps: [{ title: 'One', description: 'First.' }, { title: 'Two', description: 'Second.' }],
+  }
+  const reviews = { ...builtInPageContent.reviews, reviews: [{ author: 'A', quote: 'Line one\nline two', hidden: true }] }
+  const result = normalizeSiteContent({
+    ...published,
+    process,
+    reviews,
+    home: { ...builtInPageContent.home, hero_title: '<b>no</b>' },
+    about: { label: 'only one field' },
+    services: 'nonsense',
+  })
+  assert.deepEqual(result.process, process)
+  assert.notEqual(result.process.steps, process.steps)
+  assert.deepEqual(result.reviews, reviews)
+  assert.equal(result.home, builtInPageContent.home)
+  assert.equal(result.about, builtInPageContent.about)
+  assert.equal(result.services, builtInPageContent.services)
+  assert.equal(result.materials, builtInPageContent.materials)
 })
 
 test('rejects published content with the wrong shape', () => {
@@ -113,7 +146,7 @@ test('loads published content from the public endpoint', async () => {
       return jsonResponse({ success: true, data: published })
     },
   })
-  assert.deepEqual(content, published)
+  assert.deepEqual(content, { ...published, ...builtInPageContent })
   assert.deepEqual(calls, [{ url: siteContentPath, accept: 'application/json' }])
   assert.equal(siteContentPath, '/api/website/content')
 })
