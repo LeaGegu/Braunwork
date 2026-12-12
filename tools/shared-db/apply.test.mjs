@@ -9,26 +9,34 @@ import test from 'node:test';
 import {
   BACKUP_SCHEMAS, CHANGES, LOCAL_EXPECTED, MAX_TEXT_TRIES, MG1_EXPECTED, MG1_PROBE, PHASES, REPO, VERIFY_BW001, VERIFY_DENIED, cleanSecret,
   connectionTextProblem, dryRunCopy, errorsOf, parseFilledPoolerString,
-  firstConnectionProblem, judgeChange, judgeVerify, lastTag, makeRunner, mg1Copy, noteStart, noticesOf, parseKv, parsePoolerString, parseYesNo,
+  W2_ALL_KEYS, W2_HELPER, W2_REPLACED, firstConnectionProblem, judgeChange, judgeVerify, judgeW2, lastTag, makeRunner, mg1Copy, noteStart, noticesOf, parseKv, parsePoolerString, parseYesNo,
   pinProblems, tablesInToc,
 } from './apply.mjs';
+import { build as buildW2 } from '../website-sql/build-w2.mjs';
+import { builtInPageContent } from '../../src/data/sitePageContent.js';
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
 
-test('pins: the three files are the pinned ones, in the approved order (Migration A, fix, W1)', () => {
+test('pins: the files are the pinned ones, in order (Migration A, fix, W1, then W2)', () => {
   assert.deepEqual(pinProblems(), []);
-  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1']);
+  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2']);
   assert.equal(CHANGES.migration_a.sha256, '4e2b0fee7223f4fdf97594e813e6076afce7afd6f1e34f51bc0fd7f2f28bdf36');
   assert.equal(CHANGES.fix.sha256, '25e98ee1b0dabb9cd8914cabecec2d9f336d5888bbbf0119abca2d91f8de55e9');
   assert.equal(CHANGES.w1.sha256, '114ea0a9f99702f749320d77992258bd39a8eb82d707d10f8c4f9e093016da7b');
+  // W2: the pinned file is exactly what the generator produces from the
+  // pinned W1 file, the shared rules and the website's built-in text.
+  assert.equal(CHANGES.w2.file, 'backend/sql/w2_website_pages.sql');
+  assert.equal(CHANGES.w2.sha256, '1e2b86c08df2208df78852a7c047d95d7cae86a65293eba02ba90e59ac036fd4');
+  assert.equal(bytes('w2').toString('utf8'), buildW2().files[CHANGES.w2.file]);
   assert.deepEqual({ ...LOCAL_EXPECTED }, {
     before: 'dbe20c142fcab929bed0b9447d818effab0e21500117a06777189c7692109956',
     afterMigrationA: 'e00f431a4f4392a9a11bcf0630e5c7e2b64fcc89633d91e76f596ef8ca711365',
     afterFix: '7b9e48798e0f5b8f9ed3af2009342c8905c75c137042db41dca93869b3cd709d',
     afterW1: 'bd8f48e92ec90fb848491ba1eb0fe6b1128d77311b664218e21f4376f215e692',
+    afterW2: '183a2bbd9dccadcd798bfbdf0e1bd5a20df1a3d311e4378570a747f685d6eb3d',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
-  assert.equal(pinProblems(REPO, changed).length, 3);
+  assert.equal(pinProblems(REPO, changed).length, 4);
 });
 
 test('dry runs: exact copies with only the final COMMIT line changed to ROLLBACK (line endings kept), no COMMIT left', () => {
@@ -248,9 +256,9 @@ test('verify.sql: the staff check runs as service_role inside a savepoint that i
 });
 
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
-  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']);
+  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9']);
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
-  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql']) {
+  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql']) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
     assert.match(code, /^BEGIN READ ONLY;$/m, f);
@@ -265,7 +273,7 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(!/\b(TRUNCATE|DROP|ALTER|GRANT|REVOKE|DELETE)\b/i.test(vcode.replace(/'[^']*'/g, "''")));
 });
 
-test('verify.sql levels: inquiries always; staff checks from level 2; W1 checks only at level 3; everything without a level', () => {
+test('verify.sql levels: inquiries always; staff checks from level 2; website checks from level 3 (level 4 = after W2, same statements); everything without a level', () => {
   const v = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', 'verify.sql'), 'utf8').replace(/\r\n/g, '\n');
   const code = v.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
   // Default: everything; the flags come from the level; the level is reported.
@@ -331,10 +339,11 @@ test('judging the functional checks: exact results per level; anything missing, 
     const values = { verify_level: { level }, ...structuredClone(submit) };
     if (level >= 2) values.verify_staff_restored = { active_admins: 2, active_staff: 1, inactive: 0 };
     if (level >= 3) { values.verify_w1_published = { contact: { email: 'x' }, footer: { company_name: 'y' } }; values.verify_w1_documents = { type: 'array', size: 2 }; }
+    if (level >= 4) { Object.assign(values.verify_w1_published, JSON.parse(JSON.stringify(builtInPageContent))); values.verify_w1_documents.size = 8; }
     return { status: 0, values, notices: level >= 2 ? staffNotices(2) : [],
       errors: level >= 3 ? [VERIFY_DENIED.submit, VERIFY_DENIED.published] : [VERIFY_DENIED.submit] };
   };
-  for (const level of [1, 2, 3]) assert.deepEqual(judgeVerify(level, good(level), before, after()), [], `level ${level}`);
+  for (const level of [1, 2, 3, 4]) assert.deepEqual(judgeVerify(level, good(level), before, after()), [], `level ${level}`);
   // Other NOTICEs (not ours) are ignored; one administrator is fine too.
   const one = good(2);
   one.notices = ['some other notice', ...staffNotices(1)];
@@ -380,6 +389,82 @@ test('judging the functional checks: exact results per level; anything missing, 
   bad(3, (v) => { v.values.verify_w1_documents.size = 0; }, /verify_w1_documents/);
   bad(3, (v) => { v.errors = [VERIFY_DENIED.submit]; }, /expected exactly once: permission denied for function website_get_published/);
   bad(3, (v) => { v.values.verify_anon_published = {}; }, /verify_anon_published: anon was allowed/);
+  // Level 4 (after W2): eight documents; the six page documents carry the
+  // website's built-in text, whatever order the database returns keys in.
+  bad(3, (v) => { v.values.verify_w1_documents.size = 8; }, /verify_w1_documents/);
+  bad(4, (v) => { v.values.verify_w1_documents.size = 2; }, /verify_w1_documents/);
+  bad(4, (v) => { delete v.values.verify_w1_published.reviews; }, /expected the eight documents/);
+  bad(4, (v) => { delete v.values.verify_w1_published.reviews; }, /reviews is not the website's built-in text/);
+  bad(4, (v) => { v.values.verify_w1_published.extra = {}; }, /expected the eight documents/);
+  bad(4, (v) => { v.values.verify_w1_published.home.hero_title += '.'; }, /home is not the website's built-in text/);
+  bad(4, (v) => { v.values.verify_w1_published.reviews.reviews.pop(); }, /reviews is not the website's built-in text/);
+  bad(4, (v) => { delete v.values.verify_w1_published.contact; }, /no contact and footer content/);
+  bad(4, (v) => { v.errors = [VERIFY_DENIED.submit]; }, /expected exactly once: permission denied for function website_get_published/);
+  const reordered = good(4);
+  reordered.values.verify_w1_published.home = Object.fromEntries(Object.entries(reordered.values.verify_w1_published.home).reverse());
+  assert.deepEqual(judgeVerify(4, reordered, before, after()), []);
+});
+
+test('judging W2 from outside: only the listed functions change, one is added, documents seeded, everything else as before', () => {
+  assert.equal(W2_HELPER, 'braunwork_private.website_validate_fields(jsonb, jsonb)');
+  assert.equal(W2_REPLACED.length, 9);
+  assert.ok(W2_REPLACED.includes('public.website_get_published()') && W2_REPLACED.includes('braunwork_private.website_validate_content(text, jsonb)'));
+  assert.deepEqual([...W2_ALL_KEYS], ['contact', 'footer', 'home', 'about', 'services', 'materials', 'process', 'reviews']);
+  const fn = (owner, md5) => ({ owner, acl: `{${owner}=X/${owner}}`, md5 });
+  const other = 'public.website_get_version(uuid, uuid)';
+  const w1 = { V1: [{ role: 'a' }], V2: [{ role: 'a' }], V5: { bypassrls: true }, w1_execute: { x: { anon: false } }, migration_a_execute: { y: { anon: false } },
+    private_schema_access: { anon_usage: false }, w1_tables_rls: [{ table: 't', rls: true }] };
+  const seeded = (k) => ({ doc_key: k, draft_revision: 0, published_generation: 0, draft_is_published: true, versions: 1 });
+  const noCreate = { braunwork_website_editor: false, braunwork_website_publisher: false, braunwork_website_access_admin: false };
+  const pre = () => ({ w1: structuredClone(w1), w2: {
+    w2_documents: [{ ...seeded('contact'), draft_revision: 3, versions: 4, draft_is_published: false }, seeded('footer')],
+    w2_functions: Object.fromEntries([...W2_REPLACED.map((s) => [s, fn('o', 'old')]), [other, fn('o', 'same')]]),
+    w2_helper: { exists: false, owner: null, security_definer: null, editor: null, publisher: null, access_admin: null, service_role: null, anon: null, authenticated: null },
+    w2_schema_create: { ...noCreate }, w2_triggers: { 'public.staff_profiles:A': 5 },
+    w2_doc_lists: { a: 2, b: 2, c: 2, d: 2, e: 2, fields: 1 } } });
+  const post = () => {
+    const p = pre();
+    p.w2.w2_documents.push(...W2_ALL_KEYS.slice(2).map(seeded));
+    for (const s of W2_REPLACED) p.w2.w2_functions[s].md5 = 'new';
+    p.w2.w2_functions[W2_HELPER] = fn('postgres', 'helper');
+    p.w2.w2_helper = { exists: true, owner: 'postgres', security_definer: false, editor: true, publisher: false, access_admin: false, service_role: false, anon: false, authenticated: false };
+    p.w2.w2_doc_lists = { a: 8, b: 8, c: 8, d: 8, e: 8, fields: 8 };
+    return p;
+  };
+  assert.deepEqual(judgeW2(pre(), post()), []);
+  const bad = (change, match) => {
+    const a = pre();
+    const b = post();
+    change(b, a);
+    const problems = judgeW2(a, b);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((b) => { b.w1.V1.push({ role: 'new member' }); }, /V1 differs/);
+  bad((b) => { delete b.w1.w1_execute; }, /w1_execute differs/);
+  bad((b) => { b.w1.w1_tables_rls[0].rls = false; }, /w1_tables_rls differs/);
+  bad((b) => { b.w2.w2_triggers['public.staff_profiles:A'] = 4; }, /w2_triggers differs/);
+  bad((b) => { b.w2.w2_schema_create.braunwork_website_editor = true; }, /w2_schema_create differs/);
+  bad((b, a) => { b.w2.w2_schema_create.braunwork_website_editor = true; a.w2.w2_schema_create.braunwork_website_editor = true; }, /may still create objects/);
+  bad((b) => { b.w2.w2_functions['public.extra()'] = fn('o', 'x'); }, /functions added: .*public\.extra\(\)/);
+  bad((b) => { delete b.w2.w2_functions[W2_HELPER]; }, /functions added: none/);
+  bad((b) => { delete b.w2.w2_functions[other]; }, /function missing afterwards/);
+  bad((b) => { b.w2.w2_functions[other].md5 = 'changed'; }, /function text changed unexpectedly/);
+  bad((b) => { b.w2.w2_functions[W2_REPLACED[0]].md5 = 'old'; }, /function text not replaced/);
+  bad((b) => { b.w2.w2_functions[W2_REPLACED[0]].owner = 'postgres'; }, /owner or grants changed/);
+  bad((b) => { b.w2.w2_functions[W2_REPLACED[1]].acl = '{=X/o}'; }, /owner or grants changed/);
+  bad((b, a) => { delete a.w2.w2_functions[W2_REPLACED[2]]; }, /was not there before/);
+  bad((b) => { b.w2.w2_functions = null; }, /function list could not be read/);
+  bad((b) => { b.w2.w2_helper.service_role = true; }, /helper function is not as designed/);
+  bad((b) => { b.w2.w2_helper.security_definer = true; }, /helper function is not as designed/);
+  bad((b, a) => { a.w2.w2_helper.exists = true; }, /existed before W2/);
+  bad((b) => { b.w2.w2_documents[0].draft_revision = 4; }, /the contact document changed/);
+  bad((b) => { b.w2.w2_documents.pop(); }, /documents after W2/);
+  bad((b) => { b.w2.w2_documents.at(-1).versions = 2; }, /reviews document is not as seeded/);
+  bad((b, a) => { a.w2.w2_documents.pop(); }, /documents before W2: contact/);
+  bad((b) => { b.w2.w2_documents = undefined; }, /document list could not be read/);
+  bad((b) => { b.w2.w2_doc_lists.fields = 7; }, /document lists after W2/);
+  bad((b, a) => { a.w2.w2_doc_lists.fields = 2; }, /document lists before W2/);
+  assert.ok(judgeW2(undefined, undefined).length > 5);
 });
 
 test('first connection: a failed sign-in stops the run before any second attempt', () => {

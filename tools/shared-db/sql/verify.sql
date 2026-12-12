@@ -12,6 +12,8 @@
 --   2  after the fix: also staff updates and the last-administrator rule
 --      (section 2);
 --   3  after W1: also the W1 read paths (sections 3 and 4b).
+--   4  after W2: the same statements as level 3 (the runner then expects
+--      eight documents and the website's built-in page text).
 -- Without the variable, everything runs.
 \set ON_ERROR_STOP 0
 \set ON_ERROR_ROLLBACK on
