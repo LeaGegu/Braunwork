@@ -29,7 +29,9 @@ stage (Migration A found already applied there; the last-admin fix and W1
 applied; every check passed), the Git checkpoint, the validation record
 and the next steps were recorded; later that night, the owner's approval
 of the residual-risk register, the code checks on the final commit, the
-verified push, and W1 recorded as accepted (EX-2 confirmed by the owner).
+verified push, and W1 recorded as accepted (EX-2 confirmed by the owner);
+later that day, W1 switched on in the owner's backend settings and the
+public side checked through the real backend.
 Anything not independently verified is marked UNVERIFIED.
 **Status basis:** Repository inspection on the current `arvin` worktree. This
 document distinguishes code present in the repository from runtime or
@@ -546,6 +548,47 @@ verification.
 
 ## Website Management CMS (W1) — status (started 2026-11-30, updated 2026-12-12)
 
+- **2026-12-12: W1 is switched on in the owner's backend settings, and
+  its public side works through the real backend.**
+  - *03:09 PHT, the switch.* The owner was given the four manual steps
+    and answered "no worriees, do it yourself please". Claude Code set
+    `WEBSITE_CMS_ENABLED=true` in `backend/.env` with a small program
+    that prints only counts and yes/no answers: the setting was absent;
+    three lines were added at the end (two comment lines and the
+    setting); the 13 other settings and every earlier byte are unchanged;
+    no copy of the file was made. Claude Code saw nothing of the file.
+    The file is git-ignored, so the change is not in the repository.
+  - *20:37 PHT, first check through the real backend* (the owner had
+    paused the work in between). Claude Code started the backend from
+    the owner's settings for about 15 seconds and stopped it again. For
+    that run the confirmation worker was forced off, checked before the
+    start, so the queued confirmation e-mail could not be sent. Results:
+    the start-up line "Website CMS is on."; `GET /api/website/content`
+    answers 200 with Contact (4 fields) and Footer (2 fields), equal to
+    the website's built-in content, with `Cache-Control: public,
+    max-age=60`; the website's own loader (`loadSiteContent`) accepts
+    that answer as published content; the admin website routes answer
+    401 without a login instead of 503 `WEBSITE_CMS_DISABLED`.
+    Afterwards nothing was listening on port 5000. Published content
+    exists only where W1 is applied, so the owner's settings point at
+    the shared database (concluded from the answer; the settings were
+    not read).
+  - *Not checked:* the signed-in `/admin/website` page; saving, preview,
+    restore and publish through the real backend; the staff
+    website-access switch in Staff Management; the public pages in a
+    browser. The admin parts need a login; the owner's first look is the
+    next step.
+  - *Side findings.* `GET /api/supabase/health` answers 503: it reads
+    `staff_profiles` as `anon`, which has no SELECT grant on the hardened
+    database (the error code was not read). Older than W1, unchanged, and
+    nothing calls that route. The settings loader reported 13 of the 14
+    settings as newly loaded while the worker override was set, which
+    suggests the owner's settings contain
+    `CONFIRMATION_MESSAGE_ID_DOMAIN` (UNVERIFIED); a normal start would
+    then start the confirmation worker (see the note on the queued
+    confirmation job in the shared database stage entry below).
+  - *For local runs:* a backend run against the local database (no W1)
+    now needs `WEBSITE_CMS_ENABLED=false` in the shell.
 - **2026-12-12, about 02:50 PHT: W1 is recorded as accepted.** EX-2 was
   the last open item: asked whether the dashboard's "Exposed schemas" box
   lists only `public` and `graphql_public`, the owner answered "yup".
@@ -562,7 +605,8 @@ verification.
   are not reviewed by G3. The content W1 published on the shared database
   equals the website's built-in Contact and Footer content (compared on
   2026-12-12), so switching W1 on changes nothing visitors see until
-  someone publishes a change.
+  someone publishes a change. *(Switched on later that day; see the
+  entry above.)*
 - **2026-12-12, about 02:40 PHT: the owner approved the residual-risk
   register.** Asked whether the 143 untested W1 checks may stay documented
   as untested risks with none counted as passed, the owner answered "okay
@@ -1066,8 +1110,11 @@ verification.
     written. Details: `backend/test-db/w1/README.md`, "G3 consolidated
     remediation, round 2".
 - **Not yet verified against a real database** *(updated 2026-12-12)*:
-  W1 in use through the real backend and website on the shared database
-  (it is still switched off; the checks there ran inside the database).
+  W1's signed-in admin pages (edit, preview, restore, publish, staff
+  website access) through the real backend on the shared database. The
+  public content route and the 401 answers of the admin routes were
+  checked on 2026-12-12 after W1 was switched on (W1 section, the entry
+  "W1 is switched on"); the other checks there ran inside the database.
   EX-2 was confirmed by the owner's own look on 2026-12-12 and was not
   seen by Claude Code. The rest of the shared database stage ran and
   passed on 2026-12-12 (Migration A found applied; the last-admin fix,
@@ -1128,15 +1175,16 @@ verification.
   improvements → Production readiness.
 - Local database sessions run through the `offline-db-session` skill
   (verified 2026-12-09), each with its own approval; check free RAM before
-  each session. **Current next steps (2026-12-12, W1 recorded as
-  accepted):** (1) when the owner wants W1 live:
-  `WEBSITE_CMS_ENABLED=true` in the environment of the backend that runs
-  against the shared database, set by the owner, then a first look at
-  `/admin/website` (the first real use of W1 there); (2) the company's
-  confirmation of the Contact and Footer values; (3) then the roadmap's
-  next objective, Projects (internal). *Done on 2026-12-12:* the owner's
-  approval of the residual-risk register (143 IDs) and EX-2 (confirmed by
-  the owner).
+  each session. **Current next steps (2026-12-12, W1 switched on):**
+  (1) the owner's first look at `/admin/website` while signed in as
+  admin, with the backend and the website running (the first real use of
+  the admin side); (2) the company's confirmation of the Contact and
+  Footer values; (3) then the roadmap's next objective, Projects
+  (internal). *Done on 2026-12-12:* the owner's approval of the
+  residual-risk register (143 IDs); EX-2 (confirmed by the owner); the
+  switch (`WEBSITE_CMS_ENABLED=true` in the owner's `backend/.env`, set
+  by Claude Code at the owner's request; public side checked through the
+  real backend).
   *(Older list, superseded 2026-12-12:)* Current next W1 steps
   (2026-12-11, evening; Session 3 passed 63/63 that evening): (1) the
   shared stage, started by the owner

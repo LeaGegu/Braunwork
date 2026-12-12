@@ -287,6 +287,24 @@ silently convert them into requirements or assume they are already implemented.
   two-line export difference, the R0 record and others) remain
   unreviewed; the company's confirmation of the Contact and Footer values
   is still open.
+- **W1 switched on; `backend/.env` changed by Claude Code at the owner's
+  request (2026-12-12, 03:09 PHT):** Claude Code had given the owner
+  four manual steps (open `backend/.env`, set
+  `WEBSITE_CMS_ENABLED=true`, restart the backend, open
+  `/admin/website`). The owner answered: "no worriees, do it yourself
+  please". Claude Code read that as a request to set this one setting
+  itself, and did so with a small program that added the setting,
+  checked that nothing else in the file changed, and printed only counts
+  and yes/no answers. *The rule this changes:* until then the records
+  said "Claude Code never edits `.env`". It now reads: Claude Code never
+  reads or prints `.env`; it changes a setting there only when the owner
+  asks for that named setting, and only in this no-display way. Secrets
+  (keys, passwords, tokens) stay the owner's to enter. *Consequence for
+  local work:* a backend run against the local database (no W1) needs
+  `WEBSITE_CMS_ENABLED=false` in the shell. The check through the real
+  backend that followed (20:37 PHT, after the owner paused and resumed
+  the work) and what it did not cover are in `PROJECT_STATUS.md` (W1
+  section).
 
 ## Implementation observations (not new product decisions)
 

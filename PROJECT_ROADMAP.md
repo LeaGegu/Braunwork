@@ -245,9 +245,11 @@ history.
   shared database on 2026-12-12, after Migration A and the last-admin fix
   (see PROJECT_STATUS.md).
 - The owner approved the residual-risk register and confirmed the EX-2
-  dashboard check on 2026-12-12; W1 is recorded as accepted. It is still
-  switched off: the owner sets `WEBSITE_CMS_ENABLED` when it should go
-  live, and the company's confirmation of the Contact and Footer values
+  dashboard check on 2026-12-12; W1 is recorded as accepted. It was
+  switched on in the owner's backend settings the same day
+  (`WEBSITE_CMS_ENABLED=true`): the public content route was checked
+  through the real backend; the signed-in admin pages have not been used
+  there yet. The company's confirmation of the Contact and Footer values
   is still open.
 - The 187 design checks are classified (40 essential, 4 before the shared
   database, 98 important, 45 optional); the 143 important and optional

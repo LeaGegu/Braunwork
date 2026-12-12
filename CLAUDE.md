@@ -358,7 +358,9 @@ inside the `supabase_db_Braunwork` container, never as a CLI migration). A
 `docker exec -i supabase_db_Braunwork psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 < backend/sql/public_inquiry_idempotency.sql`.
 To run the backend locally, set `SUPABASE_URL`, `SUPABASE_ANON_KEY` and
 `SUPABASE_SERVICE_ROLE_KEY` to the local values in the shell (they take
-priority over `.env`; never write them into `.env` or print them).
+priority over `.env`; never write them into `.env` or print them). Set
+`WEBSITE_CMS_ENABLED=false` in the same shell: since 2026-12-12 `.env`
+switches W1 on, and the local baseline has no W1.
 `supabase/.review/` (git-ignored) holds the reviewed exports.
 
 **WARNING:** The baseline and the local-only helper migrations must **never**
@@ -379,7 +381,7 @@ Local sessions run only through the `offline-db-session` skill (two-layer
 protection online, or offline). In the offline MG-2 run of 2026-12-09, with
 Docker "Localhost only" on, all five ports listened only on 127.0.0.1 and ::1.
 
-## Website CMS (W1) — implemented with mocks; migration and rollback verified locally (2026-12-09); fail-safe model approved (2026-12-10); applied on the shared database, residual-risk register approved, recorded as accepted (2026-12-12); still switched off
+## Website CMS (W1) — implemented with mocks; migration and rollback verified locally (2026-12-09); fail-safe model approved (2026-12-10); applied on the shared database, residual-risk register approved, recorded as accepted (2026-12-12); switched on in the owner's `backend/.env` (2026-12-12)
 
 Contact and Footer content only (Option A, design Revisions 7–8.7 accepted
 2026-11-30; decisions in `PROJECT_DECISIONS.md`). The design text itself is
@@ -405,8 +407,17 @@ not in the repository; the SQL drafts are the authoritative database contract.
   shows its built-in content), admin website routes answer 503
   `WEBSITE_CMS_DISABLED`, and Staff Management shows no website access. Keep
   it off on any database where W1 is not applied (the local baseline). The
-  shared DB has W1 since 2026-12-12; the owner sets the switch by hand in
-  the backend's environment (Claude Code never edits `.env`).
+  shared DB has W1 since 2026-12-12, and since 2026-12-12 (03:09 PHT) the
+  owner's `backend/.env` has `WEBSITE_CMS_ENABLED=true`: Claude Code set
+  that one setting at the owner's request ("do it yourself please") with
+  a small program that added the line, changed nothing else and showed
+  none of the file. Rule since then: Claude Code never reads or prints
+  `.env`; it changes a setting there only when the owner asks for that
+  named setting, and only in that no-display way; secrets stay the
+  owner's to enter. For a backend run against the local database (no W1)
+  set `WEBSITE_CMS_ENABLED=false` in the shell for that run (shell values
+  win over `.env`); otherwise the backend asks for W1 objects that are
+  not there.
 - **Backend:** server-generated request IDs; the actor always comes from the
   verified session; strict input checks; the database repeats every
   permission and validation check. Changes are never retried; an unknown
@@ -677,13 +688,27 @@ not in the repository; the SQL drafts are the authoritative database contract.
   last open item, was confirmed by the owner (see "SQL migrations";
   `PROJECT_DECISIONS.md`, "W1 accepted"). **Not part of the acceptance:**
   the 143 residual-risk IDs (none run, none counted as passed); W1 in use
-  through the real backend and website on the shared database (it is
-  still switched off there); the judgement calls marked "not
-  G3-reviewed". Next for W1: the owner sets `WEBSITE_CMS_ENABLED`; the
-  company confirms the Contact and Footer values. The content W1
-  published on the shared database equals the site's built-in content
-  (compared 2026-12-12), so switching on changes nothing visitors see
-  until someone publishes a change.
+  through the real backend and website on the shared database (it was
+  still switched off then); the judgement calls marked "not
+  G3-reviewed". The content W1 published on the shared database equals
+  the site's built-in content (compared 2026-12-12), so switching on
+  changes nothing visitors see until someone publishes a change.
+- **W1 switched on (2026-12-12):** `WEBSITE_CMS_ENABLED=true` is in the
+  owner's `backend/.env` since 03:09 PHT (see "Safety switch"). First
+  check through the real backend at 20:37 PHT (started by Claude Code
+  from the owner's settings for about 15 s with the confirmation worker
+  forced off for that run, then stopped): start-up line "Website CMS is
+  on."; `GET /api/website/content` answers 200 with the published
+  Contact and Footer, equal to the built-in content, and the website's
+  own loader accepts it; the admin website routes answer 401 without a
+  login (no longer 503 `WEBSITE_CMS_DISABLED`). **Not checked:** the
+  signed-in `/admin/website` page, saving, preview, restore and publish
+  through the real backend, and the staff website-access switch (all
+  need a login; the owner's first look is next). Also open: the
+  company's confirmation of the Contact and Footer values. Side finding,
+  older than W1 and unchanged: `GET /api/supabase/health` answers 503
+  because it reads `staff_profiles` as `anon`, which has no SELECT
+  grant; nothing calls that route.
 
 ## Security requirements
 
@@ -787,12 +812,16 @@ only for work that is implemented and verified.
     TX-4 and the end-to-end publish passed); on 2026-12-12 the shared stage
     passed (Migration A was already there; the item 11 fix and W1 were
     applied; see "SQL migrations"), and the owner approved the
-    residual-risk register and confirmed EX-2. Still a risk: the 143
-    register IDs that were never run, and W1 has not been used through
-    the real backend and website on the shared database yet (it is
-    switched off). Local database sessions run through the
-    `offline-db-session` skill. `WEBSITE_CMS_ENABLED` is set by the owner
-    by hand; on the shared database W1 is there to switch on.
+    residual-risk register and confirmed EX-2. W1 is switched on in the
+    owner's `backend/.env` since 2026-12-12; through the real backend
+    only the public content route and the 401 answers of the admin
+    routes were checked (see "Website CMS (W1)"). Still a risk: the 143
+    register IDs that were never run, and the signed-in admin pages
+    (edit, preview, restore, publish, staff website access) have not
+    been used through the real backend on the shared database yet. Local
+    database sessions run through the `offline-db-session` skill; a
+    backend run against the local database needs
+    `WEBSITE_CMS_ENABLED=false` in the shell.
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

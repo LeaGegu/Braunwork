@@ -4,9 +4,13 @@
 TX-4 and the end-to-end publish passed on the local database; the owner
 approved the residual-risk register (143 IDs, none run, none counted as
 passed); the shared database stage passed and EX-2 was confirmed by the
-owner. W1 is still switched off (`WEBSITE_CMS_ENABLED` is the owner's
-switch). The paragraphs below are the dated history, oldest first; where
-they differ, the later one is right.
+owner. W1 was switched on in the owner's `backend/.env` on 2026-12-12
+(03:09 PHT, by Claude Code at the owner's request). Through the real
+backend the public content route and the 401 answers of the admin routes
+were checked that day (20:37 PHT); the signed-in admin pages have not
+been used there yet (`PROJECT_STATUS.md`, W1 section). The paragraphs
+below are the dated history, oldest first; where they differ, the later
+one is right.
 
 Written 2026-12-02 for the W1 Website CMS (`backend/sql/w1_website_cms.sql`).
 **Run against the local database on 2026-12-09: Session 1 passed 46 of 47
@@ -99,6 +103,15 @@ did not see the page). **W1 is recorded as accepted.** That does not
 change any test result: the 143 residual-risk IDs were never run, and W1
 is still switched off on the shared database and has not been used there
 through the real backend and website.
+
+**Update 2026-12-12, later that day (no database test was run for
+this):** W1 was switched on in the owner's backend settings (03:09 PHT).
+A short run of the real backend at 20:37 PHT, with the confirmation
+worker forced off, showed "Website CMS is on.", the published Contact and
+Footer from `GET /api/website/content` (equal to the built-in content),
+and 401 instead of 503 from the admin website routes without a login.
+The signed-in admin pages were not used. None of this changes a test
+result or the residual-risk register.
 
 ## Shared database stage (2026-12-12): PASS
 
