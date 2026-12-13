@@ -368,6 +368,40 @@ them:**
 - **"Mentions"** have no place in the current layout, so only reviews
   are editable.
 
+### W2 approved for the shared database (owner, 2026-12-13)
+
+The owner approved applying `backend/sql/w2_website_pages.sql` to the
+shared database through the stage tool, and the backend creating the
+private `website-photos` storage bucket on the first upload. Conditions:
+(1) complete preflight and dry run before anything is applied; (2) verify
+the actual database state and the backup first; (3) confirm the right
+shared project; (4) the tested stage tool and its safeguards; (5) verify
+the result and that Contact, Footer, staff access, inquiries and other
+existing data are intact; (6) no reset, wipe, truncate or delete of
+company data; (7) the photo bucket stays private, with correct
+authentication, storage policies and public-access restrictions; (8)
+replaced photo files are not deleted automatically; (9) stop on any
+difference from the expected baseline or any failed check, never bypass.
+"No additional routine approval is needed" for W2 under these conditions.
+The approval covers this one file and this one stage; it was used on
+2026-12-13, 23:38–23:43 PHT (`PROJECT_STATUS.md`, "Shared stage for
+W2"). A further run of the stage tool needs a new approval.
+
+*How "the right project" was confirmed (Claude Code's method):* the
+read-only phase compared the database with what the stage tool had
+recorded for it on 2026-12-12: structure and roles exports identical
+byte for byte, same staff fingerprint, same inquiry count. Afterwards the
+real backend, which uses the owner's own settings, showed the nine
+documents, so the database that was changed is the one the application
+uses. The owner chose the project in the Supabase dashboard when copying
+the connection text.
+
+*The live Footer name.* The owner confirmed the same day that the
+correct company name is "Braunwork Builders Corporation" and that the
+"Brownwork" spelling on the live footer is to be corrected through the
+Footer editor, separately from W2. Claude Code does not change it; the
+owner publishes the correction.
+
 ### Portfolio: prepared architecture (not built)
 
 The Portfolio will use the same project records as internal Projects; no

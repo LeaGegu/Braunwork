@@ -107,8 +107,8 @@ one project record.
   helper migrations, fake seed). See "Local test database" below.
 - `tools/`: `offline-db-session/` (the protected local database sessions;
   see the `offline-db-session` skill), `shared-db/` (the shared-database
-  stage runner; the stage ran on 2026-12-12 and a further run needs the
-  owner's new approval, see "Commands"),
+  stage runner; it ran on 2026-12-12 and, for W2, on 2026-12-13; a
+  further run needs the owner's new approval, see "Commands"),
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generator, rehearsal and stack check for the W2 SQL;
   throwaway containers only, see "Website pages (W2)").
@@ -316,8 +316,9 @@ Known state (verified from a structure-only export of the shared DB,
   the reviewed export; roles in `supabase/roles.sql`). It can lag behind the
   shared DB if anything changes there; re-export before relying on it.
   Since 2026-12-12 at the latest the shared DB also has Migration A, the
-  last-admin fix and W1, which this file does not contain (its exports of
-  that day are in the shared run's results folder, git-ignored).
+  last-admin fix and W1, and since 2026-12-13 W2, none of which this
+  file contains (the exports of those days are in the shared runs'
+  results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
   grant nothing to anon/authenticated/service_role; each object has explicit
   narrow grants. `braunwork_function_owner` has column INSERT on `inquiries`
@@ -744,7 +745,7 @@ not in the repository; the SQL drafts are the authoritative database contract.
   because it reads `staff_profiles` as `anon`, which has no SELECT
   grant; nothing calls that route.
 
-## Website pages (W2): page text, reviews, photos — built; database stage PROPOSED, not applied on the shared database (2026-12-13)
+## Website pages (W2): page text, reviews, photos — built; applied on the shared database (2026-12-13, 23:42 PHT); the owner's real-use test is pending
 
 Details: `PROJECT_STATUS.md`, "Website Management beyond W1";
 decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
@@ -765,17 +766,33 @@ decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
   `src/data/sitePageContent.js`, run
   `node tools/website-sql/build-w2.mjs`, then update the pin, the commit
   line and `LOCAL_EXPECTED.afterW2` in `tools/shared-db/apply.mjs` (and
-  its test) from a new rehearsal. Never edit the SQL by hand. **Not
-  approved, not applied on the shared database**; once it is applied
-  there, treat it like the W1 file (no change without a new review; a
-  later content change needs a new migration, not a regenerated W2).
-- **Shared stage:** `node tools/shared-db/apply.mjs --from=P8` (P8 dry
-  run, P9 apply and checks), in the owner's own console window, only with
-  the owner's approval. Its preflight refuses any database that is not
-  "W1 applied, W2 not applied".
-- **Until W2 is on a database** the Website page there lists only Contact
-  and Footer, and the public site shows its built-in text and sample
-  photos. Nothing breaks when the backend is newer than the database.
+  its test) from a new rehearsal. Never edit the SQL by hand. **Approved
+  by the owner and applied on the shared database on 2026-12-13, so both
+  files are final now, like the W1 files:** do not regenerate or change
+  them; a later change of the rules or of the seeded text needs a new,
+  separately reviewed and approved migration (the generator steps above
+  are how that migration would be built, not something to run on W2
+  again). Never run either file on the shared DB again without the
+  owner's approval; the rollback has never run there. The header inside both
+  files still reads "PROPOSED / NOT APPROVED": they were applied exactly as
+  pinned, so that text stays; this section is the record of the approval.
+- **Shared stage, 2026-12-13, 23:38–23:43 PHT: PASS**
+  (`node tools/shared-db/apply.mjs --from=P8` in a console window the
+  owner typed into; details in `PROJECT_STATUS.md`, "Shared stage for
+  W2"). P0: same database as on 2026-12-12 (exports identical to
+  `3065c326…01571`), W1 there, W2 not; backup copy saved. P8 dry run: 0
+  errors, `ROLLBACK`, nothing changed (Supabase's hosted setup accepts
+  the function replacement). P9: `COMMIT`; 9 documents; Contact and
+  Footer rows untouched; 9 functions replaced with unchanged owners and
+  grants, 1 helper added (editor role only); inquiries, staff and every
+  other table unchanged; functional checks passed. Shared structure
+  export after W2: `67b4f9e4…13f3d4` (differs from the local
+  `fdfedd5f…04f66` in the same two known lines). A second run is
+  refused by the preflight and needs the owner's new approval anyway.
+- **On a database without W2** (the local baseline) the Website page
+  lists only the documents that database has, and the public site shows
+  its built-in text and sample photos. Nothing breaks when the backend is
+  newer than the database.
 - **Rehearsals (throwaway containers, fake data, no published database
   port; need Docker Desktop, not the local Supabase stack):**
   `bash tools/website-sql/setup-rehearsal.sh` builds `bw-rehearsal-db`
@@ -788,14 +805,22 @@ decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
   `--rehearsal --auto-go [--from=P8] [--backup]` and the env values
   `BW_REHEARSAL_HOST`, `BW_REHEARSAL_NETWORK`, `BW_REHEARSAL_PASSWORD`.
   Remove the container and the network `bw-rehearsal-net` when done.
+- **Through the real backend after the stage (public routes only):**
+  `GET /api/website/content` returns nine documents; the seven new ones
+  and Contact equal the built-in content. Seen in 3 of 4 short runs: the
+  very first request after start-up timed out (10.8 s, 503, the site
+  then shows its built-in content once); cause not established.
 - **Not verified:** the photo store against real Supabase Storage (only
-  stand-ins so far); W2 on Supabase's hosted setup; anything behind a
-  real login.
+  stand-ins so far; the bucket `website-photos` is created private by
+  the first upload and the code refuses a public one); anything behind a
+  real login, including the new tabs on the shared database.
 - **Found 2026-12-13 through the public route:** the Footer published on
   the shared database has the company name "Brownwork Builders
   Corporation" (so save, preview and publish work there; who and when
   not looked up). It stays on the public footer until someone publishes
-  a correction; never change it yourself.
+  a correction; never change it yourself. The owner confirmed on
+  2026-12-13 that "Braunwork Builders Corporation" is correct and will
+  publish the correction through the Footer tab.
 - **Content rules:** an uploaded photo shows no "Sample photo" label, so
   only photos Braunwork may use go in; the Projects section and the
   Portfolio stay untouched until the Projects page exists (one project
@@ -916,8 +941,10 @@ only for work that is implemented and verified.
     `WEBSITE_CMS_ENABLED=false` in the shell.
 12. **Website pages (W2), 2026-12-13:** page text, reviews, photos and
     the QR code are built and tested locally (mocks, fake API in a
-    browser, throwaway database containers). The database stage is
-    proposed and **not on the shared database**; the photo store has
+    browser, throwaway database containers). The database stage (W2) is
+    **on the shared database since 2026-12-13** (approved by the owner;
+    every phase as expected), but nothing behind a real login has been
+    used there yet; the photo store has
     never talked to real Supabase Storage; replaced photo files are never
     deleted; uploads are not malware-scanned (they are re-encoded as
     pictures). See "Website pages (W2)".

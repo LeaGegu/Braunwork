@@ -36,7 +36,9 @@ new execution order (one Admin page at a time, Website Management first),
 the Website Management work beyond W1 (page text, reviews, photos, QR
 code; database stage W2 proposed, not applied on the shared database) and
 the W1 reconciliation were recorded in their own section before "Next
-steps".
+steps". **Updated 2026-12-13, late evening:** the owner approved W2 and
+it was applied on the shared database (23:42 PHT, every phase as
+expected; see that section); the owner's real-use test is next.
 Anything not independently verified is marked UNVERIFIED.
 **Status basis:** Repository inspection on the current `arvin` worktree. This
 document distinguishes code present in the repository from runtime or
@@ -408,7 +410,7 @@ No implementation was found for the following roadmap areas:
 - Website Management: the Portfolio (roadmap 8.2; it needs Projects
   first). Page Content, Website Photos, Reviews and the website QR code
   are built since 2026-12-13 (see "Website Management beyond W1"); their
-  database stage is not on the shared database yet.
+  database stage (W2) is on the shared database since 2026-12-13.
 - Dashboard improvements (roadmap Phase 9): follow-ups, customer and project
   counts, recent inquiries and projects.
 - Automatic Gmail synchronization through the intended Pub/Sub flow (manual
@@ -1211,9 +1213,11 @@ verification.
 ## Website Management beyond W1 — status (2026-12-13)
 
 **In one sentence:** page text, reviews, photos and the website QR code
-are built and tested on this PC; the database part (W2) is **proposed and
-NOT applied on the shared database**, so on the real system the Website
-page still shows only Contact and Footer (plus the QR code button).
+are built and tested on this PC, and the database part (W2) is **applied
+on the shared database since 2026-12-13, 23:42 PHT** (approved by the
+owner that evening); what is still missing is the owner's own real-use
+test behind a login (edit, preview, publish, one photo upload), which is
+also the first contact with real Supabase Storage.
 
 ### W1 reconciled against its acceptance criteria
 
@@ -1235,7 +1239,7 @@ page still shows only Contact and Footer (plus the QR code button).
   public read-only routes only): start-up "Website CMS is on.";
   `GET /api/website/content` 200 with contact and footer; the website's
   loader takes those two from the database and its built-in content for
-  the page text, reviews and photos (W2 is not there yet);
+  the page text, reviews and photos (W2 was not there yet at that time);
   `GET /api/website/photos/<unknown id>` 404; the admin website routes
   and the photo upload answer 401 without a login.
 - Still open and the company's: confirmation of the Contact and Footer
@@ -1268,7 +1272,7 @@ page still shows only Contact and Footer (plus the QR code button).
   PNG and SVG download; made in the browser, no database.
 - **Portfolio:** prepared only (roadmap 8.2; `PROJECT_DECISIONS.md`).
 
-### Database stage W2 (proposed)
+### Database stage W2 (applied on the shared database, 2026-12-13)
 
 - `backend/sql/w2_website_pages.sql` (SHA-256 `87b9562f…e58379`, 1338
   lines, final `COMMIT` on line 1338) and
@@ -1285,11 +1289,89 @@ page still shows only Contact and Footer (plus the QR code button).
   applied, W2 not applied".
 - Shared-stage tool: phases P8 (dry run) and P9 (apply and checks),
   started with `node tools/shared-db/apply.mjs --from=P8`
-  (`caad462`, re-pinned in `b816ba7`). **Needs the owner's approval; not
-  run on the shared database.**
-- Until W2 is there, the backend and the page work as before: the Website
-  page lists only the documents the database has (Contact and Footer),
-  and the public site shows its built-in text and sample photos.
+  (`caad462`, re-pinned in `b816ba7`).
+- On a database without W2 (the local baseline) the backend and the page
+  work as before: the Website page lists only the documents the database
+  has, and the public site shows its built-in text and sample photos.
+- **Since it is applied on the shared database, the two files are final**
+  (like the W1 files): no regeneration, no edit; a later change of the
+  rules or of the seeded text needs a new, separately reviewed and
+  approved migration. A further run of the stage tool needs the owner's
+  new approval.
+
+### Shared stage for W2 — 2026-12-13, 23:38–23:43 PHT (15:38–15:43 UTC): PASS
+
+- *Approval:* the owner, 2026-12-13 (`PROJECT_DECISIONS.md`, "W2
+  approved for the shared database"), with nine conditions (full
+  preflight and dry run first; verify state and backup; right project;
+  the tested tool; verify afterwards; no reset, wipe, truncate or
+  delete; private bucket; no automatic deletion of replaced photos; stop
+  on any difference or failed check).
+- *How it ran:* `node tools/shared-db/apply.mjs --from=P8` in a console
+  window on the owner's PC, opened by Claude Code; the owner pasted the
+  Session pooler text and asked for the backup copy. Claude Code never
+  saw that window or the password, only the results files, and allowed
+  each phase after reading the one before.
+- *P0, read-only (23:38–23:39):* connected as `postgres`, PostgreSQL
+  17.11. **Right database:** the structure and roles exports are
+  byte-identical to the ones this database had after W1 on 2026-12-12
+  (`3065c326…01571`, roles `2616c78e…c558`), the staff fingerprint is
+  the same, 3 inquiries as then. W1 present (3 roles, 5 tables, 32
+  functions), W2 absent. The website tables showed the use since then
+  (6 requests, 4 versions, 2 preview grants, 14 security events; the
+  Footer at draft revision 2, published twice). No waiting locks, no
+  long transactions. **Backup copy saved:** 16 tables, 320 KB
+  (`P0_backup.dump` in the run's folder: real company data, never read,
+  shared or committed).
+- *P8, dry run (23:40):* 0 errors, ended in `ROLLBACK`, 14.8 s;
+  afterwards the exports and every row count were identical to P0. This
+  also settled the open question: **Supabase's hosted setup accepts
+  W2's `CREATE OR REPLACE` under the W1 owner roles.**
+- *P9, apply (23:42):* 0 errors, ended in `COMMIT`, 4.8 s. Seen from
+  outside right before and after: 9 documents (the 7 new ones at
+  revision 0, each published, one version each); **Contact and Footer
+  rows unchanged** (same revisions, generations and version counts);
+  33 website functions = 23 unchanged, 9 replaced (owner and grants of
+  each unchanged), 1 new (`braunwork_private.website_validate_fields`:
+  owner `postgres`, not SECURITY DEFINER, executable by the editor role
+  only; not by `anon`, `authenticated`, `service_role` or the other two
+  owner roles); the three owner roles cannot create objects in
+  `public`; guard triggers unchanged; all six document-name rules list
+  9 names; the 11 API functions still for `service_role` only; RLS
+  enabled and forced on the 5 tables; `anon` and `authenticated` have
+  no access to the private schema.
+- *Existing data:* only three row counts changed, all W2's own
+  (`website_documents` 2 → 9, `website_document_versions` 4 → 11,
+  `website_security_events` 14 → 28). Inquiries (3), messages, staff
+  (fingerprint identical; 1 active admin, 1 active staff), Gmail
+  tables, Migration A objects and the last-admin fix are unchanged.
+- *Functional checks after the change (level 4, everything rolled
+  back):* an inquiry submit and its duplicate work; staff counts
+  restored; `website_get_published()` returns all nine documents;
+  `anon` is refused both functions, as expected.
+- *Structure export after W2:* `67b4f9e4…13f3d4`. It differs from the
+  rehearsed local one (`fdfedd5f…04f66`) in exactly the two known
+  lines (print form of two older CHECK constraints; same meaning,
+  judged harmless by Claude Code as before, not G3-reviewed).
+- *Through the real backend afterwards (about 23:50 PHT; started by
+  Claude Code for a few seconds each time, spare port, confirmation
+  worker forced off, public read-only routes):* start-up "Website CMS
+  is on."; `GET /api/website/content` 200 with nine documents; the
+  website's loader takes all nine from the database; the seven new ones
+  and Contact equal the built-in content, the Footer differs only in
+  `company_name` (the edit found earlier that day);
+  `GET /api/website/photos/<unknown id>` 404; the admin website routes
+  and the photo upload answer 401 without a login.
+  **Observed:** in 3 of 4 short runs the very first request after
+  start-up took 10.8 s and answered 503 (the first connection to
+  Supabase from this PC timed out; error code `unknown`); every
+  following request answered in under a second. The website then shows
+  its built-in content for that one page view. Cause not established
+  (network or a PC short of memory at that moment: 0.4 GB free); not
+  seen in the three runs earlier that evening.
+- Docker Desktop was started for the run and stopped afterwards; nothing
+  else on the PC was changed. Results folder:
+  `tools/shared-db/.out/2026-12-13T15-38-36-680Z-shared/` (git-ignored).
 
 ### Tests performed (this PC only; throwaway containers with fake data)
 
@@ -1323,10 +1405,12 @@ page still shows only Contact and Footer (plus the QR code button).
 
 - **Real Supabase Storage.** The photo store ran only against stand-ins;
   how the real service answers "not found" and "already exists" is an
-  assumption in the code. The first real upload is the test.
-- **Supabase's hosted setup** accepting W2's `CREATE OR REPLACE` under the
-  W1 owner roles: the dry run (P8) shows it and changes nothing if not.
-- Everything behind a real login (see the W1 note above).
+  assumption in the code. The first real upload is the test; the bucket
+  `website-photos` does not exist until then. The code creates it
+  private (WebP only, size limit) and refuses to use a bucket that is
+  public.
+- Everything behind a real login (see the W1 note above), including the
+  new tabs on the shared database: the owner's real-use test.
 
 ### Limits to know
 
@@ -1344,9 +1428,8 @@ page still shows only Contact and Footer (plus the QR code button).
   Website Management first, then Projects, the Project Website tab and
   Portfolio, Customers, Dashboard, Staff/Settings/Audit, production
   readiness (roadmap, "Development sequence"). **Current next steps
-  (2026-12-13):** (1) the owner's approval of W2 for the shared database,
-  then the run of `node tools/shared-db/apply.mjs --from=P8` in the
-  owner's own console window; (2) the owner's first real edit on
+  (2026-12-13, after the W2 shared stage):** (1) done: W2 approved and
+  applied on the shared database; (2) the owner's first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
   photo), which is also the first real use of W1's write paths and of
   Supabase Storage; (3) the completion report for Website Management;
