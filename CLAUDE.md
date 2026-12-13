@@ -809,7 +809,12 @@ decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
   `GET /api/website/content` returns nine documents; the seven new ones
   and Contact equal the built-in content. Seen in 3 of 4 short runs: the
   very first request after start-up timed out (10.8 s, 503, the site
-  then shows its built-in content once); cause not established.
+  then shows its built-in content once). Cause, measured that night:
+  the PC's internet connection dropped about half of all connections to
+  Cloudflare, which Supabase's API is behind (GitHub and Google were
+  fine); later requests failed the same way now and then. Not the code,
+  not W2. If the backend answers slowly or with 503 on this PC, check
+  the connection first.
 - **Not verified:** the photo store against real Supabase Storage (only
   stand-ins so far; the bucket `website-photos` is created private by
   the first upload and the code refuses a public one); anything behind a

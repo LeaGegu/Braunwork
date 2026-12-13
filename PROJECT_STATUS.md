@@ -1366,9 +1366,17 @@ also the first contact with real Supabase Storage.
   start-up took 10.8 s and answered 503 (the first connection to
   Supabase from this PC timed out; error code `unknown`); every
   following request answered in under a second. The website then shows
-  its built-in content for that one page view. Cause not established
-  (network or a PC short of memory at that moment: 0.4 GB free); not
-  seen in the three runs earlier that evening.
+  its built-in content for that one page view. Not seen in the three
+  runs earlier that evening. **Cause (measured about 23:55 PHT): the
+  PC's internet connection that night, not the code and not W2.** Plain
+  TCP connections from this PC to the API host's two IPv4 addresses
+  timed out about half the time, and so did connections to Cloudflare's
+  own addresses (Supabase's API is behind Cloudflare), while GitHub and
+  Google connected every time. It was not limited to the first request:
+  2 of 8 requests spaced 6 s apart failed the same way. Node waits 10 s
+  for such a connection before giving up; reads are not retried by the
+  backend. A change (save, publish, upload) that hits this reports an
+  unknown outcome: reload and look before repeating it.
 - Docker Desktop was started for the run and stopped afterwards; nothing
   else on the PC was changed. Results folder:
   `tools/shared-db/.out/2026-12-13T15-38-36-680Z-shared/` (git-ignored).
