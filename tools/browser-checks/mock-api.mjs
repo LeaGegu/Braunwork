@@ -46,6 +46,17 @@ for (const key of websitePageKeys) {
   seed[key] = JSON.parse(JSON.stringify(builtInPageContent[key]))
   fields[key] = websitePageFields(key)
 }
+// Like the real database (jsonb): the keys of every object come back sorted
+// by length, then by text, not in the order they were saved in.
+function stored(value) {
+  if (Array.isArray(value)) return value.map(stored)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value)
+      .sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0))
+      .map((key) => [key, stored(value[key])]))
+  }
+  return value
+}
 let clock = Date.parse('2026-11-30T08:00:00Z')
 const nextTime = () => new Date((clock += 60_000)).toISOString()
 const versions = []
@@ -89,14 +100,14 @@ function creator(v, viewer) {
 function versionView(v, viewer, detail) {
   const d = docs[v.doc_key]
   const base = { version_id: v.id, source: v.source, restored_from: v.restored_from, created_at: v.created_at, changed_fields: v.changed, confirmed_fields: v.confirmed, unconfirmed_fields: v.unconfirmed, is_draft: v.id === d.draft, is_published: v.id === d.published, ...creator(v, viewer) }
-  return detail ? { ...base, doc_key: v.doc_key, content: v.content } : base
+  return detail ? { ...base, doc_key: v.doc_key, content: stored(v.content) } : base
 }
 
 async function api(req, res, url) {
   const p = url.pathname, m = req.method
   if (p === '/api/website/content') {
     if (!enabled) return send(res, 200, { success: true, data: null })
-    return send(res, 200, { success: true, data: Object.fromEntries(docKeys.map((key) => [key, version(docs[key].published).content])) })
+    return send(res, 200, { success: true, data: Object.fromEntries(docKeys.map((key) => [key, stored(version(docs[key].published).content)])) })
   }
   // Public photos: only those the published Photos document names.
   const pp = /^\/api\/website\/photos\/([0-9a-f-]{36})$/.exec(p)
@@ -180,7 +191,7 @@ async function api(req, res, url) {
   const key = dm[1], action = dm[2] ?? '', d = docs[key]
   if (action === '' && m === 'GET') {
     const dv = version(d.draft), pv = version(d.published)
-    return send(res, 200, { success: true, data: { doc_key: key, draft_revision: d.revision, draft_version_id: d.draft, draft_content: dv.content, unconfirmed_fields: dv.unconfirmed, published_version_id: d.published, published_content: pv.content, published_generation: d.generation, draft_differs: d.draft !== d.published } })
+    return send(res, 200, { success: true, data: { doc_key: key, draft_revision: d.revision, draft_version_id: d.draft, draft_content: stored(dv.content), unconfirmed_fields: dv.unconfirmed, published_version_id: d.published, published_content: stored(pv.content), published_generation: d.generation, draft_differs: d.draft !== d.published } })
   }
   if (action === '/versions' && m === 'GET') {
     const list = versions.filter((v) => v.doc_key === key).sort((a, b) => b.created_at.localeCompare(a.created_at))

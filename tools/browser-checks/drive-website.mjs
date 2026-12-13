@@ -170,6 +170,19 @@ try {
   check('admin: Preview disabled while draft matches website', (await buttonState('Preview draft')) === 'disabled')
   await shot('admin-1440-initial')
 
+  // Opening and leaving every section without an edit never asks about
+  // unsaved edits (the fake API returns fields in the database's order).
+  const dialogOpen = () => js(`Boolean(document.querySelector('dialog[open]'))`)
+  for (const [title, key] of [['Footer', 'footer'], ['Home', 'home'], ['About', 'about'], ['Services', 'services'], ['Materials', 'materials'], ['Process', 'process'], ['Reviews', 'reviews'], ['Photos', 'photos'], ['Contact', 'contact']]) {
+    await clickTab(title)
+    await sleep(150)
+    const asked = await dialogOpen()
+    if (asked) await clickDialog('Leave without saving')
+    const loaded = await waitFor(`document.querySelector('[role=tab][aria-selected=true]')?.textContent.startsWith(${JSON.stringify(title)}) && Boolean(document.querySelector('.adm-w-form [id^=website-${key}-], .adm-w-form .adm-w-photo'))`)
+    await sleep(150)
+    check(`untouched: opening ${title} asks nothing and shows no unsaved edits`, loaded && !asked && (await buttonState('Save draft')) === 'disabled' && (await buttonState('Undo edits')) === 'disabled' && !(await text('.adm-w-form')).toUpperCase().includes('CHANGED'), `asked=${asked} loaded=${loaded}`)
+  }
+
   await setValue('#website-contact-location', 'Imus City, Cavite, Philippines')
   await sleep(150)
   check('admin: changed field is tagged', (await bodyText()).includes('CHANGED') || (await text('.adm-w-form')).includes('Changed'))
@@ -320,7 +333,8 @@ try {
   // The other sections load, validate and can be previewed.
   for (const [title, key, fieldId] of [['About', 'about', 'heading'], ['Services', 'services', 'heading'], ['Materials', 'materials', 'heading'], ['Process', 'process', 'heading']]) {
     await clickTab(title)
-    if ((await js(`Boolean(document.querySelector('dialog[open]'))`))) await clickDialog('Leave without saving')
+    await sleep(150)
+    if (await dialogOpen()) { check(`${key}: no question about unsaved edits when nothing was edited`, false); await clickDialog('Leave without saving') }
     await waitFor(`document.querySelector('#website-${key}-${fieldId}')`)
     const original = await js(`document.querySelector('#website-${key}-${fieldId}').value`)
     check(`${key}: form loads with no errors`, original.length > 0 && !(await text('.adm-w-form')).includes('Required.') && (await js(`document.querySelectorAll('.adm-w-err').length`)) === 0)
@@ -345,7 +359,8 @@ try {
 
   // ---- Photos ----
   await clickTab('Photos')
-  if ((await js(`Boolean(document.querySelector('dialog[open]'))`))) await clickDialog('Leave without saving')
+  await sleep(150)
+  if (await dialogOpen()) { check('photos: no question about unsaved edits when nothing was edited', false); await clickDialog('Leave without saving') }
   await waitFor(`document.querySelectorAll('.adm-w-photo').length === 26`)
   const spotTags = await js(`[...document.querySelectorAll('.adm-w-photo legend .adm-tag')].map((t) => t.textContent.trim())`)
   check('photos: 26 spots, 25 with a sample photo and one empty (team photo)', spotTags.length === 26 && spotTags.filter((t) => t === 'Sample photo').length === 25 && spotTags.filter((t) => t === 'Empty').length === 1, spotTags.join(','))

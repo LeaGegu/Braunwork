@@ -510,11 +510,22 @@ export function summarizeWebsiteValue(field, value) {
 }
 
 // Fields whose value in the form differs from the saved draft.
+// The database returns the fields of an entry in its own order (jsonb), so
+// two values are compared with their keys sorted: the order of the keys is
+// never a change.
+function comparable(value) {
+  if (Array.isArray(value)) return value.map(comparable)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, comparable(value[key])]))
+  }
+  return value
+}
+
 export function changedWebsiteFields(docKey, form, draftContent) {
   const content = formToContent(docKey, form)
   return websiteDocuments[docKey].fields
     .map((field) => field.key)
-    .filter((key) => JSON.stringify(content[key]) !== JSON.stringify(draftContent?.[key]))
+    .filter((key) => JSON.stringify(comparable(content[key])) !== JSON.stringify(comparable(draftContent?.[key])))
 }
 
 // The database still keeps a list of values "not yet confirmed by the

@@ -136,6 +136,37 @@ test('every section form round-trips the built-in content without errors or chan
   }
 })
 
+// The database (jsonb) returns the keys of every object sorted by length,
+// then by text, not in the order they were saved in.
+function asStoredByTheDatabase(value) {
+  if (Array.isArray(value)) return value.map(asStoredByTheDatabase)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value)
+      .sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0))
+      .map((key) => [key, asStoredByTheDatabase(value[key])]))
+  }
+  return value
+}
+
+test('an untouched form has no changes when the database returns the fields in its own order', () => {
+  let reordered = 0
+  for (const key of websiteDocumentKeys) {
+    const stored = asStoredByTheDatabase(builtInSiteContent[key])
+    if (JSON.stringify(stored) !== JSON.stringify(builtInSiteContent[key])) reordered += 1
+    const form = contentToForm(key, stored)
+    assert.deepEqual(changedWebsiteFields(key, form, stored), [], key)
+    assert.deepEqual(validateWebsiteForm(key, form), {}, key)
+  }
+  // The check means something only if the order really differs somewhere.
+  assert.ok(reordered >= 3, `${reordered} documents were reordered`)
+
+  // A real edit is still seen, and only in its own field.
+  const stored = asStoredByTheDatabase(builtInSiteContent.about)
+  const form = contentToForm('about', stored)
+  const edited = { ...form, story: form.story.map((entry, index) => (index === 0 ? { ...entry, title: 'Changed title' } : entry)) }
+  assert.deepEqual(changedWebsiteFields('about', edited, stored), ['story'])
+})
+
 test('page form content is accepted by the shared rules the server uses', () => {
   for (const key of websitePageKeys) {
     const content = formToContent(key, contentToForm(key, builtInSiteContent[key]))
