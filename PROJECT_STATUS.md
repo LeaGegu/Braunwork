@@ -1221,12 +1221,23 @@ page still shows only Contact and Footer (plus the QR code button).
   end-to-end publish, the approved residual-risk register (143 IDs, none
   counted as passed), E2 4 of 4, applied on the shared database, switched
   on. No authorized W1 database work is left.
-- **Not finished in real use:** nobody has saved, previewed, published or
-  restored anything through the real backend on the shared database, and
-  the staff website-access switch has not been used there. Claude Code
-  cannot do this (it has no admin login, and it does not write to the
-  shared database itself). The owner's first real edit closes it; the
-  same test is the first real use of W2.
+- **Real use (found 2026-12-13, 22:10 PHT):** the published Footer on the
+  shared database no longer equals the built-in content: its company name
+  reads "Brownwork Builders Corporation" (built-in: "Braunwork Builders
+  Corporation"). Only a save, preview and publish through the real
+  backend can produce that, so those three work there; who did it and
+  when was not looked up (Claude Code read the public route only). **The
+  public footer shows that name until someone publishes a correction**;
+  the owner has to say whether it was a test. Restore and the staff
+  website-access switch are still unused there, as far as known.
+  How it was found: Claude Code started the real backend with the new
+  code for a few seconds (spare port, confirmation worker forced off,
+  public read-only routes only): start-up "Website CMS is on.";
+  `GET /api/website/content` 200 with contact and footer; the website's
+  loader takes those two from the database and its built-in content for
+  the page text, reviews and photos (W2 is not there yet);
+  `GET /api/website/photos/<unknown id>` 404; the admin website routes
+  and the photo upload answer 401 without a login.
 - Still open and the company's: confirmation of the Contact and Footer
   values.
 
@@ -1299,6 +1310,12 @@ page still shows only Contact and Footer (plus the QR code button).
   export equals the tested state; after W2 `fdfedd5f…04f66`),
   `--from=P8 --backup` on a database that already had W1, and a second
   `--from=P8` (refused by the preflight, nothing changed).
+- **On a database that was in real use** (because the shared database
+  now is one): `tools/website-sql/prior-use.mjs` first edits, previews,
+  publishes, restores and discards Contact and Footer and changes a staff
+  member's website access; then `rehearse-w2.mjs` 63/63 and the stage
+  tool `--from=P8 --backup` (every phase as expected). The published
+  Footer and the Contact draft were exactly as before afterwards.
 - The rendered public page is identical before and after the photo
   change while nothing is published (CMS off and on, 1440 and 390 px).
 

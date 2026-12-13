@@ -102,6 +102,13 @@ function main() {
   const schema0 = schemaExport()
   const data0 = dataFingerprint()
   const roles0 = roleFingerprint()
+  // Contact and Footer as they are before W2. On a fresh database that is
+  // the built-in content with no drafts; after prior-use.mjs (a database
+  // that was in real use) it is whatever was published and drafted there.
+  // W2 must leave it exactly as it is, so the checks compare with this.
+  const publishedBefore = call('public.website_get_published()').data
+  const listBefore = call(`public.website_admin_list_documents(${lit(ADMIN)})`).data
+  const expectedPublished = { ...builtInSiteContent, contact: publishedBefore.contact, footer: publishedBefore.footer }
 
   // ---- 1. Dry run ----
   let r = psql(dryRun(w2))
@@ -121,7 +128,7 @@ function main() {
 
   // ---- 3. As the backend (service_role) ----
   const published = call('public.website_get_published()')
-  check('public read: every document, equal to the built-in website content', published.ok && JSON.stringify(sortKeys(published.data)) === JSON.stringify(sortKeys(builtInSiteContent)),
+  check('public read: every document; pages with the built-in website content, Contact and Footer as before W2', published.ok && JSON.stringify(sortKeys(published.data)) === JSON.stringify(sortKeys(expectedPublished)),
     published.ok ? Object.keys(published.data).join(',') : published.message)
   for (const key of websitePageKeys) {
     const size = Number(value(`SELECT octet_length(v.content::text) FROM braunwork_private.website_documents AS d JOIN braunwork_private.website_document_versions AS v ON v.id = d.published_version_id WHERE d.doc_key = ${lit(key)}`))
@@ -132,7 +139,10 @@ function main() {
     check(`${role} cannot call the public read function directly`, refused.status !== 0 && /permission denied/.test(refused.err), refused.err)
   }
   const list = call(`public.website_admin_list_documents(${lit(ADMIN)})`)
-  check('admin list: every document, none with a draft', list.ok && list.data.length === allKeys.length && list.data.every((d) => d.draft_differs === false && d.draft_revision === 0))
+  check('admin list: every document; no page has a draft, Contact and Footer are listed as before W2', list.ok && list.data.length === allKeys.length
+    && list.data.filter((d) => websitePageKeys.includes(d.doc_key)).every((d) => d.draft_differs === false && d.draft_revision === 0)
+    && JSON.stringify(sortKeys(list.data.filter((d) => !websitePageKeys.includes(d.doc_key)))) === JSON.stringify(sortKeys(listBefore)),
+  list.ok ? JSON.stringify(list.data.filter((d) => !websitePageKeys.includes(d.doc_key))) : list.message)
 
   // Home: save -> preview -> publish.
   const home = structuredClone(builtInSiteContent.home)
@@ -156,7 +166,7 @@ function main() {
   check('home: the public read shows the new text; other documents unchanged', (() => {
     const now = call('public.website_get_published()').data
     return now.home.hero_title === 'Rehearsal headline' && now.home.cards[1].title === 'Rehearsal card'
-      && JSON.stringify(sortKeys({ ...now, home: null })) === JSON.stringify(sortKeys({ ...builtInSiteContent, home: null }))
+      && JSON.stringify(sortKeys({ ...now, home: null })) === JSON.stringify(sortKeys({ ...expectedPublished, home: null }))
   })())
   check('home: the used preview cannot publish again', call(`public.website_publish(${lit(ADMIN)}, 'home', ${lit(preview.data?.preview_token)}, ${lit(uuid())})`).ok === false)
 
@@ -213,10 +223,12 @@ function main() {
   // Refusals.
   check('an unknown document is refused', saveDraft(ADMIN, 'blog', 0, {}).code === '22023' && call(`public.website_admin_get_document(${lit(ADMIN)}, 'blog')`).code === '22023')
   check('page content under another document key is refused', saveDraft(ADMIN, 'about', 0, builtInSiteContent.process).code === '22023')
-  const contact = { ...builtInSiteContent.contact, location: 'Rehearsal City, Cavite' }
-  saved = saveDraft(ADMIN, 'contact', 0, contact)
+  const contactNow = getDocument('contact').data
+  const contactRevision = contactNow.draft_revision
+  const contact = { ...contactNow.draft_content, location: 'Rehearsal City, Cavite' }
+  saved = saveDraft(ADMIN, 'contact', contactRevision, contact)
   check('Contact still works: draft saved and listed', saved.ok && getDocument('contact').data.draft_content.location === 'Rehearsal City, Cavite', saved.message)
-  check('Contact rules unchanged: a bad phone number is refused', saveDraft(ADMIN, 'contact', 1, { ...contact, phone_e164: '0905' }).code === '22023')
+  check('Contact rules unchanged: a bad phone number is refused', saveDraft(ADMIN, 'contact', contactRevision + 1, { ...contact, phone_e164: '0905' }).code === '22023')
   check('direct table access as service_role is refused', (() => {
     const t = psql('SET ROLE service_role;\nSELECT count(*) FROM braunwork_private.website_documents;')
     return t.status !== 0 && /permission denied/.test(t.err)
@@ -256,7 +268,7 @@ SELECT c.i || ':' || pg_temp.accepts(c.k, c.content) FROM (VALUES\n${rows}) AS c
   check('rollback dry run: exit 0, nothing changed', r.status === 0 && schemaExport() === schema2 && dataFingerprint() === data2, r.err)
   // Undo what the checks did to Contact and to the staff member, so that
   // the state before W2 can be compared exactly.
-  const undo = call(`public.website_discard_draft(${lit(ADMIN)}, 'contact', 1, ${lit(uuid())})`)
+  const undo = call(`public.website_discard_draft(${lit(ADMIN)}, 'contact', ${contactRevision + 1}, ${lit(uuid())})`)
   const revoke = call(`public.admin_set_staff_website_access(${lit(ADMIN)}, ${lit(STAFF)}, false, ${lit(uuid())})`)
   check('Contact draft discarded and staff access removed before the rollback', undo.ok && revoke.ok, undo.message ?? revoke.message)
   const w1Rows = () => value(`SELECT concat_ws('/',
@@ -287,7 +299,7 @@ SELECT c.i || ':' || pg_temp.accepts(c.k, c.content) FROM (VALUES\n${rows}) AS c
   r = psql(w2)
   check('W2 again after the rollback: exit 0', r.status === 0, r.err)
   check('W2 again: the schema equals the schema after the first W2', schemaExport() === schema1)
-  check('W2 again: the public read equals the built-in website text', JSON.stringify(sortKeys(call('public.website_get_published()').data)) === JSON.stringify(sortKeys(builtInSiteContent)))
+  check('W2 again: the public read shows the built-in page content, Contact and Footer as before', JSON.stringify(sortKeys(call('public.website_get_published()').data)) === JSON.stringify(sortKeys(expectedPublished)))
 
   return { schemaBefore: sha256(schema0), schemaAfterW2: sha256(schema1) }
 }

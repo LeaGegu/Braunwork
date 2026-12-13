@@ -185,8 +185,8 @@ one project record.
 - Frontend/shared tests: `node --test src shared` (from repo root). With
   the W2 generator and the shared-stage tool:
   `node --test src shared tools/website-sql tools/shared-db`. Browser
-  checks against the fake API: `npm run check:browser` (after
-  `npm run build`).
+  checks against the fake API: `npm run check:browser` (it builds
+  first).
 - Lint: `npm run lint`. Build: `npm run build`. Whitespace: `git diff --check`.
 - Dev: `npm run dev` (frontend), `cd backend && npm run dev` (backend, port 5000).
 - Local DB: `npx.cmd supabase@2.122.1 start | db reset | status | stop`
@@ -780,7 +780,9 @@ decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
   port; need Docker Desktop, not the local Supabase stack):**
   `bash tools/website-sql/setup-rehearsal.sh` builds `bw-rehearsal-db`
   (baseline + Migration A + fix + W1; `--baseline` stops before
-  Migration A), then `node tools/website-sql/rehearse-w2.mjs` (63 checks)
+  Migration A), optionally `node tools/website-sql/prior-use.mjs` (gives
+  it the history of a database in real use, which the shared database
+  has), then `node tools/website-sql/rehearse-w2.mjs` (63 checks)
   and `node tools/website-sql/stack-check-w2.mjs` (33 checks, real backend
   code through PostgREST), and the runner with
   `--rehearsal --auto-go [--from=P8] [--backup]` and the env values
@@ -789,6 +791,11 @@ decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
 - **Not verified:** the photo store against real Supabase Storage (only
   stand-ins so far); W2 on Supabase's hosted setup; anything behind a
   real login.
+- **Found 2026-12-13 through the public route:** the Footer published on
+  the shared database has the company name "Brownwork Builders
+  Corporation" (so save, preview and publish work there; who and when
+  not looked up). It stays on the public footer until someone publishes
+  a correction; never change it yourself.
 - **Content rules:** an uploaded photo shows no "Sample photo" label, so
   only photos Braunwork may use go in; the Projects section and the
   Portfolio stay untouched until the Projects page exists (one project
