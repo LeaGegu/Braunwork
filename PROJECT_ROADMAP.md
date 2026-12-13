@@ -6,8 +6,9 @@ already complete. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the current
 codebase assessment and [PROJECT_DECISIONS.md](PROJECT_DECISIONS.md) for
 confirmed decisions and open questions.
 
-Last updated: 2026-12-09 (simplified scope; Work / Website structure; expanded
-Website Management).
+Last updated: 2026-12-13 (new execution order: one Admin page at a time,
+Website Management first; Page Content, Reviews, Website Photos and the
+website QR code are built, their database stage is proposed).
 
 ## Current priorities
 
@@ -265,6 +266,14 @@ history.
   separate portfolio record.
 - When nothing is published, the site keeps its "Portfolio coming soon"
   state.
+- **Prepared, not built (2026-12-13).** Nothing in Website Management holds
+  project data: the Projects section of the public site keeps its
+  "coming soon" state and its labelled sample layout, and the Photos tab
+  has no project photo spots. What the Portfolio will reuse once Projects
+  exists: the photo service (clean, re-encode, private storage, delivery
+  only of published photos), the draft → preview → publish pattern and the
+  permission rules. The plan is in PROJECT_DECISIONS.md, "Portfolio:
+  prepared architecture".
 
 ### 8.3 Page Content
 
@@ -280,6 +289,12 @@ Form-based editing of the text in the existing sections:
 Each form edits the fields the existing layout already has. Adding new
 sections or changing the layout stays developer-managed.
 
+**Built (2026-12-12/13); database stage proposed, not applied on the shared
+database.** Tabs Home, About, Services, Materials and Process on the Website
+page, each with draft, preview through the real public section, publish and
+history. The text rules live in one file (`shared/websiteContentSpec.js`)
+that the forms, the backend and the generated database rules all use.
+
 ### 8.4 Website Photos
 
 - Replace the images in the existing fixed photo spots of the website, with
@@ -287,11 +302,34 @@ sections or changing the layout stays developer-managed.
 - Sample stock photos keep their "Sample photo" label until replaced with
   approved Braunwork photos.
 
+**Built (2026-12-13); database stage proposed, not applied on the shared
+database.** A Photos tab with the 26 fixed photo spots of the site (Home,
+About, Services, Materials, Process, Reviews, Contact). A spot keeps its
+labelled sample photo until an uploaded photo is published for it; an
+uploaded photo needs a description (background spots may leave it empty)
+and can say which part must stay in view. Uploads are JPEG, PNG or WebP up
+to 15 MB; every file is re-encoded (camera and location details removed)
+and kept in private storage. The photos of the Projects section are not
+part of it (see 8.2).
+
 ### 8.5 Reviews & Mentions
 
 - A simple content feature: add, edit, hide and reorder client reviews and
   notable mentions (reviewer name and quote).
 - Only real, approved reviews are shown; nothing is invented.
+
+**Built (2026-12-12); database stage proposed, not applied on the shared
+database.** A Reviews tab: add, edit, hide, reorder and remove reviews
+(name and quote), with the section heading and introduction. "Mentions"
+have no place in the current layout, so there is nothing to edit for them
+yet.
+
+### 8.6 Website QR code
+
+**Built (2026-12-13), no database.** The "Website QR code" button on the
+Website page shows the QR code that opens the public website and downloads
+it as PNG or SVG for printed material. The address can be corrected by
+hand; a test address is pointed out.
 
 ### Rules for all Website Management modules
 
@@ -300,14 +338,16 @@ sections or changing the layout stays developer-managed.
 - Public content must be approved; stock or generated images are never
   presented as Braunwork work, and no company claims are invented.
 - Photos stay in private storage until published; location data is removed
-  from photos before they become public. Public delivery of published photos
-  needs its own design.
+  from photos before they become public. Public delivery (decided
+  2026-12-13): the backend hands out a photo only while the published
+  Photos content names it; the storage itself is never public.
 - Customer names, customer details and internal notes are never public unless
   the customer has agreed.
 - The backend and database enforce every permission.
-- Before implementation, decide how the Footer service labels (W1) and the
-  Services section relate, so the same services are not edited in two
-  places.
+- The Footer service labels (W1) and the Services tiles stay two separate
+  lists (decided 2026-12-12): the footer shows short labels, the Services
+  section shows titles with descriptions, and the database stage for the
+  footer is already live. Whoever renames a service edits both tabs.
 
 **Dependencies:** Phase 7's shared project record (Portfolio); Phase 1's
 public content requirements; W1 (8.1) applied before the other modules go to
@@ -380,19 +420,20 @@ does not establish production readiness.
 ## Development sequence
 
 Phases 1–5 are implemented (see PROJECT_STATUS.md for their remaining work).
-The next work, in order:
 
-| Step | Work | Depends on |
+**Execution order since 2026-12-12 (owner's decision):** one Admin page at a
+time, each finished before the next one starts, with one completion report
+per page.
+
+| Step | Admin page | State |
 | --- | --- | --- |
-| 1 | W1 test preparation, then the approved W1 testing and database work | MG-2 (done); each database session approved separately |
-| 2 | Projects (Phase 7, internal) | Phase 2 |
-| 3 | Project Website tab and Portfolio (7 + 8.2) | Step 2; publishing rules; public photo delivery design |
-| 4 | Customer Management (Phase 6) | Phase 4; the Phase 5 condition above |
-| 5 | Page Content CMS (8.3) | W1 publishing foundation |
-| 6 | Website Photos (8.4) | Public photo delivery design |
-| 7 | Reviews & Mentions (8.5) | Approved reviews from the company |
-| 8 | Dashboard improvements (Phase 9) | Steps 2 and 4 |
-| 9 | Production readiness (Phase 11) | All of the above that will launch |
+| 1 | Website Management: Contact & Footer, Page Content, Website Photos, Reviews, website QR code | W1 accepted and switched on (2026-12-12). Page Content, Reviews, Photos and the QR code are built and tested locally (2026-12-13); their database stage (W2) waits for the owner's approval before it goes to the shared database |
+| 2 | Projects (Phase 7, internal) | Not started |
+| 3 | Project Website tab and public Portfolio (7 + 8.2) | Prepared only (see 8.2) |
+| 4 | Customers (Phase 6) | Not started |
+| 5 | Overview / Dashboard improvements (Phase 9) | Not started |
+| 6 | Staff Management, Settings and Audit review (Phases 3 and 10) | Not started |
+| 7 | Production readiness, security and deployment (Phase 11) | Not started |
 
 Every database change follows the existing process: complete SQL shown and
 reviewed, tested on the local database, and applied to the shared database
@@ -414,5 +455,8 @@ before W1.
 - Detailed access rules for Customers and Projects.
 - Whether Projects needs a manual progress percentage or document uploads.
 - How a project's related inquiries are linked.
-- How published photos are delivered publicly while storage stays private.
-- How the Footer service labels and the Services section share one list.
+- Answered 2026-12-13: published photos are handed out by the backend
+  while storage stays private (8.4, "Rules for all Website Management
+  modules").
+- Answered 2026-12-12: the Footer service labels and the Services tiles
+  stay separate lists (same section).

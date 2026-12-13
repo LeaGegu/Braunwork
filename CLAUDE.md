@@ -31,6 +31,13 @@ Phases: 1 Public website · 2 Backend/DB/Auth · 3 Staff · 4 Inquiries ·
 5 Gmail · 6 Customers · 7 Projects · 8 CMS · 9 Dashboard · 10 Settings/Audit
 · 11 Testing/Security/Launch. See `PROJECT_ROADMAP.md`.
 
+**Execution order since 2026-12-12 (owner):** one Admin page at a time,
+finished before the next starts, one completion report per page: Website
+Management → Projects → Project Website tab and Portfolio → Customers →
+Dashboard → Staff/Settings/Audit → production readiness. Routine technical
+decisions are yours; do the work instead of long plans. Shared-database
+changes still need the owner's approval each time.
+
 Do **not** add payroll, accounting, procurement, inventory, construction ERP,
 complex scheduling, internal chat, mobile apps, unnecessary AI features, or
 complex approval workflows. Mention useful extras as optional future ideas
@@ -41,9 +48,11 @@ one project record.
 ## Tech stack (do not migrate without approval)
 
 - Frontend: React 19, React Router 7, Tailwind CSS 4 (`@tailwindcss/vite`),
-  Vite 8, DOMPurify. Root `package.json`.
+  Vite 8, DOMPurify, `qrcode-generator` (website QR code; `jsqr` in tests
+  only). Root `package.json`.
 - Backend: Node.js + Express 5 (ESM), `@supabase/supabase-js`, `googleapis`,
-  `express-rate-limit`. `backend/package.json`.
+  `express-rate-limit`, `sharp` (website photo uploads).
+  `backend/package.json`.
 - Data: Supabase Postgres, Auth, private Storage. Google OAuth 2.0 + Gmail API.
 
 ## Layout
@@ -53,7 +62,11 @@ one project record.
   `SampleTag`), and the W1 content provider (`SiteContentProvider.jsx`,
   `siteContentContext.js`, `useSiteContent.js`); `src/data/` static data
   (`projects.js` is empty; `sitePhotos.js` registers the sample photos;
-  `siteContent.js` holds the built-in Contact/Footer content and the loader).
+  `siteContent.js` holds the built-in Contact/Footer content and the loader;
+  `sitePageContent.js` the built-in page text, reviews and empty photo
+  spots; `sitePhotoSpots.js` the 26 fixed photo spots with their sample
+  photos; `sitePhotoRules.js` how a spot picks its photo). Public sections
+  read photos with `src/components/useSitePhotos.js`.
 - `src/styles/` design system: `site.css` (`bw-` classes) and `admin.css`
   (`adm-` classes); palette tokens in `src/index.css`.
 - `src/admin/` admin UI. Shared shell `AdminLayout.jsx` with the grouped
@@ -64,9 +77,14 @@ one project record.
   `/admin/projects`, `/admin/settings` (`PlannedModule.jsx` +
   `plannedModules.js`; no data, no API). API client logic in
   `inquiryList.js`, `staffManagementApi.js`, `websiteManagementApi.js`;
-  page logic in `websiteManagement.js`, `staffWebsiteAccess.js`.
+  page logic in `websiteManagement.js`, `staffWebsiteAccess.js`; the
+  website QR code in `WebsiteQrCode.jsx` + `websiteQr.js` (browser only,
+  loaded with the Website page).
 - `src/auth/` Supabase session handling and protected-route policy.
-- `shared/` code used by both sides (password policy).
+- `shared/` code used by both sides (password policy;
+  `websiteContentSpec.js`, the one rules file for the page text, reviews
+  and photo spots: forms, backend checks and the generated W2 database
+  rules all come from it).
 - `backend/server.js` wires routers and services.
 - `backend/routes/`: `auth`, `staff` (`/api/admin/staff`), `inquiries`
   (`/api/admin/inquiries`: list, summary, assignees, detail, attachment
@@ -81,7 +99,9 @@ one project record.
   worker (Migration A), OAuth state store, mailbox connection store,
   refresh-token store; W1 `websiteCms` (switch, content rules, error
   mapping), `websiteContentStore` (the 11 W1 functions, server request IDs,
-  creator lookup), `websiteCreatorLabels` (D8-1 labels, field allowlists).
+  creator lookup), `websiteCreatorLabels` (D8-1 labels, field allowlists);
+  `websitePhotos` (upload cleaning with `sharp`, the private
+  `website-photos` bucket, which photos are public).
 - `backend/sql/`: manual SQL scripts. **Never run by the app.**
 - `supabase/`: local-only test database (config, roles, baseline + local
   helper migrations, fake seed). See "Local test database" below.
@@ -89,7 +109,9 @@ one project record.
   see the `offline-db-session` skill), `shared-db/` (the shared-database
   stage runner; the stage ran on 2026-12-12 and a further run needs the
   owner's new approval, see "Commands"),
-  `browser-checks/` (headless checks against a fake API).
+  `browser-checks/` (headless checks against a fake API),
+  `website-sql/` (generator, rehearsal and stack check for the W2 SQL;
+  throwaway containers only, see "Website pages (W2)").
 
 ## Commands
 
@@ -160,7 +182,11 @@ one project record.
   folders. Unit tests (no database): `node --test tools/shared-db/`.
   `--rehearsal` works only against a throwaway container named
   `bw-rehearsal-*`.
-- Frontend/shared tests: `node --test src shared` (from repo root).
+- Frontend/shared tests: `node --test src shared` (from repo root). With
+  the W2 generator and the shared-stage tool:
+  `node --test src shared tools/website-sql tools/shared-db`. Browser
+  checks against the fake API: `npm run check:browser` (after
+  `npm run build`).
 - Lint: `npm run lint`. Build: `npm run build`. Whitespace: `git diff --check`.
 - Dev: `npm run dev` (frontend), `cd backend && npm run dev` (backend, port 5000).
 - Local DB: `npx.cmd supabase@2.122.1 start | db reset | status | stop`
@@ -718,6 +744,56 @@ not in the repository; the SQL drafts are the authoritative database contract.
   because it reads `staff_profiles` as `anon`, which has no SELECT
   grant; nothing calls that route.
 
+## Website pages (W2): page text, reviews, photos — built; database stage PROPOSED, not applied on the shared database (2026-12-13)
+
+Details: `PROJECT_STATUS.md`, "Website Management beyond W1";
+decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
+2026-12-12/13".
+
+- **What exists:** tabs Home, About, Services, Materials, Process,
+  Reviews and Photos on `/admin/website`, on the W1 engine (seven more
+  documents; same draft, preview, publish, history, permissions). Photo
+  uploads: `POST /api/admin/website/photos` (JPEG/PNG/WebP, 15 MB,
+  re-encoded to WebP without camera or location details, private bucket
+  `website-photos` created by the backend); public delivery
+  `GET /api/website/photos/:id` only while the published Photos document
+  names the photo. The website QR code needs no backend.
+- **SQL:** `backend/sql/w2_website_pages.sql` (SHA-256
+  `87b9562f876eca520e51d50cbc779a130417a3b0d9ca7a84938a7a49d6e58379`,
+  final `COMMIT` on line 1338) and its rollback (`df04bc62…646b4`) are
+  **generated**: change `shared/websiteContentSpec.js` or
+  `src/data/sitePageContent.js`, run
+  `node tools/website-sql/build-w2.mjs`, then update the pin, the commit
+  line and `LOCAL_EXPECTED.afterW2` in `tools/shared-db/apply.mjs` (and
+  its test) from a new rehearsal. Never edit the SQL by hand. **Not
+  approved, not applied on the shared database**; once it is applied
+  there, treat it like the W1 file (no change without a new review; a
+  later content change needs a new migration, not a regenerated W2).
+- **Shared stage:** `node tools/shared-db/apply.mjs --from=P8` (P8 dry
+  run, P9 apply and checks), in the owner's own console window, only with
+  the owner's approval. Its preflight refuses any database that is not
+  "W1 applied, W2 not applied".
+- **Until W2 is on a database** the Website page there lists only Contact
+  and Footer, and the public site shows its built-in text and sample
+  photos. Nothing breaks when the backend is newer than the database.
+- **Rehearsals (throwaway containers, fake data, no published database
+  port; need Docker Desktop, not the local Supabase stack):**
+  `bash tools/website-sql/setup-rehearsal.sh` builds `bw-rehearsal-db`
+  (baseline + Migration A + fix + W1; `--baseline` stops before
+  Migration A), then `node tools/website-sql/rehearse-w2.mjs` (63 checks)
+  and `node tools/website-sql/stack-check-w2.mjs` (33 checks, real backend
+  code through PostgREST), and the runner with
+  `--rehearsal --auto-go [--from=P8] [--backup]` and the env values
+  `BW_REHEARSAL_HOST`, `BW_REHEARSAL_NETWORK`, `BW_REHEARSAL_PASSWORD`.
+  Remove the container and the network `bw-rehearsal-net` when done.
+- **Not verified:** the photo store against real Supabase Storage (only
+  stand-ins so far); W2 on Supabase's hosted setup; anything behind a
+  real login.
+- **Content rules:** an uploaded photo shows no "Sample photo" label, so
+  only photos Braunwork may use go in; the Projects section and the
+  Portfolio stay untouched until the Projects page exists (one project
+  record, no duplicate).
+
 ## Security requirements
 
 Always validate input on the backend, enforce auth and permissions, keep
@@ -831,6 +907,13 @@ only for work that is implemented and verified.
     database sessions run through the `offline-db-session` skill; a
     backend run against the local database needs
     `WEBSITE_CMS_ENABLED=false` in the shell.
+12. **Website pages (W2), 2026-12-13:** page text, reviews, photos and
+    the QR code are built and tested locally (mocks, fake API in a
+    browser, throwaway database containers). The database stage is
+    proposed and **not on the shared database**; the photo store has
+    never talked to real Supabase Storage; replaced photo files are never
+    deleted; uploads are not malware-scanned (they are re-encoded as
+    pictures). See "Website pages (W2)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

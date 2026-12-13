@@ -31,7 +31,12 @@ and the next steps were recorded; later that night, the owner's approval
 of the residual-risk register, the code checks on the final commit, the
 verified push, and W1 recorded as accepted (EX-2 confirmed by the owner);
 later that day, W1 switched on in the owner's backend settings and the
-public side checked through the real backend.
+public side checked through the real backend. **Updated 2026-12-13:** the
+new execution order (one Admin page at a time, Website Management first),
+the Website Management work beyond W1 (page text, reviews, photos, QR
+code; database stage W2 proposed, not applied on the shared database) and
+the W1 reconciliation were recorded in their own section before "Next
+steps".
 Anything not independently verified is marked UNVERIFIED.
 **Status basis:** Repository inspection on the current `arvin` worktree. This
 document distinguishes code present in the repository from runtime or
@@ -400,8 +405,10 @@ No implementation was found for the following roadmap areas:
 - Projects (Work → Projects, roadmap Phase 7), including each project's
   Website tab; one shared project record for internal tracking and the
   portfolio.
-- Website Management modules beyond W1 (roadmap Phase 8): Portfolio, Page
-  Content, Website Photos, and Reviews & Mentions.
+- Website Management: the Portfolio (roadmap 8.2; it needs Projects
+  first). Page Content, Website Photos, Reviews and the website QR code
+  are built since 2026-12-13 (see "Website Management beyond W1"); their
+  database stage is not on the shared database yet.
 - Dashboard improvements (roadmap Phase 9): follow-ups, customer and project
   counts, recent inquiries and projects.
 - Automatic Gmail synchronization through the intended Pub/Sub flow (manual
@@ -1201,10 +1208,134 @@ verification.
   both are there since 2026-12-12); company confirmation of the Contact
   and Footer values (still open).
 
+## Website Management beyond W1 — status (2026-12-13)
+
+**In one sentence:** page text, reviews, photos and the website QR code
+are built and tested on this PC; the database part (W2) is **proposed and
+NOT applied on the shared database**, so on the real system the Website
+page still shows only Contact and Footer (plus the QR code button).
+
+### W1 reconciled against its acceptance criteria
+
+- The agreed criteria (D-2) are met and recorded: E1 40 of 40, TX-4, the
+  end-to-end publish, the approved residual-risk register (143 IDs, none
+  counted as passed), E2 4 of 4, applied on the shared database, switched
+  on. No authorized W1 database work is left.
+- **Not finished in real use:** nobody has saved, previewed, published or
+  restored anything through the real backend on the shared database, and
+  the staff website-access switch has not been used there. Claude Code
+  cannot do this (it has no admin login, and it does not write to the
+  shared database itself). The owner's first real edit closes it; the
+  same test is the first real use of W2.
+- Still open and the company's: confirmation of the Contact and Footer
+  values.
+
+### What was built
+
+- **Page text and Reviews** (`e7e78a4`): tabs Home, About, Services,
+  Materials, Process and Reviews on `/admin/website`, with the same
+  draft → preview → publish → history flow as Contact and Footer. The
+  preview shows the real public section. Reviews can be added, edited,
+  hidden, reordered and removed. One rules file
+  (`shared/websiteContentSpec.js`) drives the forms, the backend checks
+  and the database rules; the built-in text (`src/data/sitePageContent.js`)
+  is what the site shows when nothing is published.
+- **Website Photos** (`b816ba7`): a Photos tab with the 26 fixed photo
+  spots (Home 4 large + 3 cards, About 4, Services 6, Materials 6,
+  Process 1, Reviews 1, Contact 1). A spot keeps its labelled sample
+  photo until an uploaded photo is published for it. Uploads: JPEG, PNG
+  or WebP up to 15 MB, at least 300 px; every file is re-encoded with
+  `sharp` (upright, at most 2400 px, WebP), which removes camera and
+  location details. Files go to a **private** Storage bucket
+  (`website-photos`) that the backend creates on the first upload.
+  The public route `GET /api/website/photos/:id` hands out a photo only
+  while the published Photos content names it; drafts and previews load
+  photos through the signed-in admin route. Code:
+  `backend/services/websitePhotos.js`, `src/data/sitePhotoSpots.js`,
+  `src/data/sitePhotoRules.js`, `src/components/useSitePhotos.js`.
+- **Website QR code** (`4cddf98`): button in the Website page header;
+  PNG and SVG download; made in the browser, no database.
+- **Portfolio:** prepared only (roadmap 8.2; `PROJECT_DECISIONS.md`).
+
+### Database stage W2 (proposed)
+
+- `backend/sql/w2_website_pages.sql` (SHA-256 `87b9562f…e58379`, 1338
+  lines, final `COMMIT` on line 1338) and
+  `backend/sql/w2_website_pages_rollback.sql` (`df04bc62…646b4`). Both are
+  **generated** by `node tools/website-sql/build-w2.mjs` from the pinned
+  W1 file, the rules file and the built-in text; never edit them by hand.
+- What it does: adds seven documents (home, about, services, materials,
+  process, reviews, photos) to the W1 engine, each published with the
+  site's built-in content; replaces 9 W1 functions with the same text and
+  a longer document list; adds one helper function for the rules
+  (`braunwork_private.website_validate_fields`). No new table, no new
+  role, no grant to `anon` or `authenticated`; Contact and Footer are not
+  touched. Preflight refuses any database that is not exactly "W1
+  applied, W2 not applied".
+- Shared-stage tool: phases P8 (dry run) and P9 (apply and checks),
+  started with `node tools/shared-db/apply.mjs --from=P8`
+  (`caad462`, re-pinned in `b816ba7`). **Needs the owner's approval; not
+  run on the shared database.**
+- Until W2 is there, the backend and the page work as before: the Website
+  page lists only the documents the database has (Contact and Footer),
+  and the public site shows its built-in text and sample photos.
+
+### Tests performed (this PC only; throwaway containers with fake data)
+
+- Backend `npm test` 334/334; frontend, shared and tool unit tests
+  171/171; lint; build.
+- Browser checks against the fake API (`npm run check:browser`): public
+  15/15, Website page 99/99 (every tab, photo upload → preview → publish
+  → public page, QR downloads scanned with a QR reader, phone width),
+  Staff Management 21/21.
+- `tools/website-sql/rehearse-w2.mjs` 63/63 on a throwaway PostgreSQL
+  17.11 container: dry run, apply, the database rules equal the
+  JavaScript rules on 3649 cases, save/preview/publish as the real API
+  role, rollback back to the exact W1 schema.
+- `tools/website-sql/stack-check-w2.mjs` 33/33: the real backend code
+  (supabase-js → PostgREST → PostgreSQL) incl. the photo path with the
+  real photo service; the photo files went to an in-memory stand-in.
+- Shared-stage tool rehearsals: full run P0–P9 from the baseline (every
+  export equals the tested state; after W2 `fdfedd5f…04f66`),
+  `--from=P8 --backup` on a database that already had W1, and a second
+  `--from=P8` (refused by the preflight, nothing changed).
+- The rendered public page is identical before and after the photo
+  change while nothing is published (CMS off and on, 1440 and 390 px).
+
+### Not verified
+
+- **Real Supabase Storage.** The photo store ran only against stand-ins;
+  how the real service answers "not found" and "already exists" is an
+  assumption in the code. The first real upload is the test.
+- **Supabase's hosted setup** accepting W2's `CREATE OR REPLACE` under the
+  W1 owner roles: the dry run (P8) shows it and changes nothing if not.
+- Everything behind a real login (see the W1 note above).
+
+### Limits to know
+
+- Old photo files are never deleted automatically (a replaced photo stays
+  in private storage; nobody can reach it publicly).
+- The photo description is required by the form for visible photos, not
+  by the database.
+- "Mentions" and the photos of the Projects section are not editable.
+- No malware scanning of uploads (they are re-encoded as pictures, which
+  drops anything that is not picture data).
+
 ## Next steps
 
-- Development order (approved 2026-12-09, see the roadmap's "Development
-  sequence"): W1 test preparation and the approved W1 testing and database
+- **Execution order since 2026-12-12 (owner):** one Admin page at a time;
+  Website Management first, then Projects, the Project Website tab and
+  Portfolio, Customers, Dashboard, Staff/Settings/Audit, production
+  readiness (roadmap, "Development sequence"). **Current next steps
+  (2026-12-13):** (1) the owner's approval of W2 for the shared database,
+  then the run of `node tools/shared-db/apply.mjs --from=P8` in the
+  owner's own console window; (2) the owner's first real edit on
+  `/admin/website` (change a text, save, preview, publish; upload one
+  photo), which is also the first real use of W1's write paths and of
+  Supabase Storage; (3) the completion report for Website Management;
+  (4) Projects.
+- *(Older order, superseded 2026-12-12:)* Development order (approved
+  2026-12-09): W1 test preparation and the approved W1 testing and database
   work → Projects → Project Website tab and Portfolio → Customer Management →
   Page Content CMS → Website Photos → Reviews & Mentions → Dashboard
   improvements → Production readiness.

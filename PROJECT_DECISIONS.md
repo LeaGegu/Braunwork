@@ -70,9 +70,10 @@ silently convert them into requirements or assume they are already implemented.
 - Whether Projects needs a manual progress percentage or document uploads,
   and how a project's related inquiries are linked. (Statuses and scope are
   decided; milestones, task ownership and scheduling are not included.)
-- How published photos are delivered publicly while storage stays private,
-  and how the Footer service labels and the Services section share one list.
-  (The general website publishing rule is decided.)
+- *(Answered 2026-12-12/13, see "Website Management: decisions of
+  2026-12-12/13" below:)* how published photos are delivered publicly
+  while storage stays private, and how the Footer service labels and the
+  Services section relate.
 - Detailed access rules for Customers and Projects. Access to Gmail,
   settings and audit features also needs definition.
 - The Gmail synchronization architecture details: Pub/Sub subscription and
@@ -320,6 +321,77 @@ silently convert them into requirements or assume they are already implemented.
   that. Consequence: the system no longer shows which Contact and Footer
   values the company has confirmed; that is tracked outside it (the
   company's confirmation is still an open item).
+
+## Website Management: decisions of 2026-12-12/13
+
+**Execution order (owner, 2026-12-12).** One master execution per Admin
+page; a page is finished before the next one starts: Website Management →
+Projects → Project Website tab and Portfolio → Customers → Dashboard →
+Staff/Settings/Audit → production readiness. Routine technical decisions
+are Claude Code's to make; changes to the shared database still need the
+owner's approval each time (Claude Code's reading of "authorized
+shared-database testing" together with the standing SQL rule).
+
+**Made by Claude Code under that instruction; the owner can change any of
+them:**
+
+- **One engine for everything.** Page text, reviews and photos are more
+  documents in the W1 engine (same draft, preview, publish, history,
+  conflict handling and permissions), not new tables or a second system.
+- **One rules file.** `shared/websiteContentSpec.js` is the only place
+  that says which fields exist and how long they may be; the forms, the
+  backend and the database rules are derived from it, and the W2 SQL is
+  generated, so the three cannot drift apart unnoticed.
+- **Footer service labels and Services tiles stay separate lists.** The
+  footer uses short labels, the Services section titles with
+  descriptions; the footer's database rules are already live. Whoever
+  renames a service edits both tabs.
+- **Photo spots are fixed by the layout** (26 spots). The CMS replaces
+  photos; it does not add, remove or move spots (form-based, not a page
+  builder).
+- **Photo files:** private bucket created by the backend (no storage
+  SQL); every upload re-encoded (no camera or location details); the
+  backend hands out a photo only while the published Photos content
+  names it. Storage is never public.
+- **An uploaded photo loses the "Sample photo" label.** The upload form
+  reminds staff to use only photos Braunwork may use; the system cannot
+  check that.
+- **A description is required for visible photos** (in the form), and
+  optional for background spots.
+- **Old photo files are kept.** Nothing deletes a replaced photo; a
+  clean-up tool can come later if storage ever matters.
+- **Projects section stays as it is** ("Portfolio coming soon" and its
+  labelled sample layout) until Projects exists.
+- **QR code:** made in the browser from the site's own address, which
+  staff can correct; no setting in the database; available to everyone
+  who can open the Website page.
+- **"Mentions"** have no place in the current layout, so only reviews
+  are editable.
+
+### Portfolio: prepared architecture (not built)
+
+The Portfolio will use the same project records as internal Projects; no
+separate project list exists or will be created for the website.
+
+- **Record:** one `projects` table (Projects page). The project's
+  **Website tab** holds its public side: public title, category, short
+  description, location text (optional), photos, and a "show on the
+  website" switch. Customer names and internal notes are never part of
+  it.
+- **Photos:** the existing photo service (`createWebsitePhotoStore`:
+  clean, re-encode, private storage) with a bucket of its own for project
+  photos. The public route serves a project photo only while a published
+  project names it, the same rule as for website photos.
+- **Publishing:** an admin publishes a project's website side (staff with
+  the right access prepare it), the same split as in Website Management.
+- **Website → Portfolio** then only chooses which published projects are
+  shown and in what order (one more document in the website engine that
+  lists project IDs, or an order column on the project; decided when
+  Projects is built).
+- **Public site:** one more read route (`GET /api/website/projects`),
+  feeding the existing Projects section, which keeps "Portfolio coming
+  soon" while nothing is published. `src/data/projects.js` stays empty
+  and is removed then.
 
 ## Implementation observations (not new product decisions)
 
