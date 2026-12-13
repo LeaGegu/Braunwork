@@ -61,6 +61,12 @@ for (const key of docKeys) {
   versions.push({ id, doc_key: 'contact', content: { ...seed.contact, location: 'Old Location, Cavite' }, unconfirmed: [...fields.contact], confirmed: [], changed: ['location'], source: 'draft', restored_from: null, created_by: ids.other, created_at: nextTime() })
 }
 const grants = new Map()
+// Uploaded photos (kept as sent; the real backend re-encodes them as WebP).
+const photos = new Map()
+const photoTypes = ['image/jpeg', 'image/png', 'image/webp']
+const photoIdsOf = (content) => Object.values(content ?? {}).flat().map((spot) => spot.image).filter(Boolean)
+const sendPhoto = (res, photo, cache) => { res.writeHead(200, { 'Content-Type': photo.type, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' }); res.end(photo.bytes) }
+async function readBytes(req) { const parts = []; for await (const c of req) parts.push(c); return Buffer.concat(parts) }
 
 const send = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)) }
 const fail = (res, status, message, code) => send(res, status, { success: false, message, ...(code ? { code } : {}) })
@@ -91,6 +97,12 @@ async function api(req, res, url) {
   if (p === '/api/website/content') {
     if (!enabled) return send(res, 200, { success: true, data: null })
     return send(res, 200, { success: true, data: Object.fromEntries(docKeys.map((key) => [key, version(docs[key].published).content])) })
+  }
+  // Public photos: only those the published Photos document names.
+  const pp = /^\/api\/website\/photos\/([0-9a-f-]{36})$/.exec(p)
+  if (pp) {
+    const published = enabled && docs.photos ? photoIdsOf(version(docs.photos.published).content) : []
+    return published.includes(pp[1]) && photos.has(pp[1]) ? sendPhoto(res, photos.get(pp[1]), 'public, max-age=86400') : fail(res, 404, 'Not found.')
   }
   if (p === '/api/auth/login' && m === 'POST') {
     const body = await readBody(req)
@@ -147,6 +159,17 @@ async function api(req, res, url) {
   if (p === '/api/admin/website/access') return send(res, 200, { success: true, data: { is_admin: me.role === 'admin', can_edit: canEdit(me) } })
   if (!canEdit(me)) return fail(res, 403, 'Website management access is required.')
 
+  if (p === '/api/admin/website/photos' && m === 'POST') {
+    const type = String(req.headers['content-type'] ?? '')
+    const bytes = await readBytes(req)
+    if (!photoTypes.includes(type) || !bytes.length) return fail(res, 415, 'Use a JPEG, PNG or WebP photo.')
+    const id = randomUUID()
+    photos.set(id, { type, bytes })
+    return send(res, 201, { success: true, data: { id, width: 1600, height: 1200, bytes: bytes.length } })
+  }
+  const ap = /^\/api\/admin\/website\/photos\/([0-9a-f-]{36})$/.exec(p)
+  if (ap && m === 'GET') return photos.has(ap[1]) ? sendPhoto(res, photos.get(ap[1]), 'private, max-age=3600') : fail(res, 404, 'Not found.')
+
   if (p === '/api/admin/website/documents') {
     return send(res, 200, { success: true, data: docKeys.map((key) => { const d = docs[key]; return { doc_key: key, draft_revision: d.revision, draft_differs: d.draft !== d.published, draft_unconfirmed_count: version(d.draft).unconfirmed.length, published_unconfirmed_count: version(d.published).unconfirmed.length, published_generation: d.generation, draft_updated_at: null, published_at: null } }) })
   }
@@ -172,6 +195,7 @@ async function api(req, res, url) {
     const confirm = body.confirm_fields ?? []
     if (confirm.length && me.role !== 'admin') return fail(res, 403, 'Only an admin can confirm fields.')
     if (websitePageKeys.includes(key) && !validateWebsitePageContent(key, body.content)) return fail(res, 400, 'Invalid request.')
+    if (key === 'photos' && photoIdsOf(body.content).some((id) => !photos.has(id))) return fail(res, 400, 'A photo in this draft could not be found. Upload it again.')
     const cur = version(d.draft)
     const changed = fields[key].filter((f) => JSON.stringify(body.content[f]) !== JSON.stringify(cur.content[f]))
     const unconf = [...new Set([...cur.unconfirmed, ...changed])].filter((f) => !confirm.includes(f)).sort()

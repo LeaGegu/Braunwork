@@ -2,12 +2,13 @@ import { useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import SampleTag from '../components/SampleTag.jsx'
 import { useSiteContent } from '../components/useSiteContent.js'
-import { sitePhotos } from '../data/sitePhotos.js'
+import { useSitePhotos } from '../components/useSitePhotos.js'
 
 const formatIndex = (value) => String(value).padStart(2, '0')
 
 function Testimonials() {
   const { reviews: content } = useSiteContent()
+  const [sectionPhoto] = useSitePhotos('reviews')
   // Hidden reviews and mentions never reach the page.
   const reviews = content.reviews.filter((item) => !item.hidden)
   const notableMentions = content.mentions.filter((item) => !item.hidden)
@@ -43,8 +44,8 @@ function Testimonials() {
 
         <div className="bw-rev-art">
           <figure className="bw-photo bw-rev-photo">
-            <img alt={sitePhotos.livingStone.alt} loading="lazy" src={sitePhotos.livingStone.src} />
-            <SampleTag photo={sitePhotos.livingStone} />
+            <img alt={sectionPhoto.photo.alt} loading="lazy" src={sectionPhoto.photo.src} style={{ objectPosition: sectionPhoto.position }} />
+            <SampleTag photo={sectionPhoto.photo} />
           </figure>
           <blockquote aria-live="polite" className="bw-qcard" hidden={!review}>
             <div aria-hidden="true" className="qm">“</div>

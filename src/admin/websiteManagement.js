@@ -1,6 +1,6 @@
 // Pure helpers for the admin Website page: field definitions, form
 // conversion and checks (mirroring the server rules), labels and messages.
-import { textProblem, websitePageSpecs } from '../../shared/websiteContentSpec.js'
+import { isWebsitePhotoId, textProblem, websitePageSpecs } from '../../shared/websiteContentSpec.js'
 import { WebsiteApiError } from './websiteManagementApi.js'
 
 // What each page field is called in the form. The rules (lengths, how many
@@ -12,6 +12,25 @@ const sectionHead = [
   { key: 'heading', label: 'Heading' },
   { key: 'heading_accent', label: 'Heading, second part', help: accentHelp },
 ]
+// One photo spot. `names` on a list names its spots in layout order (the
+// same order as src/data/sitePhotoSpots.js); `decorative` lists the spots
+// that are pure background, where a description may stay empty.
+const photoSpotFields = [
+  { key: 'image', label: 'Photo' },
+  {
+    key: 'alt',
+    label: 'Description of the photo',
+    help: 'A few words for people who cannot see the photo, for example “Walnut kitchen with a stone island”.',
+  },
+  {
+    key: 'focus',
+    label: 'Part of the photo to keep in view',
+    help: 'The spot may show only part of a photo. Choose the part that must stay visible.',
+    options: { center: 'Centre', top: 'Top', bottom: 'Bottom', left: 'Left side', right: 'Right side' },
+  },
+]
+const photoSpots = (key, label, names, extra = {}) => ({ key, label, item: 'Photo', names, fields: photoSpotFields, ...extra })
+
 const pageDefinitions = {
   home: {
     title: 'Home',
@@ -168,6 +187,24 @@ const pageDefinitions = {
       },
     ],
   },
+  photos: {
+    title: 'Photos',
+    description: 'The photos in the fixed photo spots of the website. A spot keeps its sample photo, with the “Sample photo” label, until you upload your own photo for it and publish.',
+    fields: [
+      photoSpots('home_slides', 'Home: the four large photos', ['Large photo 1', 'Large photo 2', 'Large photo 3', 'Large photo 4'],
+        { help: 'Visitors page through these at the top of the website.' }),
+      photoSpots('home_cards', 'Home: the three cards', ['Card 1', 'Card 2', 'Card 3']),
+      photoSpots('about', 'About', ['Main photo', 'Small photo', 'Background of the Vision card', 'Team photo'],
+        { decorative: [2], help: 'The team photo spot stays empty on the website until a photo is published for it.' }),
+      photoSpots('services', 'Services: the six tiles', ['Tile 1', 'Tile 2', 'Tile 3', 'Tile 4', 'Tile 5', 'Tile 6'],
+        { help: 'In the order of the six services on the Services tab.' }),
+      photoSpots('materials', 'Materials: the six sample squares', ['Sample 1', 'Sample 2', 'Sample 3', 'Sample 4', 'Sample 5', 'Sample 6'],
+        { decorative: [0, 1, 2, 3, 4, 5], help: 'Small squares next to the material names on the Materials tab, in the same order.' }),
+      photoSpots('process', 'Process', ['Section photo']),
+      photoSpots('reviews', 'Reviews', ['Section photo']),
+      photoSpots('contact', 'Contact', ['Background photo'], { decorative: [0] }),
+    ],
+  },
 }
 
 function plural(count, word) {
@@ -179,6 +216,16 @@ function describeField(field, rule) {
   const [type] = rule
   if (type === 'b') {
     return { ...field, input: 'checkbox', rule }
+  }
+  if (type === 'i') {
+    return { ...field, input: 'photo', rule }
+  }
+  if (type === 'c') {
+    const missing = rule[1].filter((word) => !field.options?.[word])
+    if (missing.length > 0) {
+      throw new Error(`Website form definition: no name for the choice ${missing.join(', ')}.`)
+    }
+    return { ...field, input: 'choice', rule, choices: rule[1].map((value) => ({ value, label: field.options[value] })) }
   }
   if (type === 's' || type === 't') {
     const optional = rule[1] === 0
@@ -198,6 +245,9 @@ function describeField(field, rule) {
   }
   const [, minItems, maxItems, subRules] = rule
   const fixed = minItems === maxItems
+  if (field.names && (!fixed || field.names.length !== minItems)) {
+    throw new Error(`Website form definition: ${field.key} needs one name per entry.`)
+  }
   const hint = fixed
     ? `Always ${plural(minItems, 'entry').replace('entrys', 'entries')}.`
     : `${minItems} to ${maxItems} entries.`
@@ -261,10 +311,29 @@ export const websiteDocuments = Object.freeze({
 export const websiteDocumentKeys = Object.freeze(Object.keys(websiteDocuments))
 
 // The order of the tabs: the order of the sections on the website.
-export const websiteTabOrder = Object.freeze(['home', 'about', 'services', 'materials', 'process', 'reviews', 'contact', 'footer'])
+// Photos, which belong to several sections, come last.
+export const websiteTabOrder = Object.freeze(['home', 'about', 'services', 'materials', 'process', 'reviews', 'contact', 'footer', 'photos'])
 
 export function fieldLabel(docKey, fieldKey) {
   return websiteDocuments[docKey]?.fields.find((field) => field.key === fieldKey)?.label ?? fieldKey
+}
+
+// A list of photo spots (its entries have a photo field).
+export function isPhotoList(field) {
+  return field.input === 'list' && field.fields.some((sub) => sub.input === 'photo')
+}
+
+function emptyPhotoSpot(field) {
+  return Object.fromEntries(field.fields.map((sub) => [
+    sub.key,
+    sub.input === 'choice' ? sub.choices[0].value : '',
+  ]))
+}
+
+// What an entry of a list is called: its own name where the layout fixes
+// the entries (photo spots), otherwise "Review 2", "Step 3" and so on.
+export function listItemName(field, index) {
+  return field.names?.[index] ?? `${field.item} ${index + 1}`
 }
 
 function splitLines(value) {
@@ -273,6 +342,7 @@ function splitLines(value) {
 
 function fieldToForm(field, value) {
   if (field.input === 'checkbox') return value === true
+  if (field.input === 'choice') return field.choices.some((choice) => choice.value === value) ? value : field.choices[0].value
   if (field.input === 'lines') return Array.isArray(value) ? value.join('\n') : ''
   if (field.input === 'list') {
     return (Array.isArray(value) ? value : []).map((item) => itemToForm(field, item))
@@ -289,9 +359,11 @@ function fieldToContent(field, value) {
   if (field.input === 'checkbox') return value === true
   if (field.input === 'lines') return splitLines(value ?? '')
   if (field.input === 'list') {
-    return (value ?? []).map((item) => Object.fromEntries(
-      field.fields.map((sub) => [sub.key, fieldToContent(sub, item[sub.key])]),
-    ))
+    return (value ?? []).map((item) => {
+      const entry = Object.fromEntries(field.fields.map((sub) => [sub.key, fieldToContent(sub, item[sub.key])]))
+      // A photo spot without an uploaded photo carries nothing else.
+      return isPhotoList(field) && entry.image === '' ? emptyPhotoSpot(field) : entry
+    })
   }
   if (field.input === 'multiline') {
     // Line breaks are kept; spaces at the ends of lines and blank lines at
@@ -367,7 +439,19 @@ function collectFieldErrors(field, value, path, errors) {
       for (const sub of field.fields) {
         collectFieldErrors(sub, item[sub.key], `${path}.${index}.${sub.key}`, errors)
       }
+      // An uploaded photo needs a description, unless the spot is pure background.
+      if (isPhotoList(field) && item.image !== '' && item.alt === '' && !field.decorative?.includes(index)) {
+        errors[`${path}.${index}.alt`] ??= 'Describe the photo in a few words.'
+      }
     })
+    return
+  }
+  if (field.input === 'photo') {
+    if (value !== '' && !isWebsitePhotoId(value)) errors[path] = 'Upload the photo again.'
+    return
+  }
+  if (field.input === 'choice') {
+    if (!field.rule[1].includes(value)) errors[path] = 'Choose one of the options.'
     return
   }
   const problem = textProblem(value, field.rule)
@@ -411,6 +495,10 @@ export function summarizeWebsiteValue(field, value) {
   if (field.input === 'checkbox') return value === true ? 'Yes' : 'No'
   if (field.input === 'list') {
     if (!Array.isArray(value) || value.length === 0) return 'None'
+    if (isPhotoList(field)) {
+      const uploaded = value.map((item, index) => (item?.image ? `${listItemName(field, index)}${item.alt ? ` (${item.alt})` : ''}` : null)).filter(Boolean)
+      return uploaded.length === 0 ? 'No uploaded photo' : `Uploaded: ${uploaded.join(' · ')}`
+    }
     const first = field.fields.find((sub) => sub.input !== 'checkbox')
     return value.map((item) => {
       const text = String(item?.[first.key] ?? '')

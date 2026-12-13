@@ -18,8 +18,8 @@
 //
 // W2 (added 2026-12-12, PROPOSED: needs the owner's approval before it runs
 // on the shared database): phases P8 and P9 apply
-// backend/sql/w2_website_pages.sql (the six page documents of the Website
-// CMS) the same way: dry run first, then COMMIT, then read-only and
+// backend/sql/w2_website_pages.sql (the page documents of the Website
+// CMS: page text, reviews and photos) the same way: dry run first, then COMMIT, then read-only and
 // rolled-back checks. Start there with --from=P8 (Migration A, the fix and
 // W1 are already on the shared database).
 //
@@ -66,7 +66,7 @@ export const CHANGES = Object.freeze({
   migration_a: Object.freeze({ file: MIGRATION_A.file, sha256: MIGRATION_A.sha256, commitLine: MIGRATION_A.commitLine, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
   fix: Object.freeze({ file: ADMIN_FIX.file, sha256: ADMIN_FIX.sha256, commitLine: ADMIN_FIX.commitLine, commitText: 'COMMIT;', notices: ADMIN_FIX.notices }),
   w1: Object.freeze({ file: W1.file, sha256: W1.sha256, commitLine: W1.commitLine, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
-  w2: Object.freeze({ file: W2_FILE, sha256: '1e2b86c08df2208df78852a7c047d95d7cae86a65293eba02ba90e59ac036fd4', commitLine: 1311, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
+  w2: Object.freeze({ file: W2_FILE, sha256: '87b9562f876eca520e51d50cbc779a130417a3b0d9ca7a84938a7a49d6e58379', commitLine: 1338, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
 });
 
 // W2: the functions whose text the change replaces (owner and grants must
@@ -96,9 +96,10 @@ export const LOCAL_EXPECTED = Object.freeze({
   // (E2 of 2026-12-11T03-16-27-268Z-w1tests) with only the fix's renames
   // applied; the rehearsal of 2026-12-11 produced exactly this value.
   afterW1: 'bd8f48e92ec90fb848491ba1eb0fe6b1128d77311b664218e21f4376f215e692',
-  // After W2 on top of that: the rehearsal of 2026-12-12 (throwaway
-  // container, full run P1 to P9; its export after W1 was the value above).
-  afterW2: '183a2bbd9dccadcd798bfbdf0e1bd5a20df1a3d311e4378570a747f685d6eb3d',
+  // After W2 (with the Photos document) on top of that: the rehearsal of
+  // 2026-12-13 (throwaway container, full run P1 to P9; its export after
+  // W1 was the value above).
+  afterW2: 'fdfedd5f1f89ab1055befc5dd41db32847ff22d82ff45cd3742f7852c2104f66',
 });
 
 const exportArgs = Object.freeze({
@@ -206,7 +207,7 @@ export function judgeChange(kind, change, r) {
 // What the functional checks (sql/verify.sql) must show. level: 1 after
 // Migration A (public inquiries), 2 after the fix (plus staff updates and
 // the last-administrator rule), 3 after W1 (plus the W1 read paths), 4 after
-// W2 (the same checks; eight documents, and the six page documents must be
+// W2 (the same checks; every document, and the page documents must be
 // published with the website's built-in text, pages).
 // v: the result of the read-only run; before, after: the state snapshots
 // taken before the first change and right after the checks.
@@ -261,7 +262,7 @@ export function judgeVerify(level, v, before, after, pages = builtInPageContent)
     is('verify_w1_documents', { type: 'array', size: level >= 4 ? W2_ALL_KEYS.length : 2 });
     if (level >= 4) {
       const keys = isObject(p) ? Object.keys(p).sort() : [];
-      if (!isDeepStrictEqual(keys, [...W2_ALL_KEYS].sort())) problems.push(`verify_w1_published: documents ${keys.join(', ') || 'none'}, expected the eight documents`);
+      if (!isDeepStrictEqual(keys, [...W2_ALL_KEYS].sort())) problems.push(`verify_w1_published: documents ${keys.join(', ') || 'none'}, expected the ${W2_ALL_KEYS.length} documents`);
       for (const key of websitePageKeys) {
         if (!isDeepStrictEqual(p?.[key], JSON.parse(JSON.stringify(pages[key] ?? null)))) problems.push(`verify_w1_published: ${key} is not the website's built-in text`);
       }
@@ -319,7 +320,7 @@ export function judgeW2(pre, post) {
   const wantHelper = { exists: true, owner: 'postgres', security_definer: false, editor: true, publisher: false, access_admin: false, service_role: false, anon: false, authenticated: false };
   if (!isObject(h) || Object.keys(wantHelper).some((k) => h[k] !== wantHelper[k])) problems.push(`the helper function is not as designed: ${JSON.stringify(h ?? null)}`);
   if (pre?.w2?.w2_helper?.exists !== false) problems.push('the helper function existed before W2 (or could not be read)');
-  // Documents: the two W1 documents untouched, the six new ones as seeded.
+  // Documents: the two W1 documents untouched, the new ones as seeded.
   const docs = (x) => (Array.isArray(x) ? Object.fromEntries(x.map((d) => [d.doc_key, d])) : null);
   const d0 = docs(pre?.w2?.w2_documents);
   const d1 = docs(post?.w2?.w2_documents);
@@ -336,7 +337,7 @@ export function judgeW2(pre, post) {
   }
   // The six rules that list documents: before, the five lists of allowed
   // documents name two and the rule about field names spells out only
-  // "contact"; afterwards each of the six names all eight.
+  // "contact"; afterwards each of the six names every document.
   const lists = (x, want) => isObject(x) && isDeepStrictEqual(Object.values(x).sort(), want);
   if (!lists(pre?.w2?.w2_doc_lists, [1, 2, 2, 2, 2, 2])) problems.push(`document lists before W2 not as expected: ${JSON.stringify(pre?.w2?.w2_doc_lists ?? null)}`);
   if (!lists(post?.w2?.w2_doc_lists, Array(6).fill(W2_ALL_KEYS.length))) problems.push(`document lists after W2 not as expected: ${JSON.stringify(post?.w2?.w2_doc_lists ?? null)}`);

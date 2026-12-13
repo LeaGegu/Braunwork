@@ -50,11 +50,11 @@ SELECT 'w2_triggers', jsonb_object_agg(x.k, x.n ORDER BY x.k) FROM (
      AND ((n.nspname = 'braunwork_private' AND c.relname LIKE 'website\_%') OR (n.nspname = 'public' AND c.relname = 'staff_profiles'))
    GROUP BY 1) AS x;
 
--- The rules that list the allowed documents: how many of the eight
+-- The rules that list the allowed documents: how many of the
 -- document names each of them contains.
 SELECT 'w2_doc_lists', jsonb_object_agg(x.name, x.n ORDER BY x.name) FROM (
   SELECT c.relname || '.' || con.conname AS name,
-         (SELECT count(*) FROM unnest(ARRAY['contact', 'footer', 'home', 'about', 'services', 'materials', 'process', 'reviews']) AS k
+         (SELECT count(*) FROM unnest(ARRAY['contact', 'footer', 'home', 'about', 'services', 'materials', 'process', 'reviews', 'photos']) AS k
            WHERE pg_get_constraintdef(con.oid) LIKE '%''' || k || '''%') AS n
     FROM pg_constraint AS con JOIN pg_class AS c ON c.oid = con.conrelid JOIN pg_namespace AS n ON n.oid = c.relnamespace
    WHERE n.nspname = 'braunwork_private' AND c.relname LIKE 'website\_%' AND con.contype = 'c'

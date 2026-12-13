@@ -26,14 +26,14 @@ test('pins: the files are the pinned ones, in order (Migration A, fix, W1, then 
   // W2: the pinned file is exactly what the generator produces from the
   // pinned W1 file, the shared rules and the website's built-in text.
   assert.equal(CHANGES.w2.file, 'backend/sql/w2_website_pages.sql');
-  assert.equal(CHANGES.w2.sha256, '1e2b86c08df2208df78852a7c047d95d7cae86a65293eba02ba90e59ac036fd4');
+  assert.equal(CHANGES.w2.sha256, '87b9562f876eca520e51d50cbc779a130417a3b0d9ca7a84938a7a49d6e58379');
   assert.equal(bytes('w2').toString('utf8'), buildW2().files[CHANGES.w2.file]);
   assert.deepEqual({ ...LOCAL_EXPECTED }, {
     before: 'dbe20c142fcab929bed0b9447d818effab0e21500117a06777189c7692109956',
     afterMigrationA: 'e00f431a4f4392a9a11bcf0630e5c7e2b64fcc89633d91e76f596ef8ca711365',
     afterFix: '7b9e48798e0f5b8f9ed3af2009342c8905c75c137042db41dca93869b3cd709d',
     afterW1: 'bd8f48e92ec90fb848491ba1eb0fe6b1128d77311b664218e21f4376f215e692',
-    afterW2: '183a2bbd9dccadcd798bfbdf0e1bd5a20df1a3d311e4378570a747f685d6eb3d',
+    afterW2: 'fdfedd5f1f89ab1055befc5dd41db32847ff22d82ff45cd3742f7852c2104f66',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
   assert.equal(pinProblems(REPO, changed).length, 4);
@@ -339,7 +339,7 @@ test('judging the functional checks: exact results per level; anything missing, 
     const values = { verify_level: { level }, ...structuredClone(submit) };
     if (level >= 2) values.verify_staff_restored = { active_admins: 2, active_staff: 1, inactive: 0 };
     if (level >= 3) { values.verify_w1_published = { contact: { email: 'x' }, footer: { company_name: 'y' } }; values.verify_w1_documents = { type: 'array', size: 2 }; }
-    if (level >= 4) { Object.assign(values.verify_w1_published, JSON.parse(JSON.stringify(builtInPageContent))); values.verify_w1_documents.size = 8; }
+    if (level >= 4) { Object.assign(values.verify_w1_published, JSON.parse(JSON.stringify(builtInPageContent))); values.verify_w1_documents.size = 9; }
     return { status: 0, values, notices: level >= 2 ? staffNotices(2) : [],
       errors: level >= 3 ? [VERIFY_DENIED.submit, VERIFY_DENIED.published] : [VERIFY_DENIED.submit] };
   };
@@ -389,13 +389,13 @@ test('judging the functional checks: exact results per level; anything missing, 
   bad(3, (v) => { v.values.verify_w1_documents.size = 0; }, /verify_w1_documents/);
   bad(3, (v) => { v.errors = [VERIFY_DENIED.submit]; }, /expected exactly once: permission denied for function website_get_published/);
   bad(3, (v) => { v.values.verify_anon_published = {}; }, /verify_anon_published: anon was allowed/);
-  // Level 4 (after W2): eight documents; the six page documents carry the
+  // Level 4 (after W2): nine documents; the page documents carry the
   // website's built-in text, whatever order the database returns keys in.
-  bad(3, (v) => { v.values.verify_w1_documents.size = 8; }, /verify_w1_documents/);
+  bad(3, (v) => { v.values.verify_w1_documents.size = 9; }, /verify_w1_documents/);
   bad(4, (v) => { v.values.verify_w1_documents.size = 2; }, /verify_w1_documents/);
-  bad(4, (v) => { delete v.values.verify_w1_published.reviews; }, /expected the eight documents/);
+  bad(4, (v) => { delete v.values.verify_w1_published.reviews; }, /expected the 9 documents/);
   bad(4, (v) => { delete v.values.verify_w1_published.reviews; }, /reviews is not the website's built-in text/);
-  bad(4, (v) => { v.values.verify_w1_published.extra = {}; }, /expected the eight documents/);
+  bad(4, (v) => { v.values.verify_w1_published.extra = {}; }, /expected the 9 documents/);
   bad(4, (v) => { v.values.verify_w1_published.home.hero_title += '.'; }, /home is not the website's built-in text/);
   bad(4, (v) => { v.values.verify_w1_published.reviews.reviews.pop(); }, /reviews is not the website's built-in text/);
   bad(4, (v) => { delete v.values.verify_w1_published.contact; }, /no contact and footer content/);
@@ -409,7 +409,7 @@ test('judging W2 from outside: only the listed functions change, one is added, d
   assert.equal(W2_HELPER, 'braunwork_private.website_validate_fields(jsonb, jsonb)');
   assert.equal(W2_REPLACED.length, 9);
   assert.ok(W2_REPLACED.includes('public.website_get_published()') && W2_REPLACED.includes('braunwork_private.website_validate_content(text, jsonb)'));
-  assert.deepEqual([...W2_ALL_KEYS], ['contact', 'footer', 'home', 'about', 'services', 'materials', 'process', 'reviews']);
+  assert.deepEqual([...W2_ALL_KEYS], ['contact', 'footer', 'home', 'about', 'services', 'materials', 'process', 'reviews', 'photos']);
   const fn = (owner, md5) => ({ owner, acl: `{${owner}=X/${owner}}`, md5 });
   const other = 'public.website_get_version(uuid, uuid)';
   const w1 = { V1: [{ role: 'a' }], V2: [{ role: 'a' }], V5: { bypassrls: true }, w1_execute: { x: { anon: false } }, migration_a_execute: { y: { anon: false } },
@@ -428,7 +428,7 @@ test('judging W2 from outside: only the listed functions change, one is added, d
     for (const s of W2_REPLACED) p.w2.w2_functions[s].md5 = 'new';
     p.w2.w2_functions[W2_HELPER] = fn('postgres', 'helper');
     p.w2.w2_helper = { exists: true, owner: 'postgres', security_definer: false, editor: true, publisher: false, access_admin: false, service_role: false, anon: false, authenticated: false };
-    p.w2.w2_doc_lists = { a: 8, b: 8, c: 8, d: 8, e: 8, fields: 8 };
+    p.w2.w2_doc_lists = { a: 9, b: 9, c: 9, d: 9, e: 9, fields: 9 };
     return p;
   };
   assert.deepEqual(judgeW2(pre(), post()), []);
@@ -459,7 +459,7 @@ test('judging W2 from outside: only the listed functions change, one is added, d
   bad((b, a) => { a.w2.w2_helper.exists = true; }, /existed before W2/);
   bad((b) => { b.w2.w2_documents[0].draft_revision = 4; }, /the contact document changed/);
   bad((b) => { b.w2.w2_documents.pop(); }, /documents after W2/);
-  bad((b) => { b.w2.w2_documents.at(-1).versions = 2; }, /reviews document is not as seeded/);
+  bad((b) => { b.w2.w2_documents.at(-1).versions = 2; }, /photos document is not as seeded/);
   bad((b, a) => { a.w2.w2_documents.pop(); }, /documents before W2: contact/);
   bad((b) => { b.w2.w2_documents = undefined; }, /document list could not be read/);
   bad((b) => { b.w2.w2_doc_lists.fields = 7; }, /document lists after W2/);

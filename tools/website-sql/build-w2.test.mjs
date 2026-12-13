@@ -36,7 +36,7 @@ test('the migration deletes nothing; only the rollback deletes, and only page ro
   const deletes = files[W2_ROLLBACK_FILE].split('\n').filter((line) => line.startsWith('DELETE FROM'))
   assert.equal(deletes.length, 5)
   for (const line of deletes) {
-    assert.match(line, /WHERE doc_key IN \('home', 'about', 'services', 'materials', 'process', 'reviews'\);$/)
+    assert.match(line, /WHERE doc_key IN \('home', 'about', 'services', 'materials', 'process', 'reviews', 'photos'\);$/)
   }
 })
 
@@ -56,7 +56,8 @@ test('replaced functions differ from the W1 text only by the document list', () 
   const before = functions.w1['public.website_save_draft'].bodyLines
   const after = functions.w2['public.website_save_draft'].bodyLines
   const changed = after.filter((line) => !before.includes(line))
-  assert.equal(changed.length, 10, changed.join('\n'))
+  // One line for the document list, one WHEN line per document, the ELSE line.
+  assert.equal(changed.length, ALL_KEYS.length + 2, changed.join('\n'))
   assert.ok(changed.every((line) => line.includes('p_doc_key') || /^\s+(WHEN '[a-z]+' THEN ARRAY\[|ELSE ARRAY\[\]::text\[\] END;)/.test(line)), changed.join('\n'))
 })
 

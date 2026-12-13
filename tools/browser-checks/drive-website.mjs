@@ -40,6 +40,22 @@ const tabTitles = () => js(`[...document.querySelectorAll('[role=tab]')].map((t)
 const clickWhenReady = async (label) => { await waitFor(`[...document.querySelectorAll('button')].some((x) => x.textContent.trim() === ${JSON.stringify(label)} && !x.disabled)`); return clickButton(label) }
 const clickDialog = (label) => js(`(() => { const b = [...document.querySelectorAll('dialog[open] button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)} && !x.disabled); if (!b) return false; b.click(); return true })()`)
 const buttonState = (label) => js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); return b ? (b.disabled ? 'disabled' : 'enabled') : 'missing' })()`)
+// Puts a file into a file input the way a person choosing a file does. A
+// picture is drawn in the page; other types get a few bytes of text.
+const chooseFile = (sel, name, type) => js(`(async () => {
+  const input = document.querySelector(${JSON.stringify(sel)})
+  let blob = new Blob(['not a picture'], { type: ${JSON.stringify(type)} })
+  if (${JSON.stringify(type)}.startsWith('image/')) {
+    const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 480
+    const c = canvas.getContext('2d'); c.fillStyle = '#7a5a3c'; c.fillRect(0, 0, 640, 480); c.fillStyle = '#e9dfd0'; c.fillRect(80, 60, 300, 200)
+    blob = await new Promise((resolve) => canvas.toBlob(resolve, ${JSON.stringify(type)}, 0.9))
+  }
+  const data = new DataTransfer(); data.items.add(new File([blob], ${JSON.stringify(name)}, { type: ${JSON.stringify(type)} }))
+  input.files = data.files
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+  return true
+})()`)
+const setSelect = (sel, value) => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('change', { bubbles: true })); return true })()`)
 const setValue = (sel, value) => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
 async function shot(name, selector) {
   let clip
@@ -79,7 +95,7 @@ try {
   // ---- Admin ----
   await login(ON, 'admin@example.com')
   await waitFor(`document.querySelector('#website-home-hero_title')`)
-  check('admin: tabs follow the website, Home first', (await tabTitles()) === 'Home,About,Services,Materials,Process,Reviews,Contact,Footer', await tabTitles())
+  check('admin: tabs follow the website, Home first', (await tabTitles()) === 'Home,About,Services,Materials,Process,Reviews,Contact,Footer,Photos', await tabTitles())
   check('admin: Home form shows the current headline', (await js(`document.querySelector('#website-home-hero_title').value`)) === 'Built on experience.')
   await clickTab('Contact')
   await waitFor(`document.querySelector('#website-contact-email')`)
@@ -265,6 +281,73 @@ try {
     await waitFor(`document.querySelector('#website-${key}-${fieldId}')?.value === ${JSON.stringify('')} + ${JSON.stringify(original)}`)
   }
 
+  // ---- Photos ----
+  await clickTab('Photos')
+  if ((await js(`Boolean(document.querySelector('dialog[open]'))`))) await clickDialog('Leave without saving')
+  await waitFor(`document.querySelectorAll('.adm-w-photo').length === 26`)
+  const spotTags = await js(`[...document.querySelectorAll('.adm-w-photo legend .adm-tag')].map((t) => t.textContent.trim())`)
+  check('photos: 26 spots, 25 with a sample photo and one empty (team photo)', spotTags.length === 26 && spotTags.filter((t) => t === 'Sample photo').length === 25 && spotTags.filter((t) => t === 'Empty').length === 1, spotTags.join(','))
+  check('photos: every sample spot shows its sample photo', (await js(`[...document.querySelectorAll('.adm-w-photo-thumb img')].filter((img) => img.complete && img.naturalWidth > 0).length`)) === 25)
+  check('photos: no description or focus fields before an upload', (await js(`document.querySelectorAll('.adm-w-photo select, .adm-w-photo input[type=text]').length`)) === 0)
+  const firstFile = '[aria-label="Photo file for Large photo 1"]'
+  await chooseFile(firstFile, 'notes.txt', 'text/plain')
+  await waitFor(`document.querySelector('.adm-w-photo [role=alert]')`)
+  check('photos: a file that is not a photo is refused with a plain message', (await text('.adm-w-photo [role=alert]')).includes('Use a JPEG, PNG or WebP photo.'))
+  await chooseFile(firstFile, 'kitchen.jpg', 'image/jpeg')
+  await waitFor(`document.querySelector('.adm-w-photo legend .adm-tag')?.textContent.trim() === 'Your photo'`)
+  await waitFor(`document.querySelector('.adm-w-photo-thumb img')?.src.startsWith('blob:') && document.querySelector('.adm-w-photo-thumb img').naturalWidth > 0`)
+  check('photos: the uploaded photo is shown in its spot', (await js(`(() => { const img = document.querySelector('.adm-w-photo-thumb img'); return img.src.startsWith('blob:') && img.naturalWidth === 640 })()`)))
+  await sleep(150)
+  check('photos: a photo without a description blocks saving', (await buttonState('Save draft')) === 'disabled' && (await text('.adm-w-form')).includes('Describe the photo in a few words.'))
+  await setValue('#website-photos-home_slides-0-alt', 'Walnut kitchen with a stone island')
+  await setSelect('#website-photos-home_slides-0-focus', 'top')
+  await sleep(150)
+  await clickButton('Save draft')
+  const photoSaved = await waitFor(`document.body.innerText.includes('Draft saved.')`)
+  check('photos: draft saved', photoSaved, await js(`[...document.querySelectorAll('.adm-alert, .adm-w-err')].map((el) => el.innerText).join(' | ')`))
+  await waitFor(`document.body.innerText.includes('Draft differs from the website')`)
+  const draftPhotos = await js(`fetch('/api/website/content').then((r) => r.json())`)
+  check('photos: nothing public before publishing', draftPhotos.data.photos.home_slides[0].image === '')
+  await clickWhenReady('Preview draft')
+  await waitFor(`document.querySelector('.adm-w-preview .bw-hero-img')?.src.startsWith('blob:')`)
+  const previewHero = await js(`(() => { const img = document.querySelector('.adm-w-preview .bw-hero-img'); return { src: img.src.slice(0, 5), alt: img.alt, position: img.style.objectPosition } })()`)
+  check('photos: preview shows the uploaded photo in the real Home section', previewHero.src === 'blob:' && previewHero.alt === 'Walnut kitchen with a stone island' && /top| 0%$/.test(previewHero.position), JSON.stringify(previewHero))
+  check('photos: preview drops the sample label on the uploaded photo only', (await js(`document.querySelector('.adm-w-preview .bw-hero-sample') === null && document.querySelectorAll('.adm-w-preview .bw-sample').length > 0`)))
+  check('photos: preview shows every section that has photo spots', (await js(`['#home', '#about', '#services', '#process', '#contact'].every((id) => document.querySelector('.adm-w-preview ' + id))`)))
+  await shot('admin-1440-photos-preview', '.adm-w-preview-card')
+  await clickButton('Publish to website')
+  await waitFor(`document.querySelector('dialog[open]')`)
+  await clickDialog('Publish now')
+  await waitFor(`document.body.innerText.includes('Photos published.')`)
+  const publishedPhotos = await js(`fetch('/api/website/content').then((r) => r.json())`)
+  const photoId = publishedPhotos.data.photos.home_slides[0].image
+  check('photos: public content names the uploaded photo', /^[0-9a-f-]{36}$/.test(photoId) && publishedPhotos.data.photos.home_slides[0].focus === 'top')
+  check('photos: the published photo is served without a login', (await js(`fetch('/api/website/photos/${photoId}', { credentials: 'omit' }).then((r) => r.status + ' ' + r.headers.get('content-type'))`)) === '200 image/jpeg')
+  check('photos: an unknown photo is not served', (await js(`fetch('/api/website/photos/00000000-0000-4000-8000-000000000000').then((r) => r.status)`)) === 404)
+  await shot('admin-1440-photos')
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true })
+  await sleep(400)
+  check('mobile: photos form has no horizontal overflow', !(await js('document.documentElement.scrollWidth > document.documentElement.clientWidth')))
+  await shot('admin-390-photos')
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
+  // The public website shows the published photo, without the sample label.
+  await send('Page.navigate', { url: `${ON}/` })
+  await waitFor(`document.querySelector('#home .bw-hero-img')?.src.includes('/api/website/photos/')`)
+  await waitFor(`document.querySelector('#home .bw-hero-img').naturalWidth > 0`)
+  const publicHero = await js(`(() => { const img = document.querySelector('#home .bw-hero-img'); return { src: new URL(img.src).pathname, alt: img.alt, width: img.naturalWidth, sample: Boolean(document.querySelector('#home .bw-hero-sample')) } })()`)
+  check('photos: the public Home section shows the published photo, no sample label', publicHero.src === `/api/website/photos/${photoId}` && publicHero.alt === 'Walnut kitchen with a stone island' && publicHero.width === 640 && !publicHero.sample, JSON.stringify(publicHero))
+  check('photos: the other public photos keep their sample labels', (await js(`document.querySelectorAll('.bw-sample').length`)) > 5)
+  await shot('public-1440-home-photo', '#home')
+  await login(ON, 'admin@example.com')
+  await waitFor(`document.querySelector('#website-home-hero_title')`)
+  await clickTab('Photos')
+  await waitFor(`document.querySelector('#website-photos-home_slides-0-alt')`)
+  await clickButton('Use the sample photo again')
+  await sleep(150)
+  check('photos: "Use the sample photo again" puts the sample back in the form', (await js(`document.querySelector('.adm-w-photo legend .adm-tag').textContent.trim()`)) === 'Sample photo' && (await buttonState('Save draft')) === 'enabled')
+  await clickButton('Undo edits')
+  await sleep(150)
+
   // Mobile layout: a long form with lists.
   await clickTab('Reviews')
   await waitFor(`document.querySelector('#website-reviews-reviews-0-author')`)
@@ -323,6 +406,9 @@ try {
 } catch (error) {
   problems.push(`driver: ${error.message}`)
 } finally {
+  // Ask the browser to close itself first: stopping the launcher alone
+  // leaves its helper processes running.
+  try { await Promise.race([send('Browser.close'), sleep(2000)]) } catch { /* not connected */ }
   try { ws?.close() } catch { /* already closed */ }
   edge.kill()
 }

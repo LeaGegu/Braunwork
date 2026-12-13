@@ -1,8 +1,13 @@
 // Built-in text of the public page sections (Home, About, Services,
-// Materials, Process, Reviews): the content the site shipped with. It is
+// Materials, Process, Reviews) and the built-in state of the photo spots
+// (every spot shows its built-in photo): the content the site shipped with. It is
 // shown until published content arrives from Website Management, and
 // whenever that content is missing or not valid. The W2 database seed is
 // generated from this file (backend/sql/w2_website_pages.sql).
+
+function emptySpots(count) {
+  return Array.from({ length: count }, () => ({ image: '', alt: '', focus: 'center' }))
+}
 
 function deepFreeze(value) {
   if (value !== null && typeof value === 'object') {
@@ -235,5 +240,17 @@ export const builtInPageContent = deepFreeze({
         hidden: false,
       },
     ],
+  },
+  // No uploaded photo anywhere: each spot shows the photo the layout ships
+  // with (src/data/sitePhotoSpots.js).
+  photos: {
+    home_slides: emptySpots(4),
+    home_cards: emptySpots(3),
+    about: emptySpots(4),
+    services: emptySpots(6),
+    materials: emptySpots(6),
+    process: emptySpots(1),
+    reviews: emptySpots(1),
+    contact: emptySpots(1),
   },
 })

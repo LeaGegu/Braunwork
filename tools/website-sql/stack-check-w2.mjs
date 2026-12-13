@@ -14,7 +14,11 @@
 // Checked: the public route (/api/website/content through the real router
 // and the website's own loader), and the store methods the admin routes
 // call: list, read, save, history, preview, publish, restore, discard, the
-// error codes for a conflict and for refused content. Not covered: the
+// error codes for a conflict and for refused content; and the photo path:
+// the real photo service (sharp) and the real public photo route, with the
+// published Photos document read from the database. The photo FILES go to
+// a stand-in kept in memory (this throwaway setup has no Supabase Storage).
+// Not covered: the
 // sign-in step of the admin routes (Supabase Auth is not part of this
 // check; the routes above the store are unit-tested with mocks).
 import { spawnSync } from 'node:child_process'
@@ -25,11 +29,33 @@ import { loadSiteContent, builtInSiteContent } from '../../src/data/siteContent.
 import { createWebsitePublicRouter } from '../../backend/routes/websitePublic.js'
 import { mapWebsiteRpcError } from '../../backend/services/websiteCms.js'
 import { createWebsiteContentStore } from '../../backend/services/websiteContentStore.js'
+import { createWebsitePhotoStore } from '../../backend/services/websitePhotos.js'
+import { websitePageKeys } from '../../shared/websiteContentSpec.js'
 import { REPO } from './build-w2.mjs'
 
 const requireBackend = createRequire(path.join(REPO, 'backend', 'package.json'))
 const { createClient } = requireBackend('@supabase/supabase-js')
 const express = requireBackend('express')
+const sharp = requireBackend('sharp')
+const DOCUMENTS = websitePageKeys.length + 2
+
+// Stand-in for Supabase Storage: one private bucket kept in memory.
+function memoryStorage() {
+  const files = new Map()
+  let bucket = null
+  const missing = (message) => ({ data: null, error: { status: 404, message } })
+  return {
+    files,
+    async getBucket() { return bucket ? { data: bucket, error: null } : missing('Bucket not found') },
+    async createBucket(name, options) { bucket = { id: name, name, public: options.public }; return { data: { name }, error: null } },
+    from() {
+      return {
+        async upload(file, data) { files.set(file, Buffer.from(data)); return { data: { path: file }, error: null } },
+        async download(file) { return files.has(file) ? { data: new Blob([files.get(file)]), error: null } : missing('Object not found') },
+      }
+    },
+  }
+}
 
 const DB = 'bw-rehearsal-db'
 const REST = 'bw-rehearsal-rest'
@@ -57,7 +83,7 @@ async function main() {
   const state = docker(['exec', '-i', DB, 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1'], {
     input: "SELECT (to_regprocedure('braunwork_private.website_validate_fields(jsonb, jsonb)') IS NOT NULL)::text || '/' || (SELECT count(*) FROM braunwork_private.website_documents);",
   })
-  if (state.status !== 0 || state.out !== 'true/8') throw new Error(`${DB} must be running with W2 applied (found: ${state.out || state.err})`)
+  if (state.status !== 0 || state.out !== `true/${DOCUMENTS}`) throw new Error(`${DB} must be running with W2 applied (found: ${state.out || state.err})`)
   if (docker(['image', 'inspect', REST_IMAGE]).status !== 0) throw new Error(`${REST_IMAGE} is not cached locally (no download is allowed)`)
 
   // A password for the API login role of the throwaway database, and a
@@ -101,7 +127,9 @@ async function main() {
     const store = createWebsiteContentStore(client)
     const quiet = { error() {}, warn() {}, info() {}, log() {} }
     const app = express()
-    app.use('/api/website', createWebsitePublicRouter({ enabled: true, store, logger: quiet }))
+    const storage = memoryStorage()
+    const photoStore = createWebsitePhotoStore({ storageClient: storage })
+    app.use('/api/website', createWebsitePublicRouter({ enabled: true, store, logger: quiet, photoStore, publishedPhotosTtlMs: 0 }))
     const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)) })
     const base = `http://127.0.0.1:${server.address().port}`
     const publicContent = async () => loadSiteContent({ fetchImpl: (url, init) => fetch(`${base}${url}`, init) })
@@ -109,13 +137,13 @@ async function main() {
     try {
       // ---- Public route ----
       const first = await rawPublic()
-      check('public route: success with all eight sections', first.success === true && Object.keys(first.data).length === 8, Object.keys(first.data ?? {}).join(','))
+      check(`public route: success with all ${DOCUMENTS} sections`, first.success === true && Object.keys(first.data).length === DOCUMENTS, Object.keys(first.data ?? {}).join(','))
       check('public route: every section equals the built-in website text', same(first.data, builtInSiteContent))
       check('the website loader accepts it (no fallback needed)', same(await publicContent(), builtInSiteContent))
 
       // ---- Reads the admin routes use ----
       const list = await store.listDocuments({ actorId: ADMIN })
-      check('list: eight documents', !list.error && list.data.length === 8, list.error?.code)
+      check(`list: ${DOCUMENTS} documents`, !list.error && list.data.length === DOCUMENTS, list.error?.code)
       const before = await store.getDocument({ actorId: ADMIN, docKey: 'services' })
       check('read: the Services document with draft and published text', !before.error && same(before.data.draft_content, builtInSiteContent.services) && before.data.draft_differs === false, before.error?.code)
 
@@ -166,6 +194,40 @@ async function main() {
       const bigPreview = await store.openPreview({ actorId: ADMIN, docKey: 'reviews', expectedRevision: big.data?.draft_revision })
       const bigPublished = await store.publish({ actorId: ADMIN, docKey: 'reviews', previewToken: bigPreview.data?.preview_token })
       check('large Reviews document: published and returned whole by the public route', !bigPublished.error && same((await publicContent()).reviews, reviews), bigPublished.error?.code)
+
+      // ---- Photos: upload -> draft -> publish -> public photo route ----
+      const picture = await sharp({ create: { width: 1200, height: 800, channels: 3, background: { r: 122, g: 90, b: 60 } } })
+        .withExif({ IFD0: { Make: 'Stack check camera' }, IFD3: { GPSLatitudeRef: 'N' } }).jpeg().toBuffer()
+      const photo = await photoStore.save(picture)
+      const storedMeta = await sharp(storage.files.get(`${photo.id}.webp`)).metadata()
+      check('photo upload: stored as WebP without camera or location details', photo.width === 1200 && storedMeta.format === 'webp' && !storedMeta.exif && !storedMeta.xmp, JSON.stringify({ format: storedMeta.format, exif: Boolean(storedMeta.exif) }))
+      const photoUrl = `${base}/api/website/photos/${photo.id}`
+      check('public photo route: an uploaded but unpublished photo is not served', (await fetch(photoUrl)).status === 404)
+      const photos = structuredClone(builtInSiteContent.photos)
+      photos.home_slides[0] = { image: photo.id, alt: 'Stack check photo', focus: 'top' }
+      const photosBefore = await store.getDocument({ actorId: ADMIN, docKey: 'photos' })
+      const photosSaved = await store.saveDraft({ actorId: ADMIN, docKey: 'photos', expectedRevision: photosBefore.data.draft_revision, content: photos, confirmFields: [] })
+      check('photos: draft naming the uploaded photo is saved', !photosSaved.error, photosSaved.error?.code)
+      check('public photo route: still not served while it is only in a draft', (await fetch(photoUrl)).status === 404)
+      const badPhotos = structuredClone(photos)
+      badPhotos.home_slides[1] = { image: 'not-a-photo-id', alt: '', focus: 'center' }
+      const photosRefused = await store.saveDraft({ actorId: ADMIN, docKey: 'photos', expectedRevision: photosSaved.data?.draft_revision, content: badPhotos, confirmFields: [] })
+      check('photos: a value that is not a photo ID is refused by the database', photosRefused.error?.code === '22023', JSON.stringify(photosRefused.error))
+      const photosPreview = await store.openPreview({ actorId: ADMIN, docKey: 'photos', expectedRevision: photosSaved.data?.draft_revision })
+      const photosPublished = await store.publish({ actorId: ADMIN, docKey: 'photos', previewToken: photosPreview.data?.preview_token })
+      check('photos: published', !photosPublished.error, photosPublished.error?.code)
+      const served = await fetch(photoUrl)
+      const servedBytes = Buffer.from(await served.arrayBuffer())
+      check('public photo route: the published photo is served as WebP, cacheable, no sniffing',
+        served.status === 200 && served.headers.get('content-type') === 'image/webp' && /public/.test(served.headers.get('cache-control') ?? '') &&
+        served.headers.get('x-content-type-options') === 'nosniff' && servedBytes.equals(storage.files.get(`${photo.id}.webp`)),
+        `${served.status} ${served.headers.get('content-type')} ${served.headers.get('cache-control')}`)
+      check('public route and website loader: the Photos document names the photo', same((await publicContent()).photos, photos))
+      const photosNow = await store.getDocument({ actorId: ADMIN, docKey: 'photos' })
+      const back = await store.saveDraft({ actorId: ADMIN, docKey: 'photos', expectedRevision: photosNow.data.draft_revision, content: builtInSiteContent.photos, confirmFields: [] })
+      const backPreview = await store.openPreview({ actorId: ADMIN, docKey: 'photos', expectedRevision: back.data?.draft_revision })
+      const backPublished = await store.publish({ actorId: ADMIN, docKey: 'photos', previewToken: backPreview.data?.preview_token })
+      check('public photo route: no longer served once the sample photo is published again', !backPublished.error && (await fetch(photoUrl)).status === 404, backPublished.error?.code)
     } finally {
       await new Promise((resolve) => server.close(resolve))
     }

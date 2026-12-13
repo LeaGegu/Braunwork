@@ -114,13 +114,14 @@ function main() {
   check('W2: role memberships and schema grants unchanged', roleFingerprint() === roles0)
   const schema1 = schemaExport()
   const data1 = dataFingerprint()
-  check('W2: eight documents', value('SELECT string_agg(doc_key, \',\' ORDER BY doc_key) FROM braunwork_private.website_documents') === 'about,contact,footer,home,materials,process,reviews,services')
+  const allKeys = ['contact', 'footer', ...websitePageKeys]
+  check(`W2: ${allKeys.length} documents`, value('SELECT string_agg(doc_key, \',\' ORDER BY doc_key COLLATE "C") FROM braunwork_private.website_documents') === [...allKeys].sort().join(','))
   r = psql(w2)
   check('W2 a second time: refused by its preflight, nothing changed', r.status !== 0 && /W2 preflight failed: W2 is already applied/.test(r.err) && schemaExport() === schema1 && dataFingerprint() === data1, r.err)
 
   // ---- 3. As the backend (service_role) ----
   const published = call('public.website_get_published()')
-  check('public read: all eight documents, equal to the built-in website text', published.ok && JSON.stringify(sortKeys(published.data)) === JSON.stringify(sortKeys(builtInSiteContent)),
+  check('public read: every document, equal to the built-in website content', published.ok && JSON.stringify(sortKeys(published.data)) === JSON.stringify(sortKeys(builtInSiteContent)),
     published.ok ? Object.keys(published.data).join(',') : published.message)
   for (const key of websitePageKeys) {
     const size = Number(value(`SELECT octet_length(v.content::text) FROM braunwork_private.website_documents AS d JOIN braunwork_private.website_document_versions AS v ON v.id = d.published_version_id WHERE d.doc_key = ${lit(key)}`))
@@ -131,7 +132,7 @@ function main() {
     check(`${role} cannot call the public read function directly`, refused.status !== 0 && /permission denied/.test(refused.err), refused.err)
   }
   const list = call(`public.website_admin_list_documents(${lit(ADMIN)})`)
-  check('admin list: eight documents, none with a draft', list.ok && list.data.length === 8 && list.data.every((d) => d.draft_differs === false && d.draft_revision === 0))
+  check('admin list: every document, none with a draft', list.ok && list.data.length === allKeys.length && list.data.every((d) => d.draft_differs === false && d.draft_revision === 0))
 
   // Home: save -> preview -> publish.
   const home = structuredClone(builtInSiteContent.home)
@@ -184,6 +185,30 @@ function main() {
   check('staff with website access can save a page draft', granted.ok && saved.ok && saved.data.draft_revision === 1, granted.message ?? saved.message)
   check('staff with website access cannot open a preview', call(`public.website_open_preview(${lit(STAFF)}, 'process', 1, ${lit(uuid())})`).code === '42501')
   check('an unknown actor is refused', saveDraft(uuid(), 'process', 1, { ...process, intro: 'Other.' }).code === '42501')
+
+  // Photos: staff places an uploaded photo in a spot; an admin publishes it.
+  const PHOTO = '5e0f3c1a-7b2d-4e6f-8a9b-0c1d2e3f4a5b'
+  const photos = structuredClone(builtInSiteContent.photos)
+  photos.home_slides[1] = { image: PHOTO, alt: 'Rehearsal kitchen with a stone island', focus: 'top' }
+  saved = saveDraft(STAFF, 'photos', 0, photos)
+  check('photos: staff with website access saves a photo spot as a draft', saved.ok && saved.data.draft_revision === 1, saved.message)
+  check('photos: the public read still shows no uploaded photo', call('public.website_get_published()').data.photos.home_slides[1].image === '')
+  const photoPreview = call(`public.website_open_preview(${lit(ADMIN)}, 'photos', 1, ${lit(uuid())})`)
+  const photoPublish = call(`public.website_publish(${lit(ADMIN)}, 'photos', ${lit(photoPreview.data?.preview_token)}, ${lit(uuid())})`)
+  check('photos: admin previews and publishes; the public read carries the photo, its description and focus', (() => {
+    const spot = call('public.website_get_published()').data.photos.home_slides
+    return photoPublish.ok && spot[1].image === PHOTO && spot[1].alt === 'Rehearsal kitchen with a stone island' && spot[1].focus === 'top' && spot[0].image === ''
+  })(), photoPublish.message)
+  check('photos: a file name or a web address instead of a photo ID is refused', ['kitchen.jpg', 'https://example.com/a.jpg', PHOTO.toUpperCase()].every((image) => {
+    const bad = structuredClone(photos)
+    bad.about[0].image = image
+    return saveDraft(ADMIN, 'photos', 1, bad).code === '22023'
+  }))
+  check('photos: the number of spots is fixed', (() => {
+    const bad = structuredClone(photos)
+    bad.home_slides.push({ image: '', alt: '', focus: 'center' })
+    return saveDraft(ADMIN, 'photos', 1, bad).code === '22023'
+  })())
 
   // Refusals.
   check('an unknown document is refused', saveDraft(ADMIN, 'blog', 0, {}).code === '22023' && call(`public.website_admin_get_document(${lit(ADMIN)}, 'blog')`).code === '22023')
@@ -250,7 +275,7 @@ SELECT c.i || ':' || pg_temp.accepts(c.k, c.content) FROM (VALUES\n${rows}) AS c
   check('rollback: the schema equals the schema before W2, byte for byte', schemaExport() === schema0)
   check('rollback: role memberships and schema grants unchanged', roleFingerprint() === roles0)
   check(`rollback: page rows deleted (${before.slice(4).join(', ')} -> 0), Contact, Footer and staff-access rows all kept`,
-    after[0] === '2' && after.slice(4).every((n) => n === '0') && after.slice(1, 4).join('/') === before.slice(1, 4).join('/') && Number(before[4]) > 6, `${before} -> ${after}`)
+    after[0] === '2' && after.slice(4).every((n) => n === '0') && after.slice(1, 4).join('/') === before.slice(1, 4).join('/') && Number(before[4]) > websitePageKeys.length, `${before} -> ${after}`)
   check('rollback: the public read returns exactly Contact and Footer again', (() => {
     const now = call('public.website_get_published()')
     return now.ok && JSON.stringify(Object.keys(now.data).sort()) === '["contact","footer"]' && saveDraft(ADMIN, 'home', 0, home).code === '22023'
@@ -278,6 +303,7 @@ function sortKeys(v) {
 // store; the backend refuses those before the database is asked).
 function buildCases() {
   const cases = []
+  const PHOTO_ID = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
   const add = (label, key, content) => cases.push({ label, key, content })
   const texts = ['', ' ', 'x', ' x', 'x ', 'x\n', '\nx', 'a\nb', 'a\n\nb', 'a\tb', 'a\rb', 'a<b', 'a>b', 'a\u007fb', 'a\u0085b', 'a\u009fb',
     'a b', ' x', 'a b', 'ñ', '\u{1F60D}', 'a​b', 'a\\b', 'a"b', "a'b", 'a\u0001b', 'a\u001fb', '&amp;', '$$', '%s']
@@ -303,7 +329,7 @@ function buildCases() {
         set('line is a number', [5, ...base[field].slice(1)])
       } else if (type === 'o') {
         const [, minItems, maxItems, sub] = rule
-        const item = base[field][0] ?? Object.fromEntries(Object.entries(sub).map(([k, r]) => [k, r[0] === 'b' ? false : r[0] === 'l' ? ['x'] : 'x']))
+        const item = base[field][0] ?? Object.fromEntries(Object.entries(sub).map(([k, r]) => [k, r[0] === 'b' ? false : r[0] === 'l' ? ['x'] : r[0] === 'i' ? '' : r[0] === 'c' ? r[1][0] : 'x']))
         for (const n of [minItems - 1, minItems, maxItems, maxItems + 1]) if (n >= 0) set(`${n} entries`, Array.from({ length: n }, () => structuredClone(item)))
         const rest = base[field].slice(1)
         const first = (label, v) => set(`entry ${label}`, [v, ...rest])
@@ -315,6 +341,19 @@ function buildCases() {
             if (subRule[0] === 's' || subRule[0] === 't') {
               for (const t of texts) first(`${subField} ${JSON.stringify(t)}`, { ...item, [subField]: t })
               for (const n of [subRule[1] - 1, subRule[2], subRule[2] + 1]) if (n >= 0) first(`${subField} length ${n}`, { ...item, [subField]: 'y'.repeat(n) })
+            }
+            if (subRule[0] === 'i') {
+              // A photo: '' or the ID of an uploaded photo, nothing else.
+              for (const v of ['', PHOTO_ID, PHOTO_ID.toUpperCase(), `${PHOTO_ID}\n`, ` ${PHOTO_ID}`, `{${PHOTO_ID}}`, PHOTO_ID.slice(1), `${PHOTO_ID}0`, PHOTO_ID.replaceAll('-', ''),
+                'g'.repeat(36), ' ', 'x', 'photo.jpg', '../../x', 'https://example.com/a.jpg', null, 5, true, [PHOTO_ID], { id: PHOTO_ID }]) {
+                first(`${subField} ${JSON.stringify(v)}`, { ...item, [subField]: v })
+              }
+            }
+            if (subRule[0] === 'c') {
+              // One of the listed words, exactly.
+              for (const v of [...subRule[1], '', 'Center', 'TOP', 'top ', ' top', 'top\n', 'middle', 'top left', 'center,top', null, 5, false, ['top'], { top: true }]) {
+                first(`${subField} ${JSON.stringify(v)}`, { ...item, [subField]: v })
+              }
             }
             if (subRule[0] === 'l') { first(`${subField} empty list`, { ...item, [subField]: [] }); first(`${subField} bad line`, { ...item, [subField]: ['a<b'] }); first(`${subField} too many`, { ...item, [subField]: Array.from({ length: subRule[2] + 1 }, () => 'x') }) }
           }

@@ -2,33 +2,17 @@ import Icon from '../components/Icon.jsx'
 import PlanLines from '../components/PlanLines.jsx'
 import SampleTag from '../components/SampleTag.jsx'
 import { useSiteContent } from '../components/useSiteContent.js'
-import { sitePhotos } from '../data/sitePhotos.js'
+import { useSitePhotos } from '../components/useSitePhotos.js'
 
-// The photo spots are fixed by the layout; titles and descriptions come from
-// the Services and Materials content (Website Management), in the same order.
-const productPhotos = [
-	{ photo: sitePhotos.kitchenBright, position: '50% 60%' },
-	{ photo: sitePhotos.closetIsland, position: '65% 50%' },
-	{ photo: sitePhotos.vanityFloating, position: '62% 50%' },
-	{ photo: sitePhotos.tvWall, position: '50% 50%' },
-	{ photo: sitePhotos.countertopDetail, position: '50% 72%' },
-	{ photo: sitePhotos.commercialInterior, position: '62% 50%' },
-]
-
-// Close-up crops of sample photos that illustrate the listed materials.
-const swatchPhotos = [
-	{ photo: sitePhotos.kitchenDark, size: '700%', position: '55.8% 20%' },
-	{ photo: sitePhotos.kitchenDark, size: '700%', position: '75.3% 1%' },
-	{ photo: sitePhotos.kitchenDark, size: '700%', position: '31.2% 33.1%' },
-	{ photo: sitePhotos.wardrobeGlass, size: '380%', position: '47% 45%' },
-	{ photo: sitePhotos.countertopDetail, size: '420%', position: '25% 70%' },
-	{ photo: sitePhotos.vanityWood, size: '360%', position: '30% 66%' },
-]
+// The photo spots are fixed by the layout (src/data/sitePhotoSpots.js);
+// titles and descriptions come from the Services and Materials content
+// (Website Management), in the same order.
 
 const formatIndex = (value) => String(value).padStart(2, '0')
 
 export function ServicesSection() {
 	const { services } = useSiteContent()
+	const productPhotos = useSitePhotos('services')
 	const productCategories = productPhotos.map((spot, index) => ({ ...spot, ...services.products[index] }))
 
 	return (
@@ -102,6 +86,7 @@ export function ServicesSection() {
 
 export function MaterialsSection() {
 	const { materials } = useSiteContent()
+	const swatchPhotos = useSitePhotos('materials')
 	const materialSwatches = swatchPhotos.map((spot, index) => ({ ...spot, ...materials.swatches[index] }))
 
 	return (
@@ -132,8 +117,10 @@ export function MaterialsSection() {
 						{materialSwatches.map((swatch, index) => (
 							<div key={index} className="bw-sw">
 								<div
-									aria-hidden="true"
+									aria-hidden={swatch.uploaded && swatch.photo.alt ? undefined : 'true'}
+									aria-label={swatch.uploaded && swatch.photo.alt ? swatch.photo.alt : undefined}
 									className="chip"
+									role={swatch.uploaded && swatch.photo.alt ? 'img' : undefined}
 									style={{
 										backgroundImage: `url(${swatch.photo.src})`,
 										backgroundSize: swatch.size,

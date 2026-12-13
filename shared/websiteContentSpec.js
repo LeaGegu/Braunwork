@@ -1,6 +1,6 @@
 // Content rules for the Website Management page documents (W2): Home, About,
-// Services, Materials, Process and Reviews. Contact and Footer (W1) keep
-// their own rules.
+// Services, Materials, Process, Reviews and Photos. Contact and Footer (W1)
+// keep their own rules.
 //
 // One description, used three times: the admin form checks it, the backend
 // checks it, and the database checks it (the W2 migration embeds this same
@@ -9,9 +9,19 @@
 //   ['t', min, max]                      text that may contain line breaks
 //   ['b']                                true or false
 //   ['l', minItems, maxItems, min, max]  list of one-line texts
-//   ['o', minItems, maxItems, {fields}]  list of items; fields are s, t, b or l
+//   ['o', minItems, maxItems, {fields}]  list of items; fields are s, t, b, l, i or c
+//   ['i']                                a photo: '' (the website's built-in
+//                                        photo) or the ID of an uploaded photo
+//   ['c', [words]]                       one of a fixed list of words
 // Lengths count characters. Text has no spaces (or line breaks) at either
 // end and never contains control characters or the characters < and >.
+
+// One photo spot of the layout. image '' keeps the built-in photo (with its
+// own description and framing); alt describes an uploaded photo for people
+// who cannot see it (empty for a purely decorative background); focus says
+// which part of an uploaded photo stays visible when the spot crops it.
+export const websitePhotoFocus = Object.freeze(['center', 'top', 'bottom', 'left', 'right'])
+const photoSpot = Object.freeze({ image: ['i'], alt: ['s', 0, 160], focus: ['c', websitePhotoFocus] })
 
 export const websitePageSpecs = Object.freeze({
   home: {
@@ -103,6 +113,21 @@ export const websitePageSpecs = Object.freeze({
       mentions: ['o', 0, 12, { author: ['s', 1, 80], quote: ['t', 1, 1500], hidden: ['b'] }],
     },
   },
+  // The fixed photo spots of the layout, section by section (their number
+  // and order belong to the layout; see src/data/sitePhotoSpots.js).
+  photos: {
+    maxBytes: 24576,
+    fields: {
+      home_slides: ['o', 4, 4, photoSpot],
+      home_cards: ['o', 3, 3, photoSpot],
+      about: ['o', 4, 4, photoSpot],
+      services: ['o', 6, 6, photoSpot],
+      materials: ['o', 6, 6, photoSpot],
+      process: ['o', 1, 1, photoSpot],
+      reviews: ['o', 1, 1, photoSpot],
+      contact: ['o', 1, 1, photoSpot],
+    },
+  },
 })
 
 export const websitePageKeys = Object.freeze(Object.keys(websitePageSpecs))
@@ -115,6 +140,11 @@ export function websitePageFields(docKey) {
 // [[:cntrl:]<>] in the database.
 const forbiddenCharacters = /[\p{Cc}<>]/u
 // Half of a character pair on its own: JSON the database cannot store.
+// The ID of an uploaded photo (lower-case UUID), as the backend issues it.
+const photoIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+export function isWebsitePhotoId(value) {
+  return typeof value === 'string' && photoIdPattern.test(value)
+}
 const brokenPair = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:[^\uD800-\uDBFF]|^)[\uDC00-\uDFFF]/
 
 function isRecord(value) {
@@ -146,6 +176,12 @@ function copyValue(value, rule) {
   }
   if (type === 'b') {
     return typeof value === 'boolean' ? value : undefined
+  }
+  if (type === 'i') {
+    return value === '' || isWebsitePhotoId(value) ? value : undefined
+  }
+  if (type === 'c') {
+    return typeof value === 'string' && rule[1].includes(value) ? value : undefined
   }
   if (type === 'l') {
     const [, minItems, maxItems, min, max] = rule

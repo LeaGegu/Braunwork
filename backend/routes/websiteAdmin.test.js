@@ -48,6 +48,8 @@ async function withServer({
   canManageWebsite = false,
   accessResult,
   storeResults,
+  photoStore,
+  routerOptions = {},
   run,
 }) {
   const { store, calls } = createStore(storeResults);
@@ -102,7 +104,7 @@ async function withServer({
       },
     };
   };
-  app.use('/api/admin/website', createWebsiteAdminRouter({ enabled, store: enabled ? store : undefined, logger }));
+  app.use('/api/admin/website', createWebsiteAdminRouter({ enabled, store: enabled ? store : undefined, photoStore, logger, ...routerOptions }));
   app.use((error, req, res, next) => {
     if (error.type === 'entity.parse.failed' || error.type === 'entity.too.large') {
       return res.status(400).json({ success: false, message: 'Bad body.' });
@@ -651,4 +653,235 @@ test('BE-D8-7: a failed creator lookup keeps the page working and logs a fixed c
       },
     });
   }
+});
+
+// ---- Photos ----
+
+const photoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b';
+const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(40, 1)]);
+const jpegBytes = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 2)]);
+
+function createPhotoStore({ saveError, readError, stored = { [photoId]: webp } } = {}) {
+  const photoCalls = [];
+  return {
+    photoCalls,
+    photoStore: {
+      async save(bytes) {
+        photoCalls.push(['save', bytes.length]);
+        if (saveError) throw saveError;
+        return { id: photoId, width: 1200, height: 800, bytes: 4321 };
+      },
+      async read(id) {
+        photoCalls.push(['read', id]);
+        if (readError) throw readError;
+        return stored[id] ?? null;
+      },
+    },
+  };
+}
+const photoError = async (code) => new (await import('../services/websitePhotos.js')).WebsitePhotoError(code, 'x');
+const upload = (url, body, type = 'image/jpeg', headers = auth) => fetch(`${url}/photos`, {
+  method: 'POST', headers: { ...headers, 'Content-Type': type }, body,
+});
+const emptySpots = (count) => Array.from({ length: count }, () => ({ image: '', alt: '', focus: 'center' }));
+const photosContent = () => ({
+  home_slides: emptySpots(4), home_cards: emptySpots(3), about: emptySpots(4), services: emptySpots(6),
+  materials: emptySpots(6), process: emptySpots(1), reviews: emptySpots(1), contact: emptySpots(1),
+});
+
+test('photo upload: the file is handed to the photo store and its ID returned', async () => {
+  const { photoStore, photoCalls } = createPhotoStore();
+  await withServer({
+    photoStore,
+    run: async (url, { calls }) => {
+      const response = await upload(url, jpegBytes);
+      assert.equal(response.status, 201);
+      assert.deepEqual(await response.json(), { success: true, data: { id: photoId, width: 1200, height: 800, bytes: 4321 } });
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.deepEqual(photoCalls, [['save', jpegBytes.length]]);
+      assert.deepEqual(calls, []); // no database call
+    },
+  });
+});
+
+test('photo upload: needs a login and website access; staff with access may upload', async () => {
+  const { photoStore, photoCalls } = createPhotoStore();
+  await withServer({
+    photoStore,
+    run: async (url) => {
+      assert.equal((await upload(url, jpegBytes, 'image/jpeg', {})).status, 401);
+      assert.equal((await upload(url, jpegBytes, 'image/jpeg', { Authorization: 'Bearer wrong' })).status, 401);
+    },
+  });
+  await withServer({
+    photoStore, role: 'staff', canManageWebsite: false,
+    run: async (url) => {
+      assert.equal((await upload(url, jpegBytes)).status, 403);
+      assert.equal((await fetch(`${url}/photos/${photoId}`, { headers: auth })).status, 403);
+    },
+  });
+  assert.deepEqual(photoCalls, []);
+  await withServer({
+    photoStore, role: 'staff', canManageWebsite: true,
+    run: async (url) => {
+      assert.equal((await upload(url, jpegBytes)).status, 201);
+    },
+  });
+  assert.deepEqual(photoCalls, [['save', jpegBytes.length]]);
+});
+
+test('photo upload: other file types, empty bodies and oversized files never reach the photo store', async () => {
+  const { photoStore, photoCalls } = createPhotoStore();
+  await withServer({
+    photoStore,
+    run: async (url) => {
+      for (const type of ['image/gif', 'image/svg+xml', 'application/pdf', 'text/html', 'application/json', 'application/octet-stream']) {
+        const response = await upload(url, jpegBytes, type);
+        assert.equal(response.status, 415, type);
+        assert.match((await response.json()).message, /JPEG, PNG or WebP/);
+      }
+      assert.equal((await upload(url, Buffer.alloc(0))).status, 415);
+      const tooLarge = await upload(url, Buffer.alloc(15 * 1024 * 1024 + 1, 1));
+      assert.equal(tooLarge.status, 400);
+    },
+  });
+  assert.deepEqual(photoCalls, []);
+});
+
+test('photo upload: what the photo store refuses is explained; storage trouble is a 503 with a code-only log', async () => {
+  for (const [code, pattern] of [['PHOTO_INVALID', /could not be read as a photo/], ['PHOTO_TOO_SMALL', /too small/], ['PHOTO_TOO_LARGE', /too large/]]) {
+    const { photoStore } = createPhotoStore({ saveError: await photoError(code) });
+    await withServer({
+      photoStore,
+      run: async (url, { logs }) => {
+        const response = await upload(url, jpegBytes);
+        assert.equal(response.status, 400, code);
+        assert.match((await response.json()).message, pattern);
+        assert.deepEqual(logs, []);
+      },
+    });
+  }
+  for (const saveError of [await photoError('PHOTO_STORAGE'), await photoError('PHOTO_BUCKET_PUBLIC'), new Error('secret detail')]) {
+    const { photoStore } = createPhotoStore({ saveError });
+    await withServer({
+      photoStore,
+      run: async (url, { logs }) => {
+        const response = await upload(url, jpegBytes);
+        assert.equal(response.status, 503);
+        const body = await response.json();
+        assert.equal(body.message, 'Photo storage is unavailable right now. Please try again.');
+        assert.equal(JSON.stringify(logs).includes('secret detail'), false);
+        assert.equal(logs.length, 1);
+      },
+    });
+  }
+});
+
+test('photo upload: limited per signed-in user', async () => {
+  const { photoStore } = createPhotoStore();
+  await withServer({
+    photoStore, routerOptions: { photoUploadMax: 2 },
+    run: async (url) => {
+      assert.equal((await upload(url, jpegBytes)).status, 201);
+      assert.equal((await upload(url, jpegBytes)).status, 201);
+      const third = await upload(url, jpegBytes);
+      assert.equal(third.status, 429);
+      assert.match((await third.json()).message, /Too many uploads/);
+    },
+  });
+});
+
+test('photo read: editors get an uploaded photo as WebP; unknown or malformed IDs give 404', async () => {
+  const { photoStore, photoCalls } = createPhotoStore();
+  await withServer({
+    photoStore,
+    run: async (url) => {
+      const response = await fetch(`${url}/photos/${photoId}`, { headers: auth });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-type'), 'image/webp');
+      assert.equal(response.headers.get('cache-control'), 'private, max-age=3600');
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), webp);
+      assert.equal((await fetch(`${url}/photos/5e0f3c1a-7b2d-4e6f-8a9b-0c1d2e3f4a5b`, { headers: auth })).status, 404);
+      for (const bad of ['x', photoId.toUpperCase(), `${photoId}.webp`, '..%2F..%2Fsecret']) {
+        assert.equal((await fetch(`${url}/photos/${bad}`, { headers: auth })).status, 404, bad);
+      }
+      assert.equal((await fetch(`${url}/photos/${photoId}`)).status, 401);
+    },
+  });
+  assert.deepEqual(photoCalls.map((call) => call[0]), ['read', 'read']);
+  const failing = createPhotoStore({ readError: await photoError('PHOTO_STORAGE') });
+  await withServer({
+    photoStore: failing.photoStore,
+    run: async (url) => {
+      assert.equal((await fetch(`${url}/photos/${photoId}`, { headers: auth })).status, 503);
+    },
+  });
+});
+
+test('photos without a photo store (not configured): upload and read answer 503', async () => {
+  await withServer({
+    run: async (url) => {
+      assert.equal((await upload(url, jpegBytes)).status, 503);
+      assert.equal((await fetch(`${url}/photos/${photoId}`, { headers: auth })).status, 503);
+    },
+  });
+});
+
+test('Photos draft: saved when every named photo exists; refused when one does not; never saved when storage cannot be asked', async () => {
+  const content = photosContent();
+  content.home_slides[1] = { image: photoId, alt: 'Kitchen with a stone island', focus: 'top' };
+  const body = { expected_revision: 0, content };
+  const good = createPhotoStore();
+  await withServer({
+    photoStore: good.photoStore,
+    run: async (url, { calls }) => {
+      const response = await send(`${url}/documents/photos/draft`, 'PUT', body);
+      assert.equal(response.status, 200);
+      assert.deepEqual(calls.map((call) => call.method), ['saveDraft']);
+      assert.deepEqual(calls[0].args.content.home_slides[1], content.home_slides[1]);
+      assert.deepEqual(good.photoCalls, [['read', photoId]]);
+      // No uploaded photo at all: nothing to look up.
+      assert.equal((await send(`${url}/documents/photos/draft`, 'PUT', { expected_revision: 1, content: photosContent() })).status, 200);
+      assert.equal(good.photoCalls.length, 1);
+    },
+  });
+  const missing = createPhotoStore({ stored: {} });
+  await withServer({
+    photoStore: missing.photoStore,
+    run: async (url, { calls }) => {
+      const response = await send(`${url}/documents/photos/draft`, 'PUT', body);
+      assert.equal(response.status, 400);
+      assert.match((await response.json()).message, /could not be found/);
+      assert.deepEqual(calls, []);
+    },
+  });
+  const failing = createPhotoStore({ readError: await photoError('PHOTO_STORAGE') });
+  await withServer({
+    photoStore: failing.photoStore,
+    run: async (url, { calls }) => {
+      assert.equal((await send(`${url}/documents/photos/draft`, 'PUT', body)).status, 503);
+      assert.deepEqual(calls, []);
+    },
+  });
+  // Without a photo store a draft that names a photo cannot be saved either.
+  await withServer({
+    run: async (url, { calls }) => {
+      assert.equal((await send(`${url}/documents/photos/draft`, 'PUT', body)).status, 400);
+      assert.deepEqual(calls, []);
+    },
+  });
+  // A file name or web address is not a photo ID: refused before any lookup.
+  await withServer({
+    photoStore: good.photoStore,
+    run: async (url, { calls }) => {
+      for (const image of ['kitchen.jpg', 'https://example.com/a.jpg', photoId.toUpperCase()]) {
+        const bad = photosContent();
+        bad.about[0].image = image;
+        const response = await send(`${url}/documents/photos/draft`, 'PUT', { expected_revision: 0, content: bad });
+        assert.equal(response.status, 400, image);
+      }
+      assert.deepEqual(calls, []);
+    },
+  });
 });

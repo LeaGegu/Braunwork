@@ -2,12 +2,13 @@ import Icon from '../components/Icon.jsx'
 import PlanLines from '../components/PlanLines.jsx'
 import SampleTag from '../components/SampleTag.jsx'
 import { useSiteContent } from '../components/useSiteContent.js'
-import { sitePhotos } from '../data/sitePhotos.js'
+import { useSitePhotos } from '../components/useSitePhotos.js'
 
 const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI']
 
 function About() {
 	const { about } = useSiteContent()
+	const [mainPhoto, smallPhoto, visionPhoto, teamPhoto] = useSitePhotos('about')
 
 	return (
 		<section id="about" className="bw-about bw-grain">
@@ -16,12 +17,12 @@ function About() {
 					<div className="bw-stack">
 						<div aria-hidden="true" className="bw-stack-frame" />
 						<figure className="bw-photo bw-stack-main">
-							<img alt={sitePhotos.darkFacade.alt} loading="lazy" src={sitePhotos.darkFacade.src} />
-							<SampleTag photo={sitePhotos.darkFacade} />
+							<img alt={mainPhoto.photo.alt} loading="lazy" src={mainPhoto.photo.src} style={{ objectPosition: mainPhoto.position }} />
+							<SampleTag photo={mainPhoto.photo} />
 						</figure>
 						<figure className="bw-photo bw-stack-sub">
-							<img alt={sitePhotos.constructionSite.alt} loading="lazy" src={sitePhotos.constructionSite.src} />
-							<SampleTag photo={sitePhotos.constructionSite} />
+							<img alt={smallPhoto.photo.alt} loading="lazy" src={smallPhoto.photo.src} style={{ objectPosition: smallPhoto.position }} />
+							<SampleTag photo={smallPhoto.photo} />
 						</figure>
 						<div className="bw-stack-badge">
 							<small>{about.badge_label}</small>
@@ -55,8 +56,8 @@ function About() {
 
 				<div className="bw-vm">
 					<article className="bw-vision">
-						<img alt="" loading="lazy" src={sitePhotos.bedroomDark.src} />
-						<SampleTag photo={sitePhotos.bedroomDark} />
+						<img alt={visionPhoto.uploaded ? visionPhoto.photo.alt : ''} loading="lazy" src={visionPhoto.photo.src} style={{ objectPosition: visionPhoto.position }} />
+						<SampleTag photo={visionPhoto.photo} />
 						<p className="bw-label">{about.vision_label}</p>
 						<h3>{about.vision_title}</h3>
 						<p>{about.vision_text}</p>
@@ -85,10 +86,16 @@ function About() {
 						<h3>{about.team_title}</h3>
 						<p>{about.team_text}</p>
 					</div>
-					<div className="bw-team-photo">
-						<Icon name="image" />
-						<span>Team photo to be supplied by Braunwork</span>
-					</div>
+					{teamPhoto ? (
+						<figure className="bw-photo bw-team-photo has-photo">
+							<img alt={teamPhoto.photo.alt} loading="lazy" src={teamPhoto.photo.src} style={{ objectPosition: teamPhoto.position }} />
+						</figure>
+					) : (
+						<div className="bw-team-photo">
+							<Icon name="image" />
+							<span>Team photo to be supplied by Braunwork</span>
+						</div>
+					)}
 				</div>
 			</div>
 		</section>

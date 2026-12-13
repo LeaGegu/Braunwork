@@ -149,6 +149,45 @@ export async function openWebsitePreview(request, docKey, { expectedRevision }) 
   return data
 }
 
+// What may be uploaded as a website photo (the server checks again and
+// cleans every file before storing it).
+export const websitePhotoTypes = Object.freeze(['image/jpeg', 'image/png', 'image/webp'])
+export const websitePhotoMaxBytes = 15 * 1024 * 1024
+
+// Why a chosen file cannot be uploaded, or null.
+export function photoFileProblem(file) {
+  if (!websitePhotoTypes.includes(file?.type)) {
+    return 'Use a JPEG, PNG or WebP photo.'
+  }
+  if (file.size > websitePhotoMaxBytes) {
+    return 'This photo is too large. Use a file of up to 15 MB.'
+  }
+  return file.size > 0 ? null : 'This file is empty.'
+}
+
+// Sends the photo file itself. Resolves to { id, width, height, bytes }.
+export async function uploadWebsitePhoto(request, file) {
+  const data = await readResponse(await request(`${websitePath}/photos`, {
+    method: 'POST',
+    headers: { 'Content-Type': file.type },
+    body: file,
+  }))
+  if (!isRecord(data) || typeof data.id !== 'string') {
+    throw invalidResponse()
+  }
+  return data
+}
+
+// An uploaded photo as the server stored it. Photos of a draft are not
+// public, so they are fetched with the login.
+export async function loadWebsitePhoto(request, photoId) {
+  const response = await request(`${websitePath}/photos/${encodeURIComponent(photoId)}`)
+  if (!response.ok) {
+    throw new WebsiteApiError('The photo could not be loaded.', { status: response.status ?? 0 })
+  }
+  return response.blob()
+}
+
 export async function publishWebsiteDocument(request, docKey, { previewToken }) {
   return readResponse(await request(
     documentPath(docKey, '/publish'),

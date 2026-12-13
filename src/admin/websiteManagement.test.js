@@ -9,7 +9,9 @@ import {
   describeWebsiteError,
   fieldLabel,
   formToContent,
+  isPhotoList,
   itemToForm,
+  listItemName,
   summarizeWebsiteValue,
   validateWebsiteForm,
   versionCreatorText,
@@ -198,4 +200,58 @@ test('history summary of list values is short and marks hidden entries', () => {
   assert.equal(summarizeWebsiteValue(field('footer', 'service_labels'), ['A', 'B']), 'A · B')
   assert.equal(summarizeWebsiteValue(field('home', 'hero_title'), 'Title'), 'Title')
   assert.equal(summarizeWebsiteValue(field('home', 'hero_title'), undefined), '')
+})
+
+test('photos form: 26 named spots; an uploaded photo needs a description unless the spot is pure background', () => {
+  const photoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  const definition = websiteDocuments.photos
+  assert.equal(websiteTabOrder.at(-1), 'photos')
+  assert.equal(definition.fields.every(isPhotoList), true)
+  assert.equal(definition.fields.reduce((sum, field) => sum + field.names.length, 0), 26)
+  const about = definition.fields.find((field) => field.key === 'about')
+  assert.equal(listItemName(about, 3), 'Team photo')
+  assert.equal(listItemName(websiteDocuments.reviews.fields.find((field) => field.key === 'reviews'), 1), 'Review 2')
+  const focus = about.fields.find((sub) => sub.key === 'focus')
+  assert.deepEqual(focus.choices.map((choice) => choice.value), ['center', 'top', 'bottom', 'left', 'right'])
+  assert.equal(focus.choices[0].label, 'Centre')
+
+  const form = contentToForm('photos', builtInSiteContent.photos)
+  assert.deepEqual(form.contact, [{ image: '', alt: '', focus: 'center' }])
+  assert.deepEqual(validateWebsiteForm('photos', form), {})
+  assert.deepEqual(changedWebsiteFields('photos', form, builtInSiteContent.photos), [])
+
+  // An uploaded photo in an ordinary spot, in the Vision background and in a material square.
+  form.home_slides = form.home_slides.map((item, index) => (index === 1 ? { image: photoId, alt: '', focus: 'top' } : item))
+  form.about = form.about.map((item, index) => (index === 2 ? { image: photoId, alt: '', focus: 'center' } : item))
+  form.materials = form.materials.map((item, index) => (index === 4 ? { image: photoId, alt: '', focus: 'left' } : item))
+  assert.deepEqual(validateWebsiteForm('photos', form), { 'home_slides.1.alt': 'Describe the photo in a few words.' })
+  form.home_slides[1].alt = '  Walnut kitchen with a stone island  '
+  assert.deepEqual(validateWebsiteForm('photos', form), {})
+  const content = formToContent('photos', form)
+  assert.deepEqual(content.home_slides[1], { image: photoId, alt: 'Walnut kitchen with a stone island', focus: 'top' })
+  assert.deepEqual(validateWebsitePageContent('photos', content), content)
+  assert.deepEqual(changedWebsiteFields('photos', form, builtInSiteContent.photos).toSorted(), ['about', 'home_slides', 'materials'])
+
+  // Going back to the built-in photo clears the description and the focus with it.
+  form.home_slides[1] = { image: '', alt: 'left over', focus: 'bottom' }
+  assert.deepEqual(formToContent('photos', form).home_slides[1], { image: '', alt: '', focus: 'center' })
+  assert.deepEqual(validateWebsiteForm('photos', form), {})
+
+  // Anything that is not an uploaded photo's ID, an unknown focus, a description that breaks the text rules.
+  form.process = [{ image: 'kitchen.jpg', alt: 'a <b>', focus: 'middle' }]
+  assert.deepEqual(validateWebsiteForm('photos', form), {
+    'process.0.image': 'Upload the photo again.',
+    'process.0.alt': 'Remove line breaks and the characters < and >.',
+    'process.0.focus': 'Choose one of the options.',
+  })
+})
+
+test('photos history: names the spots that have an uploaded photo', () => {
+  const photoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  const about = websiteDocuments.photos.fields.find((field) => field.key === 'about')
+  const value = structuredClone(builtInSiteContent.photos.about)
+  assert.equal(summarizeWebsiteValue(about, value), 'No uploaded photo')
+  value[0] = { image: photoId, alt: 'Dark facade at dusk', focus: 'center' }
+  value[2] = { image: photoId, alt: '', focus: 'center' }
+  assert.equal(summarizeWebsiteValue(about, value), 'Uploaded: Main photo (Dark facade at dusk) · Background of the Vision card')
 })

@@ -158,6 +158,9 @@ try {
 } catch (error) {
   problems.push(`driver: ${error.message}`)
 } finally {
+  // Ask the browser to close itself first: stopping the launcher alone
+  // leaves its helper processes running.
+  try { await Promise.race([send('Browser.close'), sleep(2000)]) } catch { /* not connected */ }
   try { ws?.close() } catch { /* already closed */ }
   edge.kill()
 }

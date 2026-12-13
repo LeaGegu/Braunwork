@@ -1,4 +1,5 @@
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { requireAdmin } from '../middleware/requireAdmin.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import {
@@ -22,6 +23,14 @@ import {
   serializeVersionDetail,
   serializeVersionListItem,
 } from '../services/websiteCreatorLabels.js';
+import {
+  isWebsitePhotoId,
+  photoIdsOf,
+  WEBSITE_PHOTO_MAX_UPLOAD_BYTES,
+  WEBSITE_PHOTO_STORED_TYPE,
+  WEBSITE_PHOTO_UPLOAD_TYPES,
+  WebsitePhotoError,
+} from '../services/websitePhotos.js';
 
 // W1 admin API, mounted at /api/admin/website. The database functions repeat
 // every permission and validation check; the checks here only reject
@@ -106,10 +115,21 @@ function requireDocKey(req, res, next) {
   return next();
 }
 
+// What the page shows when an upload is refused, by reason.
+const photoMessages = {
+  PHOTO_INVALID: 'This file could not be read as a photo. Use a JPEG, PNG or WebP photo.',
+  PHOTO_TOO_SMALL: 'This photo is too small. Use one that is at least 300 pixels on its shorter side.',
+  PHOTO_TOO_LARGE: 'This photo is too large. Use a file of up to 15 MB.',
+};
+const PHOTO_UNAVAILABLE = 'Photo storage is unavailable right now. Please try again.';
+
 export function createWebsiteAdminRouter({
   enabled = false,
   store,
+  photoStore = null,
   logger = console,
+  photoUploadWindowMs = 10 * 60 * 1000,
+  photoUploadMax = 60,
 } = {}) {
   const router = express.Router();
 
@@ -188,6 +208,82 @@ export function createWebsiteAdminRouter({
   }));
 
   router.use(requireWebsiteEditor);
+
+  // ---- Photos (private until the Photos document that names them is
+  // published; every upload is cleaned by the photo store) ----
+
+  const requirePhotoStore = (req, res, next) => (photoStore
+    ? next()
+    : res.status(503).json({ success: false, message: PHOTO_UNAVAILABLE }));
+
+  const photoUploadLimit = rateLimit({
+    windowMs: photoUploadWindowMs,
+    limit: photoUploadMax,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user.id,
+    handler: (req, res) => res.status(429).json({
+      success: false,
+      message: 'Too many uploads in a short time. Please wait a few minutes.',
+    }),
+  });
+  const photoBody = express.raw({ type: WEBSITE_PHOTO_UPLOAD_TYPES, limit: WEBSITE_PHOTO_MAX_UPLOAD_BYTES });
+
+  // The request body is the photo file itself (JPEG, PNG or WebP).
+  router.post('/photos', requirePhotoStore, photoUploadLimit, photoBody, async (req, res) => {
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return res.status(415).json({ success: false, message: photoMessages.PHOTO_INVALID });
+    }
+    try {
+      const photo = await photoStore.save(req.body);
+      return res.status(201).json({ success: true, data: photo });
+    } catch (error) {
+      if (error instanceof WebsitePhotoError && photoMessages[error.code]) {
+        return res.status(400).json({ success: false, message: photoMessages[error.code] });
+      }
+      logger.error('Website photo upload failed.', {
+        code: error instanceof WebsitePhotoError ? error.code : 'unknown',
+      });
+      return res.status(503).json({ success: false, message: PHOTO_UNAVAILABLE });
+    }
+  });
+
+  // An uploaded photo, for people who may edit the website (drafts and
+  // previews show photos that are not public yet).
+  router.get('/photos/:photoId', requirePhotoStore, async (req, res) => {
+    if (!isWebsitePhotoId(req.params.photoId)) {
+      return res.status(404).json({ success: false, message: 'Photo not found.' });
+    }
+    let data;
+    try {
+      data = await photoStore.read(req.params.photoId);
+    } catch (error) {
+      logger.error('Website photo read failed.', {
+        code: error instanceof WebsitePhotoError ? error.code : 'unknown',
+      });
+      return res.status(503).json({ success: false, message: PHOTO_UNAVAILABLE });
+    }
+    if (!data) {
+      return res.status(404).json({ success: false, message: 'Photo not found.' });
+    }
+    res.set({
+      'Content-Type': WEBSITE_PHOTO_STORED_TYPE,
+      'Content-Length': String(data.length),
+      'Cache-Control': 'private, max-age=3600',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    return res.status(200).send(data);
+  });
+
+  // A Photos draft may only name photos that were uploaded here.
+  async function missingPhoto(content) {
+    for (const id of photoIdsOf(content)) {
+      if (!photoStore || !(await photoStore.read(id))) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   router.get('/documents', async (req, res) => {
     const result = await store.listDocuments({ actorId: req.user.id });
@@ -277,6 +373,20 @@ export function createWebsiteAdminRouter({
         success: false,
         message: 'Only an admin can confirm fields.',
       });
+    }
+    if (docKey === 'photos') {
+      let missing;
+      try {
+        missing = await missingPhoto(content);
+      } catch (error) {
+        logger.error('Website photo read failed.', {
+          code: error instanceof WebsitePhotoError ? error.code : 'unknown',
+        });
+        return res.status(503).json({ success: false, message: PHOTO_UNAVAILABLE });
+      }
+      if (missing) {
+        return invalid(res, 'A photo in this draft could not be found. Upload it again.');
+      }
     }
     const result = await store.saveDraft({
       actorId: req.user.id,

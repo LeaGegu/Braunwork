@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  isWebsitePhotoId,
   jsonbTextLength,
   textProblem,
   validateWebsitePageContent,
   websitePageFields,
   websitePageKeys,
   websitePageSpecs,
+  websitePhotoFocus,
 } from './websiteContentSpec.js'
+import { builtInPageContent } from '../src/data/sitePageContent.js'
 
 const process = {
   label: '04 — Our process',
@@ -20,8 +23,9 @@ const process = {
   ],
 }
 
-test('the six page documents and their sorted field lists', () => {
-  assert.deepEqual(websitePageKeys, ['home', 'about', 'services', 'materials', 'process', 'reviews'])
+test('the page documents and their sorted field lists', () => {
+  assert.deepEqual(websitePageKeys, ['home', 'about', 'services', 'materials', 'process', 'reviews', 'photos'])
+  assert.deepEqual(websitePageFields('photos'), ['about', 'contact', 'home_cards', 'home_slides', 'materials', 'process', 'reviews', 'services'])
   assert.deepEqual(websitePageFields('process'), ['heading', 'heading_accent', 'intro', 'label', 'steps'])
   assert.equal(websitePageFields('contact'), null)
   assert.equal(websitePageFields('__proto__'), null)
@@ -99,4 +103,33 @@ test('text with half of a character pair is refused; whole pairs are fine', () =
   assert.equal(textProblem('a\uDE0Db', ['s', 1, 20]), 'characters')
   assert.equal(textProblem('\uDE0D', ['t', 1, 20]), 'characters')
   assert.equal(textProblem('a\uD83D\uDE0Db \uD83D\uDE0D', ['s', 1, 20]), null)
+})
+
+test('photo spots: an empty image or the ID of an uploaded photo, a description, one of the focus words', () => {
+  const photos = structuredClone(builtInPageContent.photos)
+  assert.deepEqual(validateWebsitePageContent('photos', photos), photos)
+  assert.equal(Object.values(photos).flat().length, 26)
+  const id = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  assert.equal(isWebsitePhotoId(id), true)
+  const set = (change) => { const copy = structuredClone(photos); change(copy); return validateWebsitePageContent('photos', copy) }
+  assert.notEqual(set((p) => { p.home_slides[0] = { image: id, alt: 'Kitchen with a stone island', focus: 'top' } }), null)
+  for (const focus of websitePhotoFocus) assert.notEqual(set((p) => { p.contact[0].focus = focus }), null, focus)
+  // Not an ID the backend issues.
+  for (const image of [id.toUpperCase(), ` ${id}`, id.slice(1), `${id}0`, 'photo.jpg', '../x', 'https://example.com/a.jpg', null, 5]) {
+    assert.equal(set((p) => { p.about[1].image = image }), null, String(image))
+    assert.equal(isWebsitePhotoId(image), false, String(image))
+  }
+  // Not one of the focus words.
+  for (const focus of ['', 'Center', 'middle', 'top left', null, 1, ['top']]) {
+    assert.equal(set((p) => { p.about[1].focus = focus }), null, String(focus))
+  }
+  // The usual text rules for the description.
+  assert.equal(set((p) => { p.reviews[0].alt = 'x'.repeat(161) }), null)
+  assert.equal(set((p) => { p.reviews[0].alt = ' edge' }), null)
+  assert.equal(set((p) => { p.reviews[0].alt = 'a <b> c' }), null)
+  // The spots are fixed by the layout.
+  assert.equal(set((p) => { p.home_slides.pop() }), null)
+  assert.equal(set((p) => { p.process.push({ image: '', alt: '', focus: 'center' }) }), null)
+  assert.equal(set((p) => { delete p.materials[0].focus }), null)
+  assert.equal(set((p) => { p.materials[0].extra = '' }), null)
 })

@@ -3,27 +3,16 @@ import Icon from '../components/Icon.jsx'
 import PlanLines from '../components/PlanLines.jsx'
 import SampleTag from '../components/SampleTag.jsx'
 import { useSiteContent } from '../components/useSiteContent.js'
-import { sitePhotos } from '../data/sitePhotos.js'
-
-// The photo spots are fixed by the layout; the text comes from the Home
-// content (Website Management), in the same order.
-const slidePhotos = [
-  { photo: sitePhotos.heroDuskHouse, position: '62% 60%' },
-  { photo: sitePhotos.kitchenDark, position: '60% 28%' },
-  { photo: sitePhotos.closetIsland, position: '62% 50%' },
-  { photo: sitePhotos.vanityWood, position: '40% 60%' },
-]
-
-const cardPhotos = [
-  { photo: sitePhotos.kitchenDark, position: '50% 30%' },
-  { photo: sitePhotos.closetIsland, position: '72% 50%' },
-  { photo: sitePhotos.vanityWood, position: '30% 70%' },
-]
+import { useSitePhotos } from '../components/useSitePhotos.js'
 
 const formatIndex = (value) => String(value).padStart(2, '0')
 
 function Home() {
   const { home } = useSiteContent()
+  // The photo spots are fixed by the layout (src/data/sitePhotoSpots.js); the
+  // text comes from the Home content (Website Management), in the same order.
+  const slidePhotos = useSitePhotos('home_slides')
+  const cardPhotos = useSitePhotos('home_cards')
   const slides = slidePhotos.map((spot, index) => ({ ...spot, caption: home.slides[index]?.caption ?? '' }))
   const categories = cardPhotos.map((spot, index) => ({ ...spot, ...home.cards[index] }))
   const [activeSlide, setActiveSlide] = useState(0)
@@ -38,7 +27,7 @@ function Home() {
       <div className="bw-hero">
         {slides.map((item, index) => (
           <img
-            key={item.photo.src}
+            key={index}
             alt={index === activeSlide ? item.photo.alt : ''}
             aria-hidden={index === activeSlide ? undefined : true}
             className={`bw-hero-img ${index === activeSlide ? 'is-active' : ''}`}

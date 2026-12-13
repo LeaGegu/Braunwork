@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import SampleTag from '../components/SampleTag.jsx'
 import { inquiryCategories } from '../data/inquiryCategories.js'
-import { sitePhotos } from '../data/sitePhotos.js'
+import { useSitePhotos } from '../components/useSitePhotos.js'
 import {
   emailHref,
   formatPhone,
@@ -48,6 +48,7 @@ function createSubmissionId() {
 
 function Contact() {
   const { contact } = useSiteContent()
+  const [backgroundPhoto] = useSitePhotos('contact')
   const [formData, setFormData] = useState(initialForm)
   const [errors, setErrors] = useState({})
   const [isSubmitted, setIsSubmitted] = useState(false)
@@ -211,8 +212,8 @@ function Contact() {
 
   return (
     <section id="contact" className="bw-contact bw-dark">
-      <img alt="" className="bw-contact-bg" loading="lazy" src={sitePhotos.kitchenDark.src} />
-      <SampleTag photo={sitePhotos.kitchenDark} />
+      <img alt={backgroundPhoto.uploaded ? backgroundPhoto.photo.alt : ''} className="bw-contact-bg" loading="lazy" src={backgroundPhoto.photo.src} style={{ objectPosition: backgroundPhoto.position }} />
+      <SampleTag photo={backgroundPhoto.photo} />
       <div className="bw-wrap bw-c-grid">
         <div>
           <p className="bw-label">07 — Contact / Let&apos;s build</p>

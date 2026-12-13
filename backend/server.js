@@ -20,6 +20,7 @@ import { createWebsiteAdminRouter } from './routes/websiteAdmin.js';
 import { createWebsitePublicRouter } from './routes/websitePublic.js';
 import { isWebsiteCmsEnabled } from './services/websiteCms.js';
 import { createWebsiteContentStore } from './services/websiteContentStore.js';
+import { createWebsitePhotoStore } from './services/websitePhotos.js';
 import { createGoogleOAuthStateStore } from './services/googleOAuthStateStore.js';
 import { createGoogleMailboxConnectionStore } from './services/googleMailboxConnectionStore.js';
 import { createGmailInboundImportService } from './services/gmailInboundImportService.js';
@@ -91,6 +92,11 @@ const websiteCmsEnabled = isWebsiteCmsEnabled(process.env.WEBSITE_CMS_ENABLED);
 const websiteContentStore = websiteCmsEnabled
   ? createWebsiteContentStore(supabaseAdmin)
   : undefined;
+// Uploaded website photos: a private Storage bucket, read and written only
+// here with the service role (services/websitePhotos.js).
+const websitePhotoStore = websiteCmsEnabled
+  ? createWebsitePhotoStore({ storageClient: supabaseAdmin.storage })
+  : null;
 
 function createGoogleTokenStore() {
   if (process.env.NODE_ENV === 'production') {
@@ -173,6 +179,7 @@ app.use(
   createWebsitePublicRouter({
     enabled: websiteCmsEnabled,
     store: websiteContentStore,
+    photoStore: websitePhotoStore,
   }),
 );
 app.use(
@@ -180,6 +187,7 @@ app.use(
   createWebsiteAdminRouter({
     enabled: websiteCmsEnabled,
     store: websiteContentStore,
+    photoStore: websitePhotoStore,
   }),
 );
 app.use(

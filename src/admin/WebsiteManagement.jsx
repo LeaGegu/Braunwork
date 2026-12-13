@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import ConfirmationDialog from '../components/ConfirmationDialog.jsx'
 import Footer from '../components/Footer.jsx'
 import { SiteContentContext } from '../components/siteContentContext.js'
+import { SitePhotoUrlContext } from '../components/sitePhotoUrlContext.js'
 import About from '../pages/About.jsx'
 import Contact from '../pages/Contact.jsx'
 import Home from '../pages/Home.jsx'
@@ -10,6 +11,8 @@ import Process from '../pages/Process.jsx'
 import { MaterialsSection, ServicesSection } from '../pages/Services.jsx'
 import Testimonials from '../pages/Testimonials.jsx'
 import { loadSiteContent } from '../data/siteContent.js'
+import { photoFocusPosition } from '../data/sitePhotoRules.js'
+import { sitePhotoSpots } from '../data/sitePhotoSpots.js'
 import { useAuth } from '../auth/useAuth.js'
 import AdminLayout from './AdminLayout.jsx'
 import { PageHeader } from './AdminUi.jsx'
@@ -20,7 +23,9 @@ import {
   describeWebsiteError,
   fieldLabel,
   formToContent,
+  isPhotoList,
   itemToForm,
+  listItemName,
   summarizeWebsiteValue,
   validateWebsiteForm,
   versionCreatorText,
@@ -33,35 +38,79 @@ import {
   loadWebsiteAccess,
   loadWebsiteDocument,
   loadWebsiteDocuments,
+  loadWebsitePhoto,
   loadWebsiteVersion,
   loadWebsiteVersions,
   openWebsitePreview,
+  photoFileProblem,
   publishWebsiteDocument,
   restoreWebsiteVersion,
   saveWebsiteDraft,
+  uploadWebsitePhoto,
+  websitePhotoTypes,
 } from './websiteManagementApi.js'
 
 const historyPageSize = 20
 
+// Uploaded photos as this page can show them. A photo of a draft is not
+// public, so it is fetched with the login and shown from memory; `urls`
+// holds the address per photo ID (null when it could not be loaded).
+const AdminPhotosContext = createContext({ urls: {}, urlOf: () => '', ensure: () => {}, upload: null })
+
+function useAdminPhotos(request) {
+  const [urls, setUrls] = useState({})
+  const requested = useRef(new Set())
+  const created = useRef([])
+
+  useEffect(() => () => created.current.forEach((url) => URL.revokeObjectURL(url)), [])
+
+  const ensure = useCallback((photoId) => {
+    if (!photoId || requested.current.has(photoId)) return
+    requested.current.add(photoId)
+    loadWebsitePhoto(request, photoId)
+      .then((blob) => {
+        const url = URL.createObjectURL(blob)
+        created.current.push(url)
+        setUrls((current) => ({ ...current, [photoId]: url }))
+      })
+      .catch(() => setUrls((current) => ({ ...current, [photoId]: null })))
+  }, [request])
+  const urlOf = useCallback((photoId) => urls[photoId] || '', [urls])
+  const upload = useCallback((file) => uploadWebsitePhoto(request, file), [request])
+
+  return useMemo(() => ({ urls, urlOf, ensure, upload }), [urls, urlOf, ensure, upload])
+}
+
 // Shows draft content through the real public components. `inert` makes the
 // preview non-interactive, so the inquiry form inside Contact can't be used.
 const previewSections = {
-  home: Home,
-  about: About,
-  services: ServicesSection,
-  materials: MaterialsSection,
-  process: Process,
-  reviews: Testimonials,
-  contact: Contact,
+  home: [Home],
+  about: [About],
+  services: [ServicesSection],
+  materials: [MaterialsSection],
+  process: [Process],
+  reviews: [Testimonials],
+  contact: [Contact],
+  // Every section that has photo spots, in the order of the website.
+  photos: [Home, About, ServicesSection, MaterialsSection, Process, Testimonials, Contact],
 }
 
 function PublicPreview({ docKey, content }) {
-  const Section = previewSections[docKey]
+  const photos = useContext(AdminPhotosContext)
+  const { ensure } = photos
+  // Uploaded photos anywhere in the previewed content are loaded with the login.
+  useEffect(() => {
+    for (const spots of Object.values(content.photos ?? {})) {
+      for (const spot of spots) ensure(spot.image)
+    }
+  }, [content, ensure])
   return (
     <div className="adm-w-preview" inert>
       <SiteContentContext.Provider value={content}>
-        {Section && <Section />}
-        {(docKey === 'contact' || docKey === 'footer') && <Footer />}
+        <SitePhotoUrlContext.Provider value={photos.urlOf}>
+          {(previewSections[docKey] ?? []).map((Section, index) => <Section key={index} />)}
+          {(docKey === 'contact' || docKey === 'footer') && <Footer />}
+        </SitePhotoUrlContext.Provider>
       </SiteContentContext.Provider>
     </div>
   )
@@ -117,7 +166,114 @@ function ValueInput({ field, id, value, error, onChange }) {
     const rows = field.input === 'paragraph' ? 3 : field.input === 'multiline' ? 5 : 8
     return <textarea className={`adm-textarea ${field.input === 'paragraph' ? 'is-short' : ''}`} rows={rows} {...shared} />
   }
+  if (field.input === 'choice') {
+    return (
+      <select className="adm-select" {...shared}>
+        {field.choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+      </select>
+    )
+  }
   return <input className="adm-input" type={field.input} {...shared} />
+}
+
+// One photo spot: what it shows now, a button to upload a photo for it and,
+// with an uploaded photo, its description and which part stays in view.
+function PhotoSpotEditor({ field, path, index, docKey, item, errors, onChange }) {
+  const photos = useContext(AdminPhotosContext)
+  const { ensure } = photos
+  const spot = sitePhotoSpots[field.key][index]
+  const name = listItemName(field, index)
+  const input = useRef(null)
+  const [upload, setUpload] = useState({ busy: false, error: '' })
+
+  useEffect(() => { ensure(item.image) }, [ensure, item.image])
+
+  const uploadedUrl = item.image ? photos.urlOf(item.image) : ''
+  const unreadable = Boolean(item.image) && photos.urls[item.image] === null
+  const choose = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const problem = photoFileProblem(file)
+    if (problem) {
+      setUpload({ busy: false, error: problem })
+      return
+    }
+    setUpload({ busy: true, error: '' })
+    try {
+      const photo = await photos.upload(file)
+      onChange({ ...item, image: photo.id })
+      setUpload({ busy: false, error: '' })
+    } catch (error) {
+      setUpload({ busy: false, error: error.message || 'The photo could not be uploaded. Please try again.' })
+    }
+  }
+  const imageError = errors[`${path}.${index}.image`]
+
+  return (
+    <fieldset className="adm-w-item adm-w-photo">
+      <legend>
+        {name}
+        {item.image
+          ? <span className="adm-tag is-admin">Your photo</span>
+          : <span className="adm-tag is-sample">{spot.photo ? 'Sample photo' : 'Empty'}</span>}
+      </legend>
+      <div className="adm-w-photo-row">
+        <div className="adm-w-photo-thumb">
+          {item.image && uploadedUrl && (
+            <img alt={item.alt || `Uploaded photo for ${name}`} src={uploadedUrl} style={{ objectPosition: photoFocusPosition[item.focus] }} />
+          )}
+          {item.image && !uploadedUrl && <span>{unreadable ? 'This photo could not be loaded.' : 'Loading…'}</span>}
+          {!item.image && spot.photo && <img alt={spot.photo.alt} src={spot.photo.src} />}
+          {!item.image && !spot.photo && <span>No photo</span>}
+        </div>
+        <div className="adm-w-photo-side">
+          <p className="adm-help">
+            {item.image
+              ? 'Your uploaded photo. It replaces the sample on the website once this draft is published.'
+              : spot.photo
+                ? 'The website shows a sample photo here, labelled “Sample photo”.'
+                : 'The website shows no photo here yet.'}
+          </p>
+          <div className="adm-w-actions">
+            <input
+              accept={websitePhotoTypes.join(',')}
+              aria-label={`Photo file for ${name}`}
+              className="adm-w-photo-file"
+              onChange={choose}
+              ref={input}
+              type="file"
+            />
+            <button className="adm-btn adm-btn-soft adm-btn-sm" disabled={upload.busy} onClick={() => input.current?.click()} type="button">
+              <Icon name="image" />
+              {upload.busy ? 'Uploading…' : item.image ? 'Replace photo' : 'Upload photo'}
+            </button>
+            {item.image && (
+              <button className="adm-btn adm-btn-soft adm-btn-sm" disabled={upload.busy} onClick={() => onChange({ ...item, image: '' })} type="button">
+                {spot.photo ? 'Use the sample photo again' : 'Remove photo'}
+              </button>
+            )}
+          </div>
+          {upload.error && <p className="adm-w-err" role="alert">{upload.error}</p>}
+          {imageError && <p className="adm-w-err">{imageError}</p>}
+        </div>
+      </div>
+      {item.image && field.fields.filter((sub) => sub.input !== 'photo').map((sub) => (
+        <FormField
+          docKey={docKey}
+          errors={errors}
+          field={sub.key === 'alt' && field.decorative?.includes(index)
+            ? { ...sub, help: `${sub.help} This spot is a background: the description may stay empty.` }
+            : sub.key === 'alt' ? { ...sub, optional: false } : sub}
+          isChanged={false}
+          key={sub.key}
+          onChange={(value) => onChange({ ...item, [sub.key]: value })}
+          path={`${path}.${index}.${sub.key}`}
+          value={item[sub.key]}
+        />
+      ))}
+    </fieldset>
+  )
 }
 
 // A label, its input, the hint and any error. `path` is where the value
@@ -171,6 +327,24 @@ function ListEditor({ field, path, docKey, items, errors, onChange }) {
     const [moved] = next.splice(index, 1)
     next.splice(index + step, 0, moved)
     onChange(next)
+  }
+  if (isPhotoList(field)) {
+    return (
+      <div className="adm-w-list adm-w-photos">
+        {items.map((item, index) => (
+          <PhotoSpotEditor
+            docKey={docKey}
+            errors={errors}
+            field={field}
+            index={index}
+            item={item}
+            key={index}
+            onChange={(next) => onChange(items.map((current, position) => (position === index ? next : current)))}
+            path={path}
+          />
+        ))}
+      </div>
+    )
   }
   return (
     <div className="adm-w-list">
@@ -263,6 +437,7 @@ function WebsiteManagement() {
   const [busy, setBusy] = useState('')
   const [dialog, setDialog] = useState(null)
   const loadSequence = useRef(0)
+  const adminPhotos = useAdminPhotos(request)
 
   const isAdmin = access?.isAdmin === true
   const definition = docKey ? websiteDocuments[docKey] : null
@@ -532,6 +707,7 @@ function WebsiteManagement() {
   const draftDiffers = doc?.draft_differs === true
 
   return (
+    <AdminPhotosContext.Provider value={adminPhotos}>
     <AdminLayout>
       {header}
 
@@ -588,6 +764,12 @@ function WebsiteManagement() {
               </span>
             </div>
             <p className="adm-help adm-w-pad">{definition.description}</p>
+            {docKey === 'photos' && (
+              <p className="adm-help adm-w-pad">
+                Upload only photos Braunwork is allowed to use. JPEG, PNG or WebP, up to 15 MB, at least 300 pixels on
+                the shorter side. Location and camera details are removed from every photo before it is stored.
+              </p>
+            )}
 
             <form className="adm-w-form" noValidate onSubmit={handleSave}>
               <fieldset disabled={Boolean(preview) || Boolean(busy)}>
@@ -791,6 +973,7 @@ function WebsiteManagement() {
       />
       <p className="adm-foot">Braunwork Builders Corporation · Admin workspace</p>
     </AdminLayout>
+    </AdminPhotosContext.Provider>
   )
 }
 
