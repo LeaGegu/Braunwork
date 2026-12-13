@@ -4,7 +4,23 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { OUT_DIR, PORTS, browserArgs, browserPath, profileDir, requireLocalUrl } from './config.mjs'
+import { createRequire } from 'node:module'
+import jsQR from 'jsqr'
+import { websiteQrMatrix, websiteQrPath } from '../../src/admin/websiteQr.js'
+import { OUT_DIR, PORTS, REPO_ROOT, browserArgs, browserPath, profileDir, requireLocalUrl } from './config.mjs'
+
+// sharp (a backend dependency) turns a downloaded picture into pixels, so a
+// QR reader can check where the code really leads.
+const sharp = createRequire(path.join(REPO_ROOT, 'backend', 'package.json'))('sharp')
+async function scanQrFile(file) {
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  return jsQR(new Uint8ClampedArray(data.buffer, data.byteOffset, data.length), info.width, info.height)?.data ?? null
+}
+async function waitForFile(file, timeout = 6000) {
+  const end = Date.now() + timeout
+  while (Date.now() < end) { if (fs.existsSync(file) && fs.statSync(file).size > 0) return true; await new Promise((r) => setTimeout(r, 100)) }
+  return false
+}
 
 const ON = requireLocalUrl(process.argv[2], 'baseUrlOn')
 const OFF = requireLocalUrl(process.argv[3], 'baseUrlOff')
@@ -97,6 +113,52 @@ try {
   await waitFor(`document.querySelector('#website-home-hero_title')`)
   check('admin: tabs follow the website, Home first', (await tabTitles()) === 'Home,About,Services,Materials,Process,Reviews,Contact,Footer,Photos', await tabTitles())
   check('admin: Home form shows the current headline', (await js(`document.querySelector('#website-home-hero_title').value`)) === 'Built on experience.')
+
+  // ---- QR code of the public website ----
+  const downloads = path.join(OUT, 'downloads')
+  fs.rmSync(downloads, { recursive: true, force: true })
+  fs.mkdirSync(downloads, { recursive: true })
+  await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads })
+  await waitFor(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Website QR code')`)
+  await clickButton('Website QR code')
+  await waitFor(`document.querySelector('dialog.adm-qr[open] .adm-qr-figure path')`)
+  const qrAddress = () => js(`document.querySelector('dialog.adm-qr input').value`)
+  const qrPath = () => js(`document.querySelector('dialog.adm-qr .adm-qr-figure path')?.getAttribute('d') ?? ''`)
+  check('qr: opens with the address of this website', (await qrAddress()) === `${ON}/`, await qrAddress())
+  check('qr: the code shown is the code for that address', (await qrPath()) === websiteQrPath(websiteQrMatrix(`${ON}/`)))
+  check('qr: a test address is pointed out before printing', (await text('dialog.adm-qr')).includes('test address'))
+  await setValue('dialog.adm-qr input', 'not an address')
+  await sleep(150)
+  check('qr: a wrong address shows a plain message and no code', (await text('dialog.adm-qr [role=alert]')).includes('does not look like a website address') && (await js(`document.querySelector('dialog.adm-qr .adm-qr-figure') === null`)) && (await buttonState('Download PNG')) === 'missing')
+  await setValue('dialog.adm-qr input', 'www.example.com')
+  await waitFor(`document.querySelector('dialog.adm-qr figcaption')?.textContent === 'https://www.example.com/'`)
+  check('qr: a typed name becomes a full address, with its own code and no test notice', (await qrPath()) === websiteQrPath(websiteQrMatrix('https://www.example.com/')) && !(await text('dialog.adm-qr')).includes('test address'))
+  await shot('admin-1440-qr')
+  await js(`[...document.querySelectorAll('dialog.adm-qr button')].find((b) => b.textContent.trim() === 'Download PNG').click()`)
+  const pngFile = path.join(downloads, 'qr-code-example.com.png')
+  check('qr: Download PNG saves a picture', await waitForFile(pngFile))
+  await sleep(300)
+  const pngInfo = fs.existsSync(pngFile) ? await sharp(pngFile).metadata() : {}
+  check('qr: the PNG is a large square picture', pngInfo.format === 'png' && pngInfo.width === pngInfo.height && pngInfo.width >= 1000, JSON.stringify({ format: pngInfo.format, width: pngInfo.width, height: pngInfo.height }))
+  check('qr: a QR reader opens the right address from the PNG', fs.existsSync(pngFile) && (await scanQrFile(pngFile)) === 'https://www.example.com/')
+  await js(`[...document.querySelectorAll('dialog.adm-qr button')].find((b) => b.textContent.trim() === 'Download SVG').click()`)
+  const svgFile = path.join(downloads, 'qr-code-example.com.svg')
+  check('qr: Download SVG saves a file', await waitForFile(svgFile))
+  await sleep(300)
+  check('qr: a QR reader opens the right address from the SVG', fs.existsSync(svgFile) && (await scanQrFile(svgFile)) === 'https://www.example.com/')
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true })
+  await sleep(300)
+  check('mobile: the QR dialog fits the screen', (await js(`(() => { const r = document.querySelector('dialog.adm-qr').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth })()`)))
+  await shot('admin-390-qr')
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
+  await js(`document.querySelector('dialog.adm-qr [aria-label=Close]').click()`)
+  await sleep(150)
+  check('qr: Close closes the dialog', (await js(`document.querySelector('dialog[open]') === null`)))
+  await clickButton('Website QR code')
+  await waitFor(`document.querySelector('dialog.adm-qr[open] .adm-qr-figure path')`)
+  check('qr: the address used for a download is remembered in this browser', (await qrAddress()) === 'https://www.example.com/')
+  await js(`localStorage.removeItem('braunwork.websiteQrAddress'); document.querySelector('dialog.adm-qr [aria-label=Close]').click()`)
+  await sleep(150)
   await clickTab('Contact')
   await waitFor(`document.querySelector('#website-contact-email')`)
   check('admin: form shows saved Contact values', (await js(`document.querySelector('#website-contact-email').value`)) === 'braunwork.hcorp@gmail.com')
@@ -392,6 +454,7 @@ try {
   await login(OFF, 'admin@example.com')
   await waitFor(`document.body.innerText.includes('not switched on yet')`)
   check('off: page explains website management is off', (await bodyText()).includes('built-in content'))
+  check('off: the QR code is still offered', (await buttonState('Website QR code')) === 'enabled')
   await shot('off-1440')
 
   // ---- A database that only has Contact and Footer ----

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import ConfirmationDialog from '../components/ConfirmationDialog.jsx'
 import Footer from '../components/Footer.jsx'
@@ -51,6 +51,10 @@ import {
 } from './websiteManagementApi.js'
 
 const historyPageSize = 20
+
+// The QR code button brings its own library, loaded only with this page so
+// visitors of the public website never download it.
+const WebsiteQrButton = lazy(() => import('./WebsiteQrCode.jsx'))
 
 // Uploaded photos as this page can show them. A photo of a draft is not
 // public, so it is fetched with the login and shown from memory; `urls`
@@ -659,6 +663,7 @@ function WebsiteManagement() {
 
   const header = (
     <PageHeader
+      actions={<Suspense fallback={null}><WebsiteQrButton /></Suspense>}
       crumb="Administration"
       description="Edit the text shown on the public website, section by section. Changes go live only after an admin previews and publishes them."
       title="Website content"
