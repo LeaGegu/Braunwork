@@ -402,6 +402,24 @@ correct company name is "Braunwork Builders Corporation" and that the
 Footer editor, separately from W2. Claude Code does not change it; the
 owner publishes the correction.
 
+### Real-use test done by Claude Code (owner, 2026-12-14)
+
+The owner authorized Claude Code to do the remaining Website Management
+real-use verification itself: use an already authenticated browser
+session if available, correct the Footer company name, make one safe
+text edit (draft, preview, publish), upload one test photo to real
+storage, check public and private behaviour, and clean up its own test
+content where that does not risk company data; without assuming access
+to the owner's login, without bypassing authentication, exposing
+credentials or weakening security.
+
+*How it was done (Claude Code's choice):* a separate Edge window with a
+temporary profile, in which the owner signed in themselves; Claude Code
+drove that window and never read the password or the session, and did
+not take the login from the owner's own browser. Results:
+`PROJECT_STATUS.md`, "Real-use verification". The test picture file
+stays in the private bucket (no automatic deletion, as decided for W2).
+
 ### Portfolio: prepared architecture (not built)
 
 The Portfolio will use the same project records as internal Projects; no

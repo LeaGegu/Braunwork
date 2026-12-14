@@ -745,7 +745,7 @@ not in the repository; the SQL drafts are the authoritative database contract.
   because it reads `staff_profiles` as `anon`, which has no SELECT
   grant; nothing calls that route.
 
-## Website pages (W2): page text, reviews, photos — built; applied on the shared database (2026-12-13, 23:42 PHT); the owner's real-use test is pending
+## Website pages (W2): page text, reviews, photos — built; applied on the shared database (2026-12-13, 23:42 PHT); real-use test on the live system passed (2026-12-14)
 
 Details: `PROJECT_STATUS.md`, "Website Management beyond W1";
 decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
@@ -815,17 +815,32 @@ decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
   fine); later requests failed the same way now and then. Not the code,
   not W2. If the backend answers slowly or with 503 on this PC, check
   the connection first.
-- **Not verified:** the photo store against real Supabase Storage (only
-  stand-ins so far; the bucket `website-photos` is created private by
-  the first upload and the code refuses a public one); anything behind a
-  real login, including the new tabs on the shared database.
+- **Real-use test on the live system, 2026-12-14 (about 11:00 PHT):
+  PASS.** Done by Claude Code at the owner's request in a separate Edge
+  window the owner signed in to (Claude Code never saw the password or
+  the session). Footer corrected, a Home text edit and its reversal, one
+  test picture uploaded to real Supabase Storage (bucket
+  `website-photos` created private by the backend), each through save →
+  preview → publish; the draft photo answered 404 publicly, the
+  published one 200 as WebP without EXIF, and 404 again after the sample
+  photo was published back. Details: `PROJECT_STATUS.md`, "Real-use
+  verification". The test file `cbdf6385-….webp` stays in the private
+  bucket. Way of working for such tests: the owner signs in themselves
+  in a window Claude Code opens; never take a login from the owner's
+  own browser, never reload that tab (the session lives in page memory).
+- **Not verified:** the bucket's settings and storage policies read
+  directly (the owner can look in the dashboard); restore, discard, the
+  staff website-access switch and a non-admin staff member on the
+  shared database.
 - **Found 2026-12-13 through the public route:** the Footer published on
   the shared database has the company name "Brownwork Builders
   Corporation" (so save, preview and publish work there; who and when
   not looked up). It stays on the public footer until someone publishes
   a correction; never change it yourself. The owner confirmed on
-  2026-12-13 that "Braunwork Builders Corporation" is correct and will
-  publish the correction through the Footer tab.
+  2026-12-13 that "Braunwork Builders Corporation" is correct;
+  **corrected and published on 2026-12-14** (by Claude Code on the
+  owner's instruction, through the Footer tab). The rule stays: never
+  change live content without the owner asking for that change.
 - **Content rules:** an uploaded photo shows no "Sample photo" label, so
   only photos Braunwork may use go in; the Projects section and the
   Portfolio stay untouched until the Projects page exists (one project
@@ -948,9 +963,9 @@ only for work that is implemented and verified.
     the QR code are built and tested locally (mocks, fake API in a
     browser, throwaway database containers). The database stage (W2) is
     **on the shared database since 2026-12-13** (approved by the owner;
-    every phase as expected), but nothing behind a real login has been
-    used there yet; the photo store has
-    never talked to real Supabase Storage; replaced photo files are never
+    every phase as expected) and the real-use test passed on 2026-12-14
+    (edit, preview, publish, a photo in real Supabase Storage); restore,
+    discard and staff access are still unused there; replaced photo files are never
     deleted; uploads are not malware-scanned (they are re-encoded as
     pictures). See "Website pages (W2)".
 11. **Last-administrator protection was broken in the database

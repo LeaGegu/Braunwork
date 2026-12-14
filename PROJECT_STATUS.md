@@ -1215,9 +1215,9 @@ verification.
 **In one sentence:** page text, reviews, photos and the website QR code
 are built and tested on this PC, and the database part (W2) is **applied
 on the shared database since 2026-12-13, 23:42 PHT** (approved by the
-owner that evening); what is still missing is the owner's own real-use
-test behind a login (edit, preview, publish, one photo upload), which is
-also the first contact with real Supabase Storage.
+owner that evening). **The real-use test behind a login passed on
+2026-12-14** (Footer correction, a text edit, a photo upload to real
+Supabase Storage, the privacy checks; see "Real-use verification").
 
 ### W1 reconciled against its acceptance criteria
 
@@ -1381,6 +1381,60 @@ also the first contact with real Supabase Storage.
   else on the PC was changed. Results folder:
   `tools/shared-db/.out/2026-12-13T15-38-36-680Z-shared/` (git-ignored).
 
+### Real-use verification on the live system — 2026-12-14, about 10:55–11:25 PHT: PASS
+
+- *How:* the owner authorized Claude Code to do the test itself through
+  an authenticated browser session, without access to the owner's login.
+  Claude Code opened a separate Edge window with a temporary profile;
+  the owner signed in there; Claude Code drove that window (clicks and
+  typing on the page; it read only what the page shows, never the
+  password field or the session). The owner's backend and website ran
+  in the two windows opened the night before (new code, owner's
+  settings, confirmation worker off for that run). Afterwards: signed
+  out, window closed, temporary profile deleted.
+- *The signed-in Website page:* all nine tabs load through the real
+  backend. Every tab opened untouched asks nothing, has "Save draft"
+  off and no "Changed" tag (the fix of `83048c5`, now seen on the real
+  page).
+- *Footer correction (owner's instruction):* company name changed to
+  "Braunwork Builders Corporation" → **Save draft** (the public route
+  still returned the old name) → **Preview draft** (the corrected name
+  in the preview) → **Publish** → the public route and the public page
+  show the corrected name; Contact and the service labels unchanged.
+- *Text edit:* Home, "Small script line", "Since 2019" → "Since 2019 ·
+  check" → save (not public) → preview (shown) → publish (public route
+  at once; the public page follows within a minute, because browsers
+  keep that route for 60 s) → the original put back the same way. Done
+  twice; the public page showed the test text and then the original.
+- *Photo, first contact with real Supabase Storage:* a generated test
+  picture (1600×1200 JPEG) uploaded to the first Home photo spot. The
+  backend created the bucket `website-photos` and stored the picture
+  (the code continues only if the service reports the bucket as not
+  public). Saved as a draft: the public route named no photo and the
+  draft photo's own address answered **404** without a login. Preview:
+  the picture shown from private storage. Published: `200`,
+  `image/webp`, 1600×1200, 15.6 KB, no EXIF or XMP, `nosniff`; the
+  public page showed it with its description; the same photo through
+  the admin route without a login **401**; a made-up photo ID 404.
+- *Clean-up:* the spot switched back to the sample photo and published:
+  the public route names no uploaded photo and the test picture answers
+  **404** again. Public content afterwards: Footer with the corrected
+  name, everything else equal to the built-in content. Left behind on
+  purpose: the test file `cbdf6385-225d-4590-baa6-f6b61cc0f6bf.webp` in
+  the private bucket (files are never deleted automatically; the owner
+  can remove it in the Supabase dashboard) and the history entries of
+  these edits (Footer, Home, Photos).
+- *Not done:* Claude Code's own direct look at the bucket's settings
+  and storage policies with the service key (blocked by the safety
+  system; the owner can look in the dashboard: the bucket must not be
+  marked Public); whether the uploaded picture carries no "Sample"
+  label on the live public page (covered by the fake-API browser checks
+  only); restore, discard and the staff website-access switch on the
+  shared database; anything as a non-admin staff member.
+- The connection to Supabase was still unreliable that morning (1 of 5
+  test requests failed beforehand); every step of the test went through
+  on its first try.
+
 ### Tests performed (this PC only; throwaway containers with fake data)
 
 - Backend `npm test` 334/334; frontend, shared and tool unit tests
@@ -1411,14 +1465,13 @@ also the first contact with real Supabase Storage.
 
 ### Not verified
 
-- **Real Supabase Storage.** The photo store ran only against stand-ins;
-  how the real service answers "not found" and "already exists" is an
-  assumption in the code. The first real upload is the test; the bucket
-  `website-photos` does not exist until then. The code creates it
-  private (WebP only, size limit) and refuses to use a bucket that is
-  public.
-- Everything behind a real login (see the W1 note above), including the
-  new tabs on the shared database: the owner's real-use test.
+- **Storage settings seen directly.** Upload, read, "not found" and the
+  private bucket work against real Supabase Storage since 2026-12-14
+  (see "Real-use verification"); the bucket's settings and storage
+  policies were not read directly (the owner can look in the dashboard).
+- Behind a real login, still unused on the shared database: restore,
+  discard, the staff website-access switch, and the page as a non-admin
+  staff member.
 
 ### Limits to know
 
@@ -1436,8 +1489,10 @@ also the first contact with real Supabase Storage.
   Website Management first, then Projects, the Project Website tab and
   Portfolio, Customers, Dashboard, Staff/Settings/Audit, production
   readiness (roadmap, "Development sequence"). **Current next steps
-  (2026-12-13, after the W2 shared stage):** (1) done: W2 approved and
-  applied on the shared database; (2) the owner's first real edit on
+  (2026-12-14):** Website Management is verified on the live system
+  (W2 applied 2026-12-13, real-use test 2026-12-14); the next page is
+  Projects. *(Before that, 2026-12-13:)* (1) done: W2 approved and
+  applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
   photo), which is also the first real use of W1's write paths and of
   Supabase Storage; (3) the completion report for Website Management;
