@@ -405,8 +405,8 @@ No implementation was found for the following roadmap areas:
 
 - Customer Management, simple scope (roadmap Phase 6).
 - Projects (roadmap Phase 7): the internal part is built since
-  2026-12-14 (see "Projects (internal project management)"; its database
-  stage is on the shared database, not switched on yet). Still not built: the customer link and each
+  2026-12-14 (see "Projects (internal project management)"; on the
+  shared database and switched on since 2026-12-14). Still not built: the customer link and each
   project's Website tab; one shared project record for internal tracking
   and the portfolio.
 - Website Management: the Portfolio (roadmap 8.2; it needs Projects
@@ -1489,9 +1489,10 @@ Supabase Storage, the privacy checks; see "Real-use verification").
 
 Built and tested on this PC. **Its database script is on the shared
 database since 2026-12-14, 21:09 PHT** (approved by the owner; see
-"Shared stage for Projects"). **Not switched on yet:** until
-`PROJECTS_ENABLED=true` is set, `/admin/projects` says that Projects is
-not switched on; nothing else changes. Decisions:
+"Shared stage for Projects"). **Switched on in the owner's
+`backend/.env` since 2026-12-14, 21:16 PHT, and the real-use test on the
+live system passed that evening** (see "Switched on and real-use test").
+Decisions:
 `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
 
 ### What was built
@@ -1622,19 +1623,60 @@ holds `P0_backup.dump`, real company data: never read, share or delete).
 - Shared structure export after Projects: `ec7b0688…8f46e422`; it
   differs from the local `5f2ca1b1…803bd7` in the same two known lines
   (how two older CHECK constraints are printed).
-- **Still off:** `PROJECTS_ENABLED` is not set in the owner's
-  `backend/.env`, so the live page still says "not switched on". The
-  bucket `project-photos` does not exist yet (the backend creates it
-  private on the first upload).
+- **Still off at that moment:** `PROJECTS_ENABLED` was not set yet
+  (switched on a few minutes later, see below).
+
+### Switched on and real-use test on the live system — 2026-12-14, 21:16–22:57 PHT: PASS
+
+- **Switched on (21:16 PHT):** the owner asked for it ("do it urself
+  please" to "set PROJECTS_ENABLED=true … and then run the real-use
+  test"). Claude Code added the one line `PROJECTS_ENABLED=true` to the
+  owner's `backend/.env` with a program that shows nothing of the file
+  (14 settings before, 15 after, the others unchanged). The owner's own
+  backend (`node --watch`, started by the owner) restarted itself after
+  its start file was touched; `/api/admin/projects/access` without a
+  login then answered 401 instead of 503.
+- **Test:** done by Claude Code in a separate Edge window the owner
+  signed in to (Claude Code never saw the password or the session; the
+  tab was never reloaded), through the owner's backend and the real
+  Supabase database, login and Storage. 31 checks, all passed:
+  - the page is on; 0 projects at the start;
+  - an empty form and a completion date before the start are refused;
+  - a project is created, shown with its details and staff-only notes,
+    edited, and its status changed (with a question first);
+  - two test pictures uploaded to real Storage (both answered 201) and
+    shown from memory; a PDF is named and never sent;
+  - without a login the pictures, the project, the list and the counts
+    answer 401, and the public website photo route does not know the
+    pictures (404);
+  - a picture opens large; counts, search, status and type filters and
+    sorting answer from the stored data;
+  - after leaving the page and coming back everything is read from the
+    server again; Staff Management shows the project access control
+    (not clicked);
+  - both pictures removed again; the project marked Cancelled.
+- **Two interruptions, neither a defect of the stored data:** the first
+  run stopped at "pictures shown" because the test window was covered by
+  another window (a picture is fetched only when its tile is on screen;
+  a covered window reports nothing as on screen); once the window was on
+  screen, both requests met the backend during a restart (502 from the
+  website dev server) and the page showed "Could not load · Try again";
+  "Try again" loaded both (200, 800×600).
+- **Left on the live system:** one project, "Test project (rename me)",
+  status Cancelled, no photos (projects cannot be deleted; the owner can
+  rename and reuse it). No staff member was given project access.
+- **Not done:** giving or removing project access for the real staff
+  member through the page (it changes a colleague's rights; the
+  database-level check of the stage covered it, rolled back); a
+  non-admin staff member signed in on the live system; the bucket
+  `project-photos` and its settings read directly (the backend creates
+  it private and refuses a public one; the owner can look in the
+  dashboard); a build served as the production site (the test used the
+  dev website server).
 
 ### Not done, not verified
 
-- **Projects is not switched on.** The tables are on the shared database
-  (empty); the switch is off; the bucket `project-photos` does not
-  exist.
-- Not tested with the real Supabase Auth, the real Supabase Storage or
-  a real signed-in browser session (planned as the real-use test after
-  the stage, the same way as for Website Management).
+- The points listed under "Not done" in the real-use test above.
 - Customer link and customer filter (no Customers system yet); the
   Project Website tab and the Portfolio (next page in the order).
 
@@ -1659,8 +1701,8 @@ holds `P0_backup.dump`, real company data: never read, share or delete).
   (2026-12-14):** Website Management is verified on the live system
   (W2 applied 2026-12-13, real-use test 2026-12-14); Projects is built
   and tested on this PC, and its database stage is on the shared
-  database (2026-12-14, 21:09 PHT); next: switch on (the owner asks for
-  `PROJECTS_ENABLED`), real-use test, then the Project Website tab and
+  database (2026-12-14, 21:09 PHT), switched on and verified by a
+  real-use test the same evening; next: the Project Website tab and
   Portfolio. *(Before that, 2026-12-13:)* (1) done: W2 approved and
   applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one

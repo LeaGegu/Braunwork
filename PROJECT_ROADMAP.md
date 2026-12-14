@@ -187,8 +187,8 @@ use the same record for the public portfolio.
 **Status (2026-12-14):** the internal part below is built (page,
 backend, database script; see `PROJECT_STATUS.md`), without the customer
 link and without the related-inquiries view; its database script is on
-the shared database since 2026-12-14 (not switched on yet). The Website
-tab is the next page.
+the shared database and switched on since 2026-12-14 (real-use test
+passed). The Website tab is the next page.
 
 **Functionality (internal project information):**
 

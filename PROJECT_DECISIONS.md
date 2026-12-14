@@ -498,6 +498,17 @@ The stage ran on 2026-12-14, 21:05–21:11 PHT, every phase as expected
 that one run. Both SQL files are final now. Switching Projects on
 (`PROJECTS_ENABLED`) is a separate step the owner asks for.
 
+### Projects switched on; real-use test by Claude Code (owner, 2026-12-14)
+
+Asked "Do you want me to set PROJECTS_ENABLED=true in your backend
+settings file and then run the real-use test of the Projects page with
+you signed in?", the owner answered "do it urself please". Claude Code
+set that one setting (no-display program) and ran the test in a separate
+Edge window the owner signed in to. The test leaves one project behind
+("Test project (rename me)", Cancelled), announced before the sign-in,
+because projects cannot be deleted. Claude Code's own choice: the real
+staff member's project access was not switched through the page.
+
 ## Implementation observations (not new product decisions)
 
 These statements describe the inspected code and do not replace the confirmed

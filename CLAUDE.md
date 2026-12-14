@@ -860,7 +860,7 @@ decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
   Portfolio stay untouched until the Projects page exists (one project
   record, no duplicate).
 
-## Projects (P1): internal project management — built and tested locally; SQL applied on the shared database (2026-12-14, 21:09 PHT); NOT switched on yet
+## Projects (P1): internal project management — built; SQL applied on the shared database (2026-12-14, 21:09 PHT); switched on in the owner's `backend/.env` (21:16 PHT); real-use test on the live system passed (2026-12-14)
 
 Details: `PROJECT_STATUS.md`, "Projects (internal project management)";
 decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
@@ -879,11 +879,12 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   `"true"`; anything else keeps Projects off (503 `PROJECTS_DISABLED`,
   no Projects table touched, the page says it is not switched on). Keep
   it off on any database without P1 (the local baseline). The shared
-  database has P1 since 2026-12-14, but the owner's `backend/.env` does
-  not have the setting yet. The `.env` rule from W1 applies: set it only
-  when the owner asks for that named setting, in the no-display way. For
-  a backend run against the local database set `PROJECTS_ENABLED=false`
-  in the shell once `.env` switches it on.
+  database has P1 since 2026-12-14, and since 2026-12-14 (21:16 PHT) the
+  owner's `backend/.env` has `PROJECTS_ENABLED=true` (set by Claude Code
+  at the owner's request, in the no-display way; the `.env` rule from W1
+  applies). For a backend run against the local database (no P1) set
+  `PROJECTS_ENABLED=false` in the shell for that run, next to
+  `WEBSITE_CMS_ENABLED=false`.
 - **SQL:** `backend/sql/p1_projects.sql` (SHA-256
   `b570d16ca98d64697caf40b71c7e41a201f87d64c2985ce8c35e6ba40bf5ea4a`,
   final `COMMIT` on line 395) and `p1_projects_rollback.sql`
@@ -933,10 +934,22 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   `ec7b0688…8f46e422` (differs from the local `5f2ca1b1…803bd7` in the
   same two known lines). A second run is refused by the readiness check
   and needs the owner's new approval anyway.
-- **Not verified:** Projects in use through the real backend (it is
-  still switched off); real Supabase Auth and Storage; a signed-in
-  browser against the real backend (do it as a real-use test after the
-  switch, owner signs in, Claude Code drives).
+- **Real-use test on the live system, 2026-12-14 (21:27 and 22:56
+  PHT): PASS**, 31 checks (details: `PROJECT_STATUS.md`, "Switched on
+  and real-use test"). Done by Claude Code in a separate Edge window the
+  owner signed in to: create, validation, details, edit, status, two
+  pictures in real Supabase Storage, 401 without a login and 404 on the
+  public photo route, search, filters, sorting, persistence, photo
+  removal. It left one project on the live system: "Test project
+  (rename me)", Cancelled, no photos (the owner can rename and reuse
+  it; never remove it by SQL without the owner asking). Lesson for such
+  tests: keep the test window on screen, because a picture is fetched
+  only when its tile is visible, and a covered window shows "Loading…"
+  for ever.
+- **Not verified:** the project access switch for the real staff member
+  through the page (not clicked on purpose); a non-admin staff member
+  signed in on the live system; the bucket `project-photos` and its
+  settings read directly.
 
 ## Security requirements
 
@@ -1063,9 +1076,10 @@ only for work that is implemented and verified.
 13. **Projects (P1), 2026-12-14:** built and tested locally (mocks, fake
     API in a browser, real backend code against a throwaway PostgreSQL).
     Its SQL is **on the shared database since 2026-12-14** (every phase
-    as expected; tables empty), but `PROJECTS_ENABLED` is still off, so
-    the live page says "not switched on". Not tested with real
-    Supabase Auth or Storage; no customer link; the 60-photo limit is a
+    as expected), it is switched on in the owner's `backend/.env`, and
+    the real-use test passed that evening (one Cancelled test project is
+    left there). Staff project access and a non-admin login are unused
+    on the live system; no customer link; the 60-photo limit is a
     practical limit (simultaneous uploads could pass it by one); uploads
     are not malware-scanned. See "Projects (P1)".
 11. **Last-administrator protection was broken in the database
