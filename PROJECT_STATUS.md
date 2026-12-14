@@ -405,8 +405,8 @@ No implementation was found for the following roadmap areas:
 
 - Customer Management, simple scope (roadmap Phase 6).
 - Projects (roadmap Phase 7): the internal part is built since
-  2026-12-14 (see "Projects (internal project management)"; not on the
-  shared database yet). Still not built: the customer link and each
+  2026-12-14 (see "Projects (internal project management)"; its database
+  stage is on the shared database, not switched on yet). Still not built: the customer link and each
   project's Website tab; one shared project record for internal tracking
   and the portfolio.
 - Website Management: the Portfolio (roadmap 8.2; it needs Projects
@@ -1487,10 +1487,11 @@ Supabase Storage, the privacy checks; see "Real-use verification").
 
 ## Projects (internal project management) — status (2026-12-14)
 
-Built and tested on this PC. **Not on the shared database yet:** its
-database script needs the owner's approval, like every shared change.
-Until it is applied and switched on, `/admin/projects` says that Projects
-is not switched on; nothing else changes. Decisions:
+Built and tested on this PC. **Its database script is on the shared
+database since 2026-12-14, 21:09 PHT** (approved by the owner; see
+"Shared stage for Projects"). **Not switched on yet:** until
+`PROJECTS_ENABLED=true` is set, `/admin/projects` says that Projects is
+not switched on; nothing else changes. Decisions:
 `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
 
 ### What was built
@@ -1587,10 +1588,50 @@ is not switched on; nothing else changes. Decisions:
   `5f2ca1b1…803bd7` (pinned as `afterProjects`); a second `--from=P10`
   is stopped by the readiness check.
 
+### Shared stage for Projects — 2026-12-14, 21:05–21:11 PHT (13:05–13:11 UTC): PASS
+
+Approved by the owner on 2026-12-14 (asked "Do you approve running the
+Projects database script … on the shared database through the stage
+tool, starting at phase P10 with a backup first?", the owner answered
+"okay can u open again"). Run with
+`node tools/shared-db/apply.mjs --from=P10` in a console window the owner
+typed into; Claude Code never read that window. Results folder:
+`tools/shared-db/.out/2026-12-14T13-05-09-283Z-shared/` (git-ignored; it
+holds `P0_backup.dump`, real company data: never read, share or delete).
+
+- **P0 (21:05):** the same database as after W2 (structure and roles
+  exports identical to `67b4f9e4…13f3d4` / `2616c78e…c558`); no waiting
+  locks, no long transactions; backup copy saved (16 tables, 337 KB).
+- **P10 (21:07):** readiness as expected (nothing of Projects there;
+  `auth.uid()` reads the request claims; staff can read their own
+  profile); dry run 0 errors, ended in `ROLLBACK`, exports unchanged.
+- **P11 (21:09):** `COMMIT`, 0 errors. Seen from outside: 3 tables with
+  row security enabled and forced, 9 rules for signed-in staff only, the
+  grants as designed, 4 trigger functions, no public function, nothing
+  for `anon` or the service role. Existing checks (inquiry submit and its
+  duplicate, staff update, BW001 on demoting and deactivating the last
+  administrator, the website read path) as expected, rolled back.
+  Projects checks with the real administrator and the real staff member
+  (IDs never printed), rolled back: administrator creates, edits and
+  adds a photo row; staff member sees but cannot change; access given;
+  with access the staff member creates; exactly the six expected
+  refusals. Tables empty afterwards (0 projects, 0 photos, 0 editors).
+- **Nothing existing changed:** the structure export gained 543 lines
+  and lost or changed none; every existing table has the same row count
+  as before; staff still 1 active administrator and 1 active staff.
+- Shared structure export after Projects: `ec7b0688…8f46e422`; it
+  differs from the local `5f2ca1b1…803bd7` in the same two known lines
+  (how two older CHECK constraints are printed).
+- **Still off:** `PROJECTS_ENABLED` is not set in the owner's
+  `backend/.env`, so the live page still says "not switched on". The
+  bucket `project-photos` does not exist yet (the backend creates it
+  private on the first upload).
+
 ### Not done, not verified
 
-- **Nothing of Projects is on the shared database.** No project exists
-  there, the switch is off, the bucket `project-photos` does not exist.
+- **Projects is not switched on.** The tables are on the shared database
+  (empty); the switch is off; the bucket `project-photos` does not
+  exist.
 - Not tested with the real Supabase Auth, the real Supabase Storage or
   a real signed-in browser session (planned as the real-use test after
   the stage, the same way as for Website Management).
@@ -1617,9 +1658,10 @@ is not switched on; nothing else changes. Decisions:
   readiness (roadmap, "Development sequence"). **Current next steps
   (2026-12-14):** Website Management is verified on the live system
   (W2 applied 2026-12-13, real-use test 2026-12-14); Projects is built
-  and tested on this PC (2026-12-14) and waits for the owner's approval
-  of its database stage; after that: switch on, real-use test, then the
-  Project Website tab and Portfolio. *(Before that, 2026-12-13:)* (1) done: W2 approved and
+  and tested on this PC, and its database stage is on the shared
+  database (2026-12-14, 21:09 PHT); next: switch on (the owner asks for
+  `PROJECTS_ENABLED`), real-use test, then the Project Website tab and
+  Portfolio. *(Before that, 2026-12-13:)* (1) done: W2 approved and
   applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
   photo), which is also the first real use of W1's write paths and of

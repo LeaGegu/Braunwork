@@ -488,6 +488,16 @@ independently"). None is G3-reviewed; the owner can change any of them.
   runs only through `tools/shared-db/apply.mjs --from=P10` (backup,
   readiness check, dry run, apply, checks).
 
+### Projects approved for the shared database (owner, 2026-12-14)
+
+Asked whether to run `backend/sql/p1_projects.sql` on the shared
+database through the stage tool, starting at phase P10 with a backup
+first, the owner answered "okay can u open again" (the console window).
+The stage ran on 2026-12-14, 21:05–21:11 PHT, every phase as expected
+(`PROJECT_STATUS.md`, "Shared stage for Projects"). The approval covered
+that one run. Both SQL files are final now. Switching Projects on
+(`PROJECTS_ENABLED`) is a separate step the owner asks for.
+
 ## Implementation observations (not new product decisions)
 
 These statements describe the inspected code and do not replace the confirmed

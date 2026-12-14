@@ -116,8 +116,9 @@ one project record.
   helper migrations, fake seed). See "Local test database" below.
 - `tools/`: `offline-db-session/` (the protected local database sessions;
   see the `offline-db-session` skill), `shared-db/` (the shared-database
-  stage runner; it ran on 2026-12-12 and, for W2, on 2026-12-13; a
-  further run needs the owner's new approval, see "Commands"),
+  stage runner; it ran on 2026-12-12, for W2 on 2026-12-13 and for
+  Projects on 2026-12-14; a further run needs the owner's new approval,
+  see "Commands"),
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generator, rehearsal and stack check for the W2 SQL;
   throwaway containers only, see "Website pages (W2)"),
@@ -186,8 +187,7 @@ one project record.
   (rolled back) after every committed change. `--from=P3` (P1 to P7)
   starts at a later phase when an earlier change is already on the
   database; P0 always runs. P8/P9 are W2 (done 2026-12-13); P10/P11 are
-  Projects (`--from=P10`; **not run on the shared database, needs the
-  owner's approval**). Between phases it waits until Claude Code has
+  Projects (`--from=P10`; done 2026-12-14). Between phases it waits until Claude Code has
   read `tools/shared-db/.out/<run>/phase-P*.json` (git-ignored) and
   created `GO-<next phase>` there (a file named `STOP` ends it). Each
   `*-shared` results folder holds `P0_backup.dump`, a copy of real company
@@ -329,7 +329,8 @@ Known state (verified from a structure-only export of the shared DB,
   the reviewed export; roles in `supabase/roles.sql`). It can lag behind the
   shared DB if anything changes there; re-export before relying on it.
   Since 2026-12-12 at the latest the shared DB also has Migration A, the
-  last-admin fix and W1, and since 2026-12-13 W2, none of which this
+  last-admin fix and W1, since 2026-12-13 W2 and since 2026-12-14 the
+  Projects tables (P1), none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -859,7 +860,7 @@ decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
   Portfolio stay untouched until the Projects page exists (one project
   record, no duplicate).
 
-## Projects (P1): internal project management — built and tested locally (2026-12-14); NOT on the shared database (its SQL needs the owner's approval)
+## Projects (P1): internal project management — built and tested locally; SQL applied on the shared database (2026-12-14, 21:09 PHT); NOT switched on yet
 
 Details: `PROJECT_STATUS.md`, "Projects (internal project management)";
 decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
@@ -877,25 +878,29 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
 - **Safety switch:** `PROJECTS_ENABLED` (backend env) must be exactly
   `"true"`; anything else keeps Projects off (503 `PROJECTS_DISABLED`,
   no Projects table touched, the page says it is not switched on). Keep
-  it off on any database without P1 (the shared database today, the
-  local baseline). The `.env` rule from W1 applies: set it only when the
-  owner asks for that named setting, in the no-display way.
+  it off on any database without P1 (the local baseline). The shared
+  database has P1 since 2026-12-14, but the owner's `backend/.env` does
+  not have the setting yet. The `.env` rule from W1 applies: set it only
+  when the owner asks for that named setting, in the no-display way. For
+  a backend run against the local database set `PROJECTS_ENABLED=false`
+  in the shell once `.env` switches it on.
 - **SQL:** `backend/sql/p1_projects.sql` (SHA-256
   `b570d16ca98d64697caf40b71c7e41a201f87d64c2985ce8c35e6ba40bf5ea4a`,
   final `COMMIT` on line 395) and `p1_projects_rollback.sql`
-  (`108bb4d2…7dbe8e3`). **PROPOSED, not approved, never run on the shared
-  database.** It only adds: tables `public.projects`,
+  (`108bb4d2…7dbe8e3`). **Approved by the owner and applied on the
+  shared database on 2026-12-14, so both files are final now, like the
+  W1 and W2 files:** never edit them; a later change needs a new,
+  separately reviewed and approved migration. Never run either file on
+  the shared DB again without the owner's approval; the rollback has
+  never run there. The header inside the files still reads "PROPOSED":
+  they were applied exactly as pinned, so that text stays. It only adds: tables `public.projects`,
   `public.project_photos`, `public.project_editors` (RLS enabled and
   forced; nine policies, all for `authenticated`; narrow column grants;
   nothing for `anon`, `service_role` or `braunwork_function_owner`) and
   four SECURITY INVOKER trigger functions `braunwork_private.projects_*`.
   `staff_profiles` gets **no** new column on purpose: W1's guard G5a
   must list every column of that table and the W1 rollback checks its
-  exact column list, so project access lives in `project_editors`. If
-  the SQL is edited before approval, redo the pin, the commit line and
-  `LOCAL_EXPECTED.afterProjects` in `tools/shared-db/apply.mjs` (and its
-  test) from a new rehearsal. Once applied on the shared database both
-  files are final, like the W1 and W2 files.
+  exact column list, so project access lives in `project_editors`.
 - **Backend rule:** every Projects database call uses the signed-in
   person's own token (`createAuthenticatedSupabaseClient`), never the
   service-role client; the database repeats every permission. Only the
@@ -912,16 +917,26 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   Supabase Auth and Storage), and the runner with
   `--rehearsal --auto-go --from=P10 [--backup]` (or `--from=P8` on a
   container that stops at W1). Remove the container and network after.
-- **Shared stage (not run):** `node tools/shared-db/apply.mjs --from=P10`
-  in the owner's console window: P0 (same database as after W2, backup
-  copy), P10 (readiness: nothing of Projects there, `auth.uid()` reads
-  the request claims, staff can read their own profile; then the dry
-  run), P11 (apply; checks of inquiries, staff, website and projects,
-  all rolled back; only new lines in the structure export, expected
-  local hash `5f2ca1b1…803bd7`).
-- **Not verified:** anything on the shared database; real Supabase Auth
-  and Storage; a signed-in browser against the real backend (do it as a
-  real-use test after the stage, owner signs in, Claude Code drives).
+- **Shared stage, 2026-12-14, 21:05–21:11 PHT: PASS**
+  (`node tools/shared-db/apply.mjs --from=P10` in a console window the
+  owner typed into; details in `PROJECT_STATUS.md`, "Shared stage for
+  Projects"). P0: same database as after W2 (exports identical to
+  `67b4f9e4…13f3d4`), backup copy saved. P10: readiness as expected
+  (nothing of Projects there, `auth.uid()` reads the request claims,
+  staff can read their own profile); dry run 0 errors, `ROLLBACK`,
+  nothing changed. P11: `COMMIT`; 3 tables with RLS forced, 9 policies,
+  grants as designed; the existing checks (inquiries, staff, BW001,
+  website) and the Projects checks with the real administrator and
+  staff member passed and were rolled back; tables empty afterwards;
+  the structure export only gained lines (543), every existing row
+  count unchanged. Shared structure export after Projects:
+  `ec7b0688…8f46e422` (differs from the local `5f2ca1b1…803bd7` in the
+  same two known lines). A second run is refused by the readiness check
+  and needs the owner's new approval anyway.
+- **Not verified:** Projects in use through the real backend (it is
+  still switched off); real Supabase Auth and Storage; a signed-in
+  browser against the real backend (do it as a real-use test after the
+  switch, owner signs in, Claude Code drives).
 
 ## Security requirements
 
@@ -1047,8 +1062,9 @@ only for work that is implemented and verified.
     pictures). See "Website pages (W2)".
 13. **Projects (P1), 2026-12-14:** built and tested locally (mocks, fake
     API in a browser, real backend code against a throwaway PostgreSQL).
-    Its SQL is **not on the shared database** and `PROJECTS_ENABLED` is
-    off, so the live page says "not switched on". Not tested with real
+    Its SQL is **on the shared database since 2026-12-14** (every phase
+    as expected; tables empty), but `PROJECTS_ENABLED` is still off, so
+    the live page says "not switched on". Not tested with real
     Supabase Auth or Storage; no customer link; the 60-photo limit is a
     practical limit (simultaneous uploads could pass it by one); uploads
     are not malware-scanned. See "Projects (P1)".

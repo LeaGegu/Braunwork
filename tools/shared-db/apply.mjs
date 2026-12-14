@@ -24,13 +24,15 @@
 // rolled-back checks. Start there with --from=P8 (Migration A, the fix and
 // W1 are already on the shared database).
 //
-// Projects (added 2026-12-14; PROPOSED, not approved, never run on the
-// shared database): phases P10 and P11 apply backend/sql/p1_projects.sql
+// Projects (added 2026-12-14; approved by the owner and run on the shared
+// database the same day, every phase as expected; a further run needs the
+// owner's new approval and the readiness check refuses it): phases P10 and
+// P11 apply backend/sql/p1_projects.sql
 // (three new tables for the internal Projects page; nothing existing is
 // changed) the same way: read-only readiness check and dry run first, then
 // COMMIT, then a look from outside, the existing checks (inquiries, staff,
 // website) and the Projects checks, all rolled back. Start there with
-// --from=P10. It needs the owner's approval like every run.
+// --from=P10.
 //
 // psql, pg_dump and pg_dumpall run in the pinned local image
 // (docker run --rm, no published ports, --pull never). One phase at a time;
@@ -77,7 +79,7 @@ export const CHANGES = Object.freeze({
   fix: Object.freeze({ file: ADMIN_FIX.file, sha256: ADMIN_FIX.sha256, commitLine: ADMIN_FIX.commitLine, commitText: 'COMMIT;', notices: ADMIN_FIX.notices }),
   w1: Object.freeze({ file: W1.file, sha256: W1.sha256, commitLine: W1.commitLine, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
   w2: Object.freeze({ file: W2_FILE, sha256: '87b9562f876eca520e51d50cbc779a130417a3b0d9ca7a84938a7a49d6e58379', commitLine: 1338, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
-  // Projects (written by hand, 2026-12-14; PROPOSED until the owner approves it).
+  // Projects (written by hand; applied on the shared database 2026-12-14, final since then).
   projects: Object.freeze({ file: 'backend/sql/p1_projects.sql', sha256: 'b570d16ca98d64697caf40b71c7e41a201f87d64c2985ce8c35e6ba40bf5ea4a', commitLine: 395, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
 });
 
