@@ -184,6 +184,11 @@ inquiries and projects in one place, without disconnected duplicate records.
 **Purpose:** Track Braunwork's construction and installation projects, and
 use the same record for the public portfolio.
 
+**Status (2026-12-14):** the internal part below is built (page,
+backend, database script; see `PROJECT_STATUS.md`), without the customer
+link and without the related-inquiries view; its database script is not
+on the shared database yet. The Website tab is the next page.
+
 **Functionality (internal project information):**
 
 - Project name, type, location, and status: Planning, Ongoing, On Hold,
@@ -212,8 +217,8 @@ information can never appear on the website by accident:
 complex scheduling, and milestone tracking. Detailed tracking can be added
 later inside Projects without changing the Website tab.
 
-**To confirm before implementation:** whether a manual progress percentage
-and project document uploads are needed now.
+**Settled 2026-12-14 (owner's Projects brief):** no progress percentage
+and no project document uploads.
 
 **Dependencies:** Phase 2; Phase 6 for the customer link (optional, so
 Projects can be built first); Phase 8 publishing rules and public photo

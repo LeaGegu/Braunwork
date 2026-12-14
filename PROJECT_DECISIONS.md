@@ -445,6 +445,49 @@ separate project list exists or will be created for the website.
   soon" while nothing is published. `src/data/projects.js` stays empty
   and is removed then.
 
+## Projects: decisions of 2026-12-14
+
+Made by Claude Code while building the Projects page under the owner's
+Projects brief of 2026-12-14 ("make ordinary implementation decisions
+independently"). None is G3-reviewed; the owner can change any of them.
+
+- **One project record.** `public.projects` is the record the Project
+  Website tab and the Portfolio will use later. No second project list
+  exists or will be created.
+- **Small and practical.** No tasks, schedules, progress percentage,
+  document uploads or assignments (the brief excludes them; this also
+  settles the roadmap's two open questions).
+- **No customer link yet.** There is no Customers system to link to; the
+  column and the customer filter come with the Customers page.
+- **No deletion of projects.** A project that is not going ahead gets the
+  status Cancelled. Photos can be removed.
+- **Permissions without a new role.** Administrators: everything. Staff
+  with project access: create and edit, add and remove photos. Every
+  other active staff member: view only. Anyone else: nothing.
+- **Project access lives in a table of its own** (`project_editors`),
+  not in a new column on `staff_profiles`. Reason: W1's identity guard
+  must list every `staff_profiles` column, and the W1 rollback checks
+  that table's exact column list; a new column would have meant changing
+  reviewed W1 objects. With the table, the Projects script only adds
+  things.
+- **The database decides, not only the backend.** Row security is
+  enabled and forced on the three tables; the backend makes every
+  Projects call with the signed-in person's own token; the service-role
+  key has no rights there. A mistake in the backend cannot give more
+  than the database allows.
+- **Types** are a fixed list in `shared/projectSpec.js`; the database
+  checks only the form of the key, so a type can be added later without
+  a database change.
+- **Photos are private.** The same cleaning as website photos, a bucket
+  of their own (`project-photos`), no public route. Showing a project on
+  the website later needs the Website tab with its own public fields and
+  its own approval step; internal notes never go there.
+- **Switch:** `PROJECTS_ENABLED`, exactly `true`, off everywhere until
+  the script is on that database.
+- **Shared database:** the script needs the owner's approval; it then
+  runs only through `tools/shared-db/apply.mjs --from=P10` (backup,
+  readiness check, dry run, apply, checks).
+
 ## Implementation observations (not new product decisions)
 
 These statements describe the inspected code and do not replace the confirmed

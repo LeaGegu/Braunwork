@@ -73,18 +73,23 @@ one project record.
   sidebar from `dashboardNavigation.js`. Routes in `src/main.jsx`:
   `/admin/login`, `/admin/invite`, `/admin` (dashboard),
   `/admin/inquiries/:inquiryId?`, `/admin/staff`, `/admin/website` (W1
-  `WebsiteManagement.jsx`), and the planned placeholders `/admin/customers`,
-  `/admin/projects`, `/admin/settings` (`PlannedModule.jsx` +
+  `WebsiteManagement.jsx`), `/admin/projects/:projectId?`
+  (`ProjectManagement.jsx` with `ProjectDetails.jsx`, `ProjectForm.jsx`,
+  `ProjectStatusBadge.jsx`; see "Projects (P1)"), and the planned
+  placeholders `/admin/customers`, `/admin/settings` (`PlannedModule.jsx` +
   `plannedModules.js`; no data, no API). API client logic in
-  `inquiryList.js`, `staffManagementApi.js`, `websiteManagementApi.js`;
-  page logic in `websiteManagement.js`, `staffWebsiteAccess.js`; the
+  `inquiryList.js`, `staffManagementApi.js`, `websiteManagementApi.js`,
+  `projectsApi.js`;
+  page logic in `websiteManagement.js`, `staffWebsiteAccess.js`,
+  `projects.js`, `staffProjectsAccess.js`; the
   website QR code in `WebsiteQrCode.jsx` + `websiteQr.js` (browser only,
   loaded with the Website page).
 - `src/auth/` Supabase session handling and protected-route policy.
 - `shared/` code used by both sides (password policy;
   `websiteContentSpec.js`, the one rules file for the page text, reviews
   and photo spots: forms, backend checks and the generated W2 database
-  rules all come from it).
+  rules all come from it; `projectSpec.js`, the rules for project
+  fields, statuses, types, sorting and limits).
 - `backend/server.js` wires routers and services.
 - `backend/routes/`: `auth`, `staff` (`/api/admin/staff`), `inquiries`
   (`/api/admin/inquiries`: list, summary, assignees, detail, attachment
@@ -93,7 +98,9 @@ one project record.
   callback, connection status/disconnect, Gmail message list, import),
   W1 `websiteAdmin` (`/api/admin/website`) and `websitePublic`
   (`GET /api/website/content`); `staff` also has the W1
-  `PUT /api/admin/staff/:userId/website-access`.
+  `PUT /api/admin/staff/:userId/website-access` and the P1
+  `PUT /api/admin/staff/:userId/projects-access`; P1 `projects`
+  (`/api/admin/projects`).
 - `backend/services/`: Gmail importer, inbound import + attachments, reply
   service, delivery-reference helper, customer confirmation queue store and
   worker (Migration A), OAuth state store, mailbox connection store,
@@ -101,7 +108,9 @@ one project record.
   mapping), `websiteContentStore` (the 11 W1 functions, server request IDs,
   creator lookup), `websiteCreatorLabels` (D8-1 labels, field allowlists);
   `websitePhotos` (upload cleaning with `sharp`, the private
-  `website-photos` bucket, which photos are public).
+  `website-photos` bucket, which photos are public; also used for the
+  private `project-photos` bucket); P1 `projectStore` (every Projects
+  database call, made with the signed-in person's own token).
 - `backend/sql/`: manual SQL scripts. **Never run by the app.**
 - `supabase/`: local-only test database (config, roles, baseline + local
   helper migrations, fake seed). See "Local test database" below.
@@ -111,7 +120,9 @@ one project record.
   further run needs the owner's new approval, see "Commands"),
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generator, rehearsal and stack check for the W2 SQL;
-  throwaway containers only, see "Website pages (W2)").
+  throwaway containers only, see "Website pages (W2)"),
+  `projects-sql/` (rehearsal and stack check for the Projects SQL;
+  throwaway containers only, see "Projects (P1)").
 
 ## Commands
 
@@ -174,7 +185,9 @@ one project record.
   last-admin fix and W1, each as a dry run first; functional checks
   (rolled back) after every committed change. `--from=P3` (P1 to P7)
   starts at a later phase when an earlier change is already on the
-  database; P0 always runs. Between phases it waits until Claude Code has
+  database; P0 always runs. P8/P9 are W2 (done 2026-12-13); P10/P11 are
+  Projects (`--from=P10`; **not run on the shared database, needs the
+  owner's approval**). Between phases it waits until Claude Code has
   read `tools/shared-db/.out/<run>/phase-P*.json` (git-ignored) and
   created `GO-<next phase>` there (a file named `STOP` ends it). Each
   `*-shared` results folder holds `P0_backup.dump`, a copy of real company
@@ -846,6 +859,70 @@ decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
   Portfolio stay untouched until the Projects page exists (one project
   record, no duplicate).
 
+## Projects (P1): internal project management — built and tested locally (2026-12-14); NOT on the shared database (its SQL needs the owner's approval)
+
+Details: `PROJECT_STATUS.md`, "Projects (internal project management)";
+decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
+
+- **What exists:** `/admin/projects` (overview with status counts, list
+  with search, status and type filters, sorting and paging done by the
+  server; create/edit form; details; status change; internal notes;
+  private photos) for every active staff member. Administrators do
+  everything; staff with project access create and edit; other active
+  staff only look. Administrators switch project access in Staff
+  Management. No project deletion (status Cancelled). **No customer
+  link** (no Customers system yet) and **no public route**: the Project
+  Website tab and Portfolio come next and must use the same
+  `public.projects` record.
+- **Safety switch:** `PROJECTS_ENABLED` (backend env) must be exactly
+  `"true"`; anything else keeps Projects off (503 `PROJECTS_DISABLED`,
+  no Projects table touched, the page says it is not switched on). Keep
+  it off on any database without P1 (the shared database today, the
+  local baseline). The `.env` rule from W1 applies: set it only when the
+  owner asks for that named setting, in the no-display way.
+- **SQL:** `backend/sql/p1_projects.sql` (SHA-256
+  `b570d16ca98d64697caf40b71c7e41a201f87d64c2985ce8c35e6ba40bf5ea4a`,
+  final `COMMIT` on line 395) and `p1_projects_rollback.sql`
+  (`108bb4d2…7dbe8e3`). **PROPOSED, not approved, never run on the shared
+  database.** It only adds: tables `public.projects`,
+  `public.project_photos`, `public.project_editors` (RLS enabled and
+  forced; nine policies, all for `authenticated`; narrow column grants;
+  nothing for `anon`, `service_role` or `braunwork_function_owner`) and
+  four SECURITY INVOKER trigger functions `braunwork_private.projects_*`.
+  `staff_profiles` gets **no** new column on purpose: W1's guard G5a
+  must list every column of that table and the W1 rollback checks its
+  exact column list, so project access lives in `project_editors`. If
+  the SQL is edited before approval, redo the pin, the commit line and
+  `LOCAL_EXPECTED.afterProjects` in `tools/shared-db/apply.mjs` (and its
+  test) from a new rehearsal. Once applied on the shared database both
+  files are final, like the W1 and W2 files.
+- **Backend rule:** every Projects database call uses the signed-in
+  person's own token (`createAuthenticatedSupabaseClient`), never the
+  service-role client; the database repeats every permission. Only the
+  photo files go through the service-role Storage client (private
+  bucket `project-photos`, created private on the first upload). Do not
+  move Projects calls to the service role; it has no rights there.
+- **Rehearsals (throwaway containers, fake data; need Docker Desktop):**
+  `bash tools/website-sql/setup-rehearsal.sh`, then
+  `node tools/website-sql/rehearse-w2.mjs` (applies W2), then
+  `node tools/projects-sql/rehearse-p1.mjs` (59 checks; installs the
+  hosted form of `auth.uid()` from `auth-uid.sql`, which the bare image
+  lacks; leaves P1 applied), `node tools/projects-sql/stack-check-p1.mjs`
+  (51 checks, real routes and store through PostgREST; stand-ins for
+  Supabase Auth and Storage), and the runner with
+  `--rehearsal --auto-go --from=P10 [--backup]` (or `--from=P8` on a
+  container that stops at W1). Remove the container and network after.
+- **Shared stage (not run):** `node tools/shared-db/apply.mjs --from=P10`
+  in the owner's console window: P0 (same database as after W2, backup
+  copy), P10 (readiness: nothing of Projects there, `auth.uid()` reads
+  the request claims, staff can read their own profile; then the dry
+  run), P11 (apply; checks of inquiries, staff, website and projects,
+  all rolled back; only new lines in the structure export, expected
+  local hash `5f2ca1b1…803bd7`).
+- **Not verified:** anything on the shared database; real Supabase Auth
+  and Storage; a signed-in browser against the real backend (do it as a
+  real-use test after the stage, owner signs in, Claude Code drives).
+
 ## Security requirements
 
 Always validate input on the backend, enforce auth and permissions, keep
@@ -968,6 +1045,13 @@ only for work that is implemented and verified.
     discard and staff access are still unused there; replaced photo files are never
     deleted; uploads are not malware-scanned (they are re-encoded as
     pictures). See "Website pages (W2)".
+13. **Projects (P1), 2026-12-14:** built and tested locally (mocks, fake
+    API in a browser, real backend code against a throwaway PostgreSQL).
+    Its SQL is **not on the shared database** and `PROJECTS_ENABLED` is
+    off, so the live page says "not switched on". Not tested with real
+    Supabase Auth or Storage; no customer link; the 60-photo limit is a
+    practical limit (simultaneous uploads could pass it by one); uploads
+    are not malware-scanned. See "Projects (P1)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

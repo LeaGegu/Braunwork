@@ -404,9 +404,11 @@ Earlier record (verified 2026-12-09, after the push):
 No implementation was found for the following roadmap areas:
 
 - Customer Management, simple scope (roadmap Phase 6).
-- Projects (Work → Projects, roadmap Phase 7), including each project's
-  Website tab; one shared project record for internal tracking and the
-  portfolio.
+- Projects (roadmap Phase 7): the internal part is built since
+  2026-12-14 (see "Projects (internal project management)"; not on the
+  shared database yet). Still not built: the customer link and each
+  project's Website tab; one shared project record for internal tracking
+  and the portfolio.
 - Website Management: the Portfolio (roadmap 8.2; it needs Projects
   first). Page Content, Website Photos, Reviews and the website QR code
   are built since 2026-12-13 (see "Website Management beyond W1"); their
@@ -1483,6 +1485,130 @@ Supabase Storage, the privacy checks; see "Real-use verification").
 - No malware scanning of uploads (they are re-encoded as pictures, which
   drops anything that is not picture data).
 
+## Projects (internal project management) — status (2026-12-14)
+
+Built and tested on this PC. **Not on the shared database yet:** its
+database script needs the owner's approval, like every shared change.
+Until it is applied and switched on, `/admin/projects` says that Projects
+is not switched on; nothing else changes. Decisions:
+`PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
+
+### What was built
+
+- **Page** `/admin/projects` (sidebar: Project Management), for every
+  signed-in active staff member: overview with counts (total, Planning,
+  Ongoing, On Hold, Completed, Cancelled); list with search by name,
+  filters by status and type, sorting (recently updated, newest, oldest,
+  name, start date) and paging, all done by the server on stored data;
+  create and edit form; details view; status change with a confirmation;
+  internal notes; photos (several at once, large view, removal with a
+  confirmation); empty, loading and error states; phone width.
+- **Fields:** name, type (seven fixed types in `shared/projectSpec.js`),
+  location, description, start date, expected completion, actual
+  completion, status, internal notes, photos. Checks in the form, in the
+  backend and again in the database (lengths, real dates, expected and
+  actual completion not before the start).
+- **No customer link yet:** there is no Customers system to link to
+  (roadmap Phase 6). The column and the customer filter come with that
+  page.
+- **No deletion of projects** (status Cancelled instead). Photos can be
+  removed.
+- **Who may do what:** administrators everything; staff with project
+  access create and edit projects and add or remove photos; every other
+  active staff member can only look; signed-out, inactive and non-staff
+  accounts get nothing. Administrators give and remove project access in
+  Staff Management (not for themselves, not needed for administrators).
+- **Backend:** `/api/admin/projects` (`/access`, `/summary`, list, create,
+  details, edit, photo upload, photo read, photo removal) and
+  `PUT /api/admin/staff/:userId/projects-access`. Switch
+  `PROJECTS_ENABLED` (exactly `true`; anything else = off: 503
+  `PROJECTS_DISABLED`, and no Projects table is touched). Every Projects
+  database call is made with the signed-in person's own token, so the
+  database's own rules decide; the service-role key has no rights on the
+  Projects tables. Two people editing the same project: the second save
+  is refused (409) and a reload is offered.
+- **Database script** `backend/sql/p1_projects.sql` (SHA-256
+  `b570d16ca98d64697caf40b71c7e41a201f87d64c2985ce8c35e6ba40bf5ea4a`,
+  final `COMMIT` on line 395) and `p1_projects_rollback.sql`
+  (`108bb4d2…7dbe8e3`): three new tables in `public` (`projects`,
+  `project_photos`, `project_editors`), row security enabled and forced
+  on all three, nine row rules for signed-in staff only, four small
+  trigger functions in `braunwork_private` (stamps, the 60-photo limit),
+  narrow column grants. **It only adds things:** no existing table,
+  function, rule, grant or row is changed (`staff_profiles` gets no new
+  column). `anon`, `service_role` and `braunwork_function_owner` get
+  nothing.
+- **Photos:** the same cleaning as website photos (JPEG/PNG/WebP, 15 MB,
+  re-encoded to WebP without camera or location details, at least 300 px
+  wide and high, 60 per project) in a private bucket of their own,
+  `project-photos`, which the backend creates private on the first
+  upload. A photo is served only through the signed-in route and only
+  when the database lets that person see its row. There is **no public
+  route** for projects or project photos.
+- **Stage tool:** `tools/shared-db/apply.mjs` has two more phases, P10
+  (readiness check and dry run) and P11 (apply, then checks of
+  inquiries, staff, website and projects, all rolled back; then a
+  line-by-line comparison that only new lines were added to the
+  structure).
+
+### Tests performed (this PC only; throwaway containers with fake data)
+
+- Backend `npm test`: 356/356. `node --test src shared tools/website-sql
+  tools/shared-db`: 200/200. Lint clean. Build OK. `git diff --check`
+  clean.
+- Browser checks against the fake API (`npm run check:browser`): public
+  15/15, Website 108/108, Staff 21/21, **Projects 66/66** (create, edit,
+  status, dates, notes, photos, search, filters, sorting, paging,
+  conflict, persistence after reload, staff with access, view-only
+  staff, 401 without a login, switched off, phone width).
+- **Database rehearsal** (`node tools/projects-sql/rehearse-p1.mjs`, real
+  PostgreSQL 17.11 with the shared structure): 59/59. Dry run changes
+  nothing; apply only adds lines; every existing row unchanged; a second
+  run is refused; `anon` and `service_role` are refused; nobody can forge
+  IDs, creator or timestamps; view-only staff cannot write; inactive and
+  non-staff accounts see nothing; only administrators change the editor
+  list; the 60-photo limit; the existing staff, website and inquiry
+  functions still work; the rollback is refused while any project
+  exists and restores the structure byte for byte on empty tables; the
+  W2 and W1 rollbacks still pass with Projects in place.
+- **Real backend code against a real database**
+  (`node tools/projects-sql/stack-check-p1.mjs`: the real routes and
+  store through supabase-js and PostgREST into that PostgreSQL): 51/51,
+  including direct database-API attempts by a view-only, an editor, a
+  stranger, an inactive account, `anon` and the service role, refused
+  file types and sizes, and search with `%` and `_`. Stand-ins there:
+  the login check (a token signature check instead of Supabase Auth) and
+  the file store (memory instead of Supabase Storage).
+- Website check with Projects applied
+  (`node tools/website-sql/stack-check-w2.mjs`): 33/33.
+- **Stage tool rehearsal** (`--rehearsal --auto-go`): `--from=P8` (W2 and
+  Projects in one run) and `--from=P10 --backup` on a database with
+  website history: every phase as expected; structure after Projects
+  `5f2ca1b1…803bd7` (pinned as `afterProjects`); a second `--from=P10`
+  is stopped by the readiness check.
+
+### Not done, not verified
+
+- **Nothing of Projects is on the shared database.** No project exists
+  there, the switch is off, the bucket `project-photos` does not exist.
+- Not tested with the real Supabase Auth, the real Supabase Storage or
+  a real signed-in browser session (planned as the real-use test after
+  the stage, the same way as for Website Management).
+- Customer link and customer filter (no Customers system yet); the
+  Project Website tab and the Portfolio (next page in the order).
+
+### Limits to know
+
+- The 60-photo limit is a practical limit: two uploads at the very same
+  moment could end at 61.
+- Uploads are re-encoded as pictures but not malware-scanned; the upload
+  rate limit is in memory, per backend instance.
+- The rollback refuses to run while any project or photo exists (it can
+  never delete real project data); it removes the list of staff with
+  project access.
+- If a photo's row is removed but the file removal fails, the file stays
+  in the private bucket (unreachable, never public).
+
 ## Next steps
 
 - **Execution order since 2026-12-12 (owner):** one Admin page at a time;
@@ -1490,8 +1616,10 @@ Supabase Storage, the privacy checks; see "Real-use verification").
   Portfolio, Customers, Dashboard, Staff/Settings/Audit, production
   readiness (roadmap, "Development sequence"). **Current next steps
   (2026-12-14):** Website Management is verified on the live system
-  (W2 applied 2026-12-13, real-use test 2026-12-14); the next page is
-  Projects. *(Before that, 2026-12-13:)* (1) done: W2 approved and
+  (W2 applied 2026-12-13, real-use test 2026-12-14); Projects is built
+  and tested on this PC (2026-12-14) and waits for the owner's approval
+  of its database stage; after that: switch on, real-use test, then the
+  Project Website tab and Portfolio. *(Before that, 2026-12-13:)* (1) done: W2 approved and
   applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
   photo), which is also the first real use of W1's write paths and of
