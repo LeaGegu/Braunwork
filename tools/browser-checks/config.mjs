@@ -52,4 +52,5 @@ export const PORTS = Object.freeze({
   debugPublic: 9341,
   debugWebsite: 9342,
   debugStaff: 9343,
+  debugProjects: 9344,
 })

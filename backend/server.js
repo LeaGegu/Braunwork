@@ -14,11 +14,13 @@ import {
 import { createAuthRouter } from './routes/auth.js';
 import { createGmailOAuthRouter } from './routes/gmailOAuth.js';
 import { createInquiriesRouter } from './routes/inquiries.js';
+import { createProjectsRouter } from './routes/projects.js';
 import { createPublicInquiriesRouter } from './routes/publicInquiries.js';
 import { createStaffRouter } from './routes/staff.js';
 import { createWebsiteAdminRouter } from './routes/websiteAdmin.js';
 import { createWebsitePublicRouter } from './routes/websitePublic.js';
 import { isWebsiteCmsEnabled } from './services/websiteCms.js';
+import { isProjectsEnabled } from './services/projectStore.js';
 import { createWebsiteContentStore } from './services/websiteContentStore.js';
 import { createWebsitePhotoStore } from './services/websitePhotos.js';
 import { createGoogleOAuthStateStore } from './services/googleOAuthStateStore.js';
@@ -98,6 +100,20 @@ const websitePhotoStore = websiteCmsEnabled
   ? createWebsitePhotoStore({ storageClient: supabaseAdmin.storage })
   : null;
 
+// Projects (internal project management): off unless PROJECTS_ENABLED is
+// exactly "true". While off, no Projects table or column is used, so the
+// backend stays safe on a database where backend/sql/p1_projects.sql has
+// not been applied. Project photos have a private bucket of their own; they
+// are never served by a public route.
+const projectsEnabled = isProjectsEnabled(process.env.PROJECTS_ENABLED);
+const projectPhotoStore = projectsEnabled
+  ? createWebsitePhotoStore({
+    storageClient: supabaseAdmin.storage,
+    bucket: 'project-photos',
+    cacheBytes: 48 * 1024 * 1024,
+  })
+  : null;
+
 function createGoogleTokenStore() {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('A production Google Secret Manager provider is required.');
@@ -172,6 +188,14 @@ app.use(
     inviteRedirectTo: process.env.SUPABASE_AUTH_REDIRECT_URL,
     websiteCmsEnabled,
     websiteStore: websiteContentStore,
+    projectsEnabled,
+  }),
+);
+app.use(
+  '/api/admin/projects',
+  createProjectsRouter({
+    enabled: projectsEnabled,
+    photoStore: projectPhotoStore,
   }),
 );
 app.use(
@@ -272,6 +296,9 @@ app.listen(PORT, () => {
   console.log(websiteCmsEnabled
     ? 'Website CMS is on.'
     : 'Website CMS is off: WEBSITE_CMS_ENABLED is not "true".');
+  console.log(projectsEnabled
+    ? 'Projects is on.'
+    : 'Projects is off: PROJECTS_ENABLED is not "true".');
   if (inquiryConfirmationWorker) {
     inquiryConfirmationWorker.start({ intervalMs: confirmationWorkerIntervalMs });
     console.log('Inquiry confirmation worker started.');

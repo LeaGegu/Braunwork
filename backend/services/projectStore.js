@@ -1,0 +1,288 @@
+import { projectStatuses } from '../../shared/projectSpec.js';
+
+// Projects: every database call of the Projects page. Each call uses the
+// signed-in person's OWN Supabase client (their token), so the database
+// itself decides what they may read or change (row-level security in
+// backend/sql/p1_projects.sql). The service role is never used here.
+//
+// Every function answers { data, error } and never throws; error carries a
+// short code only.
+
+export const PROJECTS_PAGE_SIZE = 20;
+
+const coreColumns =
+  'id, name, project_type, location, status, start_date, expected_completion_date, actual_completion_date, created_at, updated_at';
+const listColumns = `${coreColumns}, project_photos(count)`;
+const detailColumns = `${coreColumns}, description, internal_notes`;
+const photoColumns = 'id, width, height, bytes, created_at';
+const detailWithPhotos = `${detailColumns}, project_photos(${photoColumns})`;
+
+const orders = {
+  recently_updated: [['updated_at', { ascending: false }]],
+  newest: [['created_at', { ascending: false }]],
+  oldest: [['created_at', { ascending: true }]],
+  name: [['name', { ascending: true }]],
+  start_date: [['start_date', { ascending: true, nullsFirst: false }]],
+};
+
+export function isProjectsEnabled(value) {
+  return value === 'true';
+}
+
+function failure(error) {
+  const code = typeof error?.code === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(error.code)
+    ? error.code
+    : 'unknown';
+  return { data: null, error: { code } };
+}
+
+async function attempt(run) {
+  try {
+    return await run();
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+// % and _ would otherwise act as wildcards in a name search.
+function likeText(value) {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+function photoCountOf(row) {
+  const count = Number(row?.project_photos?.[0]?.count);
+  return Number.isInteger(count) && count >= 0 ? count : 0;
+}
+
+function listItem(row) {
+  const { project_photos: ignored, ...project } = row;
+  void ignored;
+  return { ...project, photo_count: photoCountOf(row) };
+}
+
+function withPhotos(row) {
+  const { project_photos: photos, ...project } = row;
+  const list = Array.isArray(photos) ? [...photos] : [];
+  list.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)));
+  return { ...project, photos: list };
+}
+
+export function createProjectStore({ pageSize = PROJECTS_PAGE_SIZE } = {}) {
+  return {
+    // Whether the caller is listed as a project editor (the database shows
+    // a staff member only their own row).
+    ownAccess(client, userId) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('project_editors')
+          .select('staff_id')
+          .eq('staff_id', userId)
+          .maybeSingle();
+        if (error) {
+          return failure(error);
+        }
+        return { data: { canManageProjects: Boolean(data) }, error: null };
+      });
+    },
+
+    // Every project editor's staff id. Administrators only (the database
+    // shows anyone else at most their own row).
+    editorIds(client) {
+      return attempt(async () => {
+        const { data, error } = await client.from('project_editors').select('staff_id');
+        if (error || !Array.isArray(data)) {
+          return failure(error ?? { code: 'invalid_result' });
+        }
+        return { data: data.map((row) => row.staff_id), error: null };
+      });
+    },
+
+    // Gives or removes project access. Administrators only, decided by the
+    // database. Doing it twice is not an error.
+    setEditor(client, staffId, enabled) {
+      return attempt(async () => {
+        if (enabled) {
+          const { error } = await client.from('project_editors').insert({ staff_id: staffId });
+          // 23505: already an editor.
+          if (error && error.code !== '23505') {
+            return failure(error);
+          }
+          return { data: true, error: null };
+        }
+        const { error } = await client.from('project_editors').delete().eq('staff_id', staffId);
+        if (error) {
+          return failure(error);
+        }
+        return { data: false, error: null };
+      });
+    },
+
+    list(client, { search = '', status = '', type = '', sort = 'recently_updated', page = 1 } = {}) {
+      return attempt(async () => {
+        let query = client.from('projects').select(listColumns, { count: 'exact' });
+        if (search) {
+          query = query.ilike('name', `%${likeText(search)}%`);
+        }
+        if (status) {
+          query = query.eq('status', status);
+        }
+        if (type) {
+          query = query.eq('project_type', type);
+        }
+        for (const [column, options] of orders[sort] ?? orders.recently_updated) {
+          query = query.order(column, options);
+        }
+        query = query.order('id', { ascending: true });
+        const from = (page - 1) * pageSize;
+        const { data, error, count } = await query.range(from, from + pageSize - 1);
+        if (error) {
+          // A page after the last one: an empty page, not a failure.
+          if (error.code === 'PGRST103') {
+            return { data: { items: [], total: 0, page, page_size: pageSize }, error: null };
+          }
+          return failure(error);
+        }
+        if (!Array.isArray(data)) {
+          return failure({ code: 'invalid_result' });
+        }
+        return {
+          data: {
+            items: data.map(listItem),
+            total: Number.isInteger(count) ? count : data.length,
+            page,
+            page_size: pageSize,
+          },
+          error: null,
+        };
+      });
+    },
+
+    // How many projects there are in each status, and in total.
+    summary(client) {
+      return attempt(async () => {
+        const results = await Promise.all(projectStatuses.map((status) => client
+          .from('projects')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', status)));
+        const counts = {};
+        let total = 0;
+        for (const [index, result] of results.entries()) {
+          if (result.error || !Number.isInteger(result.count)) {
+            return failure(result.error ?? { code: 'invalid_result' });
+          }
+          counts[projectStatuses[index]] = result.count;
+          total += result.count;
+        }
+        return { data: { total, ...counts }, error: null };
+      });
+    },
+
+    // One project with its photos, or data: null when there is none.
+    get(client, id) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('projects')
+          .select(detailWithPhotos)
+          .eq('id', id)
+          .maybeSingle();
+        if (error) {
+          return failure(error);
+        }
+        return { data: data ? withPhotos(data) : null, error: null };
+      });
+    },
+
+    create(client, value) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('projects')
+          .insert(value)
+          .select(detailColumns)
+          .single();
+        if (error || !data) {
+          return failure(error ?? { code: 'invalid_result' });
+        }
+        return { data: { ...data, photos: [] }, error: null };
+      });
+    },
+
+    // Changes a project only if nobody changed it since `expectedUpdatedAt`.
+    // data: null means it was changed (or removed) in the meantime.
+    update(client, id, expectedUpdatedAt, changes) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('projects')
+          .update(changes)
+          .eq('id', id)
+          .eq('updated_at', expectedUpdatedAt)
+          .select(detailWithPhotos);
+        if (error) {
+          return failure(error);
+        }
+        if (!Array.isArray(data)) {
+          return failure({ code: 'invalid_result' });
+        }
+        return { data: data.length === 1 ? withPhotos(data[0]) : null, error: null };
+      });
+    },
+
+    photoCount(client, projectId) {
+      return attempt(async () => {
+        const { count, error } = await client
+          .from('project_photos')
+          .select('id', { count: 'exact', head: true })
+          .eq('project_id', projectId);
+        if (error || !Number.isInteger(count)) {
+          return failure(error ?? { code: 'invalid_result' });
+        }
+        return { data: count, error: null };
+      });
+    },
+
+    // data: true when this photo belongs to this project.
+    hasPhoto(client, projectId, photoId) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('project_photos')
+          .select('id')
+          .eq('id', photoId)
+          .eq('project_id', projectId)
+          .maybeSingle();
+        if (error) {
+          return failure(error);
+        }
+        return { data: Boolean(data), error: null };
+      });
+    },
+
+    addPhoto(client, { id, projectId, width, height, bytes }) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('project_photos')
+          .insert({ id, project_id: projectId, width, height, bytes })
+          .select(photoColumns)
+          .single();
+        if (error || !data) {
+          return failure(error ?? { code: 'invalid_result' });
+        }
+        return { data, error: null };
+      });
+    },
+
+    // data: true when a photo was removed from the list.
+    removePhoto(client, projectId, photoId) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('project_photos')
+          .delete()
+          .eq('id', photoId)
+          .eq('project_id', projectId)
+          .select('id');
+        if (error) {
+          return failure(error);
+        }
+        return { data: Array.isArray(data) && data.length === 1, error: null };
+      });
+    },
+  };
+}

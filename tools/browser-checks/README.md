@@ -20,6 +20,9 @@ This builds the site (`npm run build`), then `tools/browser-checks/run.mjs`:
 2. **Admin Website page** (`drive-website.mjs`): 36 checks covering admin,
    staff with access, staff without access, W1 off, and phone width.
 3. **Staff Management website access** (`drive-staff.mjs`): 21 checks.
+4. **Admin Projects page** (`drive-projects.mjs`): 66 checks covering an
+   admin, staff with project access, view-only staff, Projects switched
+   off, the project switch in Staff Management, and phone width.
 
 Each driver gets fresh fake servers. The run fails if any check fails, a
 page throws an error, or a driver stops early.
@@ -55,4 +58,5 @@ Browser DevTools ports are 9341–9343.
 | `check-public.mjs` | Public Contact and Footer check (starts its own fake servers) |
 | `drive-website.mjs` | Admin Website page driver |
 | `drive-staff.mjs` | Staff Management website-access driver |
-| `run.mjs` | Runs all three and reports a summary |
+| `drive-projects.mjs` | Admin Projects page driver |
+| `run.mjs` | Runs all four and reports a summary |

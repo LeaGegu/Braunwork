@@ -21,9 +21,10 @@ const navigationItems = [
   {
     label: 'Project Management',
     icon: 'project',
+    // Shown to every signed-in user: every active staff member may view
+    // projects; the page asks the server who may create and edit.
     to: '/admin/projects',
     group: 'Business',
-    planned: true,
   },
   {
     label: 'Staff Management',
@@ -67,8 +68,8 @@ export function getDashboardNavigation(
       ...item,
       planned: item.planned === true,
       active: item.to === currentPath ||
-        item.to === '/admin/inquiries' &&
-        currentPath.startsWith('/admin/inquiries/'),
+        ['/admin/inquiries', '/admin/projects'].includes(item.to) &&
+        currentPath.startsWith(`${item.to}/`),
     }))
 }
 

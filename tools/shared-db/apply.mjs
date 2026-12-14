@@ -24,6 +24,14 @@
 // rolled-back checks. Start there with --from=P8 (Migration A, the fix and
 // W1 are already on the shared database).
 //
+// Projects (added 2026-12-14; PROPOSED, not approved, never run on the
+// shared database): phases P10 and P11 apply backend/sql/p1_projects.sql
+// (three new tables for the internal Projects page; nothing existing is
+// changed) the same way: read-only readiness check and dry run first, then
+// COMMIT, then a look from outside, the existing checks (inquiries, staff,
+// website) and the Projects checks, all rolled back. Start there with
+// --from=P10. It needs the owner's approval like every run.
+//
 // psql, pg_dump and pg_dumpall run in the pinned local image
 // (docker run --rm, no published ports, --pull never). One phase at a time;
 // after each phase the runner writes its results to
@@ -47,6 +55,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { projectFields } from '../../shared/projectSpec.js';
 import { websitePageKeys } from '../../shared/websiteContentSpec.js';
 import { builtInPageContent } from '../../src/data/sitePageContent.js';
 import { W2_FILE, signatures as W2_SIGNATURES } from '../website-sql/build-w2.mjs';
@@ -68,6 +77,35 @@ export const CHANGES = Object.freeze({
   fix: Object.freeze({ file: ADMIN_FIX.file, sha256: ADMIN_FIX.sha256, commitLine: ADMIN_FIX.commitLine, commitText: 'COMMIT;', notices: ADMIN_FIX.notices }),
   w1: Object.freeze({ file: W1.file, sha256: W1.sha256, commitLine: W1.commitLine, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
   w2: Object.freeze({ file: W2_FILE, sha256: '87b9562f876eca520e51d50cbc779a130417a3b0d9ca7a84938a7a49d6e58379', commitLine: 1338, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
+  // Projects (written by hand, 2026-12-14; PROPOSED until the owner approves it).
+  projects: Object.freeze({ file: 'backend/sql/p1_projects.sql', sha256: 'b570d16ca98d64697caf40b71c7e41a201f87d64c2985ce8c35e6ba40bf5ea4a', commitLine: 395, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
+});
+
+// Projects: what the change adds, and nothing else.
+export const PROJECT_TABLES = Object.freeze(['project_editors', 'project_photos', 'projects']);
+export const PROJECT_FUNCTIONS = Object.freeze(['projects_editor_stamp', 'projects_photo_limit', 'projects_photo_stamp', 'projects_stamp']);
+export const PROJECT_TRIGGERS = Object.freeze(['project_editors:project_editors_stamp:O', 'project_photos:project_photos_limit:O',
+  'project_photos:project_photos_stamp:O', 'projects:projects_stamp:O']);
+// [table, policy name, action (r read, a add, w change, d delete)]; all for the role authenticated only.
+export const PROJECT_POLICIES = Object.freeze([
+  ['project_editors', 'Administrators can give project access', 'a'],
+  ['project_editors', 'Administrators can remove project access', 'd'],
+  ['project_editors', 'Own project access or administrators', 'r'],
+  ['project_photos', 'Active staff can view project photos', 'r'],
+  ['project_photos', 'Project managers can add project photos', 'a'],
+  ['project_photos', 'Project managers can remove project photos', 'd'],
+  ['projects', 'Active staff can view projects', 'r'],
+  ['projects', 'Project managers can create projects', 'a'],
+  ['projects', 'Project managers can update projects', 'w'],
+].map(Object.freeze));
+const NOTHING = Object.freeze({ table: [], insert_columns: [], update_columns: [], select_any_column: false });
+// What each API role may do with each table (signed-in people: read; fill
+// in or change only the listed columns; remove photos and access rows).
+export const PROJECT_GRANTS = Object.freeze({
+  ...Object.fromEntries(['anon', 'service_role', 'braunwork_function_owner'].flatMap((role) => PROJECT_TABLES.map((table) => [`${role} on ${table}`, NOTHING]))),
+  'authenticated on projects': { table: ['SELECT'], insert_columns: [...projectFields].sort(), update_columns: [...projectFields].sort(), select_any_column: true },
+  'authenticated on project_photos': { table: ['DELETE', 'SELECT'], insert_columns: ['bytes', 'height', 'id', 'project_id', 'width'], update_columns: [], select_any_column: true },
+  'authenticated on project_editors': { table: ['DELETE', 'SELECT'], insert_columns: ['staff_id'], update_columns: [], select_any_column: true },
 });
 
 // W2: the functions whose text the change replaces (owner and grants must
@@ -101,6 +139,9 @@ export const LOCAL_EXPECTED = Object.freeze({
   // 2026-12-13 (throwaway container, full run P1 to P9; its export after
   // W1 was the value above).
   afterW2: 'fdfedd5f1f89ab1055befc5dd41db32847ff22d82ff45cd3742f7852c2104f66',
+  // After Projects on top of that: the rehearsal of 2026-12-14 (throwaway
+  // container with W2, run from P10; its export before was the value above).
+  afterProjects: '5f2ca1b1759b3501660799849c987e9c59f6b45ecc59fb713212e3ec6d803bd7',
 });
 
 const exportArgs = Object.freeze({
@@ -345,6 +386,116 @@ export function judgeW2(pre, post) {
   return problems;
 }
 
+// True when `after` is `before` with lines added and nothing else: no
+// existing line removed or changed (schema exports before and after a
+// change that only adds objects).
+export function onlyAdditions(before, after) {
+  const old = String(before).split('\n');
+  let i = 0;
+  for (const line of String(after).split('\n')) if (i < old.length && line === old[i]) i += 1;
+  return i === old.length;
+}
+
+const isRecord = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+
+// Before the Projects change is even tried as a dry run: s is the result of
+// sql/projects_snapshot.sql. Nothing of Projects may be there, and what its
+// access rules rely on must be in place.
+export function projectsReadiness(s) {
+  const problems = [];
+  if (!isRecord(s) || !isRecord(s.p_tables) || !isRecord(s.p_functions)) return ['the Projects snapshot could not be read'];
+  if (Object.keys(s.p_tables).length) problems.push(`a project table already exists: ${Object.keys(s.p_tables).join(', ')}`);
+  if (Object.keys(s.p_functions).length) problems.push(`a Projects function already exists: ${Object.keys(s.p_functions).join(', ')}`);
+  if (s.p_auth_uid?.reads_request_claims !== true) problems.push('auth.uid() does not read request.jwt.claims: the access rules would recognise nobody');
+  if (s.p_staff_can_read_own_profile?.table_select !== true) problems.push('signed-in people cannot read their own staff profile');
+  if (!isRecord(s.p_can_act_as) || ['anon', 'authenticated', 'service_role'].some((r) => s.p_can_act_as[r] !== true)) problems.push('this session cannot act as the API roles, so the checks after the change could not run');
+  if (!isRecord(s.p_staff_table) || !(s.p_staff_table.rows >= 1)) problems.push('the staff table could not be read');
+  return problems;
+}
+
+// What the read-only snapshots around the Projects change must show. pre,
+// post: { w1, w2, projects } (values of sql/after_w1.sql, sql/after_w2.sql
+// and sql/projects_snapshot.sql) taken right before and right after it.
+// The change file checks itself before its COMMIT; this is a second look
+// from outside: the three tables exactly as designed, everything else as
+// it was.
+export function judgeProjects(pre, post) {
+  const problems = [...projectsReadiness(pre?.projects).map((p) => `before the change: ${p}`)];
+  const a = pre?.projects;
+  const b = post?.projects;
+  if (!isRecord(a) || !isRecord(b)) return [...problems, 'the Projects snapshot after the change could not be read'];
+  // Unchanged: the staff table, every other table and function, the website.
+  for (const k of ['p_staff_table', 'p_other_tables', 'p_other_functions', 'p_auth_uid', 'p_public_functions', 'p_published']) {
+    if (b[k] === undefined || !isDeepStrictEqual(a[k], b[k])) problems.push(`${k} differs from the state before Projects (or could not be read)`);
+  }
+  for (const k of ['V1', 'V2', 'V5', 'w1_execute', 'migration_a_execute', 'private_schema_access', 'w1_tables_rls']) {
+    if (post?.w1?.[k] === undefined || !isDeepStrictEqual(pre?.w1?.[k], post.w1[k])) problems.push(`${k} differs from the state before Projects (or could not be read)`);
+  }
+  for (const k of ['w2_functions', 'w2_helper', 'w2_schema_create', 'w2_triggers', 'w2_doc_lists']) {
+    if (post?.w2?.[k] === undefined || !isDeepStrictEqual(pre?.w2?.[k], post.w2[k])) problems.push(`${k} differs from the state before Projects (or could not be read)`);
+  }
+  // Added: exactly the three tables, protected, empty.
+  const wantTable = { owner: 'postgres', rls: true, forced: true };
+  if (!isDeepStrictEqual(Object.keys(b.p_tables ?? {}).sort(), [...PROJECT_TABLES])) problems.push(`project tables: ${Object.keys(b.p_tables ?? {}).sort().join(', ') || 'none'}`);
+  for (const t of PROJECT_TABLES) {
+    if (!isDeepStrictEqual(b.p_tables?.[t], wantTable)) problems.push(`${t} is not owned by postgres with row-level security enabled and forced: ${JSON.stringify(b.p_tables?.[t] ?? null)}`);
+    if (b.p_rows?.[t] !== 0) problems.push(`${t} is not empty: ${JSON.stringify(b.p_rows?.[t] ?? null)}`);
+  }
+  const policies = Array.isArray(b.p_policies) ? b.p_policies : [];
+  const wantPolicies = PROJECT_POLICIES.map(([table, name, cmd]) => ({ table, name, cmd, permissive: true, roles: ['authenticated'] }));
+  if (!isDeepStrictEqual(policies, wantPolicies)) problems.push(`the policies are not the ${wantPolicies.length} designed ones (each for signed-in people only): ${JSON.stringify(policies.map((p) => [p.table, p.name, p.cmd, p.roles]))}`.slice(0, 600));
+  if (!isDeepStrictEqual(b.p_grants, PROJECT_GRANTS)) {
+    const keys = [...new Set([...Object.keys(b.p_grants ?? {}), ...Object.keys(PROJECT_GRANTS)])].filter((k) => !isDeepStrictEqual(b.p_grants?.[k], PROJECT_GRANTS[k]));
+    problems.push(`the grants are not as designed: ${keys.map((k) => `${k} ${JSON.stringify(b.p_grants?.[k] ?? null)}`).join('; ')}`.slice(0, 600));
+  }
+  if (b.p_public_grants?.count !== 0) problems.push('something on a project table is granted to everyone (PUBLIC)');
+  const wantFunction = { owner: 'postgres', security_definer: false, search_path_empty: true, api_roles_may_call: false };
+  if (!isDeepStrictEqual(Object.keys(b.p_functions ?? {}).sort(), [...PROJECT_FUNCTIONS])) problems.push(`Projects functions: ${Object.keys(b.p_functions ?? {}).sort().join(', ') || 'none'}`);
+  for (const f of PROJECT_FUNCTIONS) if (!isDeepStrictEqual(b.p_functions?.[f], wantFunction)) problems.push(`${f} is not as designed: ${JSON.stringify(b.p_functions?.[f] ?? null)}`);
+  if (b.p_public_functions?.count !== 0) problems.push('a Projects function exists in the public schema');
+  if (!isDeepStrictEqual(b.p_triggers, [...PROJECT_TRIGGERS])) problems.push(`triggers: ${JSON.stringify(b.p_triggers ?? null)}`);
+  if (!isDeepStrictEqual(b.p_published, [])) problems.push('a project table is sent to Realtime subscribers');
+  return problems;
+}
+
+// What the Projects functional checks (sql/verify_projects.sql) must show.
+// v: the result of that run; rowsAfter: p_rows of a snapshot taken after it
+// (nothing may be kept).
+export const PROJECTS_VERIFY_ERRORS = Object.freeze({
+  denied: 'permission denied for table projects',
+  rlsProjects: 'new row violates row-level security policy for table "projects"',
+  rlsEditors: 'new row violates row-level security policy for table "project_editors"',
+});
+export function judgeProjectsVerify(v, rowsAfter) {
+  const problems = [];
+  const val = v?.values ?? {};
+  const is = (key, want) => { if (!isDeepStrictEqual(val[key], want)) problems.push(`${key}: ${JSON.stringify(val[key] ?? null)}, expected ${JSON.stringify(want)}`); };
+  if (v?.status !== 0) problems.push(`psql exit ${v?.status}`);
+  const people = val.vp_people;
+  if (!isRecord(people) || people.admin !== true || typeof people.staff !== 'boolean') return [...problems, `no active administrator to check with: ${JSON.stringify(people ?? null)}`];
+  const staff = people.staff;
+  is('vp_admin_create', { rows: 1, status: 'planning', creator_is_caller: true });
+  is('vp_admin_edit', { rows: 1, editor_is_caller: true, time_moved: true });
+  is('vp_admin_photo', { rows: 1, adder_is_caller: true });
+  if (staff) {
+    is('vp_staff_read', { projects: 1, photos: 1, access_rows_seen: 0 });
+    is('vp_staff_edit', { rows: 0 });
+    is('vp_admin_grant', { rows: 1, giver_is_caller: true });
+    is('vp_editor_create', { rows: 1, creator_is_caller: true, access_rows_seen: 1 });
+  } else {
+    for (const k of ['vp_staff_read', 'vp_staff_edit', 'vp_admin_grant', 'vp_editor_create']) if (k in val) problems.push(`${k} present although no staff member was found`);
+  }
+  is('vp_stranger_read', { projects: 0, photos: 0, access_rows_seen: 0 });
+  is('vp_rows_inside', { projects: staff ? 2 : 1, photos: 1, editors: staff ? 1 : 0 });
+  for (const k of ['vp_anon_read', 'vp_service_read']) if (k in val) problems.push(`${k}: the role was allowed to read projects`);
+  // Exactly the expected refusals, nothing else.
+  const E = PROJECTS_VERIFY_ERRORS;
+  const want = staff ? [E.denied, E.rlsProjects, E.rlsEditors, E.rlsProjects, E.denied, E.denied] : [E.denied, E.rlsProjects, E.denied, E.denied];
+  if (!isDeepStrictEqual(v?.errors ?? [], want)) problems.push(`refusals: ${JSON.stringify(v?.errors ?? [])}, expected ${JSON.stringify(want)}`.slice(0, 700));
+  for (const t of PROJECT_TABLES) if (rowsAfter?.[t] !== 0) problems.push(`${t} is not empty after the checks: ${JSON.stringify(rowsAfter?.[t] ?? null)}`);
+  return problems;
+}
+
 // The first connection decides whether anything else is tried: a failed
 // sign-in is never repeated by this program (Supabase blocks an address for
 // a while after repeated wrong passwords). The text comes from psql and
@@ -387,6 +538,10 @@ export function makeRunner({ conn, out, spawn = spawnSync, log = console.log }) 
       const stdout = r.stdout.toString('utf8');
       save(`${label}.log`, `--- stdout\n${stdout}\n--- stderr\n${r.stderr}\n--- exit ${r.status}\n`);
       return { status: r.status, stdout, stderr: r.stderr, timeout: r.error };
+    },
+    // The saved schema export of an earlier exportE(label), as text.
+    savedSchema(label) {
+      try { return fs.readFileSync(path.join(out, `${label}_schema.sql`), 'utf8'); } catch { return null; }
     },
     exportE(label) {
       const result = {};
@@ -596,6 +751,8 @@ export const PHASES = Object.freeze([
   { id: 'P7', title: 'Functional checks: inquiries, staff, W1 (one transaction, always ROLLBACK)' },
   { id: 'P8', title: 'W2 (website page text) dry run (ends in ROLLBACK; nothing kept)' },
   { id: 'P9', title: 'W2 (COMMIT), then the checks: inquiries, staff, website (rolled back)' },
+  { id: 'P10', title: 'Projects: readiness check and dry run (ends in ROLLBACK; nothing kept)' },
+  { id: 'P11', title: 'Projects (COMMIT), then the checks: inquiries, staff, website, projects (rolled back)' },
 ]);
 
 class Stop extends Error {}
@@ -639,6 +796,7 @@ async function main() {
   const sql = (f) => path.join(HERE, 'sql', f);
   const bytesOf = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
   const exports = {};
+  const exportLabels = {};
 
   const waitFor = async (id) => {
     if (autoGo) return;
@@ -797,6 +955,53 @@ async function main() {
         data.localComparison = { expectedSchema: LOCAL_EXPECTED.afterW2, matches: exports.E4.schema === LOCAL_EXPECTED.afterW2 };
         say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (Migration A + fix + W1 + W2)`);
         stopIf('P9', [...data.steps.apply.problems, ...(data.w2Problems ?? []), ...(data.verifyProblems ?? [])], data);
+        exportLabels.beforeProjects = 'E4_after_w2';
+      } else if (ph.id === 'P10') {
+        // The export to compare with: the one after W2 from this run, or,
+        // when the run starts here, the one P0 has just taken.
+        const base = exports.E4 ?? (from === 'P10' ? exports.E0 : null);
+        const ready = run.readOnly('P10_projects_snapshot', sql('projects_snapshot.sql'));
+        data.projects = ready.values;
+        data.readinessProblems = projectsReadiness(ready.values);
+        say(`  readiness: ${data.readinessProblems.length ? `PROBLEM: ${data.readinessProblems.join('; ')}` : 'as expected (nothing of Projects there yet)'}`);
+        stopIf('P10', data.readinessProblems, data);
+        data.steps.dry = change('P10', 'projects', 'dry');
+        stopIf('P10', data.steps.dry.problems, data);
+        data.state = state('P10_state').values;
+        data.export = exports.E4b = run.exportE('E4_after_projects_dry_run');
+        if (base) stopIf('P10', sameAs(exports.E4b, base) ? [] : ['the export after the Projects dry run differs from the export before it'], data);
+        else data.exportNotCompared = 'no export from before the dry run in this run';
+      } else if (ph.id === 'P11') {
+        const snapshot = (label) => ({ w1: run.readOnly(`P11_${label}_w1`, sql('after_w1.sql')).values, w2: run.readOnly(`P11_${label}_w2`, sql('after_w2.sql')).values,
+          projects: run.readOnly(`P11_${label}_projects`, sql('projects_snapshot.sql')).values });
+        data.before = snapshot('before');
+        data.steps.apply = change('P11', 'projects', 'apply');
+        data.after = snapshot('after');
+        if (data.steps.apply.problems.length === 0) {
+          data.projectsProblems = judgeProjects(data.before, data.after);
+          say(`  Projects seen from outside: ${data.projectsProblems.length ? `PROBLEM: ${data.projectsProblems.join('; ')}` : 'as expected'}`);
+          // The existing checks (inquiries, staff, website), unchanged.
+          verify('P11', 4, data);
+          say('  Projects checks: running…');
+          const v = run.readOnly('P11_verify_projects', sql('verify_projects.sql'));
+          data.verifyProjects = v.values;
+          data.verifyProjectsErrors = v.errors;
+          data.afterChecks = run.readOnly('P11_after_checks_projects', sql('projects_snapshot.sql')).values;
+          data.projectsVerifyProblems = judgeProjectsVerify(v, data.afterChecks?.p_rows);
+          say(`  Projects checks: ${data.projectsVerifyProblems.length ? `PROBLEM: ${data.projectsVerifyProblems.join('; ')}` : 'as expected, nothing kept'}`);
+        } else data.state = state('P11_state').values;
+        data.export = exports.E5 = run.exportE('E5_after_projects');
+        // Line by line: the export after is the export before plus new lines.
+        const beforeText = run.savedSchema(exportLabels.beforeProjects ?? (from === 'P10' || from === 'P11' ? 'E0' : ''));
+        const afterText = run.savedSchema('E5_after_projects');
+        data.schemaOnlyGained = beforeText && afterText ? beforeText !== afterText && onlyAdditions(beforeText, afterText) : null;
+        if (data.steps.apply.problems.length === 0) {
+          say(`  schema export: ${data.schemaOnlyGained === true ? 'only new lines were added; no existing line changed' : data.schemaOnlyGained === false ? 'PROBLEM: an existing line changed or was removed' : 'could not be compared line by line'}`);
+        }
+        data.localComparison = { expectedSchema: LOCAL_EXPECTED.afterProjects, matches: exports.E5.schema === LOCAL_EXPECTED.afterProjects };
+        say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (… + W2 + Projects)`);
+        stopIf('P11', [...data.steps.apply.problems, ...(data.projectsProblems ?? []), ...(data.verifyProblems ?? []), ...(data.projectsVerifyProblems ?? []),
+          ...(data.steps.apply.problems.length === 0 && data.schemaOnlyGained !== true ? ['the schema export after Projects is not the export before it plus new lines'] : [])], data);
       }
       phaseResult(ph.id, data);
       say(`  ${ph.id} done.`);

@@ -247,6 +247,28 @@ export function createWebsitePhotoStore({
       remember(id, data);
       return data;
     },
+
+    // Deletes one stored photo. Used for project photos only: website
+    // photos are never deleted (older versions of a page may name them).
+    // A file that is already gone counts as removed.
+    async remove(id) {
+      if (!isWebsitePhotoId(id)) {
+        return;
+      }
+      if (cache.has(id)) {
+        cached -= cache.get(id).length;
+        cache.delete(id);
+      }
+      let result;
+      try {
+        result = await storageClient.from(bucket).remove([`${id}.webp`]);
+      } catch {
+        throw new WebsitePhotoError('PHOTO_STORAGE', 'Photo storage is unavailable.');
+      }
+      if (result?.error && !isNotFound(result.error)) {
+        throw new WebsitePhotoError('PHOTO_STORAGE', 'Photo storage is unavailable.');
+      }
+    },
   };
 }
 

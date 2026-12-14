@@ -11,15 +11,19 @@ import {
   connectionTextProblem, dryRunCopy, errorsOf, parseFilledPoolerString,
   W2_ALL_KEYS, W2_HELPER, W2_REPLACED, firstConnectionProblem, judgeChange, judgeVerify, judgeW2, lastTag, makeRunner, mg1Copy, noteStart, noticesOf, parseKv, parsePoolerString, parseYesNo,
   pinProblems, tablesInToc,
+  PROJECT_FUNCTIONS, PROJECT_GRANTS, PROJECT_POLICIES, PROJECT_TABLES, PROJECT_TRIGGERS, PROJECTS_VERIFY_ERRORS, judgeProjects, judgeProjectsVerify, onlyAdditions, projectsReadiness,
 } from './apply.mjs';
+import { projectFields } from '../../shared/projectSpec.js';
 import { build as buildW2 } from '../website-sql/build-w2.mjs';
 import { builtInPageContent } from '../../src/data/sitePageContent.js';
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
 
-test('pins: the files are the pinned ones, in order (Migration A, fix, W1, then W2)', () => {
+test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, then Projects)', () => {
   assert.deepEqual(pinProblems(), []);
-  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2']);
+  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects']);
+  assert.equal(CHANGES.projects.file, 'backend/sql/p1_projects.sql');
+  assert.equal(CHANGES.projects.sha256, 'b570d16ca98d64697caf40b71c7e41a201f87d64c2985ce8c35e6ba40bf5ea4a');
   assert.equal(CHANGES.migration_a.sha256, '4e2b0fee7223f4fdf97594e813e6076afce7afd6f1e34f51bc0fd7f2f28bdf36');
   assert.equal(CHANGES.fix.sha256, '25e98ee1b0dabb9cd8914cabecec2d9f336d5888bbbf0119abca2d91f8de55e9');
   assert.equal(CHANGES.w1.sha256, '114ea0a9f99702f749320d77992258bd39a8eb82d707d10f8c4f9e093016da7b');
@@ -34,9 +38,10 @@ test('pins: the files are the pinned ones, in order (Migration A, fix, W1, then 
     afterFix: '7b9e48798e0f5b8f9ed3af2009342c8905c75c137042db41dca93869b3cd709d',
     afterW1: 'bd8f48e92ec90fb848491ba1eb0fe6b1128d77311b664218e21f4376f215e692',
     afterW2: 'fdfedd5f1f89ab1055befc5dd41db32847ff22d82ff45cd3742f7852c2104f66',
+    afterProjects: '5f2ca1b1759b3501660799849c987e9c59f6b45ecc59fb713212e3ec6d803bd7',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
-  assert.equal(pinProblems(REPO, changed).length, 4);
+  assert.equal(pinProblems(REPO, changed).length, 5);
 });
 
 test('dry runs: exact copies with only the final COMMIT line changed to ROLLBACK (line endings kept), no COMMIT left', () => {
@@ -256,9 +261,9 @@ test('verify.sql: the staff check runs as service_role inside a savepoint that i
 });
 
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
-  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9']);
+  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11']);
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
-  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql']) {
+  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql']) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
     assert.match(code, /^BEGIN READ ONLY;$/m, f);
@@ -522,4 +527,200 @@ test('start note: stage names and fixed messages only; a failed write never stop
   // Outside the questions: the results folder's name, or this program's own message.
   assert.deepEqual(src.match(/\bnoteStart\('[^']+'[^;]*\)(?=;)/g), ["noteStart('running', { folder: path.basename(out) })",
     "noteStart('not started', { message: e.message })"]);
+});
+
+// ---- Projects (phases P10 and P11) ----
+
+test('Projects SQL: one transaction that only adds; the checks file changes nothing and names nobody', () => {
+  const sqlText = bytes('projects').toString('utf8');
+  const code = sqlText.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.equal(code.split('\n').filter((l) => /^BEGIN;$/.test(l)).length, 1);
+  assert.equal(code.split('\n').filter((l) => /^COMMIT\b/.test(l)).length, 1);
+  // Nothing existing is altered, dropped or regranted: the only ALTER
+  // statements switch row-level security on for the three new tables.
+  const alters = code.split('\n').filter((l) => /^\s*ALTER\b/.test(l));
+  assert.deepEqual(alters.map((l) => l.replace(/ (ENABLE|FORCE) ROW LEVEL SECURITY;$/, '')).filter((l, i, all) => all.indexOf(l) === i).sort(),
+    PROJECT_TABLES.map((t) => `ALTER TABLE public.${t}`).sort());
+  assert.equal(alters.length, 6);
+  // (Text inside quotes, such as the messages of the script's own checks, is left out.)
+  assert.ok(!/\b(DROP|TRUNCATE|DELETE FROM|UPDATE public|INSERT INTO|CREATE OR REPLACE|SECURITY DEFINER|OWNER TO|CREATE ROLE)\b/.test(code.replace(/'[^']*'/g, "''")));
+  assert.ok(!/staff_profiles\s+(ADD|DROP|ALTER)/.test(code));
+  // Grants go to signed-in people only; everything else is revoked.
+  const grants = code.split('\n').filter((l) => /^GRANT\b/.test(l) || /^\s+ON TABLE public\.\w+ TO /.test(l)).join('\n');
+  assert.ok(!/TO (anon|service_role|PUBLIC|braunwork_\w+)/.test(grants));
+  assert.equal([...code.matchAll(/^CREATE POLICY /gm)].length, PROJECT_POLICIES.length);
+  for (const [table, name] of PROJECT_POLICIES) assert.ok(code.includes(`CREATE POLICY "${name}" ON public.${table}\n`), name);
+  assert.equal([...code.matchAll(/^ {2}FOR (SELECT|INSERT|UPDATE|DELETE) TO authenticated$/gm)].length, PROJECT_POLICIES.length);
+  for (const f of PROJECT_FUNCTIONS) assert.ok(code.includes(`CREATE FUNCTION braunwork_private.${f}()\nRETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = ''`), f);
+  // The rollback: refuses while project records exist and drops only what P1 added.
+  const rollback = fs.readFileSync(path.join(REPO, 'backend', 'sql', 'p1_projects_rollback.sql'), 'utf8');
+  const rcode = rollback.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.match(rcode, /IF v_projects > 0 OR v_photos > 0 THEN\n\s+RAISE EXCEPTION 'P1 rollback refused/);
+  assert.deepEqual([...rcode.matchAll(/^DROP (TABLE|FUNCTION) (\S+?)(\(\))?;$/gm)].map((m) => m[2]).sort(),
+    [...PROJECT_TABLES.map((t) => `public.${t}`), ...PROJECT_FUNCTIONS.map((f) => `braunwork_private.${f}`)].sort());
+  assert.ok(!/\b(CASCADE|TRUNCATE|DELETE FROM|staff_profiles\s+DROP)\b/.test(rcode));
+
+  const v = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', 'verify_projects.sql'), 'utf8').replace(/\r\n/g, '\n');
+  const vcode = v.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.match(vcode, /^BEGIN;$/m);
+  assert.match(vcode.trim(), /ROLLBACK;$/);
+  assert.ok(!/\bCOMMIT\b/i.test(vcode));
+  assert.ok(!/\b(TRUNCATE|DROP|ALTER|GRANT|REVOKE|CREATE)\b/i.test(vcode.replace(/'[^']*'/g, "''")));
+  assert.equal(vcode.split('SET LOCAL ROLE ').length - 1, vcode.split('RESET ROLE;').length - 1);
+  assert.equal([...v.matchAll(/-- EXPECTED error \d:/g)].length, 6);
+  // The staff IDs stay in psql variables: every statement that handles one
+  // either stores its result quietly or prints counts and yes/no only.
+  for (const line of vcode.split('\n').filter((l) => l.includes('set_config('))) assert.match(line, / \\gset vp_quiet_$/, line);
+  assert.ok(!/SELECT[^;]*'vp_\w+'[^;]*:'vp_(admin|staff|stranger)'/.test(vcode.replace(/WHERE id = :'vp_project'/g, '')));
+  for (const key of [...vcode.matchAll(/^SELECT 'vp_(\w+)', (.*)$/gm)]) assert.match(key[2], /^jsonb_build_object\(/, key[1]);
+});
+
+test('schema exports: "only lines added" is true for pure additions and false for any change or removal', () => {
+  const before = 'a\nb\nc\n';
+  assert.equal(onlyAdditions(before, 'a\nx\nb\nc\ny\n'), true);
+  assert.equal(onlyAdditions(before, before), true);
+  assert.equal(onlyAdditions(before, 'a\nc\n'), false);
+  assert.equal(onlyAdditions(before, 'a\nB\nc\n'), false);
+  assert.equal(onlyAdditions(before, 'b\na\nc\n'), false);
+  assert.equal(onlyAdditions('a\na\n', 'a\n'), false);
+});
+
+const projectsBefore = () => ({
+  p_tables: {}, p_rows: { projects: null, project_photos: null, project_editors: null }, p_policies: [], p_grants: {}, p_public_grants: { count: 0 }, p_functions: {},
+  p_public_functions: { count: 0 }, p_triggers: [], p_published: [],
+  p_staff_table: { columns: 'id:uuid,role:text', triggers: 't:A', policies: 'p', grants_md5: 'g', rls: true, forced: false, rows: 2 },
+  p_other_tables: { count: 16, md5: 'tables' }, p_other_functions: { count: 50, md5: 'functions' },
+  p_auth_uid: { reads_request_claims: true }, p_can_act_as: { anon: true, authenticated: true, service_role: true }, p_staff_can_read_own_profile: { table_select: true },
+});
+const projectsAfter = () => ({
+  ...projectsBefore(),
+  p_tables: Object.fromEntries(PROJECT_TABLES.map((t) => [t, { owner: 'postgres', rls: true, forced: true }])),
+  p_rows: { projects: 0, project_photos: 0, project_editors: 0 },
+  p_policies: PROJECT_POLICIES.map(([table, name, cmd]) => ({ table, name, cmd, permissive: true, roles: ['authenticated'] })),
+  p_grants: JSON.parse(JSON.stringify(PROJECT_GRANTS)),
+  p_functions: Object.fromEntries(PROJECT_FUNCTIONS.map((f) => [f, { owner: 'postgres', security_definer: false, search_path_empty: true, api_roles_may_call: false }])),
+  p_triggers: [...PROJECT_TRIGGERS],
+});
+
+test('Projects readiness: nothing of Projects there yet, and what its access rules rely on is in place', () => {
+  assert.deepEqual(projectsReadiness(projectsBefore()), []);
+  const bad = (change, match) => { const s = projectsBefore(); change(s); assert.ok(projectsReadiness(s).some((p) => match.test(p)), String(match)); };
+  bad((s) => { s.p_tables.projects = { owner: 'postgres', rls: true, forced: true }; }, /a project table already exists: projects/);
+  bad((s) => { s.p_functions.projects_stamp = {}; }, /a Projects function already exists/);
+  bad((s) => { s.p_auth_uid.reads_request_claims = false; }, /recognise nobody/);
+  bad((s) => { delete s.p_auth_uid; }, /recognise nobody/);
+  bad((s) => { s.p_staff_can_read_own_profile.table_select = false; }, /cannot read their own staff profile/);
+  bad((s) => { s.p_can_act_as.authenticated = false; }, /cannot act as the API roles/);
+  bad((s) => { s.p_staff_table.rows = 0; }, /staff table could not be read/);
+  assert.deepEqual(projectsReadiness(undefined), ['the Projects snapshot could not be read']);
+  assert.deepEqual(projectsReadiness({}), ['the Projects snapshot could not be read']);
+});
+
+test('judging Projects from outside: exactly three protected, empty tables with the designed rules; everything else as before', () => {
+  assert.equal(PROJECT_POLICIES.length, 9);
+  assert.deepEqual(PROJECT_GRANTS['authenticated on projects'].insert_columns, [...projectFields].sort());
+  assert.equal(Object.keys(PROJECT_GRANTS).length, 12);
+  const w1 = { V1: [{ role: 'a' }], V2: [{ role: 'a' }], V5: { bypassrls: true }, w1_execute: { x: { anon: false } }, migration_a_execute: { y: { anon: false } },
+    private_schema_access: { anon_usage: false }, w1_tables_rls: [{ table: 't', rls: true }] };
+  const w2 = { w2_functions: { f: { owner: 'o', acl: '', md5: 'm' } }, w2_helper: { exists: true }, w2_schema_create: { r: false }, w2_triggers: { 'public.staff_profiles:A': 5 },
+    w2_doc_lists: { a: 9 }, w2_documents: [{ doc_key: 'contact', draft_revision: 1 }] };
+  const pre = () => ({ w1: structuredClone(w1), w2: structuredClone(w2), projects: projectsBefore() });
+  const post = () => ({ w1: structuredClone(w1), w2: structuredClone(w2), projects: projectsAfter() });
+  assert.deepEqual(judgeProjects(pre(), post()), []);
+  // A website draft saved by someone in the same minute is not a problem.
+  const busy = post();
+  busy.w2.w2_documents[0].draft_revision = 2;
+  assert.deepEqual(judgeProjects(pre(), busy), []);
+  const bad = (change, match) => {
+    const a = pre();
+    const b = post();
+    change(b, a);
+    const problems = judgeProjects(a, b);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((b) => { b.projects.p_staff_table.columns += ',can_manage_projects:boolean'; }, /p_staff_table differs/);
+  bad((b) => { b.projects.p_staff_table.grants_md5 = 'other'; }, /p_staff_table differs/);
+  bad((b) => { b.projects.p_other_tables.md5 = 'changed'; }, /p_other_tables differs/);
+  bad((b) => { b.projects.p_other_functions.count = 51; }, /p_other_functions differs/);
+  bad((b) => { delete b.projects.p_other_functions; }, /p_other_functions differs/);
+  bad((b) => { b.w1.V1.push({ role: 'new member' }); }, /V1 differs/);
+  bad((b) => { b.w1.w1_tables_rls[0].rls = false; }, /w1_tables_rls differs/);
+  bad((b) => { b.w2.w2_functions.f.md5 = 'x'; }, /w2_functions differs/);
+  bad((b) => { b.w2.w2_triggers['public.staff_profiles:A'] = 6; }, /w2_triggers differs/);
+  bad((b, a) => { a.projects.p_tables.projects = { owner: 'postgres', rls: true, forced: true }; }, /before the change: a project table already exists/);
+  bad((b) => { delete b.projects.p_tables.project_editors; }, /project tables: project_photos, projects/);
+  bad((b) => { b.projects.p_tables.extra = { owner: 'postgres', rls: true, forced: true }; }, /project tables: /);
+  bad((b) => { b.projects.p_tables.projects.forced = false; }, /projects is not owned by postgres with row-level security enabled and forced/);
+  bad((b) => { b.projects.p_tables.project_photos.rls = false; }, /project_photos is not owned/);
+  bad((b) => { b.projects.p_rows.projects = 1; }, /projects is not empty/);
+  bad((b) => { b.projects.p_policies.pop(); }, /policies are not the 9 designed ones/);
+  bad((b) => { b.projects.p_policies[0].roles = ['anon', 'authenticated']; }, /policies are not the 9 designed ones/);
+  bad((b) => { b.projects.p_policies[0].roles = ['PUBLIC']; }, /policies are not the 9 designed ones/);
+  bad((b) => { b.projects.p_policies[6].cmd = '*'; }, /policies are not the 9 designed ones/);
+  bad((b) => { b.projects.p_grants['anon on projects'].table = ['SELECT']; }, /grants are not as designed: anon on projects/);
+  bad((b) => { b.projects.p_grants['service_role on project_photos'].select_any_column = true; }, /grants are not as designed: service_role on project_photos/);
+  bad((b) => { b.projects.p_grants['authenticated on projects'].table.push('DELETE'); }, /grants are not as designed: authenticated on projects/);
+  bad((b) => { b.projects.p_grants['authenticated on projects'].update_columns.push('created_by'); }, /grants are not as designed: authenticated on projects/);
+  bad((b) => { b.projects.p_grants['authenticated on project_editors'].insert_columns.push('granted_by'); }, /grants are not as designed: authenticated on project_editors/);
+  bad((b) => { b.projects.p_public_grants.count = 1; }, /granted to everyone/);
+  bad((b) => { b.projects.p_functions.projects_stamp.security_definer = true; }, /projects_stamp is not as designed/);
+  bad((b) => { b.projects.p_functions.projects_photo_limit.api_roles_may_call = true; }, /projects_photo_limit is not as designed/);
+  bad((b) => { b.projects.p_functions.projects_extra = {}; }, /Projects functions: /);
+  bad((b, a) => { b.projects.p_public_functions.count = 1; a.projects.p_public_functions.count = 1; }, /exists in the public schema/);
+  bad((b) => { b.projects.p_triggers.pop(); }, /triggers: /);
+  bad((b) => { b.projects.p_published = ['supabase_realtime:projects']; }, /Realtime/);
+  assert.ok(judgeProjects(undefined, undefined).length >= 2);
+});
+
+test('judging the Projects checks: exact answers and exactly the expected refusals, with and without a staff member; nothing kept', () => {
+  const E = PROJECTS_VERIFY_ERRORS;
+  const rows = () => ({ projects: 0, project_photos: 0, project_editors: 0 });
+  const withStaff = () => ({ status: 0, values: {
+    vp_people: { admin: true, staff: true },
+    vp_admin_create: { rows: 1, status: 'planning', creator_is_caller: true }, vp_admin_edit: { rows: 1, time_moved: true, editor_is_caller: true },
+    vp_admin_photo: { rows: 1, adder_is_caller: true }, vp_staff_read: { photos: 1, projects: 1, access_rows_seen: 0 }, vp_staff_edit: { rows: 0 },
+    vp_admin_grant: { rows: 1, giver_is_caller: true }, vp_editor_create: { rows: 1, access_rows_seen: 1, creator_is_caller: true },
+    vp_stranger_read: { photos: 0, projects: 0, access_rows_seen: 0 }, vp_rows_inside: { photos: 1, editors: 1, projects: 2 } },
+  errors: [E.denied, E.rlsProjects, E.rlsEditors, E.rlsProjects, E.denied, E.denied] });
+  const adminOnly = () => {
+    const v = withStaff();
+    v.values.vp_people.staff = false;
+    for (const k of ['vp_staff_read', 'vp_staff_edit', 'vp_admin_grant', 'vp_editor_create']) delete v.values[k];
+    v.values.vp_rows_inside = { projects: 1, photos: 1, editors: 0 };
+    v.errors = [E.denied, E.rlsProjects, E.denied, E.denied];
+    return v;
+  };
+  assert.deepEqual(judgeProjectsVerify(withStaff(), rows()), []);
+  assert.deepEqual(judgeProjectsVerify(adminOnly(), rows()), []);
+  const bad = (make, change, match, after = rows()) => {
+    const v = make();
+    change(v, after);
+    const problems = judgeProjectsVerify(v, after);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad(withStaff, (v) => { v.status = 3; }, /psql exit 3/);
+  bad(withStaff, (v) => { v.values.vp_people.admin = false; }, /no active administrator/);
+  bad(withStaff, (v) => { delete v.values.vp_people; }, /no active administrator/);
+  bad(withStaff, (v) => { v.values.vp_admin_create.creator_is_caller = false; }, /vp_admin_create/);
+  bad(withStaff, (v) => { delete v.values.vp_admin_create; }, /vp_admin_create/);
+  bad(withStaff, (v) => { v.values.vp_admin_edit.time_moved = false; }, /vp_admin_edit/);
+  bad(withStaff, (v) => { v.values.vp_admin_photo.rows = 0; }, /vp_admin_photo/);
+  bad(withStaff, (v) => { v.values.vp_staff_read.projects = 0; }, /vp_staff_read/);
+  bad(withStaff, (v) => { v.values.vp_staff_read.access_rows_seen = 1; }, /vp_staff_read/);
+  bad(withStaff, (v) => { v.values.vp_staff_edit.rows = 1; }, /vp_staff_edit/);
+  bad(withStaff, (v) => { v.values.vp_admin_grant.giver_is_caller = false; }, /vp_admin_grant/);
+  bad(withStaff, (v) => { delete v.values.vp_editor_create; }, /vp_editor_create/);
+  bad(withStaff, (v) => { v.values.vp_stranger_read.projects = 2; }, /vp_stranger_read/);
+  bad(withStaff, (v) => { v.values.vp_rows_inside.projects = 3; }, /vp_rows_inside/);
+  bad(withStaff, (v) => { v.values.vp_anon_read = { projects: 2 }; }, /vp_anon_read: the role was allowed/);
+  bad(withStaff, (v) => { v.values.vp_service_read = { projects: 2 }; }, /vp_service_read: the role was allowed/);
+  bad(withStaff, (v) => { v.errors.pop(); }, /refusals: /);
+  bad(withStaff, (v) => { v.errors.push('relation "public.projects" does not exist'); }, /refusals: /);
+  bad(withStaff, (v) => { v.errors[1] = E.denied; }, /refusals: /);
+  bad(withStaff, (v) => { v.errors = []; }, /refusals: /);
+  bad(withStaff, (v, after) => { after.projects = 1; }, /projects is not empty after the checks/);
+  bad(withStaff, (v, after) => { delete after.project_editors; }, /project_editors is not empty after the checks/);
+  bad(adminOnly, (v) => { v.values.vp_staff_edit = { rows: 0 }; }, /present although no staff member/);
+  bad(adminOnly, (v) => { v.errors = withStaff().errors; }, /refusals: /);
+  assert.ok(judgeProjectsVerify(undefined, undefined).length >= 2);
 });

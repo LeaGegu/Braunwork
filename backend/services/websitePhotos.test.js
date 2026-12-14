@@ -105,7 +105,7 @@ test('what is not a usable photo is refused', async () => {
   await rejects(processWebsitePhoto(await picture({ width: 900, height: 200 })), 'PHOTO_TOO_SMALL');
 });
 
-function fakeStorage({ bucket = undefined, uploadError = null } = {}) {
+function fakeStorage({ bucket = undefined, uploadError = null, removeError = null } = {}) {
   const calls = [];
   const files = new Map();
   const state = { bucket };
@@ -136,6 +136,12 @@ function fakeStorage({ bucket = undefined, uploadError = null } = {}) {
             return files.has(path)
               ? { data: new Blob([files.get(path)]), error: null }
               : { data: null, error: { status: 404, message: 'Object not found' } };
+          },
+          async remove(paths) {
+            calls.push(['remove', name, paths]);
+            if (removeError) return { data: null, error: removeError };
+            for (const path of paths) files.delete(path);
+            return { data: paths.map((path) => ({ name: path })), error: null };
           },
         };
       },
@@ -206,6 +212,26 @@ test('store: reading: unknown and malformed IDs give nothing; only stored WebP d
   assert.deepEqual(await store.read(idA), photo);
   assert.deepEqual(await store.read(idA), photo);
   assert.equal(storage.calls.filter((call) => call[0] === 'download' && call[2] === `${idA}.webp`).length, 2);
+});
+
+test('store: a bucket of its own (project photos); removing deletes the file and forgets it', async () => {
+  const storage = fakeStorage();
+  const store = createWebsitePhotoStore({ storageClient: storage.client, bucket: 'project-photos', newId: () => idA });
+  await store.save(await picture());
+  assert.deepEqual(storage.calls[1].slice(0, 2), ['createBucket', 'project-photos']);
+  assert.equal(storage.calls[1][2].public, false);
+  await store.remove(idA);
+  assert.deepEqual(storage.calls.at(-1), ['remove', 'project-photos', [`${idA}.webp`]]);
+  assert.equal(storage.files.size, 0);
+  // Not served from memory afterwards: Storage is asked, and has nothing.
+  assert.equal(await store.read(idA), null);
+  assert.equal(storage.calls.at(-1)[0], 'download');
+  // A malformed ID never reaches Storage; a Storage failure is reported.
+  const before = storage.calls.length;
+  await store.remove('../secret');
+  assert.equal(storage.calls.length, before);
+  const broken = createWebsitePhotoStore({ storageClient: fakeStorage({ removeError: { status: 500, message: 'down' } }).client });
+  await rejects(broken.remove(idB), 'PHOTO_STORAGE');
 });
 
 test('photo IDs: the lower-case form only; the IDs a Photos document names', () => {

@@ -8,9 +8,11 @@ import { Avatar, PageHeader } from './AdminUi.jsx'
 import {
   inviteStaffMember,
   loadStaffProfiles,
+  setStaffProjectsAccess,
   setStaffWebsiteAccess,
   updateStaffMember,
 } from './staffManagementApi.js'
+import { hasProjectsAccessInfo, projectsAccessControl } from './staffProjectsAccess.js'
 import {
   describeWebsiteAccessError,
   hasWebsiteAccessInfo,
@@ -35,6 +37,8 @@ function StaffManagement() {
   const [accessBusyId, setAccessBusyId] = useState(null)
   const [removeAccessFor, setRemoveAccessFor] = useState(null)
   const showWebsiteAccess = hasWebsiteAccessInfo(staff)
+  const [removeProjectsFor, setRemoveProjectsFor] = useState(null)
+  const showProjectsAccess = hasProjectsAccessInfo(staff)
 
   const activeAdmins = useMemo(
     () => staff.filter(
@@ -121,7 +125,7 @@ function StaffManagement() {
       setNotice('Staff account updated successfully.')
       // W1: a role or status change can reset website access in the
       // database, so reload the list to show the current permissions.
-      if (showWebsiteAccess) {
+      if (showWebsiteAccess || showProjectsAccess) {
         await loadStaff()
       }
     } catch (error) {
@@ -151,6 +155,31 @@ function StaffManagement() {
     } catch (error) {
       setRemoveAccessFor(null)
       setLoadError(describeWebsiteAccessError(error).message)
+    } finally {
+      setAccessBusyId(null)
+    }
+  }
+
+  // Projects: one change per click. Afterwards the list is reloaded from
+  // the server so the shown permissions are the stored ones.
+  const changeProjectsAccess = async (member, enabled) => {
+    if (accessBusyId) {
+      return
+    }
+    setNotice('')
+    setLoadError('')
+    setAccessBusyId(member.id)
+    const name = member.full_name || 'this staff member'
+    try {
+      await setStaffProjectsAccess(request, member.id, enabled)
+      setRemoveProjectsFor(null)
+      setNotice(enabled
+        ? `${name} can now create and edit projects.`
+        : `${name} can now only view projects.`)
+      await loadStaff()
+    } catch (error) {
+      setRemoveProjectsFor(null)
+      setLoadError(error.message)
     } finally {
       setAccessBusyId(null)
     }
@@ -370,7 +399,8 @@ function StaffManagement() {
                   ) : (
                     <div
                       className={`view ${
-                        showWebsiteAccess && websiteAccessControl(member, user.id).action
+                        (showWebsiteAccess && websiteAccessControl(member, user.id).action) ||
+                        (showProjectsAccess && projectsAccessControl(member, user.id).action)
                           ? 'has-website-action'
                           : ''
                       }`}
@@ -403,6 +433,11 @@ function StaffManagement() {
                               {websiteAccessControl(member, user.id).badge}
                             </span>
                           )}
+                          {showProjectsAccess && (
+                            <span className={`adm-badge ${projectsAccessControl(member, user.id).badgeTone}`}>
+                              {projectsAccessControl(member, user.id).badge}
+                            </span>
+                          )}
                         </div>
                         {showWebsiteAccess && member.role !== 'admin' && !member.is_active &&
                           websiteAccessControl(member, user.id).action === null && (
@@ -430,6 +465,26 @@ function StaffManagement() {
                             Remove website access
                           </button>
                         )}
+                        {showProjectsAccess && projectsAccessControl(member, user.id).action === 'grant' && (
+                          <button
+                            className="adm-btn adm-btn-soft adm-btn-sm"
+                            disabled={Boolean(accessBusyId)}
+                            onClick={() => changeProjectsAccess(member, true)}
+                            type="button"
+                          >
+                            {accessBusyId === member.id ? 'Saving…' : 'Give project access'}
+                          </button>
+                        )}
+                        {showProjectsAccess && projectsAccessControl(member, user.id).action === 'remove' && (
+                          <button
+                            className="adm-btn adm-btn-soft adm-btn-sm"
+                            disabled={Boolean(accessBusyId)}
+                            onClick={() => setRemoveProjectsFor(member)}
+                            type="button"
+                          >
+                            Remove project access
+                          </button>
+                        )}
                         <button
                           className="adm-btn adm-btn-soft adm-btn-sm"
                           onClick={() => startEditing(member)}
@@ -449,6 +504,7 @@ function StaffManagement() {
           <Icon name="shield" />
           Your own role, inquiry permission, and account status cannot be changed here. The last active administrator is protected.
           {showWebsiteAccess && ' Website access is for staff only (administrators always have it) and is removed automatically when a role or status changes.'}
+          {showProjectsAccess && ' Every active staff member can view projects; project access lets a staff member create and edit them (administrators always can).'}
         </div>
       </section>
       <ConfirmationDialog
@@ -461,6 +517,17 @@ function StaffManagement() {
         processingLabel="Removing…"
         title="Remove website access?"
         warning="Their saved drafts stay in the version history. You can give access again later."
+      />
+      <ConfirmationDialog
+        confirmLabel="Remove project access"
+        description={`${removeProjectsFor?.full_name || 'This staff member'} will no longer be able to create or edit projects or their photos.`}
+        isProcessing={Boolean(accessBusyId)}
+        onCancel={() => setRemoveProjectsFor(null)}
+        onConfirm={() => changeProjectsAccess(removeProjectsFor, false)}
+        open={Boolean(removeProjectsFor)}
+        processingLabel="Removing…"
+        title="Remove project access?"
+        warning="They can still view every project. You can give access again later."
       />
       <p className="adm-foot">Braunwork Builders Corporation · Admin workspace</p>
     </AdminLayout>

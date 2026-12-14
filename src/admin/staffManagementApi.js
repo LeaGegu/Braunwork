@@ -58,6 +58,25 @@ export async function setStaffWebsiteAccess(request, userId, enabled) {
   return payload.data
 }
 
+// Projects: an admin lets a staff member create and edit projects, or takes
+// that away again. The server checks the actor and the target again.
+export async function setStaffProjectsAccess(request, userId, enabled) {
+  const payload = await readResponse(await request(
+    `${staffPath}/${encodeURIComponent(userId)}/projects-access`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    },
+  ))
+  if (typeof payload.data?.can_manage_projects !== 'boolean') {
+    const error = new Error('The project access response was invalid.')
+    error.status = 0
+    throw error
+  }
+  return payload.data
+}
+
 export async function updateStaffMember(request, userId, changes) {
   const payload = await readResponse(await request(
     `${staffPath}/${encodeURIComponent(userId)}`,

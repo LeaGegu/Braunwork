@@ -1,0 +1,161 @@
+// API client for the admin Projects page (/api/admin/projects). The backend
+// and the database check every permission and rule again; this client only
+// sends requests and turns failures into ProjectsApiError with the HTTP
+// status, the server's code and, for a refused form, the field messages.
+
+const projectsPath = '/api/admin/projects'
+
+export class ProjectsApiError extends Error {
+  constructor(message, { status = 0, code = null, errors = null } = {}) {
+    super(message)
+    this.name = 'ProjectsApiError'
+    this.status = status
+    this.code = code
+    this.errors = errors
+  }
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+async function readResponse(response, fallback = 'Unable to complete the request.') {
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    payload = null
+  }
+  if (!response.ok || payload?.success !== true) {
+    throw new ProjectsApiError(
+      typeof payload?.message === 'string' ? payload.message : fallback,
+      {
+        status: response.status ?? 0,
+        code: typeof payload?.code === 'string' ? payload.code : null,
+        errors: isRecord(payload?.errors) ? payload.errors : null,
+      },
+    )
+  }
+  return payload.data
+}
+
+function invalidResponse() {
+  return new ProjectsApiError('The server answer was invalid.', { status: 0 })
+}
+
+function projectPath(projectId, suffix = '') {
+  return `${projectsPath}/${encodeURIComponent(projectId)}${suffix}`
+}
+
+function jsonRequest(method, body) {
+  return {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }
+}
+
+// { enabled: false } while Projects is switched off on the server;
+// otherwise what the signed-in person may do.
+export async function loadProjectsAccess(request) {
+  let data
+  try {
+    data = await readResponse(await request(`${projectsPath}/access`))
+  } catch (error) {
+    if (error instanceof ProjectsApiError && error.code === 'PROJECTS_DISABLED') {
+      return { enabled: false, isAdmin: false, canEdit: false }
+    }
+    throw error
+  }
+  if (!isRecord(data)) {
+    throw invalidResponse()
+  }
+  return { enabled: true, isAdmin: data.is_admin === true, canEdit: data.can_edit === true }
+}
+
+export async function loadProjectSummary(request) {
+  const data = await readResponse(await request(`${projectsPath}/summary`), 'Unable to load the project counts.')
+  if (!isRecord(data) || !Number.isInteger(data.total)) {
+    throw invalidResponse()
+  }
+  return data
+}
+
+// filters: { search, status, type, sort, page }. Empty values are left out.
+export function projectListAddress({ search = '', status = '', type = '', sort = '', page = 1 } = {}) {
+  const query = new URLSearchParams()
+  if (search.trim()) query.set('q', search.trim())
+  if (status) query.set('status', status)
+  if (type) query.set('type', type)
+  if (sort) query.set('sort', sort)
+  if (page > 1) query.set('page', String(page))
+  const text = query.toString()
+  return text ? `${projectsPath}?${text}` : projectsPath
+}
+
+export async function loadProjects(request, filters) {
+  const data = await readResponse(await request(projectListAddress(filters)), 'Unable to load projects.')
+  if (!isRecord(data) || !Array.isArray(data.items) || !Number.isInteger(data.total)) {
+    throw invalidResponse()
+  }
+  return data
+}
+
+function projectFrom(data) {
+  if (!isRecord(data) || typeof data.id !== 'string' || typeof data.updated_at !== 'string') {
+    throw invalidResponse()
+  }
+  return { ...data, photos: Array.isArray(data.photos) ? data.photos : [] }
+}
+
+export async function loadProject(request, projectId) {
+  return projectFrom(await readResponse(await request(projectPath(projectId)), 'Unable to load the project.'))
+}
+
+export async function createProject(request, project) {
+  return projectFrom(await readResponse(
+    await request(projectsPath, jsonRequest('POST', project)),
+    'The project could not be saved.',
+  ))
+}
+
+// Changes only the given fields, and only if nobody changed the project
+// since `expectedUpdatedAt` (otherwise the server answers 409).
+export async function updateProject(request, projectId, expectedUpdatedAt, changes) {
+  return projectFrom(await readResponse(
+    await request(projectPath(projectId), jsonRequest('PATCH', {
+      expected_updated_at: expectedUpdatedAt,
+      changes,
+    })),
+    'The project could not be saved.',
+  ))
+}
+
+// The request body is the photo file itself.
+export async function uploadProjectPhoto(request, projectId, file) {
+  const data = await readResponse(await request(projectPath(projectId, '/photos'), {
+    method: 'POST',
+    headers: { 'Content-Type': file.type },
+    body: file,
+  }), 'The photo could not be uploaded.')
+  if (!isRecord(data) || typeof data.id !== 'string') {
+    throw invalidResponse()
+  }
+  return data
+}
+
+// Project photos are internal, so they are fetched with the login.
+export async function loadProjectPhoto(request, projectId, photoId) {
+  const response = await request(projectPath(projectId, `/photos/${encodeURIComponent(photoId)}`))
+  if (!response.ok) {
+    throw new ProjectsApiError('The photo could not be loaded.', { status: response.status ?? 0 })
+  }
+  return response.blob()
+}
+
+export async function removeProjectPhoto(request, projectId, photoId) {
+  return readResponse(await request(
+    projectPath(projectId, `/photos/${encodeURIComponent(photoId)}`),
+    { method: 'DELETE' },
+  ), 'The photo could not be removed.')
+}

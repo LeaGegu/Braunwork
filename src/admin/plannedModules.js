@@ -29,32 +29,6 @@ export const plannedModules = {
     photo: sitePhotos.livingStone,
     sketch: 'list-detail',
   },
-  projects: {
-    path: '/admin/projects',
-    icon: 'project',
-    phase: 7,
-    title: 'Project Management',
-    heading: 'Projects',
-    summary:
-      'Intended to coordinate the delivery work that results from customer engagements, using one shared project record that will also support the public portfolio.',
-    purpose: [
-      'A shared project record for each job',
-      'Project status and the operational details Braunwork confirms it needs',
-      'The same record supports publishing approved projects on the website',
-    ],
-    questions: [
-      'The project lifecycle and status steps',
-      'Milestones and ownership',
-      'Whether scheduling or costing is needed (not assumed)',
-      'Which project details may become public',
-    ],
-    today: {
-      text: 'Projects are not tracked in the system yet. The public portfolio shows “Portfolio coming soon”.',
-      link: { href: '/#projects', label: 'View the public portfolio' },
-    },
-    photo: sitePhotos.constructionSite,
-    sketch: 'cards',
-  },
   settings: {
     path: '/admin/settings',
     icon: 'settings',

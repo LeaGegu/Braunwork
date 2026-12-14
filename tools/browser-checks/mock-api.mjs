@@ -1,5 +1,6 @@
-// FAKE local API for checking the admin Website page in a browser.
-// Serves dist/ and imitates /api/auth and /api/admin/website with in-memory
+// FAKE local API for checking the admin pages in a browser.
+// Serves dist/ and imitates /api/auth, /api/admin/website, /api/admin/staff
+// and /api/admin/projects with in-memory
 // data, following the SQL contracts in simplified form. No database, no .env,
 // no real backend, Supabase or Gmail; fake people and fake passwords only.
 // Listens on 127.0.0.1 only.
@@ -10,6 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { validateWebsitePageContent, websitePageFields, websitePageKeys } from '../../shared/websiteContentSpec.js'
+import { projectLimits, projectSorts, projectStatuses, projectTypeKeys, validateProject } from '../../shared/projectSpec.js'
 import { builtInPageContent } from '../../src/data/sitePageContent.js'
 import { LOCAL_HOST, PORTS, REPO_ROOT } from './config.mjs'
 
@@ -29,7 +31,7 @@ const ids = {
 }
 const profiles = {
   [ids.admin]: { id: ids.admin, full_name: 'Sample Admin', role: 'admin', is_active: true, can_manage_inquiries: true },
-  [ids.staff]: { id: ids.staff, full_name: 'Sample Editor', role: 'staff', is_active: true, can_manage_inquiries: false, can_manage_website: true },
+  [ids.staff]: { id: ids.staff, full_name: 'Sample Editor', role: 'staff', is_active: true, can_manage_inquiries: false, can_manage_website: true, can_manage_projects: true },
   [ids.viewer]: { id: ids.viewer, full_name: 'Sample Viewer', role: 'staff', is_active: true, can_manage_inquiries: false, can_manage_website: false },
   [ids.other]: { id: ids.other, full_name: 'Other Admin Person', role: 'admin', is_active: true },
   'a0000000-0000-4000-8000-000000000006': { id: 'a0000000-0000-4000-8000-000000000006', full_name: 'Inactive Person', role: 'staff', is_active: false, can_manage_inquiries: false, can_manage_website: false },
@@ -129,6 +131,11 @@ async function api(req, res, url) {
   // Test hook: someone else saves meanwhile (bumps the revision).
   if (p === '/__test/bump') { docs.contact.revision += 1; return send(res, 200, { ok: true }) }
   if (p === '/__test/fail-next-access') { globalThis.failNextAccess = true; return send(res, 200, { ok: true }) }
+  // Projects test hooks: the next request fails; the next upload is refused;
+  // someone else changes the first project meanwhile.
+  if (p === '/__test/projects-fail-next') { globalThis.failNextProjects = true; return send(res, 200, { ok: true }) }
+  if (p === '/__test/projects-refuse-photo') { globalThis.refuseNextProjectPhoto = true; return send(res, 200, { ok: true }) }
+  if (p === '/__test/projects-touch') { const row = projects.find((item) => item.name === url.searchParams.get('name')); if (row) row.updated_at = projectTime(); return send(res, 200, { ok: Boolean(row) }) }
   if (!me) return send(res, 401, { success: false })
   // Staff Management (admin only), following backend/routes/staff.js.
   if (p.startsWith('/api/admin/staff')) {
@@ -136,6 +143,7 @@ async function api(req, res, url) {
     const listFields = (pr) => {
       const out = { id: pr.id, full_name: pr.full_name, role: pr.role, can_manage_inquiries: pr.can_manage_inquiries ?? false, is_active: pr.is_active, created_at: '2026-01-01T00:00:00Z' }
       if (enabled) out.can_manage_website = pr.can_manage_website === true
+      if (enabled) out.can_manage_projects = pr.can_manage_projects === true
       return out
     }
     if (p === '/api/admin/staff' && m === 'GET') return send(res, 200, { success: true, data: Object.values(profiles).map(listFields) })
@@ -152,6 +160,16 @@ async function api(req, res, url) {
       t.can_manage_website = body.enabled
       return send(res, 200, { success: true, data: { staff_id: t.id, can_manage_website: t.can_manage_website } })
     }
+    const pa = /^\/api\/admin\/staff\/([0-9a-f-]+)\/projects-access$/.exec(p)
+    if (pa && m === 'PUT') {
+      if (!enabled) return fail(res, 503, 'Project management is not enabled.', 'PROJECTS_DISABLED')
+      const body = await readBody(req)
+      if (pa[1] === me.id) return fail(res, 409, 'You cannot change your own project access.')
+      const t = profiles[pa[1]]
+      if (!t) return fail(res, 404, 'The staff account was not found.')
+      t.can_manage_projects = body.enabled === true
+      return send(res, 200, { success: true, data: { staff_id: t.id, can_manage_projects: t.can_manage_projects } })
+    }
     const pm = /^\/api\/admin\/staff\/([0-9a-f-]+)$/.exec(p)
     if (pm && m === 'PATCH') {
       const body = await readBody(req); const t = profiles[pm[1]]
@@ -159,11 +177,12 @@ async function api(req, res, url) {
       if ((body.is_active !== undefined && body.is_active !== t.is_active) || (body.role !== undefined && body.role !== t.role)) t.can_manage_website = false
       Object.assign(t, body)
       // admin_update_staff_profile returns the base profile only (no W1 flag).
-      const base = listFields(t); delete base.can_manage_website
+      const base = listFields(t); delete base.can_manage_website; delete base.can_manage_projects
       return send(res, 200, { success: true, data: [base] })
     }
     return fail(res, 404, 'Not found.')
   }
+  if (p.startsWith('/api/admin/projects')) return projectsApi(req, res, url, me)
   if (!p.startsWith('/api/admin/website')) return send(res, 404, { success: false })
   if (!enabled) return fail(res, 503, 'Website management is not enabled.', 'WEBSITE_CMS_DISABLED')
 
@@ -243,6 +262,100 @@ async function api(req, res, url) {
     if (g.revision !== d.revision || g.version !== d.draft) return fail(res, 409, 'This content was changed meanwhile. Reload and try again.')
     g.used = true; d.published = g.version; d.generation += 1
     return send(res, 200, { success: true, data: { doc_key: key, published_version_id: d.published, published_generation: d.generation } })
+  }
+  return fail(res, 404, 'Not found.')
+}
+
+// ---- Projects (internal project management), following
+// backend/routes/projects.js in simplified form. Fake projects only. ----
+const projects = []
+const projectPhotos = new Map() // photo id -> { project_id, type, bytes, row }
+let projectClock = Date.parse('2026-12-01T01:00:00Z')
+const projectTime = () => new Date((projectClock += 60_000)).toISOString().replace('Z', '+00:00').replace(/\.(\d{3})/, '.$1000')
+function addProject(value) {
+  const now = projectTime()
+  const row = { id: randomUUID(), ...value, created_at: now, updated_at: now }
+  projects.push(row)
+  return row
+}
+for (const sample of [
+  { name: 'Sample kitchen renovation', project_type: 'renovation', location: 'Sample City', status: 'ongoing', start_date: '2026-10-05', expected_completion_date: '2027-01-20', actual_completion_date: null, description: 'Sample description of a kitchen renovation.\nSecond line.', internal_notes: 'Sample internal note: staff only.' },
+  { name: 'Sample office fit-out', project_type: 'interior_fit_out', location: '', status: 'planning', start_date: null, expected_completion_date: null, actual_completion_date: null, description: '', internal_notes: '' },
+  { name: 'Sample closet build', project_type: 'modular_cabinetry', location: 'Sample Town', status: 'completed', start_date: '2026-06-01', expected_completion_date: '2026-07-15', actual_completion_date: '2026-07-10', description: 'Sample closet.', internal_notes: '' },
+]) addProject(sample)
+const canEditProjects = (pr) => pr.role === 'admin' || (pr.role === 'staff' && pr.can_manage_projects === true)
+const projectView = (row) => ({ ...row, photos: [...projectPhotos.values()].filter((ph) => ph.project_id === row.id).map((ph) => ph.row) })
+const projectOrders = {
+  recently_updated: (a, b) => b.updated_at.localeCompare(a.updated_at),
+  newest: (a, b) => b.created_at.localeCompare(a.created_at),
+  oldest: (a, b) => a.created_at.localeCompare(b.created_at),
+  name: (a, b) => a.name.localeCompare(b.name),
+  start_date: (a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'),
+}
+async function projectsApi(req, res, url, me) {
+  const p = url.pathname, m = req.method
+  if (!enabled) return fail(res, 503, 'Project management is not enabled.', 'PROJECTS_DISABLED')
+  if (globalThis.failNextProjects) { globalThis.failNextProjects = false; return fail(res, 503, 'Unable to load projects right now. Please try again.') }
+  const editor = canEditProjects(me)
+  if (p === '/api/admin/projects/access') return send(res, 200, { success: true, data: { is_admin: me.role === 'admin', can_edit: editor } })
+  if (p === '/api/admin/projects/summary') {
+    const data = { total: projects.length }
+    for (const status of projectStatuses) data[status] = projects.filter((row) => row.status === status).length
+    return send(res, 200, { success: true, data })
+  }
+  if (p === '/api/admin/projects' && m === 'GET') {
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+    const status = url.searchParams.get('status') ?? '', type = url.searchParams.get('type') ?? ''
+    const sort = url.searchParams.get('sort') ?? 'recently_updated', page = Number(url.searchParams.get('page') ?? '1')
+    if ((status && !projectStatuses.includes(status)) || (type && !projectTypeKeys.includes(type)) || !projectSorts.includes(sort) || !(page >= 1) || q.length > projectLimits.search) return fail(res, 400, 'The search or filter is invalid.')
+    const found = projects.filter((row) => (!q || row.name.toLowerCase().includes(q)) && (!status || row.status === status) && (!type || row.project_type === type)).sort(projectOrders[sort])
+    const pageSize = 2 // small, so the checks can turn pages
+    const items = found.slice((page - 1) * pageSize, page * pageSize).map((row) => {
+      const { description, internal_notes, ...rest } = row
+      void description; void internal_notes
+      return { ...rest, photo_count: projectView(row).photos.length }
+    })
+    return send(res, 200, { success: true, data: { items, total: found.length, page, page_size: pageSize } })
+  }
+  if (p === '/api/admin/projects' && m === 'POST') {
+    if (!editor) return fail(res, 403, 'You do not have permission to change projects.')
+    const { value, errors } = validateProject(await readBody(req))
+    if (Object.keys(errors).length) return send(res, 400, { success: false, message: 'Check the project details.', errors })
+    return send(res, 201, { success: true, data: projectView(addProject(value)) })
+  }
+  const pm = /^\/api\/admin\/projects\/([0-9a-f-]{36})(?:\/photos(?:\/([0-9a-f-]{36}))?)?$/.exec(p)
+  const row = pm && projects.find((item) => item.id === pm[1])
+  if (!pm || !row) return fail(res, 404, 'Project not found.')
+  const photosPath = p.includes('/photos')
+  if (!photosPath && m === 'GET') return send(res, 200, { success: true, data: projectView(row) })
+  if (!photosPath && m === 'PATCH') {
+    if (!editor) return fail(res, 403, 'You do not have permission to change projects.')
+    const body = await readBody(req)
+    if (Date.parse(body.expected_updated_at) !== Date.parse(row.updated_at)) return send(res, 409, { success: false, code: 'PROJECT_CHANGED', message: 'Someone else changed this project in the meantime. Reload it and try again.' })
+    const { value, errors } = validateProject(body.changes, { partial: true, current: row })
+    if (Object.keys(errors).length) return send(res, 400, { success: false, message: 'Check the project details.', errors })
+    Object.assign(row, value, { updated_at: projectTime() })
+    return send(res, 200, { success: true, data: projectView(row) })
+  }
+  if (photosPath && !pm[2] && m === 'POST') {
+    if (!editor) return fail(res, 403, 'You do not have permission to change projects.')
+    const type = String(req.headers['content-type'] ?? '')
+    const bytes = await readBytes(req)
+    if (!photoTypes.includes(type) || !bytes.length) return fail(res, 415, 'This file could not be read as a photo. Use a JPEG, PNG or WebP photo.')
+    if (projectView(row).photos.length >= projectLimits.photosPerProject) return fail(res, 409, 'A project can have at most 60 photos. Remove one first.')
+    if (globalThis.refuseNextProjectPhoto) { globalThis.refuseNextProjectPhoto = false; return fail(res, 400, 'This photo is too small. Use one that is at least 300 pixels on its shorter side.') }
+    const id = randomUUID()
+    const photoRow = { id, width: 640, height: 480, bytes: bytes.length, created_at: projectTime() }
+    projectPhotos.set(id, { project_id: row.id, type, bytes, row: photoRow })
+    return send(res, 201, { success: true, data: photoRow })
+  }
+  const photo = pm[2] && projectPhotos.get(pm[2])
+  if (!photo || photo.project_id !== row.id) return fail(res, 404, 'Photo not found.')
+  if (m === 'GET') return sendPhoto(res, photo, 'private, no-store')
+  if (m === 'DELETE') {
+    if (!editor) return fail(res, 403, 'You do not have permission to change projects.')
+    projectPhotos.delete(pm[2])
+    return send(res, 200, { success: true, data: { id: pm[2] } })
   }
   return fail(res, 404, 'Not found.')
 }

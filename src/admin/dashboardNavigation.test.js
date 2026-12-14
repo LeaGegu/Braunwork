@@ -55,9 +55,20 @@ test('only unfinished modules are marked as planned', () => {
     .map((item) => [item.label, item.to])
   assert.deepEqual(planned, [
     ['Customer Management', '/admin/customers'],
-    ['Project Management', '/admin/projects'],
     ['Settings', '/admin/settings'],
   ])
+  // Projects is a working page for admins and staff (the page asks the
+  // server who may edit); it stays highlighted on a project's own page.
+  for (const role of ['admin', 'staff']) {
+    const projects = getDashboardNavigation(role, '/admin/projects/10000000-0000-4000-8000-000000000001')
+      .find((item) => item.label === 'Project Management')
+    assert.equal(projects.planned, false, role)
+    assert.equal(projects.active, true, role)
+  }
+  assert.equal(
+    getDashboardNavigation('admin', '/admin/projects').find((item) => item.label === 'Project Management').active,
+    true,
+  )
   // W1: Website Management is a working page, visible to admins and staff
   // (the page checks website access with the server).
   for (const role of ['admin', 'staff']) {
