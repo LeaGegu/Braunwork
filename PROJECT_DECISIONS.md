@@ -668,9 +668,15 @@ G3-reviewed; the owner can change any of them.
   client's agreement). Draft only; publishing stays the owner's
   decision (`PROJECT_STATUS.md`, "First real Portfolio draft
   prepared").
-- **Still the owner's decisions:** publishing any real project,
+- **First publication (owner, 2026-12-15, about 15:44 PHT):** after
+  looking at the draft ("all is good!") the owner asked "publish
+  Valle Verde Residence". Published at 15:46 PHT. Claude Code had
+  pointed out twice that the client's agreement to show the photos is
+  not confirmed; the owner decided to publish. Unpublishing it or
+  changing its public text or photos needs the owner's request.
+- **Still the owner's decisions:** publishing any further project,
   production deployment, and whether to delete the empty test draft
-  row. Until the owner asks, nothing is published.
+  row. Until the owner asks, nothing more is published.
 
 ## Implementation observations (not new product decisions)
 

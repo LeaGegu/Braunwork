@@ -1710,11 +1710,12 @@ side" below)**: the feature was switched on for 21 minutes, one labelled
 test entry was public for 4 minutes and then unpublished. **The feature
 is switched on for normal use since 2026-12-15, 15:01 PHT** (approved by
 the owner; see "Switched on" below): every project page has a Website
-tab now. **Nothing is published**, so the public site still shows its
-"Portfolio coming soon" section; publishing a real project and
-production deployment are the owner's separate decisions. **A first
-real draft is prepared since 2026-12-15, 15:38 PHT** ("First real
-Portfolio draft prepared" below), not published. Decisions:
+tab now. **The first real project, "Valle Verde Residence", is
+published since 2026-12-15, 15:46 PHT** (the owner's request; "First
+real Portfolio draft prepared" and "First real project published"
+below), so the public Projects section shows it instead of "Portfolio
+coming soon". Production deployment is the owner's separate decision.
+Decisions:
 `PROJECT_DECISIONS.md`, "Project Website tab and Portfolio: decisions of
 2026-12-15".
 
@@ -2211,6 +2212,47 @@ the proposed candidate, photos and text before anything was created.
   "Brownwork Builders Corporation" (the spelling corrected in the
   website Footer on 2026-12-14).
 
+### First real project published, 2026-12-15, 15:46 PHT
+
+The owner looked at the draft ("all is good!") and asked for it:
+"publish Valle Verde Residence". Done by Claude Code in the separate
+test window the owner signed in to, with the page's own Publish button.
+
+- **Before:** the saved draft was byte for byte the one of 15:38:56 PHT
+  and nothing was published. The page asked first ("Publish this
+  project on the website? … 7 chosen photos …").
+- **Published at 15:46:17 PHT** (one publish request, HTTP 200). The
+  tab reads "Published" and shows the address
+  `/portfolio/valle-verde-residence`.
+- **Without a login (16 checks in this step, all passed):** the public
+  list holds exactly this one project; its address answers with the
+  approved text and the seven chosen photos; the seven photos are
+  served as WebP without camera details (383 KB together); the two
+  held-back photos answer 404; the internal routes answer 401; no
+  other project address exists; nothing internal is in any public
+  answer (no client name, notes, status, dates or internal ID); the
+  rest of the website content is unaffected. The internal project
+  record, the test project and its empty draft are unchanged.
+- **The public website in a browser tab without a login (10 checks, 9
+  passed; screenshots looked at):** the Projects section shows the
+  project (cover, category, title, location, the start of the text,
+  "View project") instead of the sample layout and "Portfolio coming
+  soon"; the project page shows title, category, location, the three
+  paragraphs and the seven photos, no year; the large photo view opens,
+  steps and closes; no sideways overflow at desktop or 390 px phone
+  width; "All projects" leads back to the section; no failed requests.
+  The one failure was the check itself (it compared the title's
+  letter case; the page shows the title in capitals by design).
+- **What "published" means today:** the project is public on every
+  website that runs against the shared database. That is this PC's
+  development site only; nothing is deployed to the internet yet.
+- **Still open (the owner knows; not blocking):** the client's
+  agreement to show the photos; the completion year; the exact scope
+  and materials; better photo files (the cover is 1,066 px wide and is
+  enlarged a little on large screens).
+- **To take it off again:** Projects, the project, Website tab,
+  Unpublish (administrators only; nothing is deleted).
+
 ### Not done, not verified
 
 - **Staff sign-ins on the live system (deferred by the owner on
@@ -2277,9 +2319,10 @@ the proposed candidate, photos and text before anything was created.
   day (13:00–13:58 PHT), and the feature was switched on for normal
   use at 15:01 PHT with nothing published; a first real Portfolio
   draft ("Valle Verde Residence") was prepared at 15:38 PHT from the
-  company profile, not published; next: the owner's decisions on
-  publishing it (photo permission first) and on a working email sender
-  for staff invitations, then Customers. *(Before that, 2026-12-13:)* (1) done: W2 approved and
+  company profile and published at 15:46 PHT at the owner's request;
+  next: the owner's decision on a working email sender for staff
+  invitations, more Portfolio projects as the owner asks, then
+  Customers. *(Before that, 2026-12-13:)* (1) done: W2 approved and
   applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
   photo), which is also the first real use of W1's write paths and of

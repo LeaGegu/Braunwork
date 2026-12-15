@@ -891,7 +891,7 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   Portfolio) is the next section; it uses the same `public.projects`
   record; its script is on the shared database since 2026-12-15, and
   it is switched on in the owner's `backend/.env` since 2026-12-15
-  (15:01 PHT); nothing is published yet.
+  (15:01 PHT); one real project is published since 15:46 PHT.
 - **Safety switch:** `PROJECTS_ENABLED` (backend env) must be exactly
   `"true"`; anything else keeps Projects off (503 `PROJECTS_DISABLED`,
   no Projects table touched, the page says it is not switched on). Keep
@@ -969,7 +969,7 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   signed in on the live system. (The bucket `project-photos` was seen
   as private by the owner on 2026-12-15; see the next section.)
 
-## Project Website tab and Portfolio (P2): the public side of a project — built; SQL applied on the shared database (2026-12-15, 10:48 PHT); controlled real-use test on the live system passed with limitations (2026-12-15, 13:00–13:58 PHT); SWITCHED ON in the owner's `backend/.env` (2026-12-15, 15:01 PHT); nothing published (publishing a real project and production deployment are the owner's separate decisions)
+## Project Website tab and Portfolio (P2): the public side of a project — built; SQL applied on the shared database (2026-12-15, 10:48 PHT); controlled real-use test on the live system passed with limitations (2026-12-15, 13:00–13:58 PHT); SWITCHED ON in the owner's `backend/.env` (2026-12-15, 15:01 PHT); first real project ("Valle Verde Residence") PUBLISHED at the owner's request (2026-12-15, 15:46 PHT); production deployment is the owner's separate decision
 
 Details: `PROJECT_STATUS.md`, "Project Website tab and public
 Portfolio"; decisions: `PROJECT_DECISIONS.md`, "Project Website tab and
@@ -1019,10 +1019,11 @@ Portfolio: decisions of 2026-12-15".
   "Switched on"): the public list answers `data: []`, the site still
   shows "Portfolio coming soon", every project and photo address 404,
   the Website tab appears, Projects and the other admin pages work,
-  the empty test draft and the test project untouched. **Nothing is
-  published. Publishing a real project and production deployment are
-  the owner's separate decisions: publish nothing until the owner
-  asks.** For a backend run against the local database (no P2) set
+  the empty test draft and the test project untouched. **Nothing was
+  published then; since 15:46 PHT one project is (see "First real
+  Portfolio project" below). Publishing any further project and
+  production deployment are the owner's separate decisions: publish
+  nothing more until the owner asks.** For a backend run against the local database (no P2) set
   `PORTFOLIO_ENABLED=false` in the shell for that run, next to
   `PROJECTS_ENABLED=false` and `WEBSITE_CMS_ENABLED=false`. The `.env`
   rule from W1 applies.
@@ -1108,8 +1109,8 @@ Portfolio: decisions of 2026-12-15".
   looked into the bucket (14:25 PHT, screenshot): `project-photos` was
   empty then, as it must be while no project has a photo (since 15:38
   PHT it holds the nine photos of the first real project).
-- **First real Portfolio draft (2026-12-15, 15:36–15:40 PHT; not
-  published):** the owner gave the company profile (2026; a PDF, not
+- **First real Portfolio project (2026-12-15; draft 15:36–15:40 PHT,
+  PUBLISHED 15:46 PHT at the owner's request):** the owner gave the company profile (2026; a PDF, not
   in the repository, never commit it or its cut-outs) as the source
   "for now" and approved candidate, photos and text first. One real
   project record now exists (the residence in Valle Verde, Pasig City;
@@ -1117,10 +1118,17 @@ Portfolio: decisions of 2026-12-15".
   its Website draft is saved as "Valle Verde Residence" with seven
   photos; preview looked at on desktop and phone width. The client's
   family name is in the internal record only: keep it out of public
-  text and out of this public repository. Open before any publishing:
-  permission to show the photos, the year, the scope, better photo
-  files. Publish only when the owner asks. Details:
-  `PROJECT_STATUS.md`, "First real Portfolio draft prepared".
+  text and out of this public repository. The owner then asked
+  "publish Valle Verde Residence": published with the page's Publish
+  button; public address `/portfolio/valle-verde-residence`; the
+  public answers and the public pages (desktop and phone width) were
+  checked and hold nothing internal; the two held-back photos answer
+  404. "Public" means this PC's development site today (nothing is
+  deployed). Still open, known to the owner: the client's agreement
+  to show the photos, the year, the scope, better photo files. Never
+  unpublish it or change its public text or photos without the owner
+  asking. Details: `PROJECT_STATUS.md`, "First real Portfolio draft
+  prepared" and "First real project published".
 - **The live staff sign-in check is deferred by the owner (2026-12-15),
   not failed** (`PROJECT_STATUS.md`, "Pre-activation review"): prepared,
   not run; the staff member signs in themselves; only looks and
@@ -1232,7 +1240,9 @@ only for work that is implemented and verified.
 6. No attachment malware scanning.
 7. Rate limiters are in-memory, per instance.
 8. Public content (reviews, services copy) not yet verified with the company;
-   no real project photos (the site uses labelled sample stock photos);
+   the page sections still use labelled sample stock photos; the
+   Portfolio has one real project since 2026-12-15 (photos cut from the
+   company profile, the client's agreement not confirmed);
    `src/data/projects.js` is empty.
 9. All commits up to `3f6b090` (Gmail work, Migration A support, redesign,
    Reconnect Gmail, W1, offline session tool, docs; the 2026-12-09 push
@@ -1303,9 +1313,10 @@ only for work that is implemented and verified.
     database since 2026-12-15** (every phase as expected), and a
     controlled real-use test passed that day (one test entry published
     for four minutes, then unpublished); the feature is switched on
-    since 2026-12-15, 15:01 PHT (owner's approval), with nothing
-    published; a first real draft is saved (photo permission, year and
-    scope still to confirm; its photos are small cut-outs from the
+    since 2026-12-15, 15:01 PHT (owner's approval), and the first
+    real project is published since 15:46 PHT at the owner's request
+    (the client's agreement to show the photos, the year and the scope
+    are still to confirm; its photos are small cut-outs from the
     company profile). Not tested live:
     any staff sign-in (the buckets were seen as private by the owner).
     One emptied draft row of the test project stays. No version history
