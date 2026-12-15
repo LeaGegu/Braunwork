@@ -422,6 +422,10 @@ stays in the private bucket (no automatic deletion, as decided for W2).
 
 ### Portfolio: prepared architecture (not built)
 
+*(Built on 2026-12-15; see "Project Website tab and Portfolio: decisions
+of 2026-12-15" below for what was decided differently: two small tables
+instead of a switch, no manual order yet.)*
+
 The Portfolio will use the same project records as internal Projects; no
 separate project list exists or will be created for the website.
 
@@ -508,6 +512,85 @@ Edge window the owner signed in to. The test leaves one project behind
 ("Test project (rename me)", Cancelled), announced before the sign-in,
 because projects cannot be deleted. Claude Code's own choice: the real
 staff member's project access was not switched through the page.
+
+## Project Website tab and Portfolio: decisions of 2026-12-15
+
+Made by Claude Code while building the Website tab of a project and the
+public Portfolio under the owner's brief of 2026-12-15 ("make sensible
+technical decisions, and proceed with implementation"). None is
+G3-reviewed; the owner can change any of them.
+
+- **One project record, and a public side of its own.** The internal
+  project (`public.projects`) stays internal. What visitors may see is
+  held next to it, per project, in two small tables: the **draft**
+  (`project_website`) and the **published copy** (`project_published`).
+  Both hang on the project's own ID; there is no second project list and
+  no copied project. Why not more columns on `projects`: an edit of the
+  internal project could then change what is public, and a draft could
+  not differ from the published version.
+- **Private by default.** A project has no website details until someone
+  starts them. Nothing is public until an administrator publishes.
+  Unpublishing deletes the published copy and nothing else (the project,
+  its draft, its photos and their files stay).
+- **Only seven public fields:** title, description, category, general
+  location, year, cover photo, chosen photos. A new draft starts with the
+  project's name as title, its type as category and the year of its
+  actual completion. The internal description, location and notes are
+  **not** copied: they may hold a street address or remarks meant for
+  staff, so the public text is written on purpose.
+- **Draft and published copy are separate.** Saving a draft never changes
+  the public version; an edit of the internal project neither. "Publish
+  changes" replaces the published copy with the saved draft in one
+  database change (all or nothing); a failed publish leaves the public
+  version as it was.
+- **Who may do what:** every active staff member can look; administrators
+  and staff with project access save drafts; **only administrators
+  publish and unpublish** (the same split as in Website Management). The
+  database repeats this; the backend uses the signed-in person's own
+  token, as for Projects.
+- **The database only lets the saved draft be published**, and only with
+  a title, a cover photo and photos that belong to this project.
+- **Photos stay in the private bucket `project-photos`.** No bucket is
+  made public and no file is copied. The backend hands a photo to a
+  visitor only while a published project names it; the staff route for
+  the same photo keeps its own sign-in rule. A photo that is on the
+  website cannot be removed from the project until it is taken off the
+  website (the database refuses), so the website never points at a
+  missing picture; taking a photo off the website never deletes it.
+- **The public website reads through the backend only**, with the service
+  key, which may read three columns of the published copies (address,
+  content, date) and nothing else of the project tables. Without a
+  sign-in the database gives nothing at all.
+- **Public address:** `/portfolio/<words-from-the-title>`, made at the
+  first publication, with `-2`, `-3`… if taken. It does not change
+  while the project stays published, even if the title changes; after an
+  unpublish, a new publication makes it from the title of that moment.
+  No internal ID appears in an address or in what a visitor receives.
+- **No version history and no restore for a project's website side**
+  (Website Management has them; here one draft and one published copy
+  were judged enough). The database records who last saved and who
+  published, and when.
+- **No manual display order yet.** The Portfolio shows the newest year
+  first, then the most recently published. A manual order and a
+  "Website → Portfolio" page can be added later without changing the
+  tables' meaning (an optional future idea, not built).
+- **Freshness:** the backend keeps the list of published projects in
+  memory for 15 seconds and drops it on every publish or unpublish, so a
+  change is public at once on this backend. Browsers may keep the list
+  and a project page for 60 seconds and a photo for 5 minutes, after
+  which they ask again; an unpublished photo can therefore linger in a
+  visitor's own browser for up to 5 minutes, never longer.
+- **Switch:** `PORTFOLIO_ENABLED`, exactly `true` and only with
+  Projects on. Off: the public site keeps its "Portfolio coming soon"
+  section, the Website tab is not shown, a published project's address
+  and photos answer 404.
+- **Public Projects section:** it shows the built-in sample layout with
+  "Portfolio coming soon" while nothing is published, and the published
+  projects as soon as there is one. Category buttons appear only when
+  there are at least two categories.
+- **Shared database:** the script needs the owner's approval; it then
+  runs only through `tools/shared-db/apply.mjs --from=P12` (backup,
+  readiness check, dry run, apply, checks).
 
 ## Implementation observations (not new product decisions)
 

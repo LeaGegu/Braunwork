@@ -75,7 +75,12 @@ one project record.
   `/admin/inquiries/:inquiryId?`, `/admin/staff`, `/admin/website` (W1
   `WebsiteManagement.jsx`), `/admin/projects/:projectId?`
   (`ProjectManagement.jsx` with `ProjectDetails.jsx`, `ProjectForm.jsx`,
-  `ProjectStatusBadge.jsx`; see "Projects (P1)"), and the planned
+  `ProjectStatusBadge.jsx`; see "Projects (P1)"; the project's Website
+  tab is `ProjectWebsite.jsx` + `projectWebsite.js`, see "Project Website
+  tab and Portfolio (P2)"), the public project page `/portfolio/:slug`
+  (`src/pages/PortfolioProject.jsx` with
+  `src/components/PortfolioProjectView.jsx`, `usePortfolio.js` and
+  `src/data/portfolio.js`), and the planned
   placeholders `/admin/customers`, `/admin/settings` (`PlannedModule.jsx` +
   `plannedModules.js`; no data, no API). API client logic in
   `inquiryList.js`, `staffManagementApi.js`, `websiteManagementApi.js`,
@@ -89,7 +94,9 @@ one project record.
   `websiteContentSpec.js`, the one rules file for the page text, reviews
   and photo spots: forms, backend checks and the generated W2 database
   rules all come from it; `projectSpec.js`, the rules for project
-  fields, statuses, types, sorting and limits).
+  fields, statuses, types, sorting and limits; `projectWebsiteSpec.js`,
+  the rules for a project's public side: the seven public fields, the
+  publish requirements, the public address).
 - `backend/server.js` wires routers and services.
 - `backend/routes/`: `auth`, `staff` (`/api/admin/staff`), `inquiries`
   (`/api/admin/inquiries`: list, summary, assignees, detail, attachment
@@ -100,7 +107,9 @@ one project record.
   (`GET /api/website/content`); `staff` also has the W1
   `PUT /api/admin/staff/:userId/website-access` and the P1
   `PUT /api/admin/staff/:userId/projects-access`; P1 `projects`
-  (`/api/admin/projects`).
+  (`/api/admin/projects`, with the P2 `/:projectId/website` routes);
+  P2 `portfolioPublic` (`GET /api/website/projects`,
+  `/projects/:slug`, `/project-photos/:photoId`).
 - `backend/services/`: Gmail importer, inbound import + attachments, reply
   service, delivery-reference helper, customer confirmation queue store and
   worker (Migration A), OAuth state store, mailbox connection store,
@@ -110,7 +119,10 @@ one project record.
   `websitePhotos` (upload cleaning with `sharp`, the private
   `website-photos` bucket, which photos are public; also used for the
   private `project-photos` bucket); P1 `projectStore` (every Projects
-  database call, made with the signed-in person's own token).
+  database call, made with the signed-in person's own token; also the
+  P2 draft, publish and unpublish calls); P2 `portfolioStore` (the
+  public site's read of the published copies, with the service role,
+  kept in memory for 15 s).
 - `backend/sql/`: manual SQL scripts. **Never run by the app.**
 - `supabase/`: local-only test database (config, roles, baseline + local
   helper migrations, fake seed). See "Local test database" below.
@@ -122,8 +134,9 @@ one project record.
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generator, rehearsal and stack check for the W2 SQL;
   throwaway containers only, see "Website pages (W2)"),
-  `projects-sql/` (rehearsal and stack check for the Projects SQL;
-  throwaway containers only, see "Projects (P1)").
+  `projects-sql/` (rehearsals and stack checks for the Projects SQL
+  and the project website SQL; throwaway containers only, see "Projects
+  (P1)" and "Project Website tab and Portfolio (P2)").
 
 ## Commands
 
@@ -187,7 +200,9 @@ one project record.
   (rolled back) after every committed change. `--from=P3` (P1 to P7)
   starts at a later phase when an earlier change is already on the
   database; P0 always runs. P8/P9 are W2 (done 2026-12-13); P10/P11 are
-  Projects (`--from=P10`; done 2026-12-14). Between phases it waits until Claude Code has
+  Projects (`--from=P10`; done 2026-12-14); P12/P13 are the project
+  website side (`--from=P12`; **not run on the shared database, not
+  approved yet**). Between phases it waits until Claude Code has
   read `tools/shared-db/.out/<run>/phase-P*.json` (git-ignored) and
   created `GO-<next phase>` there (a file named `STOP` ends it). Each
   `*-shared` results folder holds `P0_backup.dump`, a copy of real company
@@ -872,9 +887,9 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   everything; staff with project access create and edit; other active
   staff only look. Administrators switch project access in Staff
   Management. No project deletion (status Cancelled). **No customer
-  link** (no Customers system yet) and **no public route**: the Project
-  Website tab and Portfolio come next and must use the same
-  `public.projects` record.
+  link** (no Customers system yet). Its public side (Website tab,
+  Portfolio) is the next section; it uses the same `public.projects`
+  record and is off until its own script is on the database.
 - **Safety switch:** `PROJECTS_ENABLED` (backend env) must be exactly
   `"true"`; anything else keeps Projects off (503 `PROJECTS_DISABLED`,
   no Projects table touched, the page says it is not switched on). Keep
@@ -950,6 +965,93 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   through the page (not clicked on purpose); a non-admin staff member
   signed in on the live system; the bucket `project-photos` and its
   settings read directly.
+
+## Project Website tab and Portfolio (P2): the public side of a project — built and tested locally (2026-12-15); SQL NOT on the shared database (awaiting the owner's approval); switched off
+
+Details: `PROJECT_STATUS.md`, "Project Website tab and public
+Portfolio"; decisions: `PROJECT_DECISIONS.md`, "Project Website tab and
+Portfolio: decisions of 2026-12-15".
+
+- **What exists:** a **Website** tab on each project (public title,
+  category, general location, year, description, chosen photos and
+  cover; Save draft, Preview, Discard; for administrators Publish,
+  Publish changes, Unpublish), the public Projects section fed by
+  published projects, and project pages at `/portfolio/<slug>`.
+  Private by default: nothing is public until an administrator
+  publishes; a saved draft and an edit of the internal project never
+  change the public version; unpublishing removes only the published
+  copy.
+- **One project record.** No second project list. The public side is
+  two small tables on the project's ID: `public.project_website` (the
+  draft) and `public.project_published` (the published copy, exists
+  only while published). Seven public fields, nothing else: the
+  internal description, location, dates and notes are never copied.
+- **Who may do what:** active staff look; administrators and project
+  editors save drafts; **only administrators publish and unpublish**.
+  The database repeats it and only lets the saved draft be published
+  (title, cover and own photos required).
+- **Photos:** the files stay in the PRIVATE bucket `project-photos`;
+  never make that bucket public. `GET /api/website/project-photos/:id`
+  serves a photo only while a published copy names it. A photo that is
+  on the website cannot be removed from the project (database trigger,
+  `BWPUB` → 409 `PHOTO_ON_WEBSITE`); take it off the website first.
+- **Backend rule:** the Website-tab calls use the signed-in person's own
+  token, like every Projects call. The public routes read ONLY
+  `project_published` (columns `slug`, `content`, `published_at`) with
+  the service-role client; that is the only right the service role has
+  on any project table. Do not read `projects`, `project_photos` or
+  `project_website` for the public site.
+- **Safety switch:** `PORTFOLIO_ENABLED` (backend env) must be exactly
+  `"true"` and Projects must be on; anything else keeps it off (the
+  public list answers `data: null` and the site shows "Portfolio coming
+  soon"; a project address and its photos answer 404; the Website-tab
+  routes answer 503 `PORTFOLIO_DISABLED`; the tab is hidden). **It is
+  not set in the owner's `backend/.env`.** Keep it off on any database
+  without P2: the shared database (until the stage runs) and the local
+  baseline. The `.env` rule from W1 applies.
+- **SQL:** `backend/sql/p2_project_website.sql` (SHA-256
+  `c2cb2645eda938170462fb0ee1b22155f8ec20e84a8d84a1a0acc63a23f4cfa1`,
+  final `COMMIT` on line 418) and `p2_project_website_rollback.sql`
+  (`c8507424…26f12e`). **PROPOSED: not approved, not applied on the
+  shared database.** Pinned in `tools/shared-db/apply.mjs`; a change to
+  the file needs a new pin, a new rehearsal (`afterProjectWebsite`) and
+  the test updates. Once approved and applied it becomes final like the
+  W1, W2 and P1 files. It only adds: the two tables (RLS enabled and
+  forced; eight policies, seven for `authenticated` and one read policy
+  for `service_role`; narrow column grants; nothing for `anon` or
+  `braunwork_function_owner`), three SECURITY INVOKER trigger functions
+  `braunwork_private.project_website_*`, and one trigger on the
+  existing `public.project_photos` (the photo guard). The rollback
+  refuses while any draft or published project exists and must run
+  before a P1 rollback.
+- **Shared stage (not run):** `node tools/shared-db/apply.mjs --from=P12`
+  (P12 readiness check and dry run; P13 apply and checks), only with the
+  owner's approval, in a console window the owner types into.
+- **Rehearsals (throwaway containers, fake data; need Docker Desktop):**
+  the chain of "Projects (P1)" up to `rehearse-p1.mjs`, then
+  `node tools/projects-sql/rehearse-p2.mjs` (70 checks; leaves P2
+  applied, tables empty), `node tools/projects-sql/stack-check-p2.mjs`
+  (47 checks, real routes and stores through PostgREST; stand-ins for
+  Supabase Auth and Storage), and the runner with
+  `--rehearsal --auto-go --from=P12 [--backup]` on a container that
+  stops at Projects (run the P2 rollback in the throwaway container
+  first if `rehearse-p2` left it applied). Remove the container and
+  network after.
+- **Tests (2026-12-15):** backend 375/375; frontend, shared and tools
+  227/227; browser checks incl. Portfolio 76/76; rehearsal 70/70; stack
+  check 47/47; runner rehearsal every phase as expected (structure
+  after: `e5bd1f88…413013`).
+- **Not verified:** anything on the live system (not applied, switched
+  off); real Supabase Auth and Storage with this feature.
+- **Content rule:** publishing a project changes the live public
+  website. Never publish, unpublish or edit a real project's website
+  details without the owner asking for that change; test content that
+  is published for a check is unpublished again afterwards.
+- **Layout lesson:** the admin class prefix for this tab is `adm-ps`.
+  `adm-pw` belongs to the login password field
+  (`.adm-pw button { position: absolute }`); a browser check that clicks
+  by script does not notice displaced buttons, so the driver has a
+  position check and screenshots are looked at.
 
 ## Security requirements
 
@@ -1082,6 +1184,16 @@ only for work that is implemented and verified.
     on the live system; no customer link; the 60-photo limit is a
     practical limit (simultaneous uploads could pass it by one); uploads
     are not malware-scanned. See "Projects (P1)".
+14. **Project Website tab and Portfolio (P2), 2026-12-15:** built and
+    tested locally (mocks, fake API in a browser, real backend code
+    against a throwaway PostgreSQL). Its SQL is **not on the shared
+    database** and the feature is switched off, so nothing of it is
+    verified on the live system. No version history and no manual order
+    for the Portfolio; an unpublished photo can stay in a visitor's own
+    browser for up to 5 minutes; a project's public address changes if
+    it is unpublished and published again under a new title; public
+    pages are rendered in the browser (no per-project link previews).
+    See "Project Website tab and Portfolio (P2)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

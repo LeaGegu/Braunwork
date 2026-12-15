@@ -188,7 +188,15 @@ use the same record for the public portfolio.
 backend, database script; see `PROJECT_STATUS.md`), without the customer
 link and without the related-inquiries view; its database script is on
 the shared database and switched on since 2026-12-14 (real-use test
-passed). The Website tab is the next page.
+passed). **Website tab and public Portfolio (2026-12-15):** built and
+tested on this PC (draft, preview, admin-only publish and unpublish,
+chosen photos only, public Portfolio section and project pages); its
+database script (`backend/sql/p2_project_website.sql`) is **not on the
+shared database yet** and waits for the owner's approval; until then it
+stays switched off (`PORTFOLIO_ENABLED`) and the public site keeps its
+"Portfolio coming soon" section. Not built: a manual display order (the
+Portfolio shows the newest year first) and a separate Website → Portfolio
+page (not needed without a manual order).
 
 **Functionality (internal project information):**
 

@@ -1677,8 +1677,9 @@ holds `P0_backup.dump`, real company data: never read, share or delete).
 ### Not done, not verified
 
 - The points listed under "Not done" in the real-use test above.
-- Customer link and customer filter (no Customers system yet); the
-  Project Website tab and the Portfolio (next page in the order).
+- Customer link and customer filter (no Customers system yet). The
+  Project Website tab and the Portfolio were built on 2026-12-15 (next
+  section).
 
 ### Limits to know
 
@@ -1692,6 +1693,143 @@ holds `P0_backup.dump`, real company data: never read, share or delete).
 - If a photo's row is removed but the file removal fails, the file stays
   in the private bucket (unreachable, never public).
 
+## Project Website tab and public Portfolio — status (2026-12-15)
+
+Built and tested on this PC. **Its database script is NOT on the shared
+database** (it waits for the owner's approval), **and the feature is
+switched off** (`PORTFOLIO_ENABLED` is not set), so the live system is
+unchanged: the Projects page has no Website tab there and the public site
+keeps its "Portfolio coming soon" section. Decisions:
+`PROJECT_DECISIONS.md`, "Project Website tab and Portfolio: decisions of
+2026-12-15".
+
+### What was built
+
+- **Website tab on each project** (`/admin/projects/<id>`, tabs Project |
+  Website): public title, category, general location, year completed,
+  public description; a photo chooser over the project's own photos
+  (tick "show on the website", choose the cover; up to 30); **Save
+  draft**, **Preview** (the public project page exactly as a visitor
+  would get it, with the chosen photos) and **Discard changes**; a status
+  box that says Not published / Draft · not published / Published /
+  Published · changes not published yet, with the public address and a
+  link once published; for administrators **Publish**, **Publish
+  changes** and **Unpublish**, each with a question first; a "leave
+  without saving?" question; a reload offer when someone else changed the
+  details in the meantime. Staff without project access see everything
+  read-only; staff with project access prepare drafts and see
+  "Administrators publish."
+- **Photos tab side:** a photo that is on the website shows the tag "On
+  the website" instead of the Remove button.
+- **Public Portfolio:** the Projects section of the home page shows the
+  published projects (cover, category, title, location and year, a short
+  summary, "View project"; category buttons when there are at least two
+  categories) and keeps the sample layout with "Portfolio coming soon"
+  while nothing is published or the feature is off. **Project pages** at
+  `/portfolio/<address>`: title, facts, cover, description, photo
+  gallery with a large view, "All projects" back link, contact box;
+  loading, not-found and could-not-load states; phone width. The top
+  menu works from a project page.
+- **Backend:** `GET/PUT /api/admin/projects/:id/website` (draft),
+  `POST …/website/publish`, `POST …/website/unpublish` (administrators),
+  and the public `GET /api/website/projects`, `/projects/:slug` and
+  `/project-photos/:photoId`. Switch `PORTFOLIO_ENABLED` (exactly
+  `true`, and Projects on). The staff routes use the signed-in person's
+  own token; the public routes read only the published copies.
+- **Database script** `backend/sql/p2_project_website.sql` (SHA-256
+  `c2cb2645eda938170462fb0ee1b22155f8ec20e84a8d84a1a0acc63a23f4cfa1`,
+  final `COMMIT` on line 418) and `p2_project_website_rollback.sql`
+  (`c8507424…26f12e`): two new tables in `public` (`project_website` =
+  the draft, `project_published` = the published copy), row security
+  enabled and forced on both, eight row rules, three small trigger
+  functions in `braunwork_private`, narrow column grants. **It only adds
+  things**, with one addition to an existing table: a trigger on
+  `project_photos` that refuses to remove a photo while a published
+  project shows it. No existing column, row, function, rule or grant is
+  changed. `anon` and `braunwork_function_owner` get nothing; the
+  service role may read three columns of the published copies.
+- **Photos:** nothing new in Storage. The files stay in the private
+  bucket `project-photos`; the backend serves one to a visitor only
+  while a published project names it.
+- **Stage tool:** `tools/shared-db/apply.mjs` has two more phases, P12
+  (readiness check and dry run) and P13 (apply, a look from outside, the
+  existing checks and the new checks, all rolled back; line-by-line
+  comparison that only new lines were added).
+
+### Tests performed (this PC only; throwaway containers with fake data)
+
+Automated, 2026-12-15 (about 09:00–09:40 PHT):
+
+- Backend `npm test`: 375/375. `node --test src shared tools/website-sql
+  tools/shared-db`: 227/227. Lint clean. Build OK. `git diff --check`
+  clean.
+- Browser checks against the fake API (`npm run check:browser`): public
+  15/15, Website 108/108, Staff 21/21, Projects 66/66, **Portfolio
+  76/76** (draft, reload, preview, photo choice, publish, the project
+  appearing publicly, its page and photos, a draft saved while the old
+  version stays public, publish changes, unpublish, an editor, a
+  view-only staff member, direct addresses, switched off, an older
+  backend, phone width, the position of the buttons).
+- **Database rehearsal** (`node tools/projects-sql/rehearse-p2.mjs`, real
+  PostgreSQL 17.11 with the shared structure, on top of today's
+  `rehearse-w2` 63/63 and `rehearse-p1` 59/59): **70/70**. Dry run
+  changes nothing; apply only adds lines; every existing row unchanged;
+  a second run is refused; `anon` gets nothing; the service role reads
+  three columns of published projects and nothing else; 24 wrong shapes
+  of the details are refused; only the saved draft can be published,
+  only by an administrator, only with a title, cover and own photos; the
+  published copy stays while the draft or the internal project changes;
+  the photo guard; unpublishing keeps the project, draft and photos; the
+  rollback is refused while any draft exists and restores the structure
+  byte for byte on empty tables; the Projects rollback cannot run while
+  this is in place; the W2 rollback still passes.
+- **Real backend code against a real database**
+  (`node tools/projects-sql/stack-check-p2.mjs`: the real routes and
+  both stores through supabase-js and PostgREST): **47/47**, including a
+  visitor before and after every step, nothing internal in any public
+  answer, photos (chosen 200, not chosen 404, 304 for a browser that has
+  it), direct database-API attempts without a token, with the service
+  key and with a viewer's, an editor's and an administrator's own token,
+  and the switch off. Stand-ins there: the login check (a token
+  signature check instead of Supabase Auth) and the file store (memory
+  instead of Supabase Storage).
+- **Stage tool rehearsal** (`--rehearsal --auto-go --from=P12 --backup`
+  on a database with one existing project): every phase as expected;
+  structure after `e5bd1f88…413013` (pinned as `afterProjectWebsite`);
+  a second `--from=P12` is stopped by the readiness check; a run where
+  no staff member is without project access also passes.
+- The two test failures met on the way were wrong expectations in the
+  new tests (field order in a database answer, a refusal arriving one
+  step earlier, a mis-predicted address), not defects; the database
+  script ran unchanged from its first execution.
+
+### Not done, not verified
+
+- **Nothing on the live system:** the script is not applied, the switch
+  is off, no real-use test was done. Supabase Auth and real Supabase
+  Storage were not part of any test of this feature (stand-ins above).
+- What Supabase Storage itself answers to a guessed file address of the
+  bucket `project-photos` (the bucket is created private by the backend,
+  which refuses a public one; its settings were never read directly).
+- A build served as the production site; a non-admin staff member signed
+  in on the live system (as for Projects).
+
+### Limits to know
+
+- No version history and no restore for a project's website side; no
+  manual display order (newest year first).
+- A photo taken off the website can stay in a visitor's own browser for
+  up to 5 minutes, the list and a project page up to 60 seconds. With
+  more than one backend instance, another instance could serve the old
+  list for up to 15 seconds.
+- The public address is fixed while a project stays published (also when
+  its title changes); unpublishing and publishing again makes a new one
+  from the title, so an old link can stop working.
+- Public pages are rendered in the browser (no server-side page per
+  project), so link previews in chat apps show the site's general title.
+- The rollback refuses to run while any draft or published project
+  exists, and has to run before a Projects rollback.
+
 ## Next steps
 
 - **Execution order since 2026-12-12 (owner):** one Admin page at a time;
@@ -1702,8 +1840,11 @@ holds `P0_backup.dump`, real company data: never read, share or delete).
   (W2 applied 2026-12-13, real-use test 2026-12-14); Projects is built
   and tested on this PC, and its database stage is on the shared
   database (2026-12-14, 21:09 PHT), switched on and verified by a
-  real-use test the same evening; next: the Project Website tab and
-  Portfolio. *(Before that, 2026-12-13:)* (1) done: W2 approved and
+  real-use test the same evening. **2026-12-15:** the Project Website
+  tab and the public Portfolio are built and tested on this PC; next:
+  the owner's approval for its database script on the shared database
+  (`apply.mjs --from=P12`), then switching it on and a real-use test,
+  then Customers. *(Before that, 2026-12-13:)* (1) done: W2 approved and
   applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
   photo), which is also the first real use of W1's write paths and of
