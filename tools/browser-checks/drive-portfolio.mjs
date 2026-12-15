@@ -145,7 +145,7 @@ try {
   // ================= Admin: prepare the public side =================
   await login(ON, 'admin@example.com')
   await openProject()
-  check('project page: tabs "Project" and "Website"', (await tabText('Project')) === 'Project' && (await tabText('Website')) === 'Website')
+  check('project page: tabs "Project · internal" and "Website · public", with a line on the two sides', (await tabText('Project')) === 'Project · internal' && (await tabText('Website')) === 'Website · public' && (await has('One project, two sides.')))
   check('project page: photos are described as internal unless chosen and published', await has('internal unless chosen and published on the Website tab'))
   await openWebsiteTab()
   check('website tab: starts as "Not published", private', (await websiteState()) === 'Not published' && (await has('This project is private.')))
@@ -207,7 +207,7 @@ try {
 
   await clickButton('Save draft')
   await waitText('Draft saved. Nothing is public yet.')
-  check('save draft: status "Draft · not published"; the tab shows "Draft"', (await websiteState()) === 'Draft · not published' && (await tabText('Website')) === 'WebsiteDraft')
+  check('save draft: status "Draft · not published"; the tab shows "Draft"', (await websiteState()) === 'Draft · not published' && (await tabText('Website')) === 'Website · publicDraft')
   check('save draft: the Save button rests until something changes', (await buttonState('Save draft')) === 'disabled')
   const drafted = await state(ON, PROJECT)
   check('save draft: stored as a draft only', drafted.website.draft?.content.title === PROJECT && drafted.website.published === null &&
@@ -255,7 +255,7 @@ try {
   await waitFor(`document.querySelector('dialog[open]')`)
   await clickDialog('Publish')
   await waitText('Published. The project is on the public website now.')
-  check('publish: status "Published", with the public address', (await websiteState()) === 'Published' && (await has('/portfolio/sample-closet-build')) && (await tabText('Website')) === 'WebsitePublished')
+  check('publish: status "Published", with the public address', (await websiteState()) === 'Published' && (await has('/portfolio/sample-closet-build')) && (await tabText('Website')) === 'Website · publicPublished')
   check('publish: nothing left to publish until the draft changes', (await buttonState('Publish changes')) === 'disabled' && (await buttonState('Unpublish')) === 'enabled')
   await shot('portfolio-1440-tab-published')
 
@@ -281,7 +281,7 @@ try {
   await setField('Public title', 'Walnut closet build')
   await clickButton('Save draft')
   await waitText('The public website still shows the published version')
-  check('newer draft: status says the changes are not public yet', (await websiteState()) === 'Published · changes not published yet' && (await tabText('Website')) === 'WebsiteChanges not published')
+  check('newer draft: status says the changes are not public yet', (await websiteState()) === 'Published · changes not published yet' && (await tabText('Website')) === 'Website · publicChanges not published')
   const still = await visitor(ON, '/api/website/projects/sample-closet-build')
   check('newer draft: visitors still get the published version', still.body.data.title === PROJECT, still.body.data.title)
 

@@ -2585,6 +2585,80 @@ had been published by the owner that afternoon).
   recognisably; "public" is this PC's development site, nothing is
   deployed.
 
+## Website Management reorganised for easier finding (audit Step 1) — 2026-12-15 (about 19:30–20:45 PHT)
+
+The owner asked for an audit of Website Management ("it feels
+overwhelming") and of why Projects and Website Management are separate,
+then approved "Step 1": a reorganisation of the admin page only. **No
+backend, database, SQL, stored content or permission changed; nothing
+was published or unpublished.** Every field keeps its name, rules and
+place in the stored content.
+
+### What was built
+
+- **Overview first.** `/admin/website` now opens on an Overview tab:
+  every section in the order visitors see it (Projects in its place),
+  one line on where it sits, its parts as buttons, the "Unpublished
+  draft" / "Unpublished photo changes" tags, and one plain line on what
+  is fixed in the website's code and cannot be edited here (menu,
+  Projects texts, Contact heading and form, Footer tagline and links,
+  small link words). The homepage hero heading is two clicks away:
+  Overview → "Hero — top of the page" → field "Big heading".
+- **Each section in named parts, one open at a time**, in page order
+  (Home: Hero — top of the page / Large photos behind the hero / Three
+  cards under the hero; About: Heading, introduction and story / Two
+  photos and the badge / Vision and Mission / Core values (C.A.R.E.) /
+  Team; and so on). Each part says where it sits; a closed part shows
+  "Changed" or "Needs correcting"; the error line names the parts.
+  The parts are defined in `src/admin/websiteSections.js` (names and
+  notes only), checked by `src/admin/websiteSections.test.js` (every
+  field and photo spot in exactly one part; every outline target exists
+  in the public pages).
+- **Photos beside their text.** Service tiles, Home cards, the large
+  photos and the swatches show their own photo per entry; other parts
+  show their photos small (About photos, Vision card, team photo, the
+  video). "Change photo" opens the section's photos part at that photo.
+  The photos part is grouped by the same parts. Photos are still one
+  document underneath and still publish together (the page says so).
+- **"How it looks" beside the form:** the real public section, drawn
+  from what is typed (not saved, not public), with the open part
+  outlined. It works for staff too, who cannot open the publish
+  preview. The publish preview is unchanged and still required.
+- **Clearer field names and notes:** e.g. "Big heading" (was
+  "Headline"), "Section heading", "Small numbered label"; "Vertical
+  side text" says it shows only on wide screens; the large photos part
+  says visitors do not see them while a background video is set;
+  location, year and service names say where else they are typed; the
+  About motto says the Footer's identical tagline is fixed in code.
+  Old version-history entries now read with the new names.
+- **Projects tab** in Website Management: explains the two sides of a
+  project and leads to Project Management. On the project page the
+  tabs are now "Project · internal" and "Website · public", with one
+  line explaining them. The shared project record and its privacy
+  split are unchanged.
+
+### Tests performed (this PC only, fake API)
+
+- Frontend, shared and tools 249/249 (6 new); backend 397/397; lint
+  clean; `git diff --check` clean.
+- Browser checks 351/351 (15 + 173 + 21 + 66 + 76; the Website suite
+  grew from 142 to 173: Overview, parts, live picture, "Change photo",
+  Projects tab, video note, staff live picture, phone width). One run
+  stopped early on a check that looked at photos before they had
+  loaded; that check now waits for them, and three later runs passed
+  completely. Screenshots of the Overview, Home parts with the live
+  picture and the phone view were looked at.
+
+### Not done, not verified
+
+- Not looked at on the live system (the owner's running site picks the
+  change up by itself; nothing there was opened by me).
+- Step 2 (a website column in the project list and a project list in
+  the Projects tab) needs a small backend read; Step 3 (making the
+  fixed texts editable) needs a new migration. Neither was started.
+- On a phone the live picture is small; it draws the public section at
+  desktop width.
+
 ## Next steps
 
 - **Execution order since 2026-12-12 (owner):** one Admin page at a time;

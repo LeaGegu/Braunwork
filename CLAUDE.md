@@ -97,7 +97,9 @@ one project record.
   `plannedModules.js`; no data, no API). API client logic in
   `inquiryList.js`, `staffManagementApi.js`, `websiteManagementApi.js`,
   `projectsApi.js`;
-  page logic in `websiteManagement.js`, `staffWebsiteAccess.js`,
+  page logic in `websiteManagement.js`, `websiteSections.js` (the
+  Website page's parts per section, where they sit, their photos; names
+  only, since 2026-12-15), `staffWebsiteAccess.js`,
   `projects.js`, `staffProjectsAccess.js`; the
   website QR code in `WebsiteQrCode.jsx` + `websiteQr.js` (browser only,
   loaded with the Website page).
@@ -1027,6 +1029,18 @@ editing by section, Home video and core values: decisions of
   rehearsal 65/65; stack check 26/26; runner rehearsal every phase as
   expected (structure after: `b1269d0b…68a69895`). The W2, Projects and
   P2 rehearsals still pass with the frozen W2 inputs (63, 33, 59, 70).
+- **Reorganised for easier finding (2026-12-15, audit Step 1, admin
+  page only):** `/admin/website` opens on an Overview; each section is
+  split into named parts (one open at a time) with photos beside their
+  text, "Change photo", and a "How it looks" picture drawn from the
+  form (not saved, not public; staff see it too); a Projects tab leads
+  to Project Management; project tabs are "Project · internal" and
+  "Website · public". No backend, SQL, stored content or permission
+  changed. Browser checks 351/351 (Website suite 173). Steps 2 (a
+  backend read for website state in the project list) and 3 (editable
+  fixed texts, needs a migration) are not started and need the owner's
+  approval. Details: `PROJECT_STATUS.md`, "Website Management
+  reorganised for easier finding".
 - **Not verified:** replacing or removing the published video, restore
   and discard with the new fields, a non-admin staff member; the bucket
   `website-videos` was not looked at in the dashboard (the backend

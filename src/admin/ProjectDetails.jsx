@@ -448,7 +448,7 @@ function ProjectDetails({ projectId, access, request, onBack, initialNotice = ''
             role="tab"
             type="button"
           >
-            Project
+            Project · internal
           </button>
           <button
             aria-selected={tab === 'website'}
@@ -457,10 +457,16 @@ function ProjectDetails({ projectId, access, request, onBack, initialNotice = ''
             role="tab"
             type="button"
           >
-            Website
+            Website · public
             {websiteMark && <span className="adm-tag is-plan">{websiteMark}</span>}
           </button>
         </div>
+      )}
+      {websiteOn && (
+        <p className="adm-help adm-p-sides">
+          One project, two sides. <b>Project · internal</b> is for staff only and is never shown on the website.{' '}
+          <b>Website · public</b> holds what visitors may see in the Projects section; only an administrator publishes it.
+        </p>
       )}
 
       {tab === 'website' && websiteOn && (

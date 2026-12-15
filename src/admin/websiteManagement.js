@@ -9,9 +9,9 @@ import { WebsiteApiError } from './websiteManagementApi.js'
 // here. `item` is what one entry of a list is called.
 const accentHelp = 'Shown in the accent style after the heading. May be left empty.'
 const sectionHead = [
-  { key: 'label', label: 'Small label above the heading' },
-  { key: 'heading', label: 'Heading' },
-  { key: 'heading_accent', label: 'Heading, second part', help: accentHelp },
+  { key: 'label', label: 'Small numbered label', help: 'The small line above the heading, for example “02 — Services & Solutions”.' },
+  { key: 'heading', label: 'Section heading' },
+  { key: 'heading_accent', label: 'Section heading, second part', help: accentHelp },
 ]
 // One photo spot. `names` on a list names its spots in layout order (the
 // same order as src/data/sitePhotoSpots.js); `decorative` lists the spots
@@ -49,20 +49,24 @@ const videoSpotFields = [
 const pageDefinitions = {
   home: {
     title: 'Home',
-    description: 'The opening section of the website: the large photo, the headline and the three cards below it.',
+    description: 'The top of the website: the big heading over the background video or the large photos, and the three cards below it.',
     fields: [
-      { key: 'hero_script', label: 'Small script line', help: 'For example “Since 2019”. May be left empty.' },
-      { key: 'hero_kicker', label: 'Line above the headline' },
-      { key: 'hero_title', label: 'Headline' },
-      { key: 'hero_title_accent', label: 'Headline, second part', help: 'Shown in the accent colour after the headline. May be left empty.' },
-      { key: 'hero_lead', label: 'Introduction' },
+      { key: 'hero_script', label: 'Small line at the very top', help: 'In the decorative script above the company name, for example “Since 2019”. May be left empty.' },
+      { key: 'hero_kicker', label: 'Line above the big heading', help: 'For example “Braunwork Builders Corporation”.' },
+      { key: 'hero_title', label: 'Big heading', help: 'The large heading at the top of the website, for example “Built on experience.”' },
+      { key: 'hero_title_accent', label: 'Big heading, second part', help: 'Shown in the accent colour right after the big heading. May be left empty.' },
+      { key: 'hero_lead', label: 'Introduction under the big heading' },
       { key: 'cta_primary', label: 'Main button', help: 'Leads to the Contact section.' },
       { key: 'cta_secondary', label: 'Second button', help: 'Leads to the Projects section.' },
-      { key: 'hero_facts', label: 'Short facts under the buttons' },
-      { key: 'hero_side', label: 'Vertical side text', help: 'May be left empty.' },
+      {
+        key: 'hero_facts',
+        label: 'Short facts under the buttons',
+        help: 'For example the location and the founding year. They are typed here on their own: the location also sits in Contact, the year in the About badge, so update them together.',
+      },
+      { key: 'hero_side', label: 'Vertical side text', help: 'Runs along the right edge, only on wide screens (1280 pixels and wider). May be left empty.' },
       {
         key: 'slides',
-        label: 'Photo captions',
+        label: 'Captions of the large photos',
         help: 'One caption for each of the four large photos, in the order they appear.',
         item: 'Photo',
         fields: [{ key: 'caption', label: 'Caption' }],
@@ -70,7 +74,7 @@ const pageDefinitions = {
       {
         key: 'cards',
         label: 'Three cards',
-        help: 'The three cards under the large photo. They lead to the Services section.',
+        help: 'Each card leads to the Services section. Its title and text are typed here on their own, separate from the Services tiles.',
         item: 'Card',
         fields: [
           { key: 'label', label: 'Small label' },
@@ -85,11 +89,15 @@ const pageDefinitions = {
     description: 'The company story, Vision, Mission, values and the team text.',
     fields: [
       ...sectionHead,
-      { key: 'motto', label: 'Motto line', help: 'May be left empty.' },
+      {
+        key: 'motto',
+        label: 'Motto line',
+        help: 'Shown under the heading. The Footer shows the same words under the logo, but those are fixed in the website’s code. May be left empty.',
+      },
       { key: 'intro', label: 'Introduction paragraphs' },
       {
         key: 'story',
-        label: 'Story',
+        label: 'Story (timeline)',
         item: 'Story point',
         fields: [
           { key: 'marker', label: 'Marker', help: 'For example a year: 2019' },
@@ -97,9 +105,9 @@ const pageDefinitions = {
           { key: 'description', label: 'Text' },
         ],
       },
-      { key: 'badge_label', label: 'Badge: small word', help: 'The badge on the photos, for example “Founded”.' },
-      { key: 'badge_value', label: 'Badge: large value' },
-      { key: 'badge_text', label: 'Badge: line below' },
+      { key: 'badge_label', label: 'Badge: small word', help: 'The small badge on the photos, for example “Founded”.' },
+      { key: 'badge_value', label: 'Badge: large value', help: 'For example the founding year. Home → short facts has its own copy of the year.' },
+      { key: 'badge_text', label: 'Badge: line below', help: 'Typed here on its own: Contact → Location and Home → short facts have their own copy of the location.' },
       { key: 'vision_label', label: 'Vision: small label' },
       { key: 'vision_title', label: 'Vision: title' },
       { key: 'vision_text', label: 'Vision: text' },
@@ -143,7 +151,7 @@ const pageDefinitions = {
       {
         key: 'products',
         label: 'Service tiles',
-        help: 'Six tiles, in the order of the photos on the website.',
+        help: 'Six tiles, each shown with its photo. The service names are also typed, on their own, in Home → Three cards and in the Footer’s services list.',
         item: 'Tile',
         fields: [{ key: 'title', label: 'Title' }, { key: 'description', label: 'Description' }],
       },
@@ -224,15 +232,15 @@ const pageDefinitions = {
     fields: [
       {
         key: 'home_video',
-        label: 'Home: background video',
-        help: 'A short video behind the headline at the top of the website. It plays without sound and repeats. While there is none, the four large photos below are shown.',
+        label: 'Background video',
+        help: 'A short video behind the big heading at the top of the website. It plays without sound and repeats. While there is none, the four large photos are shown.',
         item: 'Video',
         names: ['Background video'],
         fields: videoSpotFields,
       },
-      photoSpots('home_slides', 'Home: the four large photos', ['Large photo 1', 'Large photo 2', 'Large photo 3', 'Large photo 4'],
+      photoSpots('home_slides', 'The four large photos', ['Large photo 1', 'Large photo 2', 'Large photo 3', 'Large photo 4'],
         { help: 'Visitors page through these at the top of the website. With a background video they are shown only when the video cannot play.' }),
-      photoSpots('home_cards', 'Home: the three cards', ['Card 1', 'Card 2', 'Card 3']),
+      photoSpots('home_cards', 'Photos of the three cards', ['Card 1', 'Card 2', 'Card 3']),
       photoSpots('about', 'About', ['Main photo', 'Small photo', 'Background of the Vision card', 'Team photo'],
         { decorative: [2], help: 'The team photo spot stays empty on the website until a photo is published for it.' }),
       photoSpots('services', 'Services: the six tiles', ['Tile 1', 'Tile 2', 'Tile 3', 'Tile 4', 'Tile 5', 'Tile 6'],
@@ -327,7 +335,12 @@ export const websiteDocuments = Object.freeze({
         input: 'tel',
       },
       { key: 'instagram_handle', label: 'Instagram handle', help: 'Without the @, for example braunwork.h', input: 'text' },
-      { key: 'location', label: 'Location', help: 'Up to 120 characters. The Footer’s bottom line is built from this.', input: 'text' },
+      {
+        key: 'location',
+        label: 'Location',
+        help: 'Up to 120 characters. The Footer’s bottom line is built from this. Home → short facts and the About badge have their own copy of the location.',
+        input: 'text',
+      },
     ]),
   }),
   footer: Object.freeze({
@@ -339,7 +352,7 @@ export const websiteDocuments = Object.freeze({
       {
         key: 'service_labels',
         label: 'Services list',
-        help: 'One service per line, 1 to 8 lines, each up to 60 characters.',
+        help: 'One service per line, 1 to 8 lines, each up to 60 characters. Typed here on their own, separate from the Services tiles and the Home cards.',
         input: 'lines',
       },
     ]),

@@ -40,7 +40,7 @@ let ws; let nextId = 1; const pending = new Map(); const problems = []; const re
 const send = (method, params = {}) => { const id = nextId++; ws.send(JSON.stringify({ id, method, params })); return new Promise((resolve, reject) => pending.set(id, { resolve, reject })) }
 const js = async (expression) => {
   const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
-  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
+  if (r.exceptionDetails) throw new Error(`${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text} [in: ${expression.replace(/\s+/g, ' ').slice(0, 160)}]`)
   return r.result.value
 }
 function check(name, ok, detail = '') { results.push({ name, ok: Boolean(ok), detail }); }
@@ -58,6 +58,15 @@ const clickPart = (label) => js(`(() => { const b = [...document.querySelectorAl
 // A photo spot (the video spot of Home has its own class on top).
 const P = '.adm-w-photo:not(.adm-w-video)'
 const tabTitles = () => js(`[...document.querySelectorAll('[role=tab]')].map((t) => t.firstChild.textContent.trim()).join(',')`)
+// The parts of a section's text: one is open at a time.
+const openBlock = async (title) => {
+  const found = await js(`(() => { const b = [...document.querySelectorAll('.adm-w-block-h')].find((x) => x.querySelector('.t')?.textContent === ${JSON.stringify(title)}); if (!b) return false; if (b.tagName === 'BUTTON' && b.getAttribute('aria-expanded') !== 'true') b.click(); return true })()`)
+  await sleep(150)
+  return found
+}
+const openBlockTitles = () => js(`[...document.querySelectorAll('.adm-w-block.is-open .adm-w-block-h .t')].map((t) => t.textContent).join(',')`)
+const inViewport = (sel) => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })()`)
+const overviewReady = `document.querySelector('.adm-w-overview .adm-w-ov li')`
 const clickWhenReady = async (label) => { await waitFor(`[...document.querySelectorAll('button')].some((x) => x.textContent.trim() === ${JSON.stringify(label)} && !x.disabled)`); return clickButton(label) }
 const clickDialog = (label) => js(`(() => { const b = [...document.querySelectorAll('dialog[open] button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)} && !x.disabled); if (!b) return false; b.click(); return true })()`)
 const buttonState = (label) => js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); return b ? (b.disabled ? 'disabled' : 'enabled') : 'missing' })()`)
@@ -107,6 +116,12 @@ async function login(base, email) {
   await waitFor(`location.pathname === '/admin/website'`)
   await sleep(600)
 }
+// Back to this page through the sidebar (no reload).
+async function openWebsitePage() {
+  await js(`[...document.querySelectorAll('a')].find((a) => a.textContent.includes('Website Management')).click()`)
+  await waitFor(`location.pathname === '/admin/website'`)
+  return waitFor(overviewReady)
+}
 
 try {
   await getJson(`http://127.0.0.1:${DEBUG_PORT}/json/version`)
@@ -124,9 +139,46 @@ try {
 
   // ---- Admin ----
   await login(ON, 'admin@example.com')
+  await waitFor(overviewReady)
+  check('admin: opens on the overview; tabs follow the website, with Projects in its place', (await tabTitles()) === 'Overview,Home,About,Services,Materials,Process,Projects,Reviews,Contact,Footer', await tabTitles())
+  const overviewSections = await js(`[...document.querySelectorAll('.adm-w-ov h3')].map((h) => h.textContent).join(',')`)
+  check('overview: every section in website order', overviewSections === 'Home,About,Services,Materials,Process,Projects,Reviews,Contact,Footer', overviewSections)
+  const homeParts = await js(`[...document.querySelectorAll('.adm-w-ov li')][0].querySelectorAll('.adm-w-ov-parts button').length`)
+  check('overview: each section lists its parts (Home: three)', homeParts === 3)
+  check('overview: says plainly what cannot be edited here', (await text('.adm-w-overview')).includes('Not editable here') && (await text('.adm-w-overview')).includes('inquiry form'))
+  check('overview: no form, no live picture, nothing to save', (await js(`document.querySelector('.adm-w-form, .adm-w-live') === null`)) && (await buttonState('Save draft')) === 'missing')
+  await shot('admin-1440-overview')
+  await clickButton('Hero — top of the page')
   await waitFor(`document.querySelector('#website-home-hero_title')`)
-  check('admin: tabs follow the website, Home first', (await tabTitles()) === 'Home,About,Services,Materials,Process,Reviews,Contact,Footer', await tabTitles())
-  check('admin: Home form shows the current headline', (await js(`document.querySelector('#website-home-hero_title').value`)) === 'Built on experience.')
+  check('find the hero heading: two clicks from the overview, named "Big heading"', (await js(`document.querySelector('#website-home-hero_title').value`)) === 'Built on experience.' &&
+    (await js(`document.querySelector('label[for=website-home-hero_title]').textContent`)) === 'Big heading' &&
+    (await js(`document.querySelector('[role=tab][aria-selected=true]').firstChild.textContent`)) === 'Home')
+  check('parts: one open at a time, with where it sits on the page', (await openBlockTitles()) === 'Hero — top of the page' && (await text('.adm-w-block.is-open .w')).includes('big heading') && (await js(`document.querySelector('#website-home-cards-0-title') === null`)))
+  // The live picture beside the form.
+  await waitFor(`document.querySelector('.adm-w-live .adm-w-live-view .bw-hero-title')`)
+  check('live: the real Home section is drawn beside the form, the open part outlined', (await js(`document.querySelector('.adm-w-live .bw-hero-title').textContent`)).includes('Built on experience.') && (await js(`Boolean(document.querySelector('.adm-w-live .adm-w-live-spot'))`)) && (await text('.adm-w-live')).includes('Hero — top of the page'))
+  check('live: it is not the publish preview, and its area is inert', (await js(`document.querySelector('.adm-w-preview') === null && document.querySelector('.adm-w-live-view').inert === true`)))
+  check('live: it sits beside the form, inside the window width', await js(`(() => { const f = document.querySelector('.adm-w-card').getBoundingClientRect(); const l = document.querySelector('.adm-w-live').getBoundingClientRect(); return l.left >= f.right && l.right <= innerWidth && document.documentElement.scrollWidth <= document.documentElement.clientWidth })()`))
+  await setValue('#website-home-hero_title', 'Typed but not saved')
+  await waitFor(`document.querySelector('.adm-w-live .bw-hero-title')?.textContent.includes('Typed but not saved')`)
+  const stillPublic = await js(`fetch('/api/website/content').then((r) => r.json())`)
+  check('live: the picture follows the typing; nothing is saved or public', (await js(`document.querySelector('.adm-w-live .bw-hero-title').textContent`)).includes('Typed but not saved') && (await buttonState('Save draft')) === 'enabled' && stillPublic.data.home.hero_title === 'Built on experience.')
+  await shot('admin-1440-home-live')
+  await clickButton('Undo edits')
+  await sleep(150)
+  await openBlock('Three cards under the hero')
+  check('parts: opening another part closes the first', (await openBlockTitles()) === 'Three cards under the hero' && (await js(`document.querySelector('#website-home-hero_title') === null && Boolean(document.querySelector('#website-home-cards-0-title'))`)))
+  check('parts: each card shows its own photo, with a way to change it', (await js(`document.querySelectorAll('.adm-w-block.is-open .adm-w-item .adm-w-item-photo img').length`)) === 3 && (await js(`[...document.querySelectorAll('.adm-w-block.is-open .adm-w-item-photo')].map((el) => el.querySelector('small').textContent).join('|')`)) === 'Card 1 · Sample photo|Card 2 · Sample photo|Card 3 · Sample photo')
+  await waitFor(`document.querySelector('.adm-w-live .adm-w-live-spot')`)
+  await shot('admin-1440-home-cards')
+  // The Projects tab leads to Project Management.
+  await clickTab('Projects')
+  await waitFor(`document.querySelector('.adm-w-projects')`)
+  check('projects tab: explains the two sides of a project and links to Project Management', (await text('.adm-w-projects')).includes('Project · internal') && (await text('.adm-w-projects')).includes('Website · public') && (await js(`Boolean(document.querySelector('.adm-w-projects a[href="/admin/projects"]'))`)))
+  await shot('admin-1440-projects-tab')
+  await js(`document.querySelector('.adm-w-projects a[href="/admin/projects"]').click()`)
+  check('projects tab: the link opens Project Management', await waitFor(`location.pathname === '/admin/projects'`))
+  check('back: the sidebar brings the Website page back at its overview', await openWebsitePage())
 
   // ---- QR code of the public website ----
   const downloads = path.join(OUT, 'downloads')
@@ -214,6 +266,26 @@ try {
     spotTags.push(...await js(`[...document.querySelectorAll('${P} legend .adm-tag')].map((t) => t.textContent.trim())`))
     check(`untouched: ${title} shows its own ${count} photo spot${count === 1 ? '' : 's'} and asks nothing`, loaded && !asked && (await buttonState('Save draft')) === 'disabled' && (await buttonState('Undo edits')) === 'disabled' && !(await text('.adm-w-form')).toUpperCase().includes('CHANGED'), `asked=${asked} loaded=${loaded}`)
   }
+  await clickTab('Services')
+  await sleep(150)
+  if (await dialogOpen()) await clickDialog('Leave without saving')
+  await waitFor(`document.querySelector('#website-services-heading')`)
+  await openBlock('Service tiles')
+  check('photos: each service tile shows its photo in the text part', (await js(`document.querySelectorAll('.adm-w-block.is-open .adm-w-item-photo img').length`)) === 6)
+  await js(`[...document.querySelectorAll('.adm-w-block.is-open .adm-w-item')][2].querySelector('.adm-w-item-photo button').click()`)
+  await waitFor(`document.querySelector('#website-form-heading')?.textContent === 'Services · Photos' && document.querySelector('#website-spot-services-2')`)
+  await sleep(300)
+  check('photos: "Change photo" of tile 3 opens the photos part at Tile 3', (await inViewport('#website-spot-services-2')) && (await js(`document.querySelector('#website-spot-services-2 legend').textContent.startsWith('Tile 3')`)))
+  check('photos: the photos part is grouped by the parts of the section', (await js(`[...document.querySelectorAll('.adm-w-group-h')].map((h) => h.firstChild.textContent).join(',')`)) === 'Service tiles')
+  await clickTab('About')
+  await sleep(150)
+  if (await dialogOpen()) await clickDialog('Leave without saving')
+  await waitFor(`document.querySelector('#website-about-heading')`)
+  await openBlock('Team')
+  check('photos: a part without a list shows its photo small (About → Team: the empty team photo)', (await text('.adm-w-block.is-open .adm-w-strip')).includes('Team photo') && (await text('.adm-w-block.is-open .adm-w-strip')).includes('Empty'))
+  await clickPart('Photos')
+  await waitFor(`document.querySelector('#website-form-heading')?.textContent === 'About · Photos'`)
+  check('photos: About photos are grouped by part', (await js(`[...document.querySelectorAll('.adm-w-group-h')].map((h) => h.firstChild.textContent).join(',')`)) === 'Two photos and the badge,Vision and Mission,Team')
   check('photos: 26 spots across the tabs, 25 with a sample photo and one empty (team photo)', spotTags.length === 26 && spotTags.filter((t) => t === 'Sample photo').length === 25 && spotTags.filter((t) => t === 'Empty').length === 1, spotTags.join(','))
   await clickTab('Footer')
   await waitFor(`document.querySelector('#website-footer-company_name')`)
@@ -307,19 +379,30 @@ try {
   // Home: edit the headline, save, preview through the real Home section, publish.
   await clickTab('Home')
   await waitFor(`document.querySelector('#website-home-hero_title')`)
+  await openBlock('Large photos behind the hero')
+  const slideItems = await js(`document.querySelectorAll('.adm-w-item').length`)
+  const slideNote = await text('.adm-w-block.is-open .adm-notice')
+  await openBlock('Three cards under the hero')
+  check('home: four photo captions and three cards, each in its part', slideItems === 4 && (await js(`document.querySelectorAll('.adm-w-item').length`)) === 3, `${slideItems}`)
+  check('home: with no video, the large photos part says visitors page through them', slideNote.includes('Visitors page through these four photos'), slideNote)
   check('home: fixed lists have no add or remove buttons', (await js(`[...document.querySelectorAll('.adm-w-form button')].filter((b) => /^(Add|Remove|Move)/.test(b.textContent.trim())).length`)) === 0)
-  check('home: three cards and four photo captions', (await js(`document.querySelectorAll('.adm-w-item').length`)) === 7)
+  await openBlock('Hero — top of the page')
   await setValue('#website-home-hero_title', '')
   await sleep(150)
   check('home: an empty required value blocks saving with a message', (await buttonState('Save draft')) === 'disabled' && (await text('.adm-w-form')).includes('Required.'))
-  await setValue('#website-home-hero_title', 'Design. Build. Checked.')
+  await openBlock('Three cards under the hero')
+  check('home: a closed part with a problem says so, and the message names it', (await text('.adm-w-block:not(.is-open) .adm-w-block-h')).toUpperCase().includes('NEEDS CORRECTING') && (await text('.adm-w-form')).includes('See: Hero — top of the page.'))
   await setValue('#website-home-cards-1-title', 'Checked card title')
+  await openBlock('Hero — top of the page')
+  await setValue('#website-home-hero_title', 'Design. Build. Checked.')
   await sleep(150)
+  const cardsHead = await js(`[...document.querySelectorAll('.adm-w-block-h')].find((h) => h.querySelector('.t').textContent === 'Three cards under the hero').innerText`)
+  check('home: a part with an edit is tagged in its heading', cardsHead.toUpperCase().includes('CHANGED'), cardsHead)
   await clickButton('Save draft')
   await waitFor(`document.body.innerText.includes('Draft saved.')`)
   await waitFor(`document.body.innerText.includes('Draft differs from the website')`)
   const homeEntry = await js(`document.querySelector('.adm-w-history li')?.innerText ?? ''`)
-  check('home: history names the changed values', homeEntry.includes('Changed:') && homeEntry.includes('Headline') && homeEntry.includes('Three cards'), homeEntry)
+  check('home: history names the changed values', homeEntry.includes('Changed:') && homeEntry.includes('Big heading') && homeEntry.includes('Three cards'), homeEntry)
   await clickWhenReady('Preview draft')
   await waitFor(`document.querySelector('.adm-w-preview')`)
   const homePreview = await text('.adm-w-preview')
@@ -335,7 +418,10 @@ try {
 
   // Reviews: add one, hide one, reorder, remove.
   await clickTab('Reviews')
+  await waitFor(`document.querySelector('#website-reviews-heading')`)
+  await openBlock('Client reviews')
   await waitFor(`document.querySelector('#website-reviews-reviews-0-author')`)
+  check('reviews: each entry is headed with its name', (await js(`document.querySelector('.adm-w-item legend').textContent`)).includes('·'))
   const reviewCount = await js(`document.querySelectorAll('[id^=website-reviews-reviews-][id$=-author]').length`)
   await js(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Add review').click()`)
   await sleep(150)
@@ -400,10 +486,13 @@ try {
   await clickTab('About')
   await sleep(150)
   if (await dialogOpen()) { check('about: no question about unsaved edits when nothing was edited', false); await clickDialog('Leave without saving') }
+  await waitFor(`document.querySelector('#website-about-heading')`)
+  await openBlock('Core values (C.A.R.E.)')
   await waitFor(`document.querySelector('#website-about-core_values-0-title')`)
   const valueNames = await js(`[...document.querySelectorAll('[id^=website-about-core_values-][id$=-title]')].map((el) => el.value).join(',')`)
   check('about: four core values, each with a text for the team and one for stakeholders', valueNames === 'Craftsmanship,Accountability,Reliability,Excellence' && (await js(`document.querySelectorAll('[id^=website-about-core_values-][id$=-internal]').length + document.querySelectorAll('[id^=website-about-core_values-][id$=-external]').length`)) === 8, valueNames)
   check('about: the simple values list is hidden while the new list has entries', (await js(`document.querySelector('#website-about-values-0-title') === null`)) && (await buttonState('Save draft')) === 'disabled')
+  await openBlock('Heading, introduction and story')
   const aboutHeading = await js(`document.querySelector('#website-about-heading').value`)
   await setValue('#website-about-heading', `${aboutHeading} again`)
   await sleep(120)
@@ -412,6 +501,9 @@ try {
   await waitFor(`document.body.innerText.includes('Draft differs from the website')`)
   const storedAbout = await js(`fetch('/__test/website-draft?key=about').then((r) => r.json())`)
   check('about: saving another value leaves the untouched new fields out of the stored content', storedAbout.fields.includes('heading') && !storedAbout.fields.some((name) => name.startsWith('core_values')), storedAbout.fields.join(','))
+  check('about: the open part stays open after saving', (await openBlockTitles()) === 'Heading, introduction and story')
+  await openBlock('Core values (C.A.R.E.)')
+  await waitFor(`document.querySelector('#website-about-core_values-0-internal')`)
   await setValue('#website-about-core_values-0-internal', 'Checked text for the team.')
   await sleep(120)
   await clickButton('Save draft')
@@ -443,7 +535,8 @@ try {
   }
   await openPhotos('Home', 'Photos & video')
   check('photos: no description or focus fields before an upload', (await js(`document.querySelectorAll('.adm-w-photo select, .adm-w-photo input[type=text]').length`)) === 0)
-  check('photos: every sample spot of Home shows its sample photo', (await js(`[...document.querySelectorAll('${P} .adm-w-photo-thumb img')].filter((img) => img.complete && img.naturalWidth > 0).length`)) === 7)
+  await waitFor(`[...document.querySelectorAll('${P} .adm-w-photo-thumb img')].filter((img) => img.complete && img.naturalWidth > 0).length === 7`)
+  check('photos: every sample spot of Home shows its sample photo', (await js(`[...document.querySelectorAll('${P} .adm-w-photo-thumb img')].filter((img) => img.complete && img.naturalWidth > 0).length`)) === 7, await js(`[...document.querySelectorAll('.adm-w-form legend')].map((l) => l.textContent).join('|')`))
   const firstFile = '[aria-label="Photo file for Large photo 1"]'
   await chooseFile(firstFile, 'notes.txt', 'text/plain')
   await waitFor(`document.querySelector('${P} [role=alert]')`)
@@ -516,7 +609,7 @@ try {
   check('photos: the other public photos keep their sample labels', (await js(`document.querySelectorAll('.bw-sample').length`)) > 5)
   await shot('public-1440-home-photo', '#home')
   await login(ON, 'admin@example.com')
-  await waitFor(`document.querySelector('#website-home-hero_title')`)
+  await waitFor(overviewReady)
   await openPhotos('Home', 'Photos & video')
   await waitFor(`document.querySelector('#website-photos-home_slides-0-alt')`)
   await clickButton('Use the sample photo again')
@@ -573,7 +666,7 @@ try {
   check('video: the published video starts by itself on the public page', await js(`(() => { const v = document.querySelector('#home video.bw-hero-video'); return !v.paused && v.currentTime > 0 })()`))
   await shot('public-1440-home-video', '#home')
   await login(ON, 'admin@example.com')
-  await waitFor(`document.querySelector('#website-home-hero_title')`)
+  await waitFor(overviewReady)
   await openPhotos('Home', 'Photos & video')
   await waitFor(`document.querySelector('#website-photos-home_video-0-alt')`)
   await clickButton('Remove video')
@@ -581,14 +674,30 @@ try {
   check('video: "Remove video" empties the spot in the form', (await js(`document.querySelector('${V} video') === null && document.querySelector('#website-photos-home_video-0-alt') === null`)) && (await buttonState('Save draft')) === 'enabled')
   await clickButton('Undo edits')
   await sleep(150)
+  await clickPart('Text')
+  await waitFor(`document.querySelector('#website-form-heading')?.textContent === 'Home' && document.querySelector('.adm-w-block')`)
+  await openBlock('Hero — top of the page')
+  check('video: the hero part shows the video small, as yours', (await text('.adm-w-block.is-open .adm-w-strip')).includes('Your video'))
+  await openBlock('Large photos behind the hero')
+  check('video: the large photos part says visitors do not see them while the video is set', (await text('.adm-w-block.is-open .adm-notice')).includes('A background video is set'))
+  await waitFor(`document.querySelector('.adm-w-live video.bw-hero-video')`)
+  check('video: the live picture shows the video', await js(`Boolean(document.querySelector('.adm-w-live video.bw-hero-video'))`))
 
   // Mobile layout: a long form with lists.
   await clickTab('Reviews')
+  await waitFor(`document.querySelector('#website-reviews-heading')`)
+  await openBlock('Client reviews')
   await waitFor(`document.querySelector('#website-reviews-reviews-0-author')`)
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true })
   await sleep(400)
   check('mobile: reviews form has no horizontal overflow', !(await js('document.documentElement.scrollWidth > document.documentElement.clientWidth')))
   await shot('admin-390-reviews')
+  check('mobile: the live picture fits the screen width', (await js(`(() => { const r = document.querySelector('.adm-w-live').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 })()`)))
+  await clickTab('Overview')
+  await waitFor(overviewReady)
+  await sleep(300)
+  check('mobile: the overview has no horizontal overflow', !(await js('document.documentElement.scrollWidth > document.documentElement.clientWidth')))
+  await shot('admin-390-overview')
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
   await clickTab('Footer')
   await waitFor(`document.querySelector('#website-footer-service_labels')`)
@@ -602,12 +711,14 @@ try {
 
   // ---- Staff with website access ----
   await login(ON, 'staff@example.com')
-  await waitFor(`document.querySelector('#website-home-hero_title')`)
+  await waitFor(overviewReady)
   await clickTab('Contact')
   await waitFor(`document.querySelector('#website-contact-email')`)
   const staffHistory = await text('.adm-w-history')
   check('staff: history shows labels only, no names', !/Sample Admin|Other Admin Person|Sample Editor/.test(staffHistory) && staffHistory.includes('Admin'), staffHistory.slice(0, 200))
   check('staff: no confirm checkboxes', (await js(`document.querySelectorAll('.adm-w-form input[type=checkbox]').length`)) === 0)
+  await waitFor(`document.querySelector('.adm-w-live .adm-w-live-view .bw-c-list')`)
+  check('staff: see how it looks beside the form (they cannot open the publish preview)', await js(`Boolean(document.querySelector('.adm-w-live .bw-c-list'))`))
   check('staff: no preview/publish or restore controls', (await buttonState('Preview draft')) === 'missing' && (await js(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Restore as draft')`)) === false)
   await setValue('#website-contact-location', 'Staff Edit, Cavite')
   await sleep(100)
@@ -632,8 +743,11 @@ try {
   // ---- A database that only has Contact and Footer ----
   if (W1ONLY) {
     await login(W1ONLY, 'admin@example.com')
+    await waitFor(overviewReady)
+    check('w1 only: the overview, Projects, and just the Contact and Footer tabs', (await tabTitles()) === 'Overview,Projects,Contact,Footer', await tabTitles())
+    await clickTab('Contact')
     await waitFor(`document.querySelector('#website-contact-email')`)
-    check('w1 only: just the Contact and Footer tabs, Contact first', (await tabTitles()) === 'Contact,Footer', await tabTitles())
+    check('w1 only: Contact opens, without photos', (await js(`document.querySelector('.adm-w-part, .adm-w-strip') === null`)))
     await send('Page.navigate', { url: `${W1ONLY}/` })
     await waitFor(`document.querySelector('#home h1')`)
     check('w1 only: the public site shows its built-in Home text', (await text('#home h1')).toUpperCase().includes('BUILT ON EXPERIENCE.'))
@@ -642,15 +756,17 @@ try {
   // ---- A database that has the page sections but not the later fields ----
   if (W2ONLY) {
     await login(W2ONLY, 'admin@example.com')
-    await waitFor(`document.querySelector('#website-home-hero_title')`)
+    await waitFor(overviewReady)
     await clickTab('About')
-    await waitFor(`document.querySelector('#website-about-core_values-0-internal')`)
+    await waitFor(`document.querySelector('#website-about-heading')`)
     const heading = await js(`document.querySelector('#website-about-heading').value`)
     await setValue('#website-about-heading', `${heading} again`)
     await sleep(120)
     await clickButton('Save draft')
     check('older database: an ordinary About edit is still saved', await waitFor(`document.body.innerText.includes('Draft saved.')`), await js(`[...document.querySelectorAll('.adm-alert, .adm-w-err')].map((el) => el.innerText).join(' | ')`))
     await waitFor(`document.body.innerText.includes('Draft differs from the website')`)
+    await openBlock('Core values (C.A.R.E.)')
+    await waitFor(`document.querySelector('#website-about-core_values-0-internal')`)
     await setValue('#website-about-core_values-0-internal', 'Text the older database cannot store.')
     await sleep(120)
     await clickButton('Save draft')
@@ -662,6 +778,11 @@ try {
   }
 } catch (error) {
   problems.push(`driver: ${error.message}`)
+  // What the page showed when the driver stopped.
+  try {
+    problems.push(`page: ${await js(`[location.pathname, document.querySelector('#website-form-heading')?.textContent ?? '-', [...document.querySelectorAll('.adm-w-form legend, .adm-w-group-h, .adm-w-block-h .t')].map((el) => el.textContent).join(' | ').slice(0, 600)].join(' :: ')`)}`)
+    await shot('driver-stopped')
+  } catch { /* page not reachable */ }
 } finally {
   // Ask the browser to close itself first: stopping the launcher alone
   // leaves its helper processes running.
