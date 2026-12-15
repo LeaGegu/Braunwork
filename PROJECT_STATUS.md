@@ -2011,10 +2011,10 @@ touched or published. No defect was found and no code was changed.
   published. The published-copies table is empty. The owner can remove
   that one row in the Supabase SQL editor if they want it gone; nothing
   depends on it.
-- **Reported by the application, not independently verified:** that the
-  three test files are gone from the private bucket (the removal
-  requests succeeded and the addresses answer 404 for the administrator
-  and publicly; the bucket itself was not listed).
+- **The three test files are gone from the private bucket:** reported
+  by the application at the time (the removal requests succeeded and
+  the addresses answer 404 for the administrator and publicly), and
+  confirmed by the owner's look into the bucket at 14:25 PHT (empty).
 - **Wrong expectations of the test scripts, not defects (fixed and run
   again):** the search parameter is `q`; the list filters on submit;
   two "nothing internal" checks matched the test's own wording or the
@@ -2028,15 +2028,18 @@ touched or published. No defect was found and no code was changed.
 Asked for by the owner before deciding on activation. Nothing was
 enabled, published, deleted or changed; no SQL was run.
 
-- **The three test photo files: not independently verified.** The
+- **The three test photo files are gone: seen by the owner,
+  2026-12-15, 14:25 PHT** (screenshot of Storage → `project-photos`,
+  shown to Claude Code: the bucket is empty, "Drop your files here").
+  So the two test files of 2026-12-14 are gone too. What follows is why
+  that look was needed. The
   application answered 200 to each removal, the photo rows are gone and
   the addresses answer 404. But the removal route answers 200 even when
   deleting the file fails (it only logs the code `PHOTO_STORAGE`;
   `backend/routes/projects.js`), so its answer does not prove the files
   are gone. Claude Code did not list the bucket (that needs the service
-  key). Positive check, by the owner: Storage → `project-photos` → the
-  bucket must be empty, because no project has a photo. The test files
-  would be `eb344444-aa01-4e1b-b0f2-459d4cee7601.webp`,
+  key). The bucket must be empty while no project has a photo. The test
+  files were `eb344444-aa01-4e1b-b0f2-459d4cee7601.webp`,
   `40426260-d1f9-4599-83a3-0b6722853702.webp` and
   `bf00324c-8efd-4d43-8400-e80f63209831.webp`.
 - **The empty website draft:** last read through the application at
@@ -2096,9 +2099,8 @@ enabled, published, deleted or changed; no SQL was run.
   service key can); `project-photos` and `website-photos` with a 6 MB
   file limit and `image/webp` only, exactly as the backend creates
   them; `inquiry-attachments` 20 MB with its list of file types. This
-  agrees with the 36 anonymous requests of the test. Not seen: the
-  inside of a bucket (so the removal of the three test files is still
-  as reported by the application). Direct access to Storage with a
+  agrees with the 36 anonymous requests of the test. The inside of
+  `project-photos` was seen at 14:25 PHT: empty. Direct access to Storage with a
   staff member's own login token was not tried (with 0 policies it has
   no right there).
 - Publishing again after an unpublish (new address) on the live system;

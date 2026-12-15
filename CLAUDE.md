@@ -1092,18 +1092,17 @@ Portfolio: decisions of 2026-12-15".
   more).
 - **Photo removal answers 200 even if the file could not be deleted**
   (it logs `PHOTO_STORAGE`), so "removed" from the application is not
-  proof for the file. The three test files of 2026-12-15 are not
-  independently verified as gone; the owner can look into the bucket
-  (it must be empty while no project has a photo).
+  proof for the file. For the three test files of 2026-12-15 the owner
+  looked into the bucket (14:25 PHT, screenshot): `project-photos` is
+  empty, as it must be while no project has a photo.
 - **A staff sign-in check is prepared, not run** (`PROJECT_STATUS.md`,
   "Pre-activation review"): the staff member signs in themselves; only
   looks and requests that must be refused; nobody's rights change.
 - **Not verified:** any staff sign-in on the live system (no staff
   member has project access; nobody's rights were changed for the
   test; no non-staff account exists); Storage reached directly
-  with a staff member's own token; that the removed test files are
-  really gone from the bucket (the application reported it); publishing
-  again after an unpublish; a production build.
+  with a staff member's own token; publishing again after an
+  unpublish; a production build.
 - **Storage buckets seen by the owner in the dashboard (2026-12-15,
   14:04 PHT, screenshot):** `project-photos`, `website-photos` and
   `inquiry-attachments`; none marked "Public", 0 policies each; the two
