@@ -2031,10 +2031,20 @@ touched or published. No defect was found and no code was changed.
   Covered only by the database-level checks of the stage with the real
   administrator and the real staff member (10:48 PHT, rolled back) and
   by the automated checks on this PC.
-- **The bucket's settings and Storage policies seen in the Supabase
-  dashboard** (no access; the owner can look: Storage → `project-photos`
-  must show "Private"). Direct access to Storage with a staff member's
-  own login token was not tried.
+- **The Storage buckets in the Supabase dashboard: seen by the owner,
+  2026-12-15, 14:04 PHT** (screenshot of Storage → Files → Buckets,
+  shown to Claude Code): three buckets, `project-photos`,
+  `website-photos` and `inquiry-attachments`; **none carries the
+  "Public" label and each has 0 policies** (so no visitor and no
+  signed-in person can reach a file directly; only the backend's
+  service key can); `project-photos` and `website-photos` with a 6 MB
+  file limit and `image/webp` only, exactly as the backend creates
+  them; `inquiry-attachments` 20 MB with its list of file types. This
+  agrees with the 36 anonymous requests of the test. Not seen: the
+  inside of a bucket (so the removal of the three test files is still
+  as reported by the application). Direct access to Storage with a
+  staff member's own login token was not tried (with 0 policies it has
+  no right there).
 - Publishing again after an unpublish (new address) on the live system;
   a full browser reload of the signed-in page (it signs out; leaving
   and returning was used instead); the backend's console output (the

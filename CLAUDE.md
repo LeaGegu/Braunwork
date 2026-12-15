@@ -858,10 +858,9 @@ decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
   bucket. Way of working for such tests: the owner signs in themselves
   in a window Claude Code opens; never take a login from the owner's
   own browser, never reload that tab (the session lives in page memory).
-- **Not verified:** the bucket's settings and storage policies read
-  directly (the owner can look in the dashboard); restore, discard, the
-  staff website-access switch and a non-admin staff member on the
-  shared database.
+- **Not verified:** restore, discard, the staff website-access switch
+  and a non-admin staff member on the shared database. (The bucket was
+  seen as private by the owner on 2026-12-15; see the P2 section.)
 - **Found 2026-12-13 through the public route:** the Footer published on
   the shared database has the company name "Brownwork Builders
   Corporation" (so save, preview and publish work there; who and when
@@ -966,8 +965,8 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   for ever.
 - **Not verified:** the project access switch for the real staff member
   through the page (not clicked on purpose); a non-admin staff member
-  signed in on the live system; the bucket `project-photos` and its
-  settings read directly.
+  signed in on the live system. (The bucket `project-photos` was seen
+  as private by the owner on 2026-12-15; see the next section.)
 
 ## Project Website tab and Portfolio (P2): the public side of a project — built; SQL applied on the shared database (2026-12-15, 10:48 PHT); controlled real-use test on the live system passed with limitations (2026-12-15, 13:00–13:58 PHT); SWITCHED OFF again (switching it on for normal use is the owner's decision)
 
@@ -1090,11 +1089,16 @@ Portfolio: decisions of 2026-12-15".
   changed 23:04 PHT that day, reason not established) and left so.
 - **Not verified:** any staff sign-in on the live system (no staff
   member has project access; nobody's rights were changed for the
-  test; no non-staff account exists); the bucket's settings and
-  Storage policies seen in the dashboard; Storage reached directly
+  test; no non-staff account exists); Storage reached directly
   with a staff member's own token; that the removed test files are
   really gone from the bucket (the application reported it); publishing
   again after an unpublish; a production build.
+- **Storage buckets seen by the owner in the dashboard (2026-12-15,
+  14:04 PHT, screenshot):** `project-photos`, `website-photos` and
+  `inquiry-attachments`; none marked "Public", 0 policies each; the two
+  photo buckets 6 MB and `image/webp` only, as the backend creates
+  them. Keep it so: never make a bucket public and never add a Storage
+  policy without a reviewed reason.
 - **Lessons for such tests:** after the switch changes, the Website tab
   appears or disappears only when the Projects page is opened again
   (it asks for the switch once per visit); a full reload signs the
@@ -1249,7 +1253,7 @@ only for work that is implemented and verified.
     controlled real-use test passed that day (one test entry published
     for four minutes, then unpublished); the feature is switched off
     again (switching it on is the owner's decision). Not tested live:
-    any staff sign-in, and the bucket's settings seen in the dashboard.
+    any staff sign-in (the buckets were seen as private by the owner).
     One emptied draft row of the test project stays. No version history
     and no manual order
     for the Portfolio; an unpublished photo can stay in a visitor's own
