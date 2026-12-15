@@ -890,7 +890,8 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   link** (no Customers system yet). Its public side (Website tab,
   Portfolio) is the next section; it uses the same `public.projects`
   record; its script is on the shared database since 2026-12-15, and
-  it stays off until its own switch is set.
+  it is switched on in the owner's `backend/.env` since 2026-12-15
+  (15:01 PHT); nothing is published yet.
 - **Safety switch:** `PROJECTS_ENABLED` (backend env) must be exactly
   `"true"`; anything else keeps Projects off (503 `PROJECTS_DISABLED`,
   no Projects table touched, the page says it is not switched on). Keep
@@ -968,7 +969,7 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   signed in on the live system. (The bucket `project-photos` was seen
   as private by the owner on 2026-12-15; see the next section.)
 
-## Project Website tab and Portfolio (P2): the public side of a project — built; SQL applied on the shared database (2026-12-15, 10:48 PHT); controlled real-use test on the live system passed with limitations (2026-12-15, 13:00–13:58 PHT); SWITCHED OFF again (switching it on for normal use is the owner's decision)
+## Project Website tab and Portfolio (P2): the public side of a project — built; SQL applied on the shared database (2026-12-15, 10:48 PHT); controlled real-use test on the live system passed with limitations (2026-12-15, 13:00–13:58 PHT); SWITCHED ON in the owner's `backend/.env` (2026-12-15, 15:01 PHT); nothing published (publishing a real project and production deployment are the owner's separate decisions)
 
 Details: `PROJECT_STATUS.md`, "Project Website tab and public
 Portfolio"; decisions: `PROJECT_DECISIONS.md`, "Project Website tab and
@@ -1007,13 +1008,24 @@ Portfolio: decisions of 2026-12-15".
   `"true"` and Projects must be on; anything else keeps it off (the
   public list answers `data: null` and the site shows "Portfolio coming
   soon"; a project address and its photos answer 404; the Website-tab
-  routes answer 503 `PORTFOLIO_DISABLED`; the tab is hidden). **It is
-  not set in the owner's `backend/.env`.** On 2026-12-15 the owner
-  authorized one controlled test: it was on from 13:33 to 13:54 PHT and
-  the file was put back byte for byte. **Switching it on for normal use
-  is the owner's decision: do not set it, and publish nothing, until
-  the owner asks.** Keep it off on any database without P2 (the local
-  baseline). The `.env` rule from W1 applies.
+  routes answer 503 `PORTFOLIO_DISABLED`; the tab is hidden). On
+  2026-12-15 the owner first authorized one controlled test (on from
+  13:33 to 13:54 PHT, the file put back byte for byte) and then
+  approved the setting for normal use: **since 2026-12-15 (15:01:42
+  PHT) the owner's `backend/.env` has `PORTFOLIO_ENABLED=true`** (set
+  by Claude Code with the no-display program: one line added, the
+  other 15 settings unchanged; the backend's watch mode restarted its
+  worker). Checked right after (details: `PROJECT_STATUS.md`,
+  "Switched on"): the public list answers `data: []`, the site still
+  shows "Portfolio coming soon", every project and photo address 404,
+  the Website tab appears, Projects and the other admin pages work,
+  the empty test draft and the test project untouched. **Nothing is
+  published. Publishing a real project and production deployment are
+  the owner's separate decisions: publish nothing until the owner
+  asks.** For a backend run against the local database (no P2) set
+  `PORTFOLIO_ENABLED=false` in the shell for that run, next to
+  `PROJECTS_ENABLED=false` and `WEBSITE_CMS_ENABLED=false`. The `.env`
+  rule from W1 applies.
 - **SQL:** `backend/sql/p2_project_website.sql` (SHA-256
   `c2cb2645eda938170462fb0ee1b22155f8ec20e84a8d84a1a0acc63a23f4cfa1`,
   final `COMMIT` on line 418) and `p2_project_website_rollback.sql`
@@ -1276,8 +1288,9 @@ only for work that is implemented and verified.
     against a throwaway PostgreSQL). Its SQL is **on the shared
     database since 2026-12-15** (every phase as expected), and a
     controlled real-use test passed that day (one test entry published
-    for four minutes, then unpublished); the feature is switched off
-    again (switching it on is the owner's decision). Not tested live:
+    for four minutes, then unpublished); the feature is switched on
+    since 2026-12-15, 15:01 PHT (owner's approval), with nothing
+    published. Not tested live:
     any staff sign-in (the buckets were seen as private by the owner).
     One emptied draft row of the test project stays. No version history
     and no manual order

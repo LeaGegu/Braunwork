@@ -645,9 +645,21 @@ G3-reviewed; the owner can change any of them.
   or Google. Open launch item: a working sender for staff invitations
   (a company domain verified in Resend, or a Gmail account with an app
   password in the meantime).
-- **Still the owner's decision:** switching the feature on for normal
-  use, and publishing any real project. Until the owner asks,
-  `PORTFOLIO_ENABLED` is not set and nothing is published.
+- **Activation approved (owner, 2026-12-15, about 15:00 PHT):**
+  "Approved. Set `PORTFOLIO_ENABLED=true` in the backend settings
+  file.", with conditions: change only this setting; publish no
+  project; do not modify or delete the remaining empty test draft; no
+  change to project records, staff permissions or database structures;
+  restart the backend only if required; verify the Website tab and the
+  existing Projects functionality, that the public Portfolio stays
+  empty with "Portfolio coming soon", and that no project or photo
+  became public; report the setting, the results and the Git status.
+  "Do not proceed with production deployment or publish any real
+  project. Those will be separate decisions." Done 15:01 PHT
+  (`PROJECT_STATUS.md`, "Switched on").
+- **Still the owner's decisions:** publishing any real project,
+  production deployment, and whether to delete the empty test draft
+  row. Until the owner asks, nothing is published.
 
 ## Implementation observations (not new product decisions)
 

@@ -1708,10 +1708,11 @@ real-use test on the live system passed on 2026-12-15 (13:00–13:58 PHT,
 with limitations; see "Real-use verification of the project website
 side" below)**: the feature was switched on for 21 minutes, one labelled
 test entry was public for 4 minutes and then unpublished. **The feature
-is switched off again** (`PORTFOLIO_ENABLED` is not set; switching it on
-for normal use is the owner's separate decision), so what people see is
-unchanged: the Projects page has no Website tab and the public site
-keeps its "Portfolio coming soon" section. Decisions:
+is switched on for normal use since 2026-12-15, 15:01 PHT** (approved by
+the owner; see "Switched on" below): every project page has a Website
+tab now. **Nothing is published**, so the public site still shows its
+"Portfolio coming soon" section; publishing a real project and
+production deployment are the owner's separate decisions. Decisions:
 `PROJECT_DECISIONS.md`, "Project Website tab and Portfolio: decisions of
 2026-12-15".
 
@@ -2118,6 +2119,46 @@ enabled, published, deleted or changed; no SQL was run.
   minute (feature off, confirmation emails off for that run) and
   stopped it again.
 
+### Switched on, 2026-12-15, 15:01 PHT
+
+Approved by the owner after the activation-readiness report, with
+conditions: only this setting; publish nothing; leave the empty test
+draft alone; no change to project records, staff permissions or
+database structures; restart the backend only if required; verify and
+report. No production deployment and no real project published: those
+are separate decisions.
+
+- **The setting:** `PORTFOLIO_ENABLED=true`, one line added to the
+  owner's `backend/.env` at 15:01:42 PHT by a no-display program (the
+  file had been byte-identical to its state before the day's test; 15
+  settings before, 16 after, the other 15 unchanged). The owner's
+  backend runs in watch mode; its worker restarted and answered with
+  the feature on within seconds. Nothing in the repository changed.
+- **Public side, without a login (11 checks, all passed):** the list
+  answers `data: []` (enabled, nothing published); three guessed
+  project addresses 404; the three former test pictures and an unknown
+  photo ID 404; ten internal routes 401, a made-up token 401; public
+  content nine documents with the correct Footer name; the home page
+  shows the sample layout with "Portfolio coming soon", no project
+  entry and no project link, all sections, no failed requests; a
+  project address shows "Project not found".
+- **Signed in as administrator (the owner signed in to the separate
+  test window; 19 checks, all passed; looks only, no save, no
+  publish):** the page is told the website side is on; Projects list,
+  search, filters, the five sort orders, status counts and details as
+  before; the project page has the tabs Project and Website; the
+  Website tab loads as "Draft · not published" with the empty draft
+  (last saved 13:48 PHT), Publish unavailable, "Add a public title.
+  Choose at least one photo for the website."; `/admin/website`,
+  `/admin/staff` and `/admin/inquiries` load; staff list unchanged (2
+  people, 1 active administrator, nobody with project access); 3
+  inquiries; the empty draft and the test project byte for byte as
+  before (same "last saved" and "last updated"); no request other than
+  reads; public list still empty at the end. Signed out with the
+  page's button, test window closed.
+- **Not part of this step:** any staff sign-in (deferred, see above);
+  a production build or hosting; anything published.
+
 ### Not done, not verified
 
 - **Staff sign-ins on the live system (deferred by the owner on
@@ -2181,9 +2222,10 @@ enabled, published, deleted or changed; no SQL was run.
   tab and the public Portfolio are built and tested on this PC, and its
   database script is on the shared database (2026-12-15, 10:48 PHT);
   the controlled real-use test with live publishing passed the same
-  day (13:00–13:58 PHT) and the feature is switched off again; next:
-  the owner's decision to switch it on for normal use
-  (`PORTFOLIO_ENABLED`), then Customers. *(Before that, 2026-12-13:)* (1) done: W2 approved and
+  day (13:00–13:58 PHT), and the feature was switched on for normal
+  use at 15:01 PHT with nothing published; next: the owner's decisions
+  on publishing a first real project and on a working email sender for
+  staff invitations, then Customers. *(Before that, 2026-12-13:)* (1) done: W2 approved and
   applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
   photo), which is also the first real use of W1's write paths and of
