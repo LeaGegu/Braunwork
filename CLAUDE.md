@@ -201,7 +201,8 @@ one project record.
   starts at a later phase when an earlier change is already on the
   database; P0 always runs. P8/P9 are W2 (done 2026-12-13); P10/P11 are
   Projects (`--from=P10`; done 2026-12-14); P12/P13 are the project
-  website side (`--from=P12`; **not run on the shared database, not
+  website side (`--from=P12`; **P12, the dry run, passed on the shared
+  database on 2026-12-15; P13, the real apply, is not run and not
   approved yet**). Between phases it waits until Claude Code has
   read `tools/shared-db/.out/<run>/phase-P*.json` (git-ignored) and
   created `GO-<next phase>` there (a file named `STOP` ends it). Each
@@ -1024,9 +1025,17 @@ Portfolio: decisions of 2026-12-15".
   existing `public.project_photos` (the photo guard). The rollback
   refuses while any draft or published project exists and must run
   before a P1 rollback.
-- **Shared stage (not run):** `node tools/shared-db/apply.mjs --from=P12`
+- **Shared stage (P13 not run):** `node tools/shared-db/apply.mjs --from=P12`
   (P12 readiness check and dry run; P13 apply and checks), only with the
   owner's approval, in a console window the owner types into.
+  **P12 only ran on 2026-12-15, 10:36–10:38 PHT (the owner approved
+  just that): PASS.** P0 found the database as after the Projects stage
+  (`ec7b0688…8f46e422`; one project row, the test project); backup copy
+  saved (19 tables); readiness as expected; dry run 0 errors,
+  `ROLLBACK`, exports byte-identical afterwards. The run was ended with
+  a `STOP` file before P13. P13 needs the owner's own approval; never
+  create `GO-P13` without it. Details: `PROJECT_STATUS.md`, "Shared
+  database: dry run only (P12)".
 - **Rehearsals (throwaway containers, fake data; need Docker Desktop):**
   the chain of "Projects (P1)" up to `rehearse-p1.mjs`, then
   `node tools/projects-sql/rehearse-p2.mjs` (70 checks; leaves P2

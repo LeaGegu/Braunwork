@@ -1803,9 +1803,39 @@ Automated, 2026-12-15 (about 09:00–09:40 PHT):
   step earlier, a mis-predicted address), not defects; the database
   script ran unchanged from its first execution.
 
+### Shared database: dry run only (P12), 2026-12-15, 10:36–10:38 PHT: PASS
+
+The owner approved **P12 only** (read-only checks, backup, dry run; no
+P13, no setting change, nothing published). Run:
+`node tools/shared-db/apply.mjs --from=P12` in a console window the owner
+typed into; Claude Code created `GO-P12` after reading P0 and `STOP`
+after P12 (the run ended "stopped before P13"). Results folder:
+`tools/shared-db/.out/2026-12-15T02-36-20-002Z-shared/` (git-ignored).
+
+- **P0 (read-only):** connected as `postgres`, PostgreSQL 17.11, no
+  errors, no waiting locks, no long transactions. Structure and roles
+  exports identical to the ones after the Projects stage
+  (`ec7b0688…8f46e422`, roles `2616c78e…c31c558`). Row counts as after
+  that stage, except `public.projects` 0 → 1 (the test project).
+- **Backup copy:** saved before anything else, `P0_backup.dump`, 19
+  tables, 368,706 bytes (real company data; never read, share or commit).
+- **P12 readiness:** as expected: the three Projects tables are there,
+  nothing of the website side is, `project_photos` has exactly its two
+  triggers, `auth.uid()` reads the request claims.
+- **P12 dry run:** the pinned script (`c2cb2645…23f4cfa1`) with its last
+  line as `ROLLBACK`: exit 0, 0 errors, 0 notices, last statement
+  `ROLLBACK`, 4.5 s in all. Its own post-checks (tables, forced row
+  security, 8 policies, grants, triggers) ran on the real database and
+  passed before the rollback.
+- **Afterwards:** structure and roles exports byte-identical to P0; every
+  row count as at P0; nothing of the website side on the database.
+- **Not done:** P13 (the real apply) and its checks. That needs the
+  owner's own approval.
+
 ### Not done, not verified
 
-- **Nothing on the live system:** the script is not applied, the switch
+- **Nothing on the live system:** the script is not applied (only its
+  dry run ran there, see above), the switch
   is off, no real-use test was done. Supabase Auth and real Supabase
   Storage were not part of any test of this feature (stand-ins above).
 - What Supabase Storage itself answers to a guessed file address of the
