@@ -1666,7 +1666,8 @@ holds `P0_backup.dump`, real company data: never read, share or delete).
   status Cancelled, no photos (projects cannot be deleted; the owner can
   rename and reuse it). No staff member was given project access.
   *(Found on 2026-12-15 with status **Planning**, last changed
-  2026-12-14 at 23:04 PHT; how it left Cancelled was not established.
+  2026-12-14 at 23:04:02 PHT, after the test had ended and its window
+  was closed; see "Pre-activation review" in the next section.
   It was left as found. Since the 2026-12-15 test it also has one empty
   website draft; see "Real-use verification of the project website
   side".)*
@@ -2021,6 +2022,61 @@ touched or published. No defect was found and no code was changed.
   appears after the Projects page is opened again (it asks for the
   switch once per visit); pictures load only while the test window is
   really visible.
+
+### Pre-activation review, 2026-12-15 (about 14:10–14:40 PHT)
+
+Asked for by the owner before deciding on activation. Nothing was
+enabled, published, deleted or changed; no SQL was run.
+
+- **The three test photo files: not independently verified.** The
+  application answered 200 to each removal, the photo rows are gone and
+  the addresses answer 404. But the removal route answers 200 even when
+  deleting the file fails (it only logs the code `PHOTO_STORAGE`;
+  `backend/routes/projects.js`), so its answer does not prove the files
+  are gone. Claude Code did not list the bucket (that needs the service
+  key). Positive check, by the owner: Storage → `project-photos` → the
+  bucket must be empty, because no project has a photo. The test files
+  would be `eb344444-aa01-4e1b-b0f2-459d4cee7601.webp`,
+  `40426260-d1f9-4599-83a3-0b6722853702.webp` and
+  `bf00324c-8efd-4d43-8400-e80f63209831.webp`.
+- **The empty website draft:** last read through the application at
+  13:48 PHT: project `60eec840-4272-4fd1-82a8-3c3b9ecc3976` (the test
+  project; the draft's key is the project's own ID), content with all
+  seven fields empty, not published. Since 13:54 the feature is off, so
+  the application can neither read nor change it; it was not read again.
+  The database refuses to delete a draft while a published copy of it
+  exists.
+- **Why the test project is "Planning" and not "Cancelled":** the test
+  of 2026-12-14 ended at 22:56:48 PHT with "status: Cancelled" checked
+  on the page (20/20), and its window was closed at 22:57:08. The
+  project's last change before 2026-12-15 was at 23:04:02 PHT, 34
+  seconds before the owner's next message, which asked whether the test
+  project could appear on the public website. So the status was changed
+  by a signed-in administrator after the test (only an administrator
+  could: no staff member has project access, and there is one active
+  administrator account), not by the test and not by the application on
+  its own (nothing changes a status except a save from the page). Who
+  exactly cannot be read any more: the table keeps only the last
+  editor, and that was overwritten by the test of 2026-12-15; there is
+  no audit log yet (roadmap Phase 10). The earlier note "status
+  Cancelled" was correct when written.
+- **Staff permission evidence (no staff sign-in on the live system
+  yet):** the stage's database checks with the real staff member
+  (10:48 PHT, rolled back: reads, cannot save, publish or unpublish);
+  the real routes against a real PostgreSQL with a viewer's, an
+  editor's, a deactivated person's and a stranger's token
+  (`stack-check-p2`, 47/47); the browser checks with an editor and a
+  view-only staff member against the fake API (76/76); the route order
+  in the code (the permission check runs before the request body is
+  read). **A real sign-in check is prepared, not run:** read-only looks
+  plus requests that must be refused and could change nothing even if
+  they were not (empty bodies, a photo ID that does not exist, the
+  blank draft that cannot be published). Part 1 works with the feature
+  off (Projects view-only); part 2 (the Website tab read-only; save,
+  publish, unpublish refused) needs the feature on. The staff member
+  signs in themselves at this PC; nobody's rights are changed.
+- **Code and tests re-checked:** backend 375/375; frontend, shared and
+  tools 227/227; lint clean; build OK; no code changed since `b4a4993`.
 
 ### Not done, not verified
 

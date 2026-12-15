@@ -1085,8 +1085,19 @@ Portfolio: decisions of 2026-12-15".
   can delete a draft through the application; an empty draft cannot be
   published. Never remove it by SQL yourself; the owner may delete that
   one row in the Supabase SQL editor. The test project was found with
-  status **Planning** (not Cancelled as recorded on 2026-12-14; last
-  changed 23:04 PHT that day, reason not established) and left so.
+  status **Planning** (not Cancelled as recorded on 2026-12-14) and
+  left so: the 2026-12-14 test ended at 22:56 PHT with Cancelled
+  checked and its window closed; the change came at 23:04:02 PHT from
+  a signed-in administrator, not from the test (no audit log to say
+  more).
+- **Photo removal answers 200 even if the file could not be deleted**
+  (it logs `PHOTO_STORAGE`), so "removed" from the application is not
+  proof for the file. The three test files of 2026-12-15 are not
+  independently verified as gone; the owner can look into the bucket
+  (it must be empty while no project has a photo).
+- **A staff sign-in check is prepared, not run** (`PROJECT_STATUS.md`,
+  "Pre-activation review"): the staff member signs in themselves; only
+  looks and requests that must be refused; nobody's rights change.
 - **Not verified:** any staff sign-in on the live system (no staff
   member has project access; nobody's rights were changed for the
   test; no non-staff account exists); Storage reached directly
