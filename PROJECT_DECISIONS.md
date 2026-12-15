@@ -509,7 +509,8 @@ settings file and then run the real-use test of the Projects page with
 you signed in?", the owner answered "do it urself please". Claude Code
 set that one setting (no-display program) and ran the test in a separate
 Edge window the owner signed in to. The test leaves one project behind
-("Test project (rename me)", Cancelled), announced before the sign-in,
+("Test project (rename me)", Cancelled; found as Planning on
+2026-12-15), announced before the sign-in,
 because projects cannot be deleted. Claude Code's own choice: the real
 staff member's project access was not switched through the page.
 
@@ -605,10 +606,35 @@ G3-reviewed; the owner can change any of them.
   unexpected, no repair and no rollback without reporting first (run
   10:46–10:49 PHT, passed; `PROJECT_STATUS.md`, "Shared stage for the
   project website side").
-- **Not approved yet (owner, 2026-12-15):** enabling the feature and
-  live publishing tests. "That will require a separate review." Until
-  the owner asks, `PORTFOLIO_ENABLED` is not set and nothing is
-  published.
+- **Not approved yet (owner, 2026-12-15, at the P13 approval):** enabling
+  the feature and live publishing tests. "That will require a separate
+  review." *(The test was authorized later that day, next point;
+  enabling for normal use is still not approved.)*
+- **Controlled real-use test authorized (owner, 2026-12-15, afternoon):**
+  the owner's brief allowed Claude Code to switch `PORTFOLIO_ENABLED` on
+  temporarily "strictly for the controlled verification", to reuse the
+  dedicated test project, to upload test photos to the private bucket
+  and to save drafts, preview, publish and unpublish a temporary test
+  entry, and required at the end: nothing published, the switch off,
+  test data restored, no real project published, no staff rights
+  changed for the test, no migration, no broad deletion. Done
+  13:00–13:58 PHT; result and limitations in `PROJECT_STATUS.md`,
+  "Real-use verification of the project website side".
+- **One empty draft stays (owner, 2026-12-15):** asked before the first
+  save "May I save a Website draft on 'Test project (rename me)' for
+  the verification?", with the note that the application cannot delete
+  a saved draft, so one emptied draft row would remain unless the owner
+  deletes that single row themselves in the Supabase SQL editor, the
+  owner answered "Yes, save it". Claude Code does not delete it by SQL.
+- **Claude Code's own choices in that test:** the staff sign-in checks
+  were reported as not tested instead of changing anyone's rights or
+  creating accounts; no second inquiry was submitted and the
+  last-administrator protection was not exercised live (both leave
+  permanent records or touch administrator access); the test project's
+  status was left as found (Planning).
+- **Still the owner's decision:** switching the feature on for normal
+  use, and publishing any real project. Until the owner asks,
+  `PORTFOLIO_ENABLED` is not set and nothing is published.
 
 ## Implementation observations (not new product decisions)
 

@@ -192,9 +192,11 @@ passed). **Website tab and public Portfolio (2026-12-15):** built and
 tested on this PC (draft, preview, admin-only publish and unpublish,
 chosen photos only, public Portfolio section and project pages); its
 database script (`backend/sql/p2_project_website.sql`) is **on the
-shared database since 2026-12-15** (approved by the owner); the feature
-stays switched off (`PORTFOLIO_ENABLED`) until the owner's separate
-review, and the public site keeps its "Portfolio coming soon" section. Not built: a manual display order (the
+shared database since 2026-12-15** (approved by the owner); a controlled
+real-use test on the live system passed the same day (one test entry
+published and unpublished again; staff sign-ins not tested); the feature
+is switched off again (`PORTFOLIO_ENABLED`) until the owner decides to
+switch it on, and the public site keeps its "Portfolio coming soon" section. Not built: a manual display order (the
 Portfolio shows the newest year first) and a separate Website → Portfolio
 page (not needed without a manual order).
 
@@ -441,9 +443,9 @@ per page.
 
 | Step | Admin page | State |
 | --- | --- | --- |
-| 1 | Website Management: Contact & Footer, Page Content, Website Photos, Reviews, website QR code | W1 accepted and switched on (2026-12-12). Page Content, Reviews, Photos and the QR code are built and tested locally (2026-12-13); their database stage (W2) waits for the owner's approval before it goes to the shared database |
-| 2 | Projects (Phase 7, internal) | Not started |
-| 3 | Project Website tab and public Portfolio (7 + 8.2) | Prepared only (see 8.2) |
+| 1 | Website Management: Contact & Footer, Page Content, Website Photos, Reviews, website QR code | W1 accepted and switched on (2026-12-12). Page Content, Reviews, Photos and the QR code: built, their database stage (W2) on the shared database since 2026-12-13, real-use test passed 2026-12-14 |
+| 2 | Projects (Phase 7, internal) | Built; on the shared database and switched on since 2026-12-14; real-use test passed that evening |
+| 3 | Project Website tab and public Portfolio (7 + 8.2) | Built; on the shared database since 2026-12-15; controlled real-use test passed 2026-12-15 (staff sign-ins not tested); switched off until the owner decides to switch it on |
 | 4 | Customers (Phase 6) | Not started |
 | 5 | Overview / Dashboard improvements (Phase 9) | Not started |
 | 6 | Staff Management, Settings and Audit review (Phases 3 and 10) | Not started |

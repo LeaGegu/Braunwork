@@ -1665,6 +1665,11 @@ holds `P0_backup.dump`, real company data: never read, share or delete).
 - **Left on the live system:** one project, "Test project (rename me)",
   status Cancelled, no photos (projects cannot be deleted; the owner can
   rename and reuse it). No staff member was given project access.
+  *(Found on 2026-12-15 with status **Planning**, last changed
+  2026-12-14 at 23:04 PHT; how it left Cancelled was not established.
+  It was left as found. Since the 2026-12-15 test it also has one empty
+  website draft; see "Real-use verification of the project website
+  side".)*
 - **Not done:** giving or removing project access for the real staff
   member through the page (it changes a colleague's rights; the
   database-level check of the stage covered it, rolled back); a
@@ -1697,11 +1702,15 @@ holds `P0_backup.dump`, real company data: never read, share or delete).
 
 Built and tested on this PC. **Its database script is on the shared
 database since 2026-12-15, 10:48 PHT** (approved by the owner; see
-"Shared stage for the project website side" below), **and the feature is
-still switched off** (`PORTFOLIO_ENABLED` is not set; the owner wants a
-separate review before it is enabled or anything is published), so what
-people see is unchanged: the Projects page has no Website tab and the
-public site keeps its "Portfolio coming soon" section. Decisions:
+"Shared stage for the project website side" below). **A controlled
+real-use test on the live system passed on 2026-12-15 (13:00–13:58 PHT,
+with limitations; see "Real-use verification of the project website
+side" below)**: the feature was switched on for 21 minutes, one labelled
+test entry was public for 4 minutes and then unpublished. **The feature
+is switched off again** (`PORTFOLIO_ENABLED` is not set; switching it on
+for normal use is the owner's separate decision), so what people see is
+unchanged: the Projects page has no Website tab and the public site
+keeps its "Portfolio coming soon" section. Decisions:
 `PROJECT_DECISIONS.md`, "Project Website tab and Portfolio: decisions of
 2026-12-15".
 
@@ -1906,17 +1915,135 @@ Results folder: `tools/shared-db/.out/2026-12-15T02-46-22-636Z-shared/`
   reviewed migration). The rollback has never run on the shared
   database.
 
+### Real-use verification of the project website side, 2026-12-15, 13:00–13:58 PHT: PASS with limitations
+
+Asked for by the owner as a controlled test (temporary switch-on, one
+temporary test entry, everything restored afterwards). Done by Claude
+Code against the owner's running backend and website, the shared
+database, real Supabase Auth and real Supabase Storage, in a separate
+Edge window the owner signed in to (administrator; Claude Code never saw
+the password or the session). The only project in the system, "Test
+project (rename me)", was used; no real project exists yet, none was
+touched or published. No defect was found and no code was changed.
+
+- **Timeline (PHT):** 13:33:11 switch on (one line added to
+  `backend/.env` by a no-display program, backend worker restarted);
+  13:35 three labelled test pictures uploaded; 13:41:30 first draft
+  saved; **13:42:52 published; 13:46:57 unpublished**; 13:48 draft
+  emptied and the three pictures removed; **13:54:19 switch off** (the
+  added line removed; the file is byte-identical to the one before the
+  test, proven by its fingerprint); then signed out with the page's own
+  button and the test window closed.
+- **Before switching on:** public list `data: null`, project and photo
+  addresses 404, admin routes 401 without a login, 503
+  `PORTFOLIO_DISABLED` for the signed-in administrator, no Website tab,
+  public site with "Portfolio coming soon" and no project links.
+- **Storage and privacy (real bucket `project-photos`):** uploads
+  stored (201 ×3) and shown to the signed-in administrator; the staff
+  photo route answers 401 without a login; the public photo route
+  answers 404 for all three while nothing is published. 36 anonymous
+  requests straight to Supabase Storage (public address, plain object,
+  "authenticated" address, resized-picture address, signed-link request,
+  file information, each with and without the public key; list files,
+  read bucket settings, list buckets, delete): none returned a file, and
+  a real file answers exactly like one that does not exist. Repeated
+  while the entry was published: the same. The backend's own check read
+  the bucket as private at its first upload after the restart (it
+  refuses a public one).
+- **Website tab (administrator):** loads as "Not published" with the
+  project's name and type only (nothing internal prefilled); the three
+  pictures offered, none chosen; Publish unavailable until a draft with
+  title and cover is saved; unsaved changes are announced; Save draft
+  stores exactly the seven public fields; the draft survives leaving
+  and returning; a second edit is saved; Discard returns to the saved
+  draft; Preview shows the entered text and only the chosen pictures,
+  at desktop width and at 390 px without sideways scrolling; a saved
+  draft is not public (list empty, pictures 404).
+- **Publish:** the question names the number of chosen photos; Cancel
+  leaves it unpublished; after Publish the status reads "Published"
+  with the address
+  `/portfolio/test-only-verification-entry-not-a-real-project`.
+- **Public website while published:** the list has exactly one entry
+  and the detail answer has exactly the public fields; no internal
+  description, location, date, note, status, internal ID or third
+  picture anywhere in an answer or on a page; the two chosen pictures
+  are served as WebP without camera details, the third answers 404; the
+  Projects section shows the entry (title, category, location, year,
+  cover, "View project") instead of the sample layout; the project page
+  shows title, facts, description and both pictures, the large view
+  opens, moves and closes, "All projects" and the browser's Back work;
+  phone width without sideways scrolling; no failed requests, no
+  console errors.
+- **Boundaries while published:** an edit of the internal project
+  (name, location, description) changed nothing public and nothing in
+  the draft (then restored); a changed draft left the public version as
+  it was, status "Published · changes not published yet"; "Publish
+  changes" replaced the public version at once under the same address;
+  a picture that is on the website has no Remove button, and a direct
+  removal request is refused (409 `PHOTO_ON_WEBSITE`); a picture taken
+  off the website answers 404 at once.
+- **Unpublish:** asks first; Cancel leaves it published; afterwards the
+  list is empty, the address answers 404 ("Project not found" on the
+  site) and all pictures 404; the project, its draft and its pictures
+  are kept. **The 5-minute limit, observed:** the one browser that had
+  fetched a picture seconds before still showed its own copy; 313 s
+  after the unpublish it asked the server again and got 404.
+- **Other areas with the feature on and again with it off:** Projects
+  (list, search, status and type filters, the five sort orders, an
+  unknown one refused, status counts, details with description and
+  staff-only notes), `/admin/website` (nine tabs), `/admin/staff`,
+  `/admin/inquiries` (3 inquiries), staff list (2 people, 1 active
+  administrator, unchanged), public content (nine documents, Footer
+  name correct), the public inquiry route refusing an empty form (400,
+  nothing stored), nine internal routes 401 without a login, a made-up
+  token 401, the public home page without failed requests.
+- **After the test:** public list `data: null`; the former address and
+  all three former pictures 404; 503 `PORTFOLIO_DISABLED` for the
+  signed-in administrator; no Website tab; the test project equals its
+  record from before the test in every field (name, type, location,
+  status, the three dates, description, internal notes, no photos; only
+  "last updated" moved to 13:45 PHT); still exactly one project.
+- **Left behind, with the owner's agreement given before the first
+  save:** one website draft for the test project, emptied (no title, no
+  text, no photos). The application cannot delete a draft (by design;
+  nobody has that right through the API), and an empty draft cannot be
+  published. The published-copies table is empty. The owner can remove
+  that one row in the Supabase SQL editor if they want it gone; nothing
+  depends on it.
+- **Reported by the application, not independently verified:** that the
+  three test files are gone from the private bucket (the removal
+  requests succeeded and the addresses answer 404 for the administrator
+  and publicly; the bucket itself was not listed).
+- **Wrong expectations of the test scripts, not defects (fixed and run
+  again):** the search parameter is `q`; the list filters on submit;
+  two "nothing internal" checks matched the test's own wording or the
+  site's own sentence "Planning something similar?"; the Website tab
+  appears after the Projects page is opened again (it asks for the
+  switch once per visit); pictures load only while the test window is
+  really visible.
+
 ### Not done, not verified
 
-- **Not in use on the live system:** the script is applied (see above),
-  but the switch
-  is off, no real-use test was done. Supabase Auth and real Supabase
-  Storage were not part of any test of this feature (stand-ins above).
-- What Supabase Storage itself answers to a guessed file address of the
-  bucket `project-photos` (the bucket is created private by the backend,
-  which refuses a public one; its settings were never read directly).
-- A build served as the production site; a non-admin staff member signed
-  in on the live system (as for Projects).
+- **Staff sign-ins on the live system:** a staff member with project
+  access (none exists; nobody's rights were changed to make one), the
+  staff member without project access (that login was not used) and a
+  signed-in person who is not staff (no such account; none created).
+  Covered only by the database-level checks of the stage with the real
+  administrator and the real staff member (10:48 PHT, rolled back) and
+  by the automated checks on this PC.
+- **The bucket's settings and Storage policies seen in the Supabase
+  dashboard** (no access; the owner can look: Storage → `project-photos`
+  must show "Private"). Direct access to Storage with a staff member's
+  own login token was not tried.
+- Publishing again after an unpublish (new address) on the live system;
+  a full browser reload of the signed-in page (it signs out; leaving
+  and returning was used instead); the backend's console output (the
+  owner's own window; only the answers were observed, none was a server
+  error); a second inquiry submission and the last-administrator
+  protection (both would leave permanent records or touch administrator
+  access; last checked by the stage at 10:48 PHT, rolled back).
+- A build served as the production site (the test used the dev website
+  server).
 
 ### Limits to know
 
@@ -1947,9 +2074,10 @@ Results folder: `tools/shared-db/.out/2026-12-15T02-46-22-636Z-shared/`
   real-use test the same evening. **2026-12-15:** the Project Website
   tab and the public Portfolio are built and tested on this PC, and its
   database script is on the shared database (2026-12-15, 10:48 PHT);
-  next: the owner's separate review before switching it on
-  (`PORTFOLIO_ENABLED`) and before a real-use test with live
-  publishing, then Customers. *(Before that, 2026-12-13:)* (1) done: W2 approved and
+  the controlled real-use test with live publishing passed the same
+  day (13:00–13:58 PHT) and the feature is switched off again; next:
+  the owner's decision to switch it on for normal use
+  (`PORTFOLIO_ENABLED`), then Customers. *(Before that, 2026-12-13:)* (1) done: W2 approved and
   applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
   photo), which is also the first real use of W1's write paths and of

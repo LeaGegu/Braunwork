@@ -959,7 +959,8 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   public photo route, search, filters, sorting, persistence, photo
   removal. It left one project on the live system: "Test project
   (rename me)", Cancelled, no photos (the owner can rename and reuse
-  it; never remove it by SQL without the owner asking). Lesson for such
+  it; never remove it by SQL without the owner asking). On 2026-12-15
+  it was found with status Planning (see the next section). Lesson for such
   tests: keep the test window on screen, because a picture is fetched
   only when its tile is visible, and a covered window shows "Loading…"
   for ever.
@@ -968,7 +969,7 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   signed in on the live system; the bucket `project-photos` and its
   settings read directly.
 
-## Project Website tab and Portfolio (P2): the public side of a project — built and tested locally; SQL applied on the shared database (2026-12-15, 10:48 PHT); still SWITCHED OFF (enabling and live publishing tests need the owner's separate review)
+## Project Website tab and Portfolio (P2): the public side of a project — built; SQL applied on the shared database (2026-12-15, 10:48 PHT); controlled real-use test on the live system passed with limitations (2026-12-15, 13:00–13:58 PHT); SWITCHED OFF again (switching it on for normal use is the owner's decision)
 
 Details: `PROJECT_STATUS.md`, "Project Website tab and public
 Portfolio"; decisions: `PROJECT_DECISIONS.md`, "Project Website tab and
@@ -1008,11 +1009,12 @@ Portfolio: decisions of 2026-12-15".
   public list answers `data: null` and the site shows "Portfolio coming
   soon"; a project address and its photos answer 404; the Website-tab
   routes answer 503 `PORTFOLIO_DISABLED`; the tab is hidden). **It is
-  not set in the owner's `backend/.env`, and the owner said on
-  2026-12-15 that enabling it and live publishing tests need a separate
-  review: do not set it, and publish nothing, until the owner asks.**
-  Keep it off on any database without P2 (the local baseline). The
-  `.env` rule from W1 applies.
+  not set in the owner's `backend/.env`.** On 2026-12-15 the owner
+  authorized one controlled test: it was on from 13:33 to 13:54 PHT and
+  the file was put back byte for byte. **Switching it on for normal use
+  is the owner's decision: do not set it, and publish nothing, until
+  the owner asks.** Keep it off on any database without P2 (the local
+  baseline). The `.env` rule from W1 applies.
 - **SQL:** `backend/sql/p2_project_website.sql` (SHA-256
   `c2cb2645eda938170462fb0ee1b22155f8ec20e84a8d84a1a0acc63a23f4cfa1`,
   final `COMMIT` on line 418) and `p2_project_website_rollback.sql`
@@ -1065,11 +1067,40 @@ Portfolio: decisions of 2026-12-15".
   227/227; browser checks incl. Portfolio 76/76; rehearsal 70/70; stack
   check 47/47; runner rehearsal every phase as expected (structure
   after: `e5bd1f88…413013`).
-- **Not verified:** the feature in use on the live system (the tables
-  are there, the switch is off: checked 2026-12-15 on the running
-  backend, the public list answers `data: null`, a project address and
-  a photo address 404); real Supabase Auth and Storage with this
-  feature; what real Storage answers to a guessed file address.
+- **Real-use test on the live system, 2026-12-15 (13:00–13:58 PHT):
+  PASS with limitations** (details: `PROJECT_STATUS.md`, "Real-use
+  verification of the project website side"). Done by Claude Code in a
+  separate Edge window the owner signed in to, on the test project
+  only: three labelled test pictures in real Storage, draft, preview
+  (desktop and phone width), publish (13:42:52), the public section and
+  project page, "Publish changes", the photo guard (409
+  `PHOTO_ON_WEBSITE`), unpublish (13:46:57), the 5-minute browser copy
+  (gone after 313 s), other admin pages and public routes with the
+  feature on and off. Nothing internal appeared in any public answer.
+  36 anonymous requests straight to Supabase Storage returned no file.
+  No defect found, no code changed. Afterwards: switch off, public list
+  `data: null`, old address and pictures 404, the test project equal to
+  its record from before (only "last updated" moved).
+- **Left on the live system by that test (owner agreed beforehand):**
+  one emptied website draft row for "Test project (rename me)". Nobody
+  can delete a draft through the application; an empty draft cannot be
+  published. Never remove it by SQL yourself; the owner may delete that
+  one row in the Supabase SQL editor. The test project was found with
+  status **Planning** (not Cancelled as recorded on 2026-12-14; last
+  changed 23:04 PHT that day, reason not established) and left so.
+- **Not verified:** any staff sign-in on the live system (no staff
+  member has project access; nobody's rights were changed for the
+  test; no non-staff account exists); the bucket's settings and
+  Storage policies seen in the dashboard; Storage reached directly
+  with a staff member's own token; that the removed test files are
+  really gone from the bucket (the application reported it); publishing
+  again after an unpublish; a production build.
+- **Lessons for such tests:** after the switch changes, the Website tab
+  appears or disappears only when the Projects page is opened again
+  (it asks for the switch once per visit); a full reload signs the
+  test window out, so leave the page and come back instead; a search
+  for "nothing internal" on a public page must not include words the
+  site itself uses ("Planning something similar?").
 - **Content rule:** publishing a project changes the live public
   website. Never publish, unpublish or edit a real project's website
   details without the owner asking for that change; test content that
@@ -1207,17 +1238,20 @@ only for work that is implemented and verified.
     Its SQL is **on the shared database since 2026-12-14** (every phase
     as expected), it is switched on in the owner's `backend/.env`, and
     the real-use test passed that evening (one Cancelled test project is
-    left there). Staff project access and a non-admin login are unused
+    left there; found as Planning on 2026-12-15). Staff project access and a non-admin login are unused
     on the live system; no customer link; the 60-photo limit is a
     practical limit (simultaneous uploads could pass it by one); uploads
     are not malware-scanned. See "Projects (P1)".
 14. **Project Website tab and Portfolio (P2), 2026-12-15:** built and
     tested locally (mocks, fake API in a browser, real backend code
     against a throwaway PostgreSQL). Its SQL is **on the shared
-    database since 2026-12-15** (every phase as expected), but the
-    feature is still switched off (enabling it needs the owner's
-    separate review), so nothing of it is verified in use on the live
-    system. No version history and no manual order
+    database since 2026-12-15** (every phase as expected), and a
+    controlled real-use test passed that day (one test entry published
+    for four minutes, then unpublished); the feature is switched off
+    again (switching it on is the owner's decision). Not tested live:
+    any staff sign-in, and the bucket's settings seen in the dashboard.
+    One emptied draft row of the test project stays. No version history
+    and no manual order
     for the Portfolio; an unpublished photo can stay in a visitor's own
     browser for up to 5 minutes; a project's public address changes if
     it is unpublished and published again under a new title; public
