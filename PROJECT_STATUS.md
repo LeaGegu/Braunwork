@@ -2091,10 +2091,19 @@ enabled, published, deleted or changed; no SQL was run.
   seen from here: Supabase's sign-in service answers the invitation
   with a server error (HTTP 500, after about 3 s; the request is valid
   and arrives), which is what it does when it cannot send the email.
-  The exact reason is in the Supabase dashboard (Auth logs; the email
-  sending settings under Authentication), which Claude Code cannot
-  see. **Until that is fixed no new staff member can be invited**, so
-  it is a launch item. Small fix made on the way: the backend's log
+  **Cause, from the owner's screenshots of the dashboard (2026-12-15,
+  afternoon):** custom SMTP is switched on and set to the email service
+  Resend (`smtp.resend.com`, port 465) with the sender
+  `onboarding@resend.dev`. That is Resend's shared test sender: with it
+  Resend delivers only to the email address of the Resend account's own
+  owner and rejects every other recipient, so an invitation to any
+  other address fails (Claude Code's reading of the settings; Resend's
+  own log was not seen). Lasting fix, the owner's choice: a sender on a
+  domain the company owns, verified in Resend, or another sending
+  account (for example a Gmail account with an app password); the
+  secret is entered by the owner. **Until that is fixed no new staff
+  member can be invited** (except at the Resend account's own address),
+  so it is a launch item. Small fix made on the way: the backend's log
   line for a failed staff action now also carries the HTTP status and
   the error's type (it said only `code: 'unknown'`), never the message;
   backend tests 376/376. The owner's backend had stopped during this

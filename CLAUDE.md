@@ -1190,9 +1190,13 @@ only for work that is implemented and verified.
 4a. **Staff invitations fail on the live system (found 2026-12-15):**
    `POST /api/admin/staff` answers 503 because Supabase Auth answers
    the invitation with HTTP 500 (it cannot send the email). No account
-   is created. The reason is in the Supabase dashboard (Auth logs,
-   email sending settings); not seen by Claude Code. No new staff
-   member can be invited until it is fixed. The backend log line for a
+   is created. Cause (owner's dashboard screenshots, 2026-12-15):
+   custom SMTP is on and uses Resend's shared test sender
+   `onboarding@resend.dev`, which delivers only to the Resend account
+   owner's own address. No new staff member can be invited at any
+   other address until the sender is changed (a verified company
+   domain in Resend, or another sending account); the owner decides
+   and enters the secret. The backend log line for a
    failed staff action carries `code`, and since 2026-12-15 also
    `status` and `type` (never the message). Do not copy from the
    backend's terminal with Ctrl+C: it stops the backend.
