@@ -325,6 +325,32 @@ test('returns conflict when the invited email already has an account', async () 
   });
 });
 
+test('an invitation failure without a code is logged with its status and type, never its message', async () => {
+  const logs = [];
+  const failure = Object.assign(new Error('Could not reach staff@example.com'), {
+    name: 'AuthRetryableFetchError',
+    status: 504,
+  });
+  await withStaffServer({
+    adminOptions: { inviteResult: { data: { user: null }, error: failure } },
+    logger: { error: (...entry) => logs.push(entry) },
+    run: async (url, { calls }) => {
+      const response = await fetch(url, jsonOptions('POST', {
+        email: 'staff@example.com',
+        full_name: 'New Staff',
+      }));
+      assert.equal(response.status, 503);
+      assert.deepEqual(calls.upserts, []);
+      assert.deepEqual(logs, [['Staff invitation failed.', {
+        code: 'unknown',
+        status: 504,
+        type: 'AuthRetryableFetchError',
+      }]]);
+      assert.ok(!JSON.stringify(logs).includes('staff@example.com'));
+    },
+  });
+});
+
 test('rolls back the Auth invitation when profile creation fails', async () => {
   await withStaffServer({
     adminOptions: { upsertError: { code: '23514' } },

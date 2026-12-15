@@ -26,7 +26,17 @@ function logFailure(logger, operation, error) {
     /^[a-z0-9_-]+$/i.test(error.code)
     ? error.code
     : 'unknown';
-  logger.error(`Staff ${operation} failed.`, { code });
+  const detail = { code };
+  // Some failures carry no code (a gateway answer, a request that never
+  // arrived). The HTTP status and the error's type then say what kind of
+  // failure it was. Never the message: it can name an email address.
+  if (Number.isInteger(error?.status) && error.status >= 0 && error.status <= 599) {
+    detail.status = error.status;
+  }
+  if (typeof error?.name === 'string' && /^[A-Za-z]{1,40}$/.test(error.name) && error.name !== 'Error') {
+    detail.type = error.name;
+  }
+  logger.error(`Staff ${operation} failed.`, detail);
 }
 
 function isRecord(value) {

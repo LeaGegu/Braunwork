@@ -1187,6 +1187,15 @@ only for work that is implemented and verified.
 3. The worker logs `mailbox NOT_CONNECTED` on every run while no mailbox is
    connected (codes only; just noise).
 4. The company "new inquiry" notification email is not implemented.
+4a. **Staff invitations fail on the live system (found 2026-12-15):**
+   `POST /api/admin/staff` answers 503 because Supabase Auth answers
+   the invitation with HTTP 500 (it cannot send the email). No account
+   is created. The reason is in the Supabase dashboard (Auth logs,
+   email sending settings); not seen by Claude Code. No new staff
+   member can be invited until it is fixed. The backend log line for a
+   failed staff action carries `code`, and since 2026-12-15 also
+   `status` and `type` (never the message). Do not copy from the
+   backend's terminal with Ctrl+C: it stops the backend.
 5. No Google Secret Manager provider → Gmail cannot run in production.
 6. No attachment malware scanning.
 7. Rate limiters are in-memory, per instance.

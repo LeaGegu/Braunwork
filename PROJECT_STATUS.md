@@ -2080,6 +2080,28 @@ enabled, published, deleted or changed; no SQL was run.
   signs in themselves at this PC; nobody's rights are changed.
 - **Code and tests re-checked:** backend 375/375; frontend, shared and
   tools 227/227; lint clean; build OK; no code changed since `b4a4993`.
+- **Staff invitations do not work on the live system (found
+  2026-12-15, 14:34–14:40 PHT).** The owner asked for a test staff
+  account ("Test Staff (verification)", `braunworktesting@gmail.com`,
+  role Staff, no inquiry permission) so that the staff sign-in check
+  could run. Sent from Staff Management in the test window with the
+  owner signed in as administrator: three attempts, each answered "Unable
+  to send the staff invitation right now." **No account was created**;
+  the two existing people are unchanged. Cause as far as it can be
+  seen from here: Supabase's sign-in service answers the invitation
+  with a server error (HTTP 500, after about 3 s; the request is valid
+  and arrives), which is what it does when it cannot send the email.
+  The exact reason is in the Supabase dashboard (Auth logs; the email
+  sending settings under Authentication), which Claude Code cannot
+  see. **Until that is fixed no new staff member can be invited**, so
+  it is a launch item. Small fix made on the way: the backend's log
+  line for a failed staff action now also carries the HTTP status and
+  the error's type (it said only `code: 'unknown'`), never the message;
+  backend tests 376/376. The owner's backend had stopped during this
+  (most likely Ctrl+C in its terminal while copying the log lines);
+  for the last attempt Claude Code ran the backend itself for about a
+  minute (feature off, confirmation emails off for that run) and
+  stopped it again.
 
 ### Not done, not verified
 
