@@ -1,0 +1,184 @@
+import express from 'express';
+import { rateLimit } from 'express-rate-limit';
+import { isProjectSlug } from '../../shared/projectWebsiteSpec.js';
+import {
+  isWebsitePhotoId,
+  WEBSITE_PHOTO_STORED_TYPE,
+  WebsitePhotoError,
+} from '../services/websitePhotos.js';
+
+// Public Portfolio read API, mounted at /api/website next to the website
+// content routes:
+//   GET /projects                 the published projects (cards)
+//   GET /projects/:slug           one published project
+//   GET /project-photos/:photoId  a project photo, only while a published
+//                                 project names it
+// Only the published copies are read (services/portfolioStore.js): no
+// internal project field, no draft, no internal id. With the Portfolio
+// switched off, /projects answers data: null (the site keeps its built-in
+// "coming soon" section), a single project and every photo answer 404.
+
+const SUMMARY_LENGTH = 220;
+// Browsers keep a published photo for five minutes and then ask again, so
+// a photo of an unpublished project does not linger in them for long.
+const PHOTO_CACHE = 'public, max-age=300, must-revalidate';
+
+function summaryOf(description) {
+  const text = description.replace(/\s+/g, ' ').trim();
+  if ([...text].length <= SUMMARY_LENGTH) {
+    return text;
+  }
+  const cut = [...text].slice(0, SUMMARY_LENGTH).join('');
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > SUMMARY_LENGTH * 0.6 ? cut.slice(0, lastSpace) : cut).replace(/[\s.,;:!?-]+$/, '')}…`;
+}
+
+function card(project) {
+  return {
+    slug: project.slug,
+    title: project.title,
+    category: project.category,
+    category_label: project.category_label,
+    location: project.location,
+    year: project.year,
+    summary: summaryOf(project.description),
+    cover_photo_id: project.cover_photo_id,
+    photo_count: project.photo_ids.length,
+  };
+}
+
+function detail(project) {
+  return {
+    slug: project.slug,
+    title: project.title,
+    category: project.category,
+    category_label: project.category_label,
+    location: project.location,
+    year: project.year,
+    description: project.description,
+    cover_photo_id: project.cover_photo_id,
+    photo_ids: project.photo_ids,
+  };
+}
+
+export function createPortfolioPublicRouter({
+  enabled = false,
+  store,
+  photoStore = null,
+  logger = console,
+  rateLimitWindowMs = 60 * 1000,
+  rateLimitMax = 120,
+  photoRateLimitMax = 900,
+} = {}) {
+  if (enabled && !store) {
+    throw new Error('A portfolio store is required.');
+  }
+
+  const router = express.Router();
+  const limiter = (limit) => rateLimit({
+    windowMs: rateLimitWindowMs,
+    limit,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (req, res) => res.status(429).json({
+      success: false,
+      message: 'Too many requests. Please try again later.',
+    }),
+  });
+  const readLimit = limiter(rateLimitMax);
+  const photoLimit = limiter(photoRateLimitMax);
+
+  const notFound = (res, message) => {
+    res.set('Cache-Control', 'no-store');
+    return res.status(404).json({ success: false, message });
+  };
+  const unavailable = (res, message) => {
+    res.set('Cache-Control', 'no-store');
+    return res.status(503).json({ success: false, message });
+  };
+
+  async function published() {
+    const { data, error } = await store.published();
+    if (error) {
+      logger.error('Portfolio read failed.', { code: error.code });
+      return null;
+    }
+    if (data.skipped > 0) {
+      logger.error('Portfolio read skipped an invalid published project.', { code: 'PORTFOLIO_CONTENT_INVALID' });
+    }
+    return data;
+  }
+
+  router.get('/projects', readLimit, async (req, res) => {
+    if (!enabled) {
+      res.set('Cache-Control', 'no-store');
+      return res.status(200).json({ success: true, data: null });
+    }
+    const data = await published();
+    if (!data) {
+      return unavailable(res, 'The portfolio is unavailable right now.');
+    }
+    res.set('Cache-Control', 'public, max-age=60');
+    return res.status(200).json({ success: true, data: data.projects.map(card) });
+  });
+
+  router.get('/projects/:slug', readLimit, async (req, res) => {
+    if (!enabled || !isProjectSlug(req.params.slug)) {
+      return notFound(res, 'Project not found.');
+    }
+    const data = await published();
+    if (!data) {
+      return unavailable(res, 'The portfolio is unavailable right now.');
+    }
+    const project = data.bySlug.get(req.params.slug);
+    if (!project) {
+      return notFound(res, 'Project not found.');
+    }
+    res.set('Cache-Control', 'public, max-age=60');
+    return res.status(200).json({ success: true, data: detail(project) });
+  });
+
+  router.get('/project-photos/:photoId', photoLimit, async (req, res) => {
+    if (!enabled || !photoStore || !isWebsitePhotoId(req.params.photoId)) {
+      return notFound(res, 'Photo not found.');
+    }
+    const data = await published();
+    if (!data) {
+      return unavailable(res, 'The photo is unavailable right now.');
+    }
+    // Only a photo that a published project names; every other project
+    // photo stays internal.
+    if (!data.photoIds.has(req.params.photoId)) {
+      return notFound(res, 'Photo not found.');
+    }
+    // A photo never changes under its ID, so a browser that already has it
+    // only needs to hear that it is still published.
+    const etag = `"${req.params.photoId}"`;
+    if (req.get('If-None-Match') === etag) {
+      res.set({ ETag: etag, 'Cache-Control': PHOTO_CACHE });
+      return res.status(304).end();
+    }
+    let file;
+    try {
+      file = await photoStore.read(req.params.photoId);
+    } catch (error) {
+      logger.error('Portfolio photo read failed.', {
+        code: error instanceof WebsitePhotoError ? error.code : 'unknown',
+      });
+      return unavailable(res, 'The photo is unavailable right now.');
+    }
+    if (!file) {
+      return notFound(res, 'Photo not found.');
+    }
+    res.set({
+      'Content-Type': WEBSITE_PHOTO_STORED_TYPE,
+      'Content-Length': String(file.length),
+      'Cache-Control': PHOTO_CACHE,
+      ETag: etag,
+      'X-Content-Type-Options': 'nosniff',
+    });
+    return res.status(200).send(file);
+  });
+
+  return router;
+}

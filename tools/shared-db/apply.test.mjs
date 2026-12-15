@@ -12,6 +12,7 @@ import {
   W2_ALL_KEYS, W2_HELPER, W2_REPLACED, firstConnectionProblem, judgeChange, judgeVerify, judgeW2, lastTag, makeRunner, mg1Copy, noteStart, noticesOf, parseKv, parsePoolerString, parseYesNo,
   pinProblems, tablesInToc,
   PROJECT_FUNCTIONS, PROJECT_GRANTS, PROJECT_POLICIES, PROJECT_TABLES, PROJECT_TRIGGERS, PROJECTS_VERIFY_ERRORS, judgeProjects, judgeProjectsVerify, onlyAdditions, projectsReadiness,
+  PORTFOLIO_FUNCTIONS, PORTFOLIO_GRANTS, PORTFOLIO_PHOTO_TRIGGER, PORTFOLIO_POLICIES, PORTFOLIO_TABLES, PORTFOLIO_TRIGGERS, PORTFOLIO_VERIFY_ERRORS, judgePortfolio, judgePortfolioVerify, portfolioReadiness,
 } from './apply.mjs';
 import { projectFields } from '../../shared/projectSpec.js';
 import { build as buildW2 } from '../website-sql/build-w2.mjs';
@@ -19,9 +20,12 @@ import { builtInPageContent } from '../../src/data/sitePageContent.js';
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
 
-test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, then Projects)', () => {
+test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, then the project website side)', () => {
   assert.deepEqual(pinProblems(), []);
-  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects']);
+  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite']);
+  assert.equal(CHANGES.projectWebsite.file, 'backend/sql/p2_project_website.sql');
+  assert.equal(CHANGES.projectWebsite.sha256, 'c2cb2645eda938170462fb0ee1b22155f8ec20e84a8d84a1a0acc63a23f4cfa1');
+  assert.equal(CHANGES.projectWebsite.commitLine, 418);
   assert.equal(CHANGES.projects.file, 'backend/sql/p1_projects.sql');
   assert.equal(CHANGES.projects.sha256, 'b570d16ca98d64697caf40b71c7e41a201f87d64c2985ce8c35e6ba40bf5ea4a');
   assert.equal(CHANGES.migration_a.sha256, '4e2b0fee7223f4fdf97594e813e6076afce7afd6f1e34f51bc0fd7f2f28bdf36');
@@ -39,9 +43,10 @@ test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, t
     afterW1: 'bd8f48e92ec90fb848491ba1eb0fe6b1128d77311b664218e21f4376f215e692',
     afterW2: 'fdfedd5f1f89ab1055befc5dd41db32847ff22d82ff45cd3742f7852c2104f66',
     afterProjects: '5f2ca1b1759b3501660799849c987e9c59f6b45ecc59fb713212e3ec6d803bd7',
+    afterProjectWebsite: 'e5bd1f889159ebdcc1f0ca010f8e3cfa9933ef3bab0cd039fe1a915bbf413013',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
-  assert.equal(pinProblems(REPO, changed).length, 5);
+  assert.equal(pinProblems(REPO, changed).length, 6);
 });
 
 test('dry runs: exact copies with only the final COMMIT line changed to ROLLBACK (line endings kept), no COMMIT left', () => {
@@ -261,9 +266,9 @@ test('verify.sql: the staff check runs as service_role inside a savepoint that i
 });
 
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
-  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11']);
+  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13']);
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
-  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql']) {
+  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql']) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
     assert.match(code, /^BEGIN READ ONLY;$/m, f);
@@ -276,6 +281,18 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.match(vcode.trim(), /ROLLBACK;$/);
   assert.ok(!/\bCOMMIT\b/i.test(vcode));
   assert.ok(!/\b(TRUNCATE|DROP|ALTER|GRANT|REVOKE|DELETE)\b/i.test(vcode.replace(/'[^']*'/g, "''")));
+  // The checks of Projects and of its website side: one transaction that
+  // is always rolled back; they work only on rows they make themselves.
+  for (const f of ['verify_projects.sql', 'verify_portfolio.sql']) {
+    const text = fs.readFileSync(path.join(dir, f), 'utf8');
+    const code = text.split('\n').filter((l) => !/^\s*--/.test(l)).map((l) => l.replace(/\s+-- EXPECTED error.*$/, '')).join('\n');
+    assert.match(code, /^BEGIN;$/m, f);
+    assert.match(code.trim(), /ROLLBACK;$/, f);
+    assert.equal(code.match(/^(BEGIN|ROLLBACK|COMMIT)\b.*$/gm).join(), 'BEGIN;,ROLLBACK;', f);
+    assert.ok(!/\b(TRUNCATE|DROP|ALTER|GRANT|REVOKE|COMMIT)\b/i.test(code.replace(/'[^']*'/g, "''")), f);
+    // Every change names its own rows: no UPDATE or DELETE without a WHERE.
+    for (const statement of code.split(';')) if (/\b(UPDATE|DELETE FROM)\b/.test(statement.replace(/'[^']*'/g, "''"))) assert.match(statement, /\bWHERE\b/, `${f}: ${statement.trim().slice(0, 80)}`);
+  }
 });
 
 test('verify.sql levels: inquiries always; staff checks from level 2; website checks from level 3 (level 4 = after W2, same statements); everything without a level', () => {
@@ -723,4 +740,236 @@ test('judging the Projects checks: exact answers and exactly the expected refusa
   bad(adminOnly, (v) => { v.values.vp_staff_edit = { rows: 0 }; }, /present although no staff member/);
   bad(adminOnly, (v) => { v.errors = withStaff().errors; }, /refusals: /);
   assert.ok(judgeProjectsVerify(undefined, undefined).length >= 2);
+});
+
+const portfolioBefore = () => ({
+  w_tables: {}, w_rows: { project_website: null, project_published: null }, w_policies: [], w_grants: {}, w_public_grants: { count: 0 }, w_functions: {},
+  w_public_functions: { count: 0 }, w_triggers: PROJECT_TRIGGERS.filter((t) => t.startsWith('project_photos:')), w_realtime: [],
+  w_other_tables: { count: 19, md5: 'tables' }, w_other_functions: { count: 54, md5: 'functions' }, w_project_rows: { projects: 1, project_photos: 0, project_editors: 0 },
+  w_projects_there: { tables: 3 }, w_auth_uid: { reads_request_claims: true }, w_can_act_as: { anon: true, authenticated: true, service_role: true },
+});
+const portfolioAfter = () => ({
+  ...portfolioBefore(),
+  w_tables: Object.fromEntries(PORTFOLIO_TABLES.map((t) => [t, { owner: 'postgres', rls: true, forced: true }])),
+  w_rows: { project_website: 0, project_published: 0 },
+  w_policies: PORTFOLIO_POLICIES.map(([table, name, cmd, role]) => ({ table, name, cmd, permissive: true, roles: [role] })),
+  w_grants: JSON.parse(JSON.stringify(PORTFOLIO_GRANTS)),
+  w_functions: Object.fromEntries(PORTFOLIO_FUNCTIONS.map((f) => [f, { owner: 'postgres', security_definer: false, search_path_empty: true, api_roles_may_call: false }])),
+  w_triggers: [...PORTFOLIO_TRIGGERS],
+});
+
+test('project website side, readiness: Projects is there, nothing of the website side yet, the photo list has its two triggers', () => {
+  assert.deepEqual(portfolioReadiness(portfolioBefore()), []);
+  const bad = (change, match) => { const s = portfolioBefore(); change(s); assert.ok(portfolioReadiness(s).some((p) => match.test(p)), String(match)); };
+  bad((s) => { s.w_projects_there.tables = 2; }, /Projects is not applied here/);
+  bad((s) => { delete s.w_projects_there; }, /Projects is not applied here/);
+  bad((s) => { s.w_tables.project_website = { owner: 'postgres', rls: true, forced: true }; }, /a table of the website side already exists: project_website/);
+  bad((s) => { s.w_functions.project_website_stamp = {}; }, /a function of the website side already exists/);
+  bad((s) => { s.w_triggers.push(PORTFOLIO_PHOTO_TRIGGER); }, /photo list does not have exactly its two Projects triggers/);
+  bad((s) => { s.w_triggers.pop(); }, /photo list does not have exactly its two Projects triggers/);
+  bad((s) => { s.w_auth_uid.reads_request_claims = false; }, /recognise nobody/);
+  bad((s) => { s.w_can_act_as.service_role = false; }, /cannot act as the API roles/);
+  assert.deepEqual(portfolioReadiness(undefined), ['the snapshot of the project website side could not be read']);
+  assert.deepEqual(portfolioReadiness({}), ['the snapshot of the project website side could not be read']);
+  // The state after the change is itself "not ready": a second run stops here.
+  assert.ok(portfolioReadiness(portfolioAfter()).length >= 3);
+});
+
+test('judging the project website side from outside: two protected, empty tables with the designed rules, one more photo trigger; everything else as before', () => {
+  assert.equal(PORTFOLIO_POLICIES.length, 8);
+  assert.equal(PORTFOLIO_POLICIES.filter(([, , , role]) => role !== 'authenticated').map(([table, , cmd, role]) => `${table}:${cmd}:${role}`).join(), 'project_published:r:service_role');
+  assert.equal(Object.keys(PORTFOLIO_GRANTS).length, 8);
+  assert.deepEqual(PORTFOLIO_GRANTS['service_role on project_published'], { table: [], select_columns: ['content', 'published_at', 'slug'], insert_columns: [], update_columns: [] });
+  for (const key of ['anon on project_website', 'anon on project_published', 'service_role on project_website', 'braunwork_function_owner on project_published']) {
+    assert.deepEqual(PORTFOLIO_GRANTS[key], { table: [], select_columns: [], insert_columns: [], update_columns: [] }, key);
+  }
+  assert.deepEqual(PORTFOLIO_TRIGGERS, ['project_photos:project_photos_limit:O', 'project_photos:project_photos_stamp:O', 'project_photos:project_photos_website_guard:O',
+    'project_published:project_published_publish:O', 'project_website:project_website_stamp:O']);
+  const w1 = { V1: [{ role: 'a' }], V2: [{ role: 'a' }], V5: { bypassrls: true }, w1_execute: { x: { anon: false } }, migration_a_execute: { y: { anon: false } },
+    private_schema_access: { anon_usage: false }, w1_tables_rls: [{ table: 't', rls: true }] };
+  const w2 = { w2_functions: { f: { owner: 'o', acl: '', md5: 'm' } }, w2_helper: { exists: true }, w2_schema_create: { r: false }, w2_triggers: { 'public.staff_profiles:A': 5 },
+    w2_doc_lists: { a: 9 }, w2_documents: [{ doc_key: 'contact', draft_revision: 1 }] };
+  // Projects as it is on a database in use: one project, other tables and functions counted with the new ones afterwards.
+  const projects = (after) => ({ ...projectsAfter(), p_rows: { projects: 1, project_photos: 0, project_editors: 0 },
+    p_other_tables: { count: after ? 18 : 16, md5: after ? 'more' : 'tables' }, p_other_functions: { count: after ? 53 : 50, md5: after ? 'more' : 'functions' },
+    p_triggers: after ? [...PROJECT_TRIGGERS, PORTFOLIO_PHOTO_TRIGGER].sort() : [...PROJECT_TRIGGERS] });
+  const pre = () => ({ w1: structuredClone(w1), w2: structuredClone(w2), projects: projects(false), portfolio: portfolioBefore() });
+  const post = () => ({ w1: structuredClone(w1), w2: structuredClone(w2), projects: projects(true), portfolio: portfolioAfter() });
+  assert.deepEqual(judgePortfolio(pre(), post()), []);
+  // Someone adding a project or a photo, or saving a website page, in the same minute is not a problem.
+  const busy = post();
+  busy.projects.p_rows.projects = 2;
+  busy.portfolio.w_project_rows = { projects: 2, project_photos: 3, project_editors: 1 };
+  busy.w2.w2_documents[0].draft_revision = 2;
+  assert.deepEqual(judgePortfolio(pre(), busy), []);
+  const bad = (change, match) => {
+    const a = pre();
+    const b = post();
+    change(b, a);
+    const problems = judgePortfolio(a, b);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((b) => { b.portfolio.w_other_tables.md5 = 'changed'; }, /w_other_tables differs/);
+  bad((b) => { b.portfolio.w_other_functions.count = 55; }, /w_other_functions differs/);
+  bad((b) => { delete b.portfolio.w_other_functions; }, /w_other_functions differs/);
+  bad((b) => { b.projects.p_staff_table.columns += ',extra:boolean'; }, /p_staff_table differs/);
+  bad((b) => { b.projects.p_grants['service_role on projects'].select_any_column = true; }, /p_grants differs/);
+  bad((b) => { b.projects.p_grants['anon on project_photos'].table = ['SELECT']; }, /p_grants differs/);
+  bad((b) => { b.projects.p_policies.pop(); }, /p_policies differs/);
+  bad((b) => { b.projects.p_tables.projects.forced = false; }, /p_tables differs/);
+  bad((b) => { b.projects.p_functions.projects_stamp.security_definer = true; }, /p_functions differs/);
+  bad((b) => { b.projects.p_triggers.pop(); }, /Projects triggers are not the four of Projects plus the photo guard/);
+  bad((b) => { b.projects.p_triggers = [...PROJECT_TRIGGERS]; }, /Projects triggers are not/);
+  bad((b) => { b.w1.w1_tables_rls[0].rls = false; }, /w1_tables_rls differs/);
+  bad((b) => { b.w2.w2_functions.f.md5 = 'x'; }, /w2_functions differs/);
+  bad((b, a) => { a.portfolio.w_tables.project_published = { owner: 'postgres', rls: true, forced: true }; }, /before the change: a table of the website side already exists/);
+  bad((b) => { delete b.portfolio.w_tables.project_published; }, /tables of the website side: project_website/);
+  bad((b) => { b.portfolio.w_tables.extra = { owner: 'postgres', rls: true, forced: true }; }, /tables of the website side: /);
+  bad((b) => { b.portfolio.w_tables.project_published.forced = false; }, /project_published is not owned by postgres with row-level security enabled and forced/);
+  bad((b) => { b.portfolio.w_tables.project_website.owner = 'supabase_admin'; }, /project_website is not owned/);
+  bad((b) => { b.portfolio.w_rows.project_published = 1; }, /project_published is not empty/);
+  bad((b) => { b.portfolio.w_policies.pop(); }, /policies are not the 8 designed ones/);
+  bad((b) => { b.portfolio.w_policies[4].roles = ['anon']; }, /policies are not the 8 designed ones/);
+  bad((b) => { b.portfolio.w_policies[4].roles = ['PUBLIC']; }, /policies are not the 8 designed ones/);
+  bad((b) => { b.portfolio.w_policies[0].roles = ['anon', 'authenticated']; }, /policies are not the 8 designed ones/);
+  bad((b) => { b.portfolio.w_policies[1].cmd = '*'; }, /policies are not the 8 designed ones/);
+  bad((b) => { b.portfolio.w_grants['anon on project_published'].select_columns = ['slug']; }, /grants are not as designed: anon on project_published/);
+  bad((b) => { b.portfolio.w_grants['anon on project_published'].table = ['SELECT']; }, /grants are not as designed: anon on project_published/);
+  bad((b) => { b.portfolio.w_grants['service_role on project_published'].select_columns.push('project_id'); }, /grants are not as designed: service_role on project_published/);
+  bad((b) => { b.portfolio.w_grants['service_role on project_published'].table = ['DELETE']; }, /grants are not as designed: service_role on project_published/);
+  bad((b) => { b.portfolio.w_grants['service_role on project_website'].select_columns = ['content']; }, /grants are not as designed: service_role on project_website/);
+  bad((b) => { b.portfolio.w_grants['authenticated on project_website'].table.push('DELETE'); }, /grants are not as designed: authenticated on project_website/);
+  bad((b) => { b.portfolio.w_grants['authenticated on project_website'].update_columns.push('updated_by'); }, /grants are not as designed: authenticated on project_website/);
+  bad((b) => { b.portfolio.w_grants['authenticated on project_published'].update_columns.push('slug'); }, /grants are not as designed: authenticated on project_published/);
+  bad((b) => { b.portfolio.w_grants['authenticated on project_published'].insert_columns.push('published_by'); }, /grants are not as designed: authenticated on project_published/);
+  bad((b) => { b.portfolio.w_public_grants.count = 1; }, /granted to everyone/);
+  bad((b) => { b.portfolio.w_functions.project_website_publish.security_definer = true; }, /project_website_publish is not as designed/);
+  bad((b) => { b.portfolio.w_functions.project_website_stamp.api_roles_may_call = true; }, /project_website_stamp is not as designed/);
+  bad((b) => { b.portfolio.w_functions.project_website_extra = {}; }, /functions of the website side: /);
+  bad((b, a) => { b.portfolio.w_public_functions.count = 1; a.portfolio.w_public_functions.count = 1; }, /exists in the public schema/);
+  bad((b) => { b.portfolio.w_triggers.pop(); }, /triggers: /);
+  bad((b) => { b.portfolio.w_triggers.push('project_photos:other:O'); }, /triggers: /);
+  bad((b) => { b.portfolio.w_realtime = ['supabase_realtime:project_published']; }, /Realtime/);
+  assert.ok(judgePortfolio(undefined, undefined).length >= 2);
+});
+
+test('judging the checks of the project website side: exact answers and exactly the expected refusals, with and without a staff member; nothing kept', () => {
+  const E = PORTFOLIO_VERIFY_ERRORS;
+  const rows = () => ({ project_website: 0, project_published: 0 });
+  const withStaff = () => ({ status: 0, values: {
+    vw_people: { admin: true, staff: true },
+    vw_admin_photos: { rows: 3, adder_is_caller: true }, vw_admin_draft: { rows: 2, creator_is_caller: true }, vw_admin_publish: { rows: 1, publisher_is_caller: true },
+    vw_draft_edit: { rows: 1, editor_is_caller: true }, vw_published_unchanged: { rows: 1, old_title: true, draft_differs: true }, vw_other_photo_removed: { rows: 1 },
+    vw_staff_read: { drafts: 2, published: 1 }, vw_staff_save: { rows: 0 }, vw_staff_unpublish: { rows: 0 }, vw_stranger_read: { drafts: 0, published: 0 },
+    vw_service_read: { rows: 1, seven_fields: true, dated: true }, vw_admin_unpublish: { rows: 1, draft_kept: true, project_kept: true, photo_kept: true },
+    vw_photo_removed_after: { rows: 1 }, vw_rows_inside: { drafts: 2, published: 0 } },
+  errors: [E.shape, E.notTheDraft, E.photoOnWebsite, E.deniedDrafts, E.rlsPublished, E.deniedPublished, E.deniedDrafts, E.deniedPublished, E.deniedDrafts, E.deniedProjects, E.deniedPublished] });
+  const adminOnly = () => {
+    const v = withStaff();
+    v.values.vw_people.staff = false;
+    for (const k of ['vw_staff_read', 'vw_staff_save', 'vw_staff_unpublish']) delete v.values[k];
+    v.errors = v.errors.filter((e) => e !== E.rlsPublished);
+    return v;
+  };
+  assert.deepEqual(judgePortfolioVerify(withStaff(), rows()), []);
+  assert.deepEqual(judgePortfolioVerify(adminOnly(), rows()), []);
+  const bad = (make, change, match, after = rows()) => {
+    const v = make();
+    change(v, after);
+    const problems = judgePortfolioVerify(v, after);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad(withStaff, (v) => { v.status = 3; }, /psql exit 3/);
+  bad(withStaff, (v) => { v.values.vw_people.admin = false; }, /no active administrator/);
+  bad(withStaff, (v) => { delete v.values.vw_people; }, /no active administrator/);
+  bad(withStaff, (v) => { v.values.vw_admin_photos.rows = 2; }, /vw_admin_photos/);
+  bad(withStaff, (v) => { v.values.vw_admin_draft.creator_is_caller = false; }, /vw_admin_draft/);
+  bad(withStaff, (v) => { delete v.values.vw_admin_publish; }, /vw_admin_publish/);
+  bad(withStaff, (v) => { v.values.vw_admin_publish.publisher_is_caller = false; }, /vw_admin_publish/);
+  bad(withStaff, (v) => { v.values.vw_published_unchanged.old_title = false; }, /vw_published_unchanged/);
+  bad(withStaff, (v) => { v.values.vw_published_unchanged.draft_differs = false; }, /vw_published_unchanged/);
+  bad(withStaff, (v) => { v.values.vw_other_photo_removed.rows = 0; }, /vw_other_photo_removed/);
+  bad(withStaff, (v) => { v.values.vw_staff_read.published = 0; }, /vw_staff_read/);
+  bad(withStaff, (v) => { v.values.vw_staff_save.rows = 1; }, /vw_staff_save/);
+  bad(withStaff, (v) => { v.values.vw_staff_unpublish.rows = 1; }, /vw_staff_unpublish/);
+  bad(withStaff, (v) => { v.values.vw_stranger_read.published = 1; }, /vw_stranger_read/);
+  bad(withStaff, (v) => { v.values.vw_stranger_read.drafts = 2; }, /vw_stranger_read/);
+  bad(withStaff, (v) => { v.values.vw_service_read.rows = 0; }, /vw_service_read/);
+  bad(withStaff, (v) => { v.values.vw_service_read.seven_fields = false; }, /vw_service_read/);
+  bad(withStaff, (v) => { v.values.vw_admin_unpublish.draft_kept = false; }, /vw_admin_unpublish/);
+  bad(withStaff, (v) => { v.values.vw_admin_unpublish.project_kept = false; }, /vw_admin_unpublish/);
+  bad(withStaff, (v) => { v.values.vw_photo_removed_after.rows = 0; }, /vw_photo_removed_after/);
+  bad(withStaff, (v) => { v.values.vw_rows_inside.published = 1; }, /vw_rows_inside/);
+  for (const k of ['vw_anon_read', 'vw_anon_drafts', 'vw_service_ids', 'vw_service_drafts', 'vw_service_projects']) {
+    bad(withStaff, (v) => { v.values[k] = { rows: 1 }; }, new RegExp(`${k}: the role was allowed`));
+  }
+  bad(withStaff, (v) => { v.errors.pop(); }, /refusals: /);
+  bad(withStaff, (v) => { v.errors.push('relation "public.project_published" does not exist'); }, /refusals: /);
+  bad(withStaff, (v) => { v.errors[2] = E.deniedDrafts; }, /refusals: /);
+  bad(withStaff, (v) => { v.errors = []; }, /refusals: /);
+  bad(withStaff, (v, after) => { after.project_published = 1; }, /project_published is not empty after the checks/);
+  bad(withStaff, (v, after) => { delete after.project_website; }, /project_website is not empty after the checks/);
+  bad(adminOnly, (v) => { v.values.vw_staff_save = { rows: 0 }; }, /present although no staff member/);
+  bad(adminOnly, (v) => { v.errors = withStaff().errors; }, /refusals: /);
+  assert.ok(judgePortfolioVerify(undefined, undefined).length >= 2);
+});
+
+test('project website SQL: one transaction that only adds; one new trigger on the photo list; the service key reads three columns; the checks file changes nothing and names nobody', () => {
+  const sqlText = bytes('projectWebsite').toString('utf8');
+  assert.ok(!sqlText.includes('\r'));
+  const code = sqlText.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.equal(code.split('\n').filter((l) => /^BEGIN;$/.test(l)).length, 1);
+  assert.equal(code.split('\n').filter((l) => /^COMMIT\b/.test(l)).length, 1);
+  // Nothing existing is altered, dropped or regranted: the only ALTER
+  // statements switch row-level security on for the two new tables.
+  const alters = code.split('\n').filter((l) => /^\s*ALTER\b/.test(l));
+  assert.deepEqual(alters.map((l) => l.replace(/ (ENABLE|FORCE) ROW LEVEL SECURITY;$/, '')).filter((l, i, all) => all.indexOf(l) === i).sort(),
+    PORTFOLIO_TABLES.map((t) => `ALTER TABLE public.${t}`).sort());
+  assert.equal(alters.length, 4);
+  const plain = code.replace(/'[^']*'/g, "''");
+  assert.ok(!/\b(DROP|TRUNCATE|DELETE FROM|UPDATE public|INSERT INTO|CREATE OR REPLACE|SECURITY DEFINER|OWNER TO|CREATE ROLE|CREATE INDEX)\b/.test(plain));
+  assert.ok(!/(staff_profiles|projects|project_photos|project_editors)\s+(ADD|DROP|ALTER)/.test(code));
+  // The only existing table that gets anything: one trigger on the photo list.
+  assert.deepEqual([...code.matchAll(/^CREATE TRIGGER (\w+) (BEFORE [A-Z ]+?) ON public\.(\w+)$/gm)].map((m) => `${m[3]}:${m[1]}:${m[2]}`).sort(),
+    ['project_photos:project_photos_website_guard:BEFORE DELETE', 'project_published:project_published_publish:BEFORE INSERT OR UPDATE', 'project_website:project_website_stamp:BEFORE INSERT OR UPDATE']);
+  assert.deepEqual([...code.matchAll(/^CREATE TABLE public\.(\w+) \($/gm)].map((m) => m[1]).sort(), [...PORTFOLIO_TABLES]);
+  // Grants: signed-in people, and the service key for three columns of the published copies. Nothing for anon.
+  const grants = code.split('\n').filter((l) => /^GRANT\b/.test(l));
+  assert.equal(grants.length, 7);
+  assert.deepEqual(grants.filter((l) => !/ TO authenticated;$/.test(l)), ['GRANT SELECT (slug, content, published_at) ON TABLE public.project_published TO service_role;']);
+  assert.ok(!/TO (anon|PUBLIC|braunwork_\w+)/.test(grants.join('\n')));
+  assert.equal([...code.matchAll(/^CREATE POLICY /gm)].length, PORTFOLIO_POLICIES.length);
+  for (const [table, name, cmd, role] of PORTFOLIO_POLICIES) {
+    const action = { r: 'SELECT', a: 'INSERT', w: 'UPDATE', d: 'DELETE' }[cmd];
+    assert.ok(code.includes(`CREATE POLICY "${name}" ON public.${table}\n  FOR ${action} TO ${role}\n`), name);
+  }
+  // Publishing and unpublishing are for administrators only.
+  for (const name of ['Administrators can publish projects', 'Administrators can publish project changes', 'Administrators can unpublish projects']) {
+    const policy = code.slice(code.indexOf(`CREATE POLICY "${name}"`)).split(';')[0];
+    assert.match(policy, /sp\.id = auth\.uid\(\) AND sp\.is_active = true AND sp\.role = 'admin'/, name);
+    assert.ok(!policy.includes('project_editors'), name);
+  }
+  for (const fn of PORTFOLIO_FUNCTIONS) assert.ok(code.includes(`CREATE FUNCTION braunwork_private.${fn}()\nRETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = ''`), fn);
+  // The rollback: refuses while drafts or published projects exist and drops only what the change added.
+  const rollback = fs.readFileSync(path.join(REPO, 'backend', 'sql', 'p2_project_website_rollback.sql'), 'utf8');
+  const rcode = rollback.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.match(rcode, /IF v_drafts > 0 OR v_published > 0 THEN\n\s+RAISE EXCEPTION 'P2 rollback refused/);
+  assert.deepEqual([...rcode.matchAll(/^DROP (TABLE|FUNCTION) (\S+?)(\(\))?;$/gm)].map((m) => m[2]).sort(),
+    [...PORTFOLIO_TABLES.map((t) => `public.${t}`), ...PORTFOLIO_FUNCTIONS.map((fn) => `braunwork_private.${fn}`)].sort());
+  assert.deepEqual([...rcode.matchAll(/^DROP TRIGGER (\w+) ON (\S+);$/gm)].map((m) => `${m[2]}:${m[1]}`), ['public.project_photos:project_photos_website_guard']);
+  assert.ok(!/\b(CASCADE|TRUNCATE|DELETE FROM)\b/.test(rcode));
+
+  const v = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', 'verify_portfolio.sql'), 'utf8').replace(/\r\n/g, '\n');
+  const vcode = v.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.equal(vcode.split('SET LOCAL ROLE ').length - 1, vcode.split('RESET ROLE;').length - 1);
+  assert.deepEqual([...v.matchAll(/-- EXPECTED error (\d+):/g)].map((m) => Number(m[1])), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.equal(Object.keys(PORTFOLIO_VERIFY_ERRORS).length, 7);
+  // The IDs stay in psql variables: every statement that handles a person's
+  // ID stores its result quietly; printed lines carry counts and yes/no only.
+  for (const line of vcode.split('\n').filter((l) => l.includes('set_config('))) assert.match(line, / \\gset vw_quiet_$/, line);
+  for (const line of vcode.split('\n').filter((l) => /^SELECT 'vw_\w+'/.test(l))) assert.match(line, /^SELECT 'vw_\w+', jsonb_build_object\(/, line);
+  assert.ok(!/RETURNING[^;]*\)\s*\nSELECT 'vw_\w+', jsonb_build_object\([^;]*\b(min|max|string_agg|array_agg)\(/.test(vcode));
+  // It works only on the two projects it makes itself.
+  assert.equal([...vcode.matchAll(/INSERT INTO public\.projects /g)].length, 1);
+  assert.ok(!/UPDATE public\.projects\b/.test(vcode));
 });

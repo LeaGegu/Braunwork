@@ -7,11 +7,13 @@ import {
   projectStatusLabel,
   projectTypeLabel,
 } from '../../shared/projectSpec.js'
+import { projectWebsiteState } from '../../shared/projectWebsiteSpec.js'
 import ProjectForm from './ProjectForm.jsx'
 import ProjectStatusBadge from './ProjectStatusBadge.jsx'
+import ProjectWebsite from './ProjectWebsite.jsx'
 import {
   loadProject,
-  loadProjectPhoto,
+  loadProjectWebsite,
   removeProjectPhoto,
   updateProject,
   uploadProjectPhoto,
@@ -24,43 +26,11 @@ import {
   planStatusChange,
   projectPhotoTypes,
 } from './projects.js'
-
-// Project photos are internal: each one is fetched with the login and shown
-// from memory. `urls` holds the address per photo ID (null: not loadable).
-function useProjectPhotoUrls(request, projectId) {
-  const [urls, setUrls] = useState({})
-  const requested = useRef(new Set())
-  const created = useRef([])
-
-  useEffect(() => () => created.current.forEach((url) => URL.revokeObjectURL(url)), [])
-
-  const ensure = useCallback((photoId) => {
-    if (!photoId || requested.current.has(photoId)) return
-    requested.current.add(photoId)
-    loadProjectPhoto(request, projectId, photoId)
-      .then((blob) => {
-        const url = URL.createObjectURL(blob)
-        created.current.push(url)
-        setUrls((current) => ({ ...current, [photoId]: url }))
-      })
-      .catch(() => setUrls((current) => ({ ...current, [photoId]: null })))
-  }, [request, projectId])
-
-  const retry = useCallback((photoId) => {
-    requested.current.delete(photoId)
-    setUrls((current) => {
-      const next = { ...current }
-      delete next[photoId]
-      return next
-    })
-    ensure(photoId)
-  }, [ensure])
-
-  return { urls, ensure, retry }
-}
+import { websiteTabMark } from './projectWebsite.js'
+import { useProjectPhotoUrls } from './useProjectPhotoUrls.js'
 
 // One photo tile. The picture is fetched when the tile comes into view.
-function PhotoTile({ photo, number, url, ensure, retry, onOpen, onRemove, canEdit }) {
+function PhotoTile({ photo, number, url, ensure, retry, onOpen, onRemove, canEdit, onWebsite }) {
   const tile = useRef(null)
 
   useEffect(() => {
@@ -93,7 +63,11 @@ function PhotoTile({ photo, number, url, ensure, retry, onOpen, onRemove, canEdi
       ) : (
         <div className="pic is-empty" role="status"><span>Loading…</span></div>
       )}
-      {canEdit && (
+      {onWebsite ? (
+        <span className="adm-tag is-admin rm" title="Shown on the public website. Unpublish the project, or publish it without this photo, to remove it.">
+          On the website
+        </span>
+      ) : canEdit && (
         <button className="adm-link rm" onClick={() => onRemove(photo, number)} type="button">
           Remove
         </button>
@@ -102,7 +76,9 @@ function PhotoTile({ photo, number, url, ensure, retry, onOpen, onRemove, canEdi
   )
 }
 
-function ProjectPhotos({ project, request, canEdit, onPhotosChanged }) {
+// publicPhotoIds: the photos the published website copy shows (null while
+// the website side is off or not loaded).
+function ProjectPhotos({ project, request, canEdit, onPhotosChanged, websiteOn, publicPhotoIds }) {
   const { urls, ensure, retry } = useProjectPhotoUrls(request, project.id)
   const fileInput = useRef(null)
   const viewer = useRef(null)
@@ -185,7 +161,9 @@ function ProjectPhotos({ project, request, canEdit, onPhotosChanged }) {
       <div className="adm-card-h">
         <h2 id="project-photos-heading">Photos</h2>
         <small>
-          {photos.length} of {projectLimits.photosPerProject} · internal, not on the website
+          {photos.length} of {projectLimits.photosPerProject} · {websiteOn
+            ? 'internal unless chosen and published on the Website tab'
+            : 'internal, not on the website'}
         </small>
       </div>
       <div className="adm-p-sect-b">
@@ -239,6 +217,7 @@ function ProjectPhotos({ project, request, canEdit, onPhotosChanged }) {
                 key={photo.id}
                 number={index + 1}
                 onOpen={setOpen}
+                onWebsite={publicPhotoIds?.has(photo.id) === true}
                 onRemove={(target, number) => {
                   setRemoveError('')
                   setRemoving({ photo: target, number })
@@ -295,6 +274,14 @@ function ProjectDetails({ projectId, access, request, onBack, initialNotice = ''
   const [statusBusy, setStatusBusy] = useState(false)
   const [statusError, setStatusError] = useState('')
   const requestNumber = useRef(0)
+  // The public side (Website tab): { draft, published }, loaded with the project.
+  const [tab, setTab] = useState('project')
+  const [site, setSite] = useState(null)
+  const [siteError, setSiteError] = useState('')
+  const [websiteDirty, setWebsiteDirty] = useState(false)
+  const [leave, setLeave] = useState(null) // what to do after "leave without saving"
+  const siteNumber = useRef(0)
+  const websiteOn = access.website === true
 
   const load = useCallback(async () => {
     const mine = requestNumber.current + 1
@@ -318,10 +305,33 @@ function ProjectDetails({ projectId, access, request, onBack, initialNotice = ''
     }
   }, [request, projectId])
 
+  const loadSite = useCallback(async () => {
+    if (!websiteOn) return
+    const mine = siteNumber.current + 1
+    siteNumber.current = mine
+    setSiteError('')
+    try {
+      const loaded = await loadProjectWebsite(request, projectId)
+      if (siteNumber.current === mine) setSite(loaded)
+    } catch (error) {
+      if (siteNumber.current !== mine) return
+      setSite(null)
+      setSiteError(describeProjectError(error, 'Unable to load the website details. Please try again.'))
+    }
+  }, [request, projectId, websiteOn])
+
   useEffect(() => {
-    const timer = setTimeout(load, 0)
+    const timer = setTimeout(() => {
+      load()
+      loadSite()
+    }, 0)
     return () => clearTimeout(timer)
-  }, [load])
+  }, [load, loadSite])
+
+  const publicPhotoIds = useMemo(
+    () => (site?.published ? new Set(site.published.content.photo_ids ?? []) : null),
+    [site],
+  )
 
   const otherStatuses = useMemo(
     () => projectStatuses.filter((status) => status !== project?.status),
@@ -394,9 +404,18 @@ function ProjectDetails({ projectId, access, request, onBack, initialNotice = ''
 
   const date = (value) => formatProjectDate(value) || <span className="adm-p-unset">Not set</span>
 
+  // With unsaved website changes on screen, ask before leaving them.
+  const leaving = (action) => () => {
+    if (tab === 'website' && websiteDirty) setLeave(() => action)
+    else action()
+  }
+  const websiteMark = site
+    ? websiteTabMark(projectWebsiteState(site.draft?.content ?? null, site.published?.content ?? null))
+    : ''
+
   return (
     <section aria-busy={isLoading}>
-      <button className="adm-back" onClick={onBack} type="button">
+      <button className="adm-back" onClick={leaving(onBack)} type="button">
         <Icon name="arrowLeft" />
         All projects
       </button>
@@ -414,20 +433,66 @@ function ProjectDetails({ projectId, access, request, onBack, initialNotice = ''
           </div>
         </div>
         {access.canEdit && (
-          <button className="adm-btn adm-btn-dark" onClick={() => { setNotice(''); setEditing(true) }} type="button">
+          <button className="adm-btn adm-btn-dark" onClick={leaving(() => { setNotice(''); setTab('project'); setEditing(true) })} type="button">
             Edit project
           </button>
         )}
       </div>
 
-      {notice && <p className="adm-alert is-success" role="status">{notice}</p>}
-      {!access.canEdit && (
+      {websiteOn && (
+        <div aria-label="Project sections" className="adm-w-tabs" role="tablist">
+          <button
+            aria-selected={tab === 'project'}
+            className={`adm-w-tab ${tab === 'project' ? 'is-active' : ''}`}
+            onClick={leaving(() => setTab('project'))}
+            role="tab"
+            type="button"
+          >
+            Project
+          </button>
+          <button
+            aria-selected={tab === 'website'}
+            className={`adm-w-tab ${tab === 'website' ? 'is-active' : ''}`}
+            onClick={() => { setNotice(''); setTab('website') }}
+            role="tab"
+            type="button"
+          >
+            Website
+            {websiteMark && <span className="adm-tag is-plan">{websiteMark}</span>}
+          </button>
+        </div>
+      )}
+
+      {tab === 'website' && websiteOn && (
+        siteError ? (
+          <div className="adm-alert is-error adm-alert-row" role="alert">
+            <span>{siteError}</span>
+            <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={loadSite} type="button">Try again</button>
+          </div>
+        ) : !site ? (
+          <p className="adm-empty" role="status" style={{ borderTop: 0 }}>Loading the website details…</p>
+        ) : (
+          <ProjectWebsite
+            access={access}
+            onDirtyChange={setWebsiteDirty}
+            onReload={() => { load(); loadSite() }}
+            onSiteChange={setSite}
+            project={project}
+            request={request}
+            site={site}
+          />
+        )
+      )}
+
+      {tab === 'project' && notice && <p className="adm-alert is-success" role="status">{notice}</p>}
+      {tab === 'project' && !access.canEdit && (
         <p className="adm-notice" style={{ marginTop: '16px' }}>
           <Icon name="lock" />
           <span><b>View only.</b> Ask an administrator for project access to edit this project or its photos.</span>
         </p>
       )}
 
+      {tab === 'project' && (
       <div className="adm-dg">
         <div>
           <section aria-labelledby="project-description-heading" className="adm-card adm-p-sect">
@@ -455,7 +520,9 @@ function ProjectDetails({ projectId, access, request, onBack, initialNotice = ''
             canEdit={access.canEdit}
             onPhotosChanged={setPhotos}
             project={project}
+            publicPhotoIds={publicPhotoIds}
             request={request}
+            websiteOn={websiteOn}
           />
         </div>
 
@@ -498,7 +565,22 @@ function ProjectDetails({ projectId, access, request, onBack, initialNotice = ''
           )}
         </aside>
       </div>
+      )}
 
+      <ConfirmationDialog
+        confirmLabel="Leave without saving"
+        description="The changes on the Website tab are not saved yet."
+        onCancel={() => setLeave(null)}
+        onConfirm={() => {
+          const action = leave
+          setLeave(null)
+          setWebsiteDirty(false)
+          action?.()
+        }}
+        open={Boolean(leave)}
+        title="Leave without saving?"
+        warning="If you leave, these changes are lost. Nothing on the public website is affected."
+      />
       <ConfirmationDialog
         confirmLabel={statusPlan?.confirmLabel ?? 'Change status'}
         description={statusPlan?.description ?? ''}

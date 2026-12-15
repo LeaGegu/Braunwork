@@ -49,13 +49,21 @@ function createStore(results = {}) {
     hasPhoto: { data: true, error: null },
     addPhoto: { data: { id: photoId, width: 800, height: 600, bytes: 10, created_at: updatedAt }, error: null },
     removePhoto: { data: true, error: null },
+    website: { data: { draft: null, published: null }, error: null },
+    saveWebsiteDraft: { data: { content: {}, updated_at: updatedAt }, error: null },
+    publishWebsite: { data: { slug: 'sample-house', content: {}, published_at: updatedAt }, error: null },
+    unpublishWebsite: { data: true, error: null },
   };
   const store = {};
   for (const method of Object.keys(defaults)) {
     store[method] = async (client, ...args) => {
       assert.equal(client.token, token, 'every database call uses the caller\'s own client');
       calls.push({ method, args });
-      return results[method] ?? defaults[method];
+      const result = results[method] ?? defaults[method];
+      // A list of results: one per call, the last one repeats.
+      return Array.isArray(result)
+        ? result[Math.min(calls.filter((call) => call.method === method).length, result.length) - 1]
+        : result;
     };
   }
   return { store, calls };
@@ -80,7 +88,8 @@ function createPhotoStore({ saveError, data = webp } = {}) {
   };
 }
 
-async function withServer({ enabled = true, role = 'admin', canManageProjects = false, storeResults = {}, photoStore = createPhotoStore(), active = true, run }) {
+async function withServer({ enabled = true, portfolio = false, role = 'admin', canManageProjects = false, storeResults = {}, photoStore = createPhotoStore(), active = true, run }) {
+  const published = [];
   const { store, calls } = createStore({ ownAccess: { data: { canManageProjects }, error: null }, ...storeResults });
   const logs = [];
   const app = express();
@@ -110,7 +119,12 @@ async function withServer({ enabled = true, role = 'admin', canManageProjects = 
     },
   });
   app.use('/api/admin/projects', createProjectsRouter({
-    enabled, store, photoStore, logger: { error: (...args) => logs.push(args) },
+    enabled,
+    store,
+    photoStore,
+    portfolioEnabled: portfolio,
+    onPublishedChange: () => published.push('changed'),
+    logger: { error: (...args) => logs.push(args) },
   }));
   app.use((error, req, res, next) => {
     if (error.type === 'entity.parse.failed' || error.type === 'entity.too.large') {
@@ -121,7 +135,7 @@ async function withServer({ enabled = true, role = 'admin', canManageProjects = 
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
-    return await run(`http://127.0.0.1:${server.address().port}/api/admin/projects`, { calls, logs, photoStore });
+    return await run(`http://127.0.0.1:${server.address().port}/api/admin/projects`, { calls, logs, photoStore, published });
   } finally {
     server.closeAllConnections();
     await new Promise((resolve, reject) => {
@@ -180,9 +194,10 @@ test('access: admin and staff with the permission may edit; other staff may only
     ...options,
     run: async (url) => (await (await fetch(`${url}/access`, { headers: auth })).json()).data,
   });
-  assert.deepEqual(await accessOf({ role: 'admin' }), { is_admin: true, can_edit: true });
-  assert.deepEqual(await accessOf({ role: 'staff', canManageProjects: true }), { is_admin: false, can_edit: true });
-  assert.deepEqual(await accessOf({ role: 'staff' }), { is_admin: false, can_edit: false });
+  assert.deepEqual(await accessOf({ role: 'admin' }), { is_admin: true, can_edit: true, website: false });
+  assert.deepEqual(await accessOf({ role: 'staff', canManageProjects: true }), { is_admin: false, can_edit: true, website: false });
+  assert.deepEqual(await accessOf({ role: 'staff' }), { is_admin: false, can_edit: false, website: false });
+  assert.deepEqual(await accessOf({ role: 'staff', portfolio: true }), { is_admin: false, can_edit: false, website: true });
 });
 
 test('view-only staff can read, and every change is refused before the database', async () => {
@@ -421,6 +436,327 @@ test('a database failure is a safe 503 with a code-only log line', async () => {
       const response = await fetch(url, { headers: auth });
       assert.equal(response.status, 503);
       assert.deepEqual(logs, [['Projects list failed.', { code: 'PGRST205' }]]);
+    },
+  });
+});
+
+// ---- The public side of a project (Website tab) ----
+
+const photoB = '20000000-0000-4000-8000-000000000002';
+const draftAt = '2026-12-15T02:00:00.654321+00:00';
+const websiteContent = (overrides = {}) => ({
+  title: 'Sample house',
+  description: 'A public description.',
+  category: 'renovation',
+  location: 'Quezon City',
+  year: 2026,
+  cover_photo_id: photoId,
+  photo_ids: [photoId],
+  ...overrides,
+});
+const withPhotos = { data: project({ photos: [{ id: photoId }, { id: photoB }] }), error: null };
+const draftOf = (content = websiteContent()) => ({ content, updated_at: draftAt });
+const siteOf = (draft, published = null) => ({ data: { draft, published }, error: null });
+const writes = (calls) => calls.map((call) => call.method)
+  .filter((method) => ['saveWebsiteDraft', 'publishWebsite', 'unpublishWebsite'].includes(method));
+
+test('website side switched off: its routes answer 503 and touch nothing', async () => {
+  await withServer({
+    run: async (url, { calls, published }) => {
+      for (const [path, method] of [['/website', 'GET'], ['/website', 'PUT'], ['/website/publish', 'POST'], ['/website/unpublish', 'POST']]) {
+        const response = await send(`${url}/${projectId}${path}`, method, method === 'GET' ? undefined : {});
+        assert.equal(response.status, 503, `${method} ${path}`);
+        assert.equal((await response.json()).code, 'PORTFOLIO_DISABLED');
+      }
+      assert.deepEqual(methodsCalled(calls), []);
+      assert.deepEqual(published, []);
+    },
+  });
+});
+
+test('website read: every active staff member sees the draft and the published copy', async () => {
+  const published = { slug: 'sample-house', content: websiteContent(), published_at: updatedAt };
+  await withServer({
+    portfolio: true,
+    role: 'staff',
+    storeResults: { website: siteOf(draftOf(), published) },
+    run: async (url, { calls }) => {
+      const response = await fetch(`${url}/${projectId}/website`, { headers: auth });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.deepEqual((await response.json()).data, { draft: draftOf(), published });
+      assert.deepEqual(methodsCalled(calls).sort(), ['get', 'website']);
+      assert.equal((await fetch(`${url}/not-an-id/website`, { headers: auth })).status, 404);
+      assert.equal((await fetch(`${url}/${projectId}/website`)).status, 401);
+    },
+  });
+  await withServer({
+    portfolio: true,
+    storeResults: { get: { data: null, error: null } },
+    run: async (url) => {
+      assert.equal((await fetch(`${url}/${projectId}/website`, { headers: auth })).status, 404);
+    },
+  });
+});
+
+test('draft save: only project editors, and nothing public changes', async () => {
+  await withServer({
+    portfolio: true,
+    role: 'staff',
+    run: async (url, { calls }) => {
+      const response = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: websiteContent() });
+      assert.equal(response.status, 403);
+      assert.deepEqual(methodsCalled(calls), []);
+    },
+  });
+  await withServer({
+    portfolio: true,
+    role: 'staff',
+    canManageProjects: true,
+    storeResults: { get: withPhotos, saveWebsiteDraft: { data: draftOf(), error: null } },
+    run: async (url, { calls, published }) => {
+      const response = await send(`${url}/${projectId}/website`, 'PUT', {
+        expected_updated_at: null,
+        content: websiteContent({ title: '  Sample house  ' }),
+      });
+      assert.equal(response.status, 200);
+      assert.deepEqual((await response.json()).data, { draft: draftOf(), published: null });
+      // First save: no earlier draft time; the cleaned content is stored.
+      assert.deepEqual(calls.at(-1), { method: 'saveWebsiteDraft', args: [projectId, null, websiteContent()] });
+      assert.deepEqual(writes(calls), ['saveWebsiteDraft']);
+      assert.deepEqual(published, [], 'saving a draft is not a publication');
+    },
+  });
+});
+
+test('draft save: refused bodies, foreign photos and a draft someone else changed', async () => {
+  await withServer({
+    portfolio: true,
+    storeResults: { get: withPhotos, website: siteOf(draftOf()) },
+    run: async (url, { calls }) => {
+      const put = (body) => send(`${url}/${projectId}/website`, 'PUT', body);
+      for (const body of [
+        [], {}, { content: websiteContent() }, { expected_updated_at: 'yesterday', content: websiteContent() },
+        { expected_updated_at: null, content: websiteContent(), slug: 'chosen-by-me' },
+      ]) {
+        assert.equal((await put(body)).status, 400, JSON.stringify(body));
+      }
+      const invalid = await put({ expected_updated_at: draftAt, content: websiteContent({ year: 1500 }) });
+      assert.equal(invalid.status, 400);
+      assert.deepEqual(Object.keys((await invalid.json()).errors), ['year']);
+      const extra = await put({ expected_updated_at: draftAt, content: { ...websiteContent(), internal_notes: 'x' } });
+      assert.equal(extra.status, 400);
+      // A photo of another project (or none at all) cannot be chosen.
+      const foreign = '20000000-0000-4000-8000-0000000000ff';
+      const other = await put({ expected_updated_at: draftAt, content: websiteContent({ photo_ids: [foreign], cover_photo_id: foreign }) });
+      assert.equal(other.status, 400);
+      assert.deepEqual(Object.keys((await other.json()).errors), ['photo_ids']);
+      // The draft on the server is newer than, or different from, the one edited.
+      for (const expected of [null, updatedAt]) {
+        const conflict = await put({ expected_updated_at: expected, content: websiteContent() });
+        assert.equal(conflict.status, 409);
+        assert.equal((await conflict.json()).code, 'WEBSITE_CHANGED');
+      }
+      assert.deepEqual(writes(calls), []);
+      const saved = await put({ expected_updated_at: draftAt, content: websiteContent() });
+      assert.equal(saved.status, 200);
+      assert.deepEqual(calls.at(-1), { method: 'saveWebsiteDraft', args: [projectId, draftAt, websiteContent()] });
+    },
+  });
+  // No draft yet, but the page believes there is one.
+  await withServer({
+    portfolio: true,
+    storeResults: { get: withPhotos },
+    run: async (url, { calls }) => {
+      const response = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: draftAt, content: websiteContent() });
+      assert.equal(response.status, 409);
+      assert.deepEqual(writes(calls), []);
+    },
+  });
+  // The database is the last word: lost race, refused, invalid.
+  for (const [result, status] of [
+    [{ data: null, error: null }, 409],
+    [{ data: null, error: { code: '42501' } }, 403],
+    [{ data: null, error: { code: '23514' } }, 400],
+    [{ data: null, error: { code: 'XX000' } }, 503],
+  ]) {
+    await withServer({
+      portfolio: true,
+      storeResults: { get: withPhotos, saveWebsiteDraft: result },
+      run: async (url) => {
+        const response = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: websiteContent() });
+        assert.equal(response.status, status);
+      },
+    });
+  }
+});
+
+test('publish: administrators only; a project editor cannot publish', async () => {
+  for (const options of [{ role: 'staff' }, { role: 'staff', canManageProjects: true }]) {
+    await withServer({
+      ...options,
+      portfolio: true,
+      storeResults: { get: withPhotos, website: siteOf(draftOf()) },
+      run: async (url, { calls, published }) => {
+        const base = `${url}/${projectId}/website`;
+        assert.equal((await send(`${base}/publish`, 'POST', { expected_updated_at: draftAt })).status, 403);
+        assert.equal((await send(`${base}/unpublish`, 'POST', undefined)).status, 403);
+        assert.deepEqual(methodsCalled(calls), []);
+        assert.deepEqual(published, []);
+      },
+    });
+  }
+});
+
+test('publish: the saved draft goes public under an address made from its title', async () => {
+  const publishedRow = { slug: 'sample-house', content: websiteContent(), published_at: updatedAt };
+  await withServer({
+    portfolio: true,
+    storeResults: {
+      get: withPhotos,
+      website: siteOf(draftOf()),
+      publishWebsite: { data: publishedRow, error: null },
+    },
+    run: async (url, { calls, published }) => {
+      const response = await send(`${url}/${projectId}/website/publish`, 'POST', { expected_updated_at: draftAt });
+      assert.equal(response.status, 200);
+      assert.deepEqual((await response.json()).data, { draft: draftOf(), published: publishedRow });
+      assert.deepEqual(calls.at(-1), { method: 'publishWebsite', args: [projectId, 'sample-house', websiteContent()] });
+      assert.deepEqual(published, ['changed']);
+    },
+  });
+  // The address is taken: a number is added.
+  await withServer({
+    portfolio: true,
+    storeResults: {
+      get: withPhotos,
+      website: siteOf(draftOf()),
+      publishWebsite: [
+        { data: null, error: { code: '23505' } },
+        { data: null, error: { code: '23505' } },
+        { data: { ...publishedRow, slug: 'sample-house-3' }, error: null },
+      ],
+    },
+    run: async (url, { calls }) => {
+      const response = await send(`${url}/${projectId}/website/publish`, 'POST', { expected_updated_at: draftAt });
+      assert.equal(response.status, 200);
+      assert.deepEqual(
+        calls.filter((call) => call.method === 'publishWebsite').map((call) => call.args[1]),
+        ['sample-house', 'sample-house-2', 'sample-house-3'],
+      );
+    },
+  });
+  // Already public: the copy is replaced and keeps its address.
+  await withServer({
+    portfolio: true,
+    storeResults: {
+      get: withPhotos,
+      website: siteOf(draftOf(websiteContent({ title: 'A new title' })), publishedRow),
+    },
+    run: async (url, { calls, published }) => {
+      const response = await send(`${url}/${projectId}/website/publish`, 'POST', { expected_updated_at: draftAt });
+      assert.equal(response.status, 200);
+      assert.deepEqual(calls.at(-1), {
+        method: 'publishWebsite',
+        args: [projectId, null, websiteContent({ title: 'A new title' })],
+      });
+      assert.deepEqual(published, ['changed']);
+    },
+  });
+});
+
+test('publish: refused when nothing is saved, when it is not ready, or when the draft changed', async () => {
+  const attempt = async (storeResults, body = { expected_updated_at: draftAt }) => withServer({
+    portfolio: true,
+    storeResults: { get: withPhotos, ...storeResults },
+    run: async (url, { calls, published }) => {
+      const response = await send(`${url}/${projectId}/website/publish`, 'POST', body);
+      return { status: response.status, body: await response.json(), wrote: writes(calls), published };
+    },
+  });
+  for (const body of [{}, { expected_updated_at: null }, { expected_updated_at: draftAt, slug: 'mine' }, { expected_updated_at: draftAt, content: websiteContent() }]) {
+    const bad = await attempt({ website: siteOf(draftOf()) }, body);
+    assert.equal(bad.status, 400, JSON.stringify(body));
+    assert.deepEqual(bad.wrote, []);
+  }
+  const noDraft = await attempt({});
+  assert.equal(noDraft.status, 400);
+  assert.deepEqual(noDraft.wrote, []);
+
+  const stale = await attempt({ website: siteOf(draftOf()) }, { expected_updated_at: updatedAt });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.code, 'WEBSITE_CHANGED');
+  assert.deepEqual(stale.wrote, []);
+
+  for (const [content, field] of [
+    [websiteContent({ title: '' }), 'title'],
+    [websiteContent({ photo_ids: [], cover_photo_id: null }), 'photo_ids'],
+    // A chosen photo that is no longer part of the project.
+    [websiteContent({ photo_ids: ['20000000-0000-4000-8000-0000000000ff'], cover_photo_id: '20000000-0000-4000-8000-0000000000ff' }), 'photo_ids'],
+  ]) {
+    const notReady = await attempt({ website: siteOf(draftOf(content)) });
+    assert.equal(notReady.status, 400, field);
+    assert.equal(notReady.body.code, 'WEBSITE_NOT_READY');
+    assert.ok(notReady.body.errors[field], field);
+    assert.deepEqual(notReady.wrote, []);
+    assert.deepEqual(notReady.published, []);
+  }
+
+  // What the database can still refuse. Nothing is announced as published.
+  for (const [error, status, code] of [
+    [{ code: 'BWPDR' }, 409, 'WEBSITE_CHANGED'],
+    [{ code: 'BWPRQ' }, 400, 'WEBSITE_NOT_READY'],
+    [{ code: '42501' }, 403, undefined],
+    [{ code: 'XX000' }, 503, undefined],
+  ]) {
+    const refused = await attempt({ website: siteOf(draftOf()), publishWebsite: { data: null, error } });
+    assert.equal(refused.status, status, error.code);
+    assert.equal(refused.body.code, code, error.code);
+    assert.deepEqual(refused.published, [], error.code);
+  }
+  // Eight addresses taken: it stops, and nothing is public.
+  const taken = await attempt({ website: siteOf(draftOf()), publishWebsite: { data: null, error: { code: '23505' } } });
+  assert.equal(taken.status, 409);
+  assert.equal(taken.wrote.length, 8);
+  assert.deepEqual(taken.published, []);
+});
+
+test('unpublish: an administrator takes the project off the website; nothing else is touched', async () => {
+  await withServer({
+    portfolio: true,
+    run: async (url, { calls, published, photoStore }) => {
+      const response = await send(`${url}/${projectId}/website/unpublish`, 'POST', undefined);
+      assert.equal(response.status, 200);
+      assert.deepEqual((await response.json()).data, { published: null, was_published: true });
+      assert.deepEqual(methodsCalled(calls), ['unpublishWebsite']);
+      assert.deepEqual(calls.at(-1).args, [projectId]);
+      assert.deepEqual(published, ['changed']);
+      assert.deepEqual(photoStore.calls, [], 'no photo file is removed');
+    },
+  });
+  for (const [error, status] of [[{ code: '42501' }, 403], [{ code: 'XX000' }, 503]]) {
+    await withServer({
+      portfolio: true,
+      storeResults: { unpublishWebsite: { data: null, error } },
+      run: async (url, { published }) => {
+        assert.equal((await send(`${url}/${projectId}/website/unpublish`, 'POST', undefined)).status, status);
+        assert.deepEqual(published, []);
+      },
+    });
+  }
+});
+
+test('a photo that is on the website cannot be removed, and its file stays', async () => {
+  await withServer({
+    portfolio: true,
+    storeResults: { removePhoto: { data: null, error: { code: 'BWPUB' } } },
+    run: async (url, { photoStore }) => {
+      const response = await fetch(`${url}/${projectId}/photos/${photoId}`, { method: 'DELETE', headers: auth });
+      assert.equal(response.status, 409);
+      const body = await response.json();
+      assert.equal(body.code, 'PHOTO_ON_WEBSITE');
+      assert.match(body.message, /shown on the website/);
+      assert.deepEqual(photoStore.calls, []);
     },
   });
 });

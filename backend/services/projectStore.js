@@ -3,7 +3,8 @@ import { projectStatuses } from '../../shared/projectSpec.js';
 // Projects: every database call of the Projects page. Each call uses the
 // signed-in person's OWN Supabase client (their token), so the database
 // itself decides what they may read or change (row-level security in
-// backend/sql/p1_projects.sql). The service role is never used here.
+// backend/sql/p1_projects.sql and p2_project_website.sql). The service role
+// is never used here.
 //
 // Every function answers { data, error } and never throws; error carries a
 // short code only.
@@ -28,6 +29,15 @@ const orders = {
 export function isProjectsEnabled(value) {
   return value === 'true';
 }
+
+// The public side of projects (Website tab, Portfolio): its own switch,
+// because it needs backend/sql/p2_project_website.sql on the database.
+export function isPortfolioEnabled(value) {
+  return value === 'true';
+}
+
+const websiteColumns = 'content, updated_at';
+const publishedColumns = 'slug, content, published_at';
 
 function failure(error) {
   const code = typeof error?.code === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(error.code)
@@ -266,6 +276,100 @@ export function createProjectStore({ pageSize = PROJECTS_PAGE_SIZE } = {}) {
           return failure(error ?? { code: 'invalid_result' });
         }
         return { data, error: null };
+      });
+    },
+
+    // ---- The public side of a project (p2_project_website.sql) ----
+
+    // The draft and the published copy of one project; each may be null.
+    website(client, projectId) {
+      return attempt(async () => {
+        const [draft, published] = await Promise.all([
+          client.from('project_website').select(websiteColumns).eq('project_id', projectId).maybeSingle(),
+          client.from('project_published').select(publishedColumns).eq('project_id', projectId).maybeSingle(),
+        ]);
+        if (draft.error || published.error) {
+          return failure(draft.error ?? published.error);
+        }
+        return { data: { draft: draft.data ?? null, published: published.data ?? null }, error: null };
+      });
+    },
+
+    // Saves the draft only if nobody saved it since `expectedUpdatedAt`
+    // (null: there was no draft yet). data: null means someone did.
+    saveWebsiteDraft(client, projectId, expectedUpdatedAt, content) {
+      return attempt(async () => {
+        if (expectedUpdatedAt === null) {
+          const { data, error } = await client
+            .from('project_website')
+            .insert({ project_id: projectId, content })
+            .select(websiteColumns)
+            .single();
+          if (error) {
+            // 23505: a draft was started in the meantime.
+            return error.code === '23505' ? { data: null, error: null } : failure(error);
+          }
+          return data ? { data, error: null } : failure({ code: 'invalid_result' });
+        }
+        const { data, error } = await client
+          .from('project_website')
+          .update({ content })
+          .eq('project_id', projectId)
+          .eq('updated_at', expectedUpdatedAt)
+          .select(websiteColumns);
+        if (error) {
+          return failure(error);
+        }
+        if (!Array.isArray(data)) {
+          return failure({ code: 'invalid_result' });
+        }
+        return { data: data.length === 1 ? data[0] : null, error: null };
+      });
+    },
+
+    // Makes `content` (which must be the saved draft: the database checks)
+    // the published copy. With a slug: a first publication under that
+    // address. Without: the published copy is replaced, same address.
+    publishWebsite(client, projectId, slug, content) {
+      return attempt(async () => {
+        if (slug !== null) {
+          const { data, error } = await client
+            .from('project_published')
+            .insert({ project_id: projectId, slug, content })
+            .select(publishedColumns)
+            .single();
+          if (error || !data) {
+            return failure(error ?? { code: 'invalid_result' });
+          }
+          return { data, error: null };
+        }
+        const { data, error } = await client
+          .from('project_published')
+          .update({ content })
+          .eq('project_id', projectId)
+          .select(publishedColumns);
+        if (error) {
+          return failure(error);
+        }
+        if (!Array.isArray(data)) {
+          return failure({ code: 'invalid_result' });
+        }
+        return { data: data.length === 1 ? data[0] : null, error: null };
+      });
+    },
+
+    // Takes the published copy away. data: true when there was one.
+    unpublishWebsite(client, projectId) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('project_published')
+          .delete()
+          .eq('project_id', projectId)
+          .select('slug');
+        if (error) {
+          return failure(error);
+        }
+        return { data: Array.isArray(data) && data.length === 1, error: null };
       });
     },
 

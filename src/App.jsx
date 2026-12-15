@@ -19,8 +19,27 @@ const sectionOrder = [
   'contact',
 ]
 
+// Jumps to a section (no scrolling animation: the visitor just arrived),
+// leaving room for the floating navigation bar.
+function scrollToSection(sectionId) {
+  const target = document.getElementById(sectionId)
+  if (!target) return
+  window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - 110, behavior: 'instant' })
+}
+
 function App() {
   const [activeSection, setActiveSection] = useState('home')
+
+  // Arriving from another page with a section in the address (/#projects):
+  // go there, and once more shortly after, when the sections above have
+  // settled.
+  useEffect(() => {
+    const sectionId = window.location.hash.slice(1)
+    if (!sectionOrder.includes(sectionId) || sectionId === 'home') return undefined
+    scrollToSection(sectionId)
+    const timer = setTimeout(() => scrollToSection(sectionId), 400)
+    return () => clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     const sections = sectionOrder

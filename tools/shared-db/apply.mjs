@@ -34,6 +34,15 @@
 // website) and the Projects checks, all rolled back. Start there with
 // --from=P10.
 //
+// Project website side (added 2026-12-15; NOT approved for the shared
+// database yet: each run there needs the owner's approval): phases P12 and
+// P13 apply backend/sql/p2_project_website.sql (two new tables for the
+// Website tab of a project and the public Portfolio, and one new trigger on
+// the photo list; nothing else existing is changed) the same way: read-only
+// readiness check and dry run first, then COMMIT, then a look from outside,
+// the existing checks (inquiries, staff, website) and the checks of the
+// website side, all rolled back. Start there with --from=P12.
+//
 // psql, pg_dump and pg_dumpall run in the pinned local image
 // (docker run --rm, no published ports, --pull never). One phase at a time;
 // after each phase the runner writes its results to
@@ -81,6 +90,8 @@ export const CHANGES = Object.freeze({
   w2: Object.freeze({ file: W2_FILE, sha256: '87b9562f876eca520e51d50cbc779a130417a3b0d9ca7a84938a7a49d6e58379', commitLine: 1338, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
   // Projects (written by hand; applied on the shared database 2026-12-14, final since then).
   projects: Object.freeze({ file: 'backend/sql/p1_projects.sql', sha256: 'b570d16ca98d64697caf40b71c7e41a201f87d64c2985ce8c35e6ba40bf5ea4a', commitLine: 395, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
+  // The website side of projects (written by hand, 2026-12-15).
+  projectWebsite: Object.freeze({ file: 'backend/sql/p2_project_website.sql', sha256: 'c2cb2645eda938170462fb0ee1b22155f8ec20e84a8d84a1a0acc63a23f4cfa1', commitLine: 418, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
 });
 
 // Projects: what the change adds, and nothing else.
@@ -108,6 +119,39 @@ export const PROJECT_GRANTS = Object.freeze({
   'authenticated on projects': { table: ['SELECT'], insert_columns: [...projectFields].sort(), update_columns: [...projectFields].sort(), select_any_column: true },
   'authenticated on project_photos': { table: ['DELETE', 'SELECT'], insert_columns: ['bytes', 'height', 'id', 'project_id', 'width'], update_columns: [], select_any_column: true },
   'authenticated on project_editors': { table: ['DELETE', 'SELECT'], insert_columns: ['staff_id'], update_columns: [], select_any_column: true },
+});
+
+// The website side of projects: what the change adds, and nothing else.
+export const PORTFOLIO_TABLES = Object.freeze(['project_published', 'project_website']);
+export const PORTFOLIO_FUNCTIONS = Object.freeze(['project_website_photo_guard', 'project_website_publish', 'project_website_stamp']);
+export const PORTFOLIO_PHOTO_TRIGGER = 'project_photos:project_photos_website_guard:O';
+// The triggers on the two tables and ALL triggers on the photo list afterwards.
+export const PORTFOLIO_TRIGGERS = Object.freeze([...PROJECT_TRIGGERS.filter((t) => t.startsWith('project_photos:')), PORTFOLIO_PHOTO_TRIGGER,
+  'project_published:project_published_publish:O', 'project_website:project_website_stamp:O'].sort());
+// [table, policy name, action, role]: signed-in people, except the one read
+// rule for the backend's service key (the public website reads through it).
+export const PORTFOLIO_POLICIES = Object.freeze([
+  ['project_published', 'Active staff can view published projects', 'r', 'authenticated'],
+  ['project_published', 'Administrators can publish project changes', 'w', 'authenticated'],
+  ['project_published', 'Administrators can publish projects', 'a', 'authenticated'],
+  ['project_published', 'Administrators can unpublish projects', 'd', 'authenticated'],
+  ['project_published', 'The public website reads published projects', 'r', 'service_role'],
+  ['project_website', 'Active staff can view project website drafts', 'r', 'authenticated'],
+  ['project_website', 'Project managers can save project website drafts', 'w', 'authenticated'],
+  ['project_website', 'Project managers can start project website drafts', 'a', 'authenticated'],
+].map(Object.freeze));
+const NO_ACCESS = Object.freeze({ table: [], select_columns: [], insert_columns: [], update_columns: [] });
+// What each API role may do with the two tables. The service key reads
+// three columns of the published copies and nothing else; without a
+// sign-in (anon) there is nothing at all.
+export const PORTFOLIO_GRANTS = Object.freeze({
+  ...Object.fromEntries(['anon', 'braunwork_function_owner'].flatMap((role) => PORTFOLIO_TABLES.map((table) => [`${role} on ${table}`, NO_ACCESS]))),
+  'service_role on project_website': NO_ACCESS,
+  'service_role on project_published': { table: [], select_columns: ['content', 'published_at', 'slug'], insert_columns: [], update_columns: [] },
+  'authenticated on project_website': { table: ['SELECT'], select_columns: ['content', 'created_at', 'created_by', 'project_id', 'updated_at', 'updated_by'],
+    insert_columns: ['content', 'project_id'], update_columns: ['content'] },
+  'authenticated on project_published': { table: ['DELETE', 'SELECT'], select_columns: ['content', 'project_id', 'published_at', 'published_by', 'slug'],
+    insert_columns: ['content', 'project_id', 'slug'], update_columns: ['content'] },
 });
 
 // W2: the functions whose text the change replaces (owner and grants must
@@ -144,6 +188,10 @@ export const LOCAL_EXPECTED = Object.freeze({
   // After Projects on top of that: the rehearsal of 2026-12-14 (throwaway
   // container with W2, run from P10; its export before was the value above).
   afterProjects: '5f2ca1b1759b3501660799849c987e9c59f6b45ecc59fb713212e3ec6d803bd7',
+  // After the project website side on top of that: the rehearsal of
+  // 2026-12-15 (throwaway container with Projects, run from P12; its export
+  // before was the value above).
+  afterProjectWebsite: 'e5bd1f889159ebdcc1f0ca010f8e3cfa9933ef3bab0cd039fe1a915bbf413013',
 });
 
 const exportArgs = Object.freeze({
@@ -498,6 +546,117 @@ export function judgeProjectsVerify(v, rowsAfter) {
   return problems;
 }
 
+// Before the project website change is even tried as a dry run: s is the
+// result of sql/portfolio_snapshot.sql. Projects must be there, nothing of
+// the website side yet, and the photo list must have exactly its two
+// Projects triggers.
+export function portfolioReadiness(s) {
+  const problems = [];
+  if (!isRecord(s) || !isRecord(s.w_tables) || !isRecord(s.w_functions)) return ['the snapshot of the project website side could not be read'];
+  if (s.w_projects_there?.tables !== 3) problems.push('Projects is not applied here (its three protected tables were not found)');
+  if (Object.keys(s.w_tables).length) problems.push(`a table of the website side already exists: ${Object.keys(s.w_tables).join(', ')}`);
+  if (Object.keys(s.w_functions).length) problems.push(`a function of the website side already exists: ${Object.keys(s.w_functions).join(', ')}`);
+  const photoTriggers = PROJECT_TRIGGERS.filter((t) => t.startsWith('project_photos:'));
+  if (!isDeepStrictEqual(s.w_triggers, photoTriggers)) problems.push(`the photo list does not have exactly its two Projects triggers: ${JSON.stringify(s.w_triggers ?? null)}`);
+  if (s.w_auth_uid?.reads_request_claims !== true) problems.push('auth.uid() does not read request.jwt.claims: the access rules would recognise nobody');
+  if (!isRecord(s.w_can_act_as) || ['anon', 'authenticated', 'service_role'].some((r) => s.w_can_act_as[r] !== true)) problems.push('this session cannot act as the API roles, so the checks after the change could not run');
+  return problems;
+}
+
+// What the read-only snapshots around the project website change must show.
+// pre, post: { w1, w2, projects, portfolio } (values of sql/after_w1.sql,
+// sql/after_w2.sql, sql/projects_snapshot.sql and sql/portfolio_snapshot.sql)
+// taken right before and right after it. A second look from outside: the
+// two tables exactly as designed, one more trigger on the photo list,
+// everything else as it was. Row counts of the internal project tables are
+// evidence only (people may be working).
+export function judgePortfolio(pre, post) {
+  const problems = [...portfolioReadiness(pre?.portfolio).map((p) => `before the change: ${p}`)];
+  const a = pre?.portfolio;
+  const b = post?.portfolio;
+  if (!isRecord(a) || !isRecord(b)) return [...problems, 'the snapshot of the project website side after the change could not be read'];
+  const unchanged = (before, after, keys) => {
+    for (const k of keys) if (after?.[k] === undefined || !isDeepStrictEqual(before?.[k], after[k])) problems.push(`${k} differs from the state before the change (or could not be read)`);
+  };
+  // Unchanged: every other table (projects, photos, editors and staff among
+  // them) and function, the Projects rules, the website.
+  unchanged(a, b, ['w_other_tables', 'w_other_functions', 'w_public_functions', 'w_auth_uid']);
+  unchanged(pre?.projects, post?.projects, ['p_tables', 'p_policies', 'p_grants', 'p_public_grants', 'p_functions', 'p_public_functions', 'p_published', 'p_staff_table', 'p_auth_uid']);
+  unchanged(pre?.w1, post?.w1, ['V1', 'V2', 'V5', 'w1_execute', 'migration_a_execute', 'private_schema_access', 'w1_tables_rls']);
+  unchanged(pre?.w2, post?.w2, ['w2_functions', 'w2_helper', 'w2_schema_create', 'w2_triggers', 'w2_doc_lists']);
+  if (!isDeepStrictEqual(post?.projects?.p_triggers, [...PROJECT_TRIGGERS, PORTFOLIO_PHOTO_TRIGGER].sort())) problems.push(`the Projects triggers are not the four of Projects plus the photo guard: ${JSON.stringify(post?.projects?.p_triggers ?? null)}`);
+  // Added: exactly the two tables, protected, empty.
+  const wantTable = { owner: 'postgres', rls: true, forced: true };
+  if (!isDeepStrictEqual(Object.keys(b.w_tables ?? {}).sort(), [...PORTFOLIO_TABLES])) problems.push(`tables of the website side: ${Object.keys(b.w_tables ?? {}).sort().join(', ') || 'none'}`);
+  for (const t of PORTFOLIO_TABLES) {
+    if (!isDeepStrictEqual(b.w_tables?.[t], wantTable)) problems.push(`${t} is not owned by postgres with row-level security enabled and forced: ${JSON.stringify(b.w_tables?.[t] ?? null)}`);
+    if (b.w_rows?.[t] !== 0) problems.push(`${t} is not empty: ${JSON.stringify(b.w_rows?.[t] ?? null)}`);
+  }
+  const policies = Array.isArray(b.w_policies) ? b.w_policies : [];
+  const wantPolicies = PORTFOLIO_POLICIES.map(([table, name, cmd, role]) => ({ table, name, cmd, permissive: true, roles: [role] }));
+  if (!isDeepStrictEqual(policies, wantPolicies)) problems.push(`the policies are not the ${wantPolicies.length} designed ones: ${JSON.stringify(policies.map((p) => [p.table, p.name, p.cmd, p.roles]))}`.slice(0, 700));
+  if (!isDeepStrictEqual(b.w_grants, PORTFOLIO_GRANTS)) {
+    const keys = [...new Set([...Object.keys(b.w_grants ?? {}), ...Object.keys(PORTFOLIO_GRANTS)])].filter((k) => !isDeepStrictEqual(b.w_grants?.[k], PORTFOLIO_GRANTS[k]));
+    problems.push(`the grants are not as designed: ${keys.map((k) => `${k} ${JSON.stringify(b.w_grants?.[k] ?? null)}`).join('; ')}`.slice(0, 700));
+  }
+  if (b.w_public_grants?.count !== 0) problems.push('something on a table of the website side is granted to everyone (PUBLIC)');
+  const wantFunction = { owner: 'postgres', security_definer: false, search_path_empty: true, api_roles_may_call: false };
+  if (!isDeepStrictEqual(Object.keys(b.w_functions ?? {}).sort(), [...PORTFOLIO_FUNCTIONS])) problems.push(`functions of the website side: ${Object.keys(b.w_functions ?? {}).sort().join(', ') || 'none'}`);
+  for (const f of PORTFOLIO_FUNCTIONS) if (!isDeepStrictEqual(b.w_functions?.[f], wantFunction)) problems.push(`${f} is not as designed: ${JSON.stringify(b.w_functions?.[f] ?? null)}`);
+  if (b.w_public_functions?.count !== 0) problems.push('a project function exists in the public schema');
+  if (!isDeepStrictEqual(b.w_triggers, [...PORTFOLIO_TRIGGERS])) problems.push(`triggers: ${JSON.stringify(b.w_triggers ?? null)}`);
+  if (!isDeepStrictEqual(b.w_realtime, [])) problems.push('a table of the website side is sent to Realtime subscribers');
+  return problems;
+}
+
+// What the functional checks of the website side (sql/verify_portfolio.sql)
+// must show. v: the result of that run; rowsAfter: w_rows of a snapshot
+// taken after it (nothing may be kept).
+export const PORTFOLIO_VERIFY_ERRORS = Object.freeze({
+  shape: 'The website details of the project are invalid.',
+  notTheDraft: 'Only the saved draft of a project can be published.',
+  photoOnWebsite: 'This photo is shown on the website.',
+  deniedDrafts: 'permission denied for table project_website',
+  deniedPublished: 'permission denied for table project_published',
+  deniedProjects: 'permission denied for table projects',
+  rlsPublished: 'new row violates row-level security policy for table "project_published"',
+});
+export function judgePortfolioVerify(v, rowsAfter) {
+  const problems = [];
+  const val = v?.values ?? {};
+  const is = (key, want) => { if (!isDeepStrictEqual(val[key], want)) problems.push(`${key}: ${JSON.stringify(val[key] ?? null)}, expected ${JSON.stringify(want)}`); };
+  if (v?.status !== 0) problems.push(`psql exit ${v?.status}`);
+  const people = val.vw_people;
+  if (!isRecord(people) || people.admin !== true || typeof people.staff !== 'boolean') return [...problems, `no active administrator to check with: ${JSON.stringify(people ?? null)}`];
+  const staff = people.staff;
+  is('vw_admin_photos', { rows: 3, adder_is_caller: true });
+  is('vw_admin_draft', { rows: 2, creator_is_caller: true });
+  is('vw_admin_publish', { rows: 1, publisher_is_caller: true });
+  is('vw_draft_edit', { rows: 1, editor_is_caller: true });
+  is('vw_published_unchanged', { rows: 1, old_title: true, draft_differs: true });
+  is('vw_other_photo_removed', { rows: 1 });
+  if (staff) {
+    is('vw_staff_read', { drafts: 2, published: 1 });
+    is('vw_staff_save', { rows: 0 });
+    is('vw_staff_unpublish', { rows: 0 });
+  } else {
+    for (const k of ['vw_staff_read', 'vw_staff_save', 'vw_staff_unpublish']) if (k in val) problems.push(`${k} present although no staff member was found`);
+  }
+  is('vw_stranger_read', { drafts: 0, published: 0 });
+  is('vw_service_read', { rows: 1, seven_fields: true, dated: true });
+  is('vw_admin_unpublish', { rows: 1, draft_kept: true, project_kept: true, photo_kept: true });
+  is('vw_photo_removed_after', { rows: 1 });
+  is('vw_rows_inside', { drafts: 2, published: 0 });
+  for (const k of ['vw_anon_read', 'vw_anon_drafts', 'vw_service_ids', 'vw_service_drafts', 'vw_service_projects']) if (k in val) problems.push(`${k}: the role was allowed to read what it must not`);
+  // Exactly the expected refusals, nothing else.
+  const E = PORTFOLIO_VERIFY_ERRORS;
+  const want = [E.shape, E.notTheDraft, E.photoOnWebsite, E.deniedDrafts, ...(staff ? [E.rlsPublished] : []),
+    E.deniedPublished, E.deniedDrafts, E.deniedPublished, E.deniedDrafts, E.deniedProjects, E.deniedPublished];
+  if (!isDeepStrictEqual(v?.errors ?? [], want)) problems.push(`refusals: ${JSON.stringify(v?.errors ?? [])}, expected ${JSON.stringify(want)}`.slice(0, 900));
+  for (const t of PORTFOLIO_TABLES) if (rowsAfter?.[t] !== 0) problems.push(`${t} is not empty after the checks: ${JSON.stringify(rowsAfter?.[t] ?? null)}`);
+  return problems;
+}
+
 // The first connection decides whether anything else is tried: a failed
 // sign-in is never repeated by this program (Supabase blocks an address for
 // a while after repeated wrong passwords). The text comes from psql and
@@ -755,6 +914,8 @@ export const PHASES = Object.freeze([
   { id: 'P9', title: 'W2 (COMMIT), then the checks: inquiries, staff, website (rolled back)' },
   { id: 'P10', title: 'Projects: readiness check and dry run (ends in ROLLBACK; nothing kept)' },
   { id: 'P11', title: 'Projects (COMMIT), then the checks: inquiries, staff, website, projects (rolled back)' },
+  { id: 'P12', title: 'Project website side: readiness check and dry run (ends in ROLLBACK; nothing kept)' },
+  { id: 'P13', title: 'Project website side (COMMIT), then the checks: inquiries, staff, website, project website side (rolled back)' },
 ]);
 
 class Stop extends Error {}
@@ -1004,6 +1165,55 @@ async function main() {
         say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (… + W2 + Projects)`);
         stopIf('P11', [...data.steps.apply.problems, ...(data.projectsProblems ?? []), ...(data.verifyProblems ?? []), ...(data.projectsVerifyProblems ?? []),
           ...(data.steps.apply.problems.length === 0 && data.schemaOnlyGained !== true ? ['the schema export after Projects is not the export before it plus new lines'] : [])], data);
+        exportLabels.beforeProjectWebsite = 'E5_after_projects';
+      } else if (ph.id === 'P12') {
+        // The export to compare with: the one after Projects from this run,
+        // or, when the run starts here, the one P0 has just taken.
+        const base = exports.E5 ?? (from === 'P12' ? exports.E0 : null);
+        const ready = run.readOnly('P12_portfolio_snapshot', sql('portfolio_snapshot.sql'));
+        data.portfolio = ready.values;
+        data.readinessProblems = portfolioReadiness(ready.values);
+        say(`  readiness: ${data.readinessProblems.length ? `PROBLEM: ${data.readinessProblems.join('; ')}` : 'as expected (Projects is there, nothing of its website side yet)'}`);
+        stopIf('P12', data.readinessProblems, data);
+        data.steps.dry = change('P12', 'projectWebsite', 'dry');
+        stopIf('P12', data.steps.dry.problems, data);
+        data.state = state('P12_state').values;
+        data.export = exports.E5b = run.exportE('E5_after_project_website_dry_run');
+        if (base) stopIf('P12', sameAs(exports.E5b, base) ? [] : ['the export after the dry run of the project website side differs from the export before it'], data);
+        else data.exportNotCompared = 'no export from before the dry run in this run';
+      } else if (ph.id === 'P13') {
+        const snapshot = (label) => ({ w1: run.readOnly(`P13_${label}_w1`, sql('after_w1.sql')).values, w2: run.readOnly(`P13_${label}_w2`, sql('after_w2.sql')).values,
+          projects: run.readOnly(`P13_${label}_projects`, sql('projects_snapshot.sql')).values, portfolio: run.readOnly(`P13_${label}_portfolio`, sql('portfolio_snapshot.sql')).values });
+        data.before = snapshot('before');
+        data.steps.apply = change('P13', 'projectWebsite', 'apply');
+        data.after = snapshot('after');
+        if (data.steps.apply.problems.length === 0) {
+          data.portfolioProblems = judgePortfolio(data.before, data.after);
+          say(`  project website side seen from outside: ${data.portfolioProblems.length ? `PROBLEM: ${data.portfolioProblems.join('; ')}` : 'as expected'}`);
+          // The existing checks (inquiries, staff, website), unchanged.
+          verify('P13', 4, data);
+          say('  checks of the project website side: running…');
+          const v = run.readOnly('P13_verify_portfolio', sql('verify_portfolio.sql'));
+          data.verifyPortfolio = v.values;
+          data.verifyPortfolioErrors = v.errors;
+          data.afterChecks = run.readOnly('P13_after_checks_portfolio', sql('portfolio_snapshot.sql')).values;
+          data.portfolioVerifyProblems = judgePortfolioVerify(v, data.afterChecks?.w_rows);
+          // Evidence: the internal project tables hold as many rows as before the checks.
+          data.projectRowsKept = isDeepStrictEqual(data.after?.portfolio?.w_project_rows, data.afterChecks?.w_project_rows);
+          say(`  checks of the project website side: ${data.portfolioVerifyProblems.length ? `PROBLEM: ${data.portfolioVerifyProblems.join('; ')}` : 'as expected, nothing kept'}`);
+        } else data.state = state('P13_state').values;
+        data.export = exports.E6 = run.exportE('E6_after_project_website');
+        // Line by line: the export after is the export before plus new lines.
+        const beforeText = run.savedSchema(exportLabels.beforeProjectWebsite ?? (from === 'P12' || from === 'P13' ? 'E0' : ''));
+        const afterText = run.savedSchema('E6_after_project_website');
+        data.schemaOnlyGained = beforeText && afterText ? beforeText !== afterText && onlyAdditions(beforeText, afterText) : null;
+        if (data.steps.apply.problems.length === 0) {
+          say(`  schema export: ${data.schemaOnlyGained === true ? 'only new lines were added; no existing line changed' : data.schemaOnlyGained === false ? 'PROBLEM: an existing line changed or was removed' : 'could not be compared line by line'}`);
+        }
+        data.localComparison = { expectedSchema: LOCAL_EXPECTED.afterProjectWebsite, matches: exports.E6.schema === LOCAL_EXPECTED.afterProjectWebsite };
+        say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (… + Projects + project website side)`);
+        stopIf('P13', [...data.steps.apply.problems, ...(data.portfolioProblems ?? []), ...(data.verifyProblems ?? []), ...(data.portfolioVerifyProblems ?? []),
+          ...(data.steps.apply.problems.length === 0 && data.schemaOnlyGained !== true ? ['the schema export after the project website side is not the export before it plus new lines'] : [])], data);
       }
       phaseResult(ph.id, data);
       say(`  ${ph.id} done.`);

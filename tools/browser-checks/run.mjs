@@ -1,6 +1,7 @@
 // Runs every browser check against the FAKE API: public Contact/Footer,
-// the admin Website page, the Staff Management website-access switch and
-// the admin Projects page.
+// the admin Website page, the Staff Management website-access switch, the
+// admin Projects page, and a project's Website tab with the public
+// Portfolio.
 // Usage: npm run check:browser   (builds dist first, then runs this file)
 // Local only: servers bind to 127.0.0.1; no real backend, database or .env.
 import { spawn } from 'node:child_process'
@@ -67,6 +68,8 @@ console.log('\n=== Staff Management website access ===')
 outcomes.push(['staff', await withMocks((on, offUrl) => runScript('drive-staff.mjs', [on, offUrl]))])
 console.log('\n=== Admin Projects page ===')
 outcomes.push(['projects', await withMocks((on, offUrl) => runScript('drive-projects.mjs', [on, offUrl]))])
+console.log('\n=== Project Website tab and public Portfolio ===')
+outcomes.push(['portfolio', await withMocks((on, offUrl, w1Only) => runScript('drive-portfolio.mjs', [on, offUrl, w1Only]))])
 
 console.log('\n=== Summary ===')
 for (const [name, code] of outcomes) console.log(`${code === 0 ? 'PASS' : 'FAIL'} ${name}`)

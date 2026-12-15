@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import logo from '../assets/brand/braunwork-logo.png'
 import Icon from './Icon.jsx'
 
@@ -15,6 +16,7 @@ const navItems = [
 function Navbar({ currentPage }) {
   const [isOpen, setIsOpen] = useState(false)
   const [isScrolled, setIsScrolled] = useState(() => window.scrollY > 40)
+  const navigate = useNavigate()
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 40)
@@ -25,7 +27,11 @@ function Navbar({ currentPage }) {
   const scrollToSection = (sectionId) => {
     const target = document.getElementById(sectionId)
 
+    // On a page without the sections (a project page), open the home page
+    // at that section.
     if (!target) {
+      setIsOpen(false)
+      navigate(sectionId === 'home' ? '/' : `/#${sectionId}`)
       return
     }
 

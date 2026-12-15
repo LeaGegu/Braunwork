@@ -63,14 +63,20 @@ export async function loadProjectsAccess(request) {
     data = await readResponse(await request(`${projectsPath}/access`))
   } catch (error) {
     if (error instanceof ProjectsApiError && error.code === 'PROJECTS_DISABLED') {
-      return { enabled: false, isAdmin: false, canEdit: false }
+      return { enabled: false, isAdmin: false, canEdit: false, website: false }
     }
     throw error
   }
   if (!isRecord(data)) {
     throw invalidResponse()
   }
-  return { enabled: true, isAdmin: data.is_admin === true, canEdit: data.can_edit === true }
+  // website: the public side (a project's Website tab) is switched on.
+  return {
+    enabled: true,
+    isAdmin: data.is_admin === true,
+    canEdit: data.can_edit === true,
+    website: data.website === true,
+  }
 }
 
 export async function loadProjectSummary(request) {
@@ -158,4 +164,66 @@ export async function removeProjectPhoto(request, projectId, photoId) {
     projectPath(projectId, `/photos/${encodeURIComponent(photoId)}`),
     { method: 'DELETE' },
   ), 'The photo could not be removed.')
+}
+
+// ---- The public side of a project (its Website tab) ----
+// draft: what staff are preparing; published: the copy visitors see. Each
+// is null when there is none.
+
+function websiteFrom(data) {
+  if (!isRecord(data)) {
+    throw invalidResponse()
+  }
+  const draft = data.draft ?? null
+  const published = data.published ?? null
+  if (draft !== null && (!isRecord(draft) || !isRecord(draft.content) || typeof draft.updated_at !== 'string')) {
+    throw invalidResponse()
+  }
+  if (published !== null && (!isRecord(published) || !isRecord(published.content) || typeof published.slug !== 'string')) {
+    throw invalidResponse()
+  }
+  return { draft, published }
+}
+
+export async function loadProjectWebsite(request, projectId) {
+  return websiteFrom(await readResponse(
+    await request(projectPath(projectId, '/website')),
+    'Unable to load the website details.',
+  ))
+}
+
+// Saves the draft. Nothing on the public website changes. expectedUpdatedAt
+// is the time of the draft that was edited, or null for a first save
+// (the server answers 409 when someone else saved in between).
+export async function saveProjectWebsite(request, projectId, expectedUpdatedAt, content) {
+  return websiteFrom(await readResponse(
+    await request(projectPath(projectId, '/website'), jsonRequest('PUT', {
+      expected_updated_at: expectedUpdatedAt,
+      content,
+    })),
+    'The website details could not be saved.',
+  ))
+}
+
+// Publishes the saved draft (administrators only).
+export async function publishProjectWebsite(request, projectId, expectedUpdatedAt) {
+  return websiteFrom(await readResponse(
+    await request(projectPath(projectId, '/website/publish'), jsonRequest('POST', {
+      expected_updated_at: expectedUpdatedAt,
+    })),
+    'The project could not be published.',
+  ))
+}
+
+// Takes the project off the public website (administrators only). The
+// project, its draft and its photos stay.
+export async function unpublishProjectWebsite(request, projectId) {
+  const data = await readResponse(
+    await request(projectPath(projectId, '/website/unpublish'), { method: 'POST' }),
+    'The project could not be unpublished.',
+  )
+  if (!isRecord(data)) {
+    throw invalidResponse()
+  }
+  return { published: null }
 }

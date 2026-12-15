@@ -7,9 +7,13 @@ import {
   loadProjects,
   loadProjectsAccess,
   loadProjectSummary,
+  loadProjectWebsite,
   projectListAddress,
   ProjectsApiError,
+  publishProjectWebsite,
   removeProjectPhoto,
+  saveProjectWebsite,
+  unpublishProjectWebsite,
   updateProject,
   uploadProjectPhoto,
 } from './projectsApi.js'
@@ -33,9 +37,14 @@ function fakeRequest(status, payload) {
 
 test('access: switched off is not an error; otherwise what the person may do', async () => {
   const off = fakeRequest(503, { success: false, code: 'PROJECTS_DISABLED', message: 'off' })
-  assert.deepEqual(await loadProjectsAccess(off.request), { enabled: false, isAdmin: false, canEdit: false })
+  assert.deepEqual(await loadProjectsAccess(off.request), { enabled: false, isAdmin: false, canEdit: false, website: false })
   const on = fakeRequest(200, { success: true, data: { is_admin: false, can_edit: true } })
-  assert.deepEqual(await loadProjectsAccess(on.request), { enabled: true, isAdmin: false, canEdit: true })
+  assert.deepEqual(await loadProjectsAccess(on.request), { enabled: true, isAdmin: false, canEdit: true, website: false })
+  // The Website tab shows only when the server says the public side is on.
+  const withWebsite = fakeRequest(200, { success: true, data: { is_admin: true, can_edit: true, website: true } })
+  assert.deepEqual(await loadProjectsAccess(withWebsite.request), { enabled: true, isAdmin: true, canEdit: true, website: true })
+  const oddWebsite = fakeRequest(200, { success: true, data: { is_admin: true, can_edit: true, website: 'yes' } })
+  assert.equal((await loadProjectsAccess(oddWebsite.request)).website, false)
   await assert.rejects(loadProjectsAccess(fakeRequest(503, { success: false, message: 'down' }).request), ProjectsApiError)
 })
 
@@ -96,4 +105,55 @@ test('photos: the file itself is the body; reading and removing use the project 
   const gone = fakeRequest(200, { success: true, data: { id: photoId } })
   await removeProjectPhoto(gone.request, id, photoId)
   assert.equal(gone.calls[0][1].method, 'DELETE')
+})
+
+test('website side: load, save a draft, publish and unpublish', async () => {
+  const draft = { content: { title: 'T' }, updated_at: '2026-12-15T02:00:00+00:00' }
+  const published = { slug: 't', content: { title: 'T' }, published_at: '2026-12-15T03:00:00+00:00' }
+
+  const load = fakeRequest(200, { success: true, data: { draft, published: null } })
+  assert.deepEqual(await loadProjectWebsite(load.request, id), { draft, published: null })
+  assert.deepEqual(load.calls[0], [`/api/admin/projects/${id}/website`, undefined])
+  assert.deepEqual(
+    await loadProjectWebsite(fakeRequest(200, { success: true, data: {} }).request, id),
+    { draft: null, published: null },
+  )
+
+  const save = fakeRequest(200, { success: true, data: { draft, published } })
+  assert.deepEqual(await saveProjectWebsite(save.request, id, null, { title: 'T' }), { draft, published })
+  assert.equal(save.calls[0][0], `/api/admin/projects/${id}/website`)
+  assert.equal(save.calls[0][1].method, 'PUT')
+  assert.deepEqual(JSON.parse(save.calls[0][1].body), { expected_updated_at: null, content: { title: 'T' } })
+
+  const publish = fakeRequest(200, { success: true, data: { draft, published } })
+  assert.deepEqual(await publishProjectWebsite(publish.request, id, draft.updated_at), { draft, published })
+  assert.equal(publish.calls[0][0], `/api/admin/projects/${id}/website/publish`)
+  assert.equal(publish.calls[0][1].method, 'POST')
+  // Only the time of the draft that was looked at is sent, never content.
+  assert.deepEqual(JSON.parse(publish.calls[0][1].body), { expected_updated_at: draft.updated_at })
+
+  const unpublish = fakeRequest(200, { success: true, data: { published: null, was_published: true } })
+  assert.deepEqual(await unpublishProjectWebsite(unpublish.request, id), { published: null })
+  assert.deepEqual(unpublish.calls[0], [`/api/admin/projects/${id}/website/unpublish`, { method: 'POST' }])
+})
+
+test('website side: refusals carry the code and the field messages; odd answers are rejected', async () => {
+  const notReady = fakeRequest(400, {
+    success: false, code: 'WEBSITE_NOT_READY', message: 'Not yet.', errors: { title: 'Add a public title.' },
+  })
+  await assert.rejects(publishProjectWebsite(notReady.request, id, 'x'), (error) => {
+    assert.ok(error instanceof ProjectsApiError)
+    assert.equal(error.status, 400)
+    assert.equal(error.code, 'WEBSITE_NOT_READY')
+    assert.deepEqual(error.errors, { title: 'Add a public title.' })
+    return true
+  })
+  const conflict = fakeRequest(409, { success: false, code: 'WEBSITE_CHANGED', message: 'Changed.' })
+  await assert.rejects(saveProjectWebsite(conflict.request, id, null, {}), (error) => error.code === 'WEBSITE_CHANGED')
+  const off = fakeRequest(503, { success: false, code: 'PORTFOLIO_DISABLED', message: 'off' })
+  await assert.rejects(loadProjectWebsite(off.request, id), (error) => error.code === 'PORTFOLIO_DISABLED')
+  for (const data of [null, [], { draft: 'text' }, { draft: { content: {} } }, { published: { content: {} } }]) {
+    await assert.rejects(loadProjectWebsite(fakeRequest(200, { success: true, data }).request, id), ProjectsApiError)
+  }
+  await assert.rejects(unpublishProjectWebsite(fakeRequest(200, { success: true, data: null }).request, id), ProjectsApiError)
 })

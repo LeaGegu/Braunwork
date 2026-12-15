@@ -8,6 +8,11 @@ import {
   projectTypeKeys,
   validateProject,
 } from '../../shared/projectSpec.js';
+import {
+  projectSlug,
+  projectWebsitePublishProblems,
+  validateProjectWebsite,
+} from '../../shared/projectWebsiteSpec.js';
 import { createProjectStore } from '../services/projectStore.js';
 import {
   isWebsitePhotoId,
@@ -17,8 +22,10 @@ import {
   WebsitePhotoError,
 } from '../services/websitePhotos.js';
 
-// Projects admin API, mounted at /api/admin/projects. Internal only: there
-// is no public route for projects or their photos.
+// Projects admin API, mounted at /api/admin/projects. Internal only: nothing
+// here is public. What visitors may see of a project is prepared on its
+// Website tab (the /:projectId/website routes below) and read by the public
+// site through routes/portfolioPublic.js, from the published copy only.
 //
 // Who may do what (checked here AND by the database's row-level security,
 // because every database call uses the caller's own token):
@@ -38,6 +45,17 @@ const FORBIDDEN = 'You do not have permission to change projects.';
 const NOT_FOUND = 'Project not found.';
 const CONFLICT = 'Someone else changed this project in the meantime. Reload it and try again.';
 const PHOTO_UNAVAILABLE = 'Photo storage is unavailable right now. Please try again.';
+const PHOTO_ON_WEBSITE = 'This photo is shown on the website. Publish the project without it, or unpublish the project, and then remove it.';
+const websiteDisabledResponse = {
+  success: false,
+  code: 'PORTFOLIO_DISABLED',
+  message: 'The website side of projects is not enabled.',
+};
+const WEBSITE_UNAVAILABLE = 'Unable to load the website details right now. Please try again.';
+const WEBSITE_SAVE_UNAVAILABLE = 'The website details could not be saved right now. Please try again.';
+const WEBSITE_CONFLICT = 'Someone else changed the website details in the meantime. Reload them and try again.';
+const PUBLISH_FORBIDDEN = 'Only an administrator can publish or unpublish a project.';
+const PUBLISH_UNAVAILABLE = 'The project could not be published right now. Nothing on the website changed. Please try again.';
 const photoMessages = {
   PHOTO_INVALID: 'This file could not be read as a photo. Use a JPEG, PNG or WebP photo.',
   PHOTO_TOO_SMALL: 'This photo is too small. Use one that is at least 300 pixels on its shorter side.',
@@ -94,6 +112,10 @@ export function createProjectsRouter({
   enabled = false,
   store = createProjectStore(),
   photoStore = null,
+  // The public side (Website tab): on only where p2_project_website.sql
+  // is applied. onPublishedChange: called after a publish or unpublish.
+  portfolioEnabled = false,
+  onPublishedChange = () => {},
   logger = console,
   photoUploadWindowMs = 10 * 60 * 1000,
   photoUploadMax = 120,
@@ -178,7 +200,11 @@ export function createProjectsRouter({
   // What the signed-in person may do on the Projects page.
   router.get('/access', (req, res) => res.status(200).json({
     success: true,
-    data: { is_admin: req.projectAccess.isAdmin, can_edit: req.projectAccess.canEdit },
+    data: {
+      is_admin: req.projectAccess.isAdmin,
+      can_edit: req.projectAccess.canEdit,
+      website: portfolioEnabled,
+    },
   }));
 
   router.get('/summary', async (req, res) => {
@@ -264,6 +290,205 @@ export function createProjectsRouter({
       return res.status(409).json({ success: false, code: 'PROJECT_CHANGED', message: CONFLICT });
     }
     return res.status(200).json({ success: true, data });
+  });
+
+  // ---- The public side of a project (Website tab) ----
+  // A draft that staff prepare, and a published copy that only an
+  // administrator creates, replaces or removes. Saving a draft never
+  // changes what is public.
+
+  const requirePortfolio = (req, res, next) => (portfolioEnabled
+    ? next()
+    : res.status(503).json(websiteDisabledResponse));
+
+  function requirePublisher(req, res, next) {
+    if (!req.projectAccess?.isAdmin) {
+      return res.status(403).json({ success: false, message: PUBLISH_FORBIDDEN });
+    }
+    return next();
+  }
+
+  // The project (404 when there is none) and its website details.
+  async function loadWebsite(req, res, failureMessage) {
+    const client = clientOf(req);
+    const [project, site] = await Promise.all([
+      store.get(client, req.params.projectId),
+      store.website(client, req.params.projectId),
+    ]);
+    if (project.error || site.error) {
+      logFailure('website read', project.error ?? site.error);
+      res.status(503).json({ success: false, message: failureMessage });
+      return null;
+    }
+    if (!project.data) {
+      res.status(404).json({ success: false, message: NOT_FOUND });
+      return null;
+    }
+    return { client, project: project.data, draft: site.data.draft, published: site.data.published };
+  }
+
+  router.get('/:projectId/website', requireProjectId, requirePortfolio, async (req, res) => {
+    const loaded = await loadWebsite(req, res, WEBSITE_UNAVAILABLE);
+    if (!loaded) {
+      return undefined;
+    }
+    return res.status(200).json({ success: true, data: { draft: loaded.draft, published: loaded.published } });
+  });
+
+  // Body: { expected_updated_at: <time of the draft you edited> | null, content }.
+  router.put('/:projectId/website', requireProjectId, requirePortfolio, requireProjectEditor, jsonBody, async (req, res) => {
+    const body = req.body;
+    if (
+      !isRecord(body) ||
+      Object.keys(body).length !== 2 ||
+      !Object.hasOwn(body, 'expected_updated_at') ||
+      !Object.hasOwn(body, 'content') ||
+      !(body.expected_updated_at === null ||
+        (typeof body.expected_updated_at === 'string' && timestampPattern.test(body.expected_updated_at)))
+    ) {
+      return res.status(400).json({ success: false, message: 'The website details are invalid.' });
+    }
+    const { value, errors } = validateProjectWebsite(body.content);
+    if (Object.keys(errors).length > 0) {
+      return res.status(400).json({ success: false, message: 'Check the website details.', errors });
+    }
+    const loaded = await loadWebsite(req, res, WEBSITE_SAVE_UNAVAILABLE);
+    if (!loaded) {
+      return undefined;
+    }
+    const own = new Set(loaded.project.photos.map((photo) => photo.id));
+    if (value.photo_ids.some((id) => !own.has(id))) {
+      return res.status(400).json({
+        success: false,
+        message: 'Check the website details.',
+        errors: { photo_ids: 'A chosen photo is not part of this project. Choose the photos again.' },
+      });
+    }
+    const expected = body.expected_updated_at;
+    if (loaded.draft ? !(expected && sameInstant(loaded.draft.updated_at, expected)) : expected !== null) {
+      return res.status(409).json({ success: false, code: 'WEBSITE_CHANGED', message: WEBSITE_CONFLICT });
+    }
+    const saved = await store.saveWebsiteDraft(
+      loaded.client,
+      req.params.projectId,
+      loaded.draft ? loaded.draft.updated_at : null,
+      value,
+    );
+    if (saved.error) {
+      if (saved.error.code === '42501') {
+        return res.status(403).json({ success: false, message: FORBIDDEN });
+      }
+      if (saved.error.code === '23514') {
+        return res.status(400).json({ success: false, message: 'The website details are invalid.' });
+      }
+      if (saved.error.code === '23503') {
+        return res.status(404).json({ success: false, message: NOT_FOUND });
+      }
+      logFailure('website save', saved.error);
+      return res.status(503).json({ success: false, message: WEBSITE_SAVE_UNAVAILABLE });
+    }
+    if (!saved.data) {
+      return res.status(409).json({ success: false, code: 'WEBSITE_CHANGED', message: WEBSITE_CONFLICT });
+    }
+    return res.status(200).json({ success: true, data: { draft: saved.data, published: loaded.published } });
+  });
+
+  // Publishes the SAVED draft (the one the administrator looked at:
+  // expected_updated_at). All or nothing: one database change.
+  router.post('/:projectId/website/publish', requireProjectId, requirePortfolio, requirePublisher, jsonBody, async (req, res) => {
+    const body = req.body;
+    if (
+      !isRecord(body) ||
+      Object.keys(body).length !== 1 ||
+      typeof body.expected_updated_at !== 'string' ||
+      !timestampPattern.test(body.expected_updated_at)
+    ) {
+      return res.status(400).json({ success: false, message: 'The publish request is invalid.' });
+    }
+    const loaded = await loadWebsite(req, res, PUBLISH_UNAVAILABLE);
+    if (!loaded) {
+      return undefined;
+    }
+    if (!loaded.draft) {
+      return res.status(400).json({ success: false, message: 'Save the website details first.' });
+    }
+    if (!sameInstant(loaded.draft.updated_at, body.expected_updated_at)) {
+      return res.status(409).json({ success: false, code: 'WEBSITE_CHANGED', message: WEBSITE_CONFLICT });
+    }
+    const { value, errors } = validateProjectWebsite(loaded.draft.content);
+    if (Object.keys(errors).length > 0) {
+      return res.status(400).json({ success: false, message: 'The saved website details are invalid. Save them again.' });
+    }
+    const problems = projectWebsitePublishProblems(value, loaded.project.photos.map((photo) => photo.id));
+    if (Object.keys(problems).length > 0) {
+      return res.status(400).json({
+        success: false,
+        code: 'WEBSITE_NOT_READY',
+        message: 'This project cannot be published yet.',
+        errors: problems,
+      });
+    }
+
+    let result;
+    if (loaded.published) {
+      result = await store.publishWebsite(loaded.client, req.params.projectId, null, loaded.draft.content);
+    } else {
+      // A first publication gets its public address from the title; if
+      // another project has it, a number is added.
+      const base = projectSlug(value.title);
+      for (let attempt = 1; attempt <= 8; attempt += 1) {
+        result = await store.publishWebsite(
+          loaded.client,
+          req.params.projectId,
+          attempt === 1 ? base : `${base}-${attempt}`,
+          loaded.draft.content,
+        );
+        if (result.error?.code !== '23505') {
+          break;
+        }
+      }
+    }
+    if (result.error) {
+      if (result.error.code === '42501') {
+        return res.status(403).json({ success: false, message: PUBLISH_FORBIDDEN });
+      }
+      if (result.error.code === 'BWPDR' || result.error.code === '23505') {
+        return res.status(409).json({ success: false, code: 'WEBSITE_CHANGED', message: WEBSITE_CONFLICT });
+      }
+      if (result.error.code === 'BWPRQ') {
+        return res.status(400).json({
+          success: false,
+          code: 'WEBSITE_NOT_READY',
+          message: 'This project cannot be published yet: it needs a title, at least one of its photos and a cover photo.',
+        });
+      }
+      logFailure('publish', result.error);
+      return res.status(503).json({ success: false, message: PUBLISH_UNAVAILABLE });
+    }
+    if (!result.data) {
+      // It was unpublished in the meantime.
+      return res.status(409).json({ success: false, code: 'WEBSITE_CHANGED', message: WEBSITE_CONFLICT });
+    }
+    onPublishedChange();
+    return res.status(200).json({ success: true, data: { draft: loaded.draft, published: result.data } });
+  });
+
+  // Takes the project off the public website. The project, its draft and
+  // its photos stay as they are.
+  router.post('/:projectId/website/unpublish', requireProjectId, requirePortfolio, requirePublisher, async (req, res) => {
+    const removed = await store.unpublishWebsite(clientOf(req), req.params.projectId);
+    if (removed.error) {
+      if (removed.error.code === '42501') {
+        return res.status(403).json({ success: false, message: PUBLISH_FORBIDDEN });
+      }
+      logFailure('unpublish', removed.error);
+      return res.status(503).json({
+        success: false,
+        message: 'The project could not be unpublished right now. Please try again.',
+      });
+    }
+    onPublishedChange();
+    return res.status(200).json({ success: true, data: { published: null, was_published: removed.data } });
   });
 
   // ---- Photos (internal; files in a private bucket, cleaned on upload) ----
@@ -386,6 +611,10 @@ export function createProjectsRouter({
       if (removed.error) {
         if (removed.error.code === '42501') {
           return res.status(403).json({ success: false, message: FORBIDDEN });
+        }
+        // The database refuses a photo that a published project shows.
+        if (removed.error.code === 'BWPUB') {
+          return res.status(409).json({ success: false, code: 'PHOTO_ON_WEBSITE', message: PHOTO_ON_WEBSITE });
         }
         logFailure('photo removal', removed.error);
         return res.status(503).json({ success: false, message: PHOTO_UNAVAILABLE });

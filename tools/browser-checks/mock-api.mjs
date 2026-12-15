@@ -1,6 +1,7 @@
 // FAKE local API for checking the admin pages in a browser.
 // Serves dist/ and imitates /api/auth, /api/admin/website, /api/admin/staff
-// and /api/admin/projects with in-memory
+// and /api/admin/projects (with the Website tab and the public Portfolio
+// routes /api/website/projects and /api/website/project-photos) with in-memory
 // data, following the SQL contracts in simplified form. No database, no .env,
 // no real backend, Supabase or Gmail; fake people and fake passwords only.
 // Listens on 127.0.0.1 only.
@@ -12,6 +13,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { validateWebsitePageContent, websitePageFields, websitePageKeys } from '../../shared/websiteContentSpec.js'
 import { projectLimits, projectSorts, projectStatuses, projectTypeKeys, validateProject } from '../../shared/projectSpec.js'
+import { projectSlug, projectWebsitePublishProblems, publicProject, validateProjectWebsite } from '../../shared/projectWebsiteSpec.js'
 import { builtInPageContent } from '../../src/data/sitePageContent.js'
 import { LOCAL_HOST, PORTS, REPO_ROOT } from './config.mjs'
 
@@ -20,6 +22,8 @@ const port = Number(process.argv[3] ?? PORTS.apiOn)
 const enabled = process.argv[4] !== 'off'
 // "w1": a database that only has Contact and Footer (no page sections yet).
 const docKeys = process.argv[4] === 'w1' ? ['contact', 'footer'] : ['contact', 'footer', ...websitePageKeys]
+// The same "older database" also has no public side of projects (Portfolio off).
+const portfolioOn = enabled && process.argv[4] !== 'w1'
 const dist = path.join(repo, 'dist')
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
 
@@ -117,6 +121,28 @@ async function api(req, res, url) {
     const published = enabled && docs.photos ? photoIdsOf(version(docs.photos.published).content) : []
     return published.includes(pp[1]) && photos.has(pp[1]) ? sendPhoto(res, photos.get(pp[1]), 'public, max-age=86400') : fail(res, 404, 'Not found.')
   }
+  // Public Portfolio: only the published copies; a photo only while a
+  // published project names it.
+  if (p === '/__test/portfolio-fail-next') { globalThis.failNextPortfolio = true; return send(res, 200, { ok: true }) }
+  if (p.startsWith('/api/website/projects') || p.startsWith('/api/website/project-photos/')) {
+    if (globalThis.failNextPortfolio) { globalThis.failNextPortfolio = false; return fail(res, 503, 'The portfolio is unavailable right now.') }
+    const shown = portfolioOn ? publishedProjects() : []
+    if (p === '/api/website/projects') {
+      if (!portfolioOn) return send(res, 200, { success: true, data: null })
+      return send(res, 200, { success: true, data: shown.map(({ description, photo_ids, published_at, ...rest }) => { void published_at; return { ...rest, summary: description.replace(/\s+/g, ' ').slice(0, 220), photo_count: photo_ids.length } }) })
+    }
+    const one = /^\/api\/website\/projects\/([a-z0-9-]{1,80})$/.exec(p)
+    if (one) {
+      const found = shown.find((item) => item.slug === one[1])
+      if (!found) return fail(res, 404, 'Project not found.')
+      const { published_at, ...rest } = found
+      void published_at
+      return send(res, 200, { success: true, data: rest })
+    }
+    const pic = /^\/api\/website\/project-photos\/([0-9a-f-]{36})$/.exec(p)
+    const photo = pic && shown.some((item) => item.photo_ids.includes(pic[1])) && projectPhotos.get(pic[1])
+    return photo ? sendPhoto(res, photo, 'public, max-age=300, must-revalidate') : fail(res, 404, 'Photo not found.')
+  }
   if (p === '/api/auth/login' && m === 'POST') {
     const body = await readBody(req)
     const id = logins[String(body.email ?? '').toLowerCase()]
@@ -136,6 +162,10 @@ async function api(req, res, url) {
   if (p === '/__test/projects-fail-next') { globalThis.failNextProjects = true; return send(res, 200, { ok: true }) }
   if (p === '/__test/projects-refuse-photo') { globalThis.refuseNextProjectPhoto = true; return send(res, 200, { ok: true }) }
   if (p === '/__test/projects-touch') { const row = projects.find((item) => item.name === url.searchParams.get('name')); if (row) row.updated_at = projectTime(); return send(res, 200, { ok: Boolean(row) }) }
+  // What the fake data holds for one project (for the checks only).
+  if (p === '/__test/project-state') { const row = projects.find((item) => item.name === url.searchParams.get('name')); return send(res, 200, row ? { id: row.id, photo_ids: projectView(row).photos.map((ph) => ph.id), website: websiteOf(row.id) } : {}) }
+  // Someone else saves the website draft of a project meanwhile.
+  if (p === '/__test/project-website-touch') { const row = projects.find((item) => item.name === url.searchParams.get('name')); const site = row && projectWebsites.get(row.id); if (site?.draft) site.draft.updated_at = projectTime(); return send(res, 200, { ok: Boolean(site?.draft) }) }
   if (!me) return send(res, 401, { success: false })
   // Staff Management (admin only), following backend/routes/staff.js.
   if (p.startsWith('/api/admin/staff')) {
@@ -283,6 +313,16 @@ for (const sample of [
   { name: 'Sample office fit-out', project_type: 'interior_fit_out', location: '', status: 'planning', start_date: null, expected_completion_date: null, actual_completion_date: null, description: '', internal_notes: '' },
   { name: 'Sample closet build', project_type: 'modular_cabinetry', location: 'Sample Town', status: 'completed', start_date: '2026-06-01', expected_completion_date: '2026-07-15', actual_completion_date: '2026-07-10', description: 'Sample closet.', internal_notes: '' },
 ]) addProject(sample)
+// The public side of a project: project id -> { draft, published }.
+const projectWebsites = new Map()
+const websiteOf = (id) => projectWebsites.get(id) ?? { draft: null, published: null }
+function publishedProjects() {
+  return [...projectWebsites.values()]
+    .filter((site) => site.published)
+    .map((site) => publicProject(site.published.slug, site.published.content, site.published.published_at))
+    .filter(Boolean)
+    .sort((a, b) => (b.year ?? -Infinity) - (a.year ?? -Infinity) || String(b.published_at).localeCompare(String(a.published_at)))
+}
 const canEditProjects = (pr) => pr.role === 'admin' || (pr.role === 'staff' && pr.can_manage_projects === true)
 const projectView = (row) => ({ ...row, photos: [...projectPhotos.values()].filter((ph) => ph.project_id === row.id).map((ph) => ph.row) })
 const projectOrders = {
@@ -297,7 +337,7 @@ async function projectsApi(req, res, url, me) {
   if (!enabled) return fail(res, 503, 'Project management is not enabled.', 'PROJECTS_DISABLED')
   if (globalThis.failNextProjects) { globalThis.failNextProjects = false; return fail(res, 503, 'Unable to load projects right now. Please try again.') }
   const editor = canEditProjects(me)
-  if (p === '/api/admin/projects/access') return send(res, 200, { success: true, data: { is_admin: me.role === 'admin', can_edit: editor } })
+  if (p === '/api/admin/projects/access') return send(res, 200, { success: true, data: { is_admin: me.role === 'admin', can_edit: editor, website: portfolioOn } })
   if (p === '/api/admin/projects/summary') {
     const data = { total: projects.length }
     for (const status of projectStatuses) data[status] = projects.filter((row) => row.status === status).length
@@ -322,6 +362,51 @@ async function projectsApi(req, res, url, me) {
     const { value, errors } = validateProject(await readBody(req))
     if (Object.keys(errors).length) return send(res, 400, { success: false, message: 'Check the project details.', errors })
     return send(res, 201, { success: true, data: projectView(addProject(value)) })
+  }
+  // The Website tab, following backend/routes/projects.js.
+  const wm = /^\/api\/admin\/projects\/([0-9a-f-]{36})\/website(\/publish|\/unpublish)?$/.exec(p)
+  if (wm) {
+    if (!portfolioOn) return fail(res, 503, 'The website side of projects is not enabled.', 'PORTFOLIO_DISABLED')
+    const target = projects.find((item) => item.id === wm[1])
+    if (!target) return fail(res, 404, 'Project not found.')
+    const site = websiteOf(target.id)
+    const own = projectView(target).photos.map((ph) => ph.id)
+    const changed = () => send(res, 409, { success: false, code: 'WEBSITE_CHANGED', message: 'Someone else changed the website details in the meantime. Reload them and try again.' })
+    if (!wm[2] && m === 'GET') return send(res, 200, { success: true, data: site })
+    if (!wm[2] && m === 'PUT') {
+      if (!editor) return fail(res, 403, 'You do not have permission to change projects.')
+      const body = await readBody(req)
+      const { value, errors } = validateProjectWebsite(body.content)
+      if (Object.keys(errors).length) return send(res, 400, { success: false, message: 'Check the website details.', errors })
+      if (value.photo_ids.some((id) => !own.includes(id))) return send(res, 400, { success: false, message: 'Check the website details.', errors: { photo_ids: 'A chosen photo is not part of this project. Choose the photos again.' } })
+      if (site.draft ? Date.parse(body.expected_updated_at) !== Date.parse(site.draft.updated_at) : body.expected_updated_at !== null) return changed()
+      const next = { draft: { content: stored(value), updated_at: projectTime() }, published: site.published }
+      projectWebsites.set(target.id, next)
+      return send(res, 200, { success: true, data: next })
+    }
+    if (me.role !== 'admin') return fail(res, 403, 'Only an administrator can publish or unpublish a project.')
+    if (wm[2] === '/publish' && m === 'POST') {
+      const body = await readBody(req)
+      if (!site.draft) return fail(res, 400, 'Save the website details first.')
+      if (Date.parse(body.expected_updated_at) !== Date.parse(site.draft.updated_at)) return changed()
+      const problems = projectWebsitePublishProblems(site.draft.content, own)
+      if (Object.keys(problems).length) return send(res, 400, { success: false, code: 'WEBSITE_NOT_READY', message: 'This project cannot be published yet.', errors: problems })
+      let slug = site.published?.slug
+      if (!slug) {
+        const taken = new Set([...projectWebsites.values()].map((item) => item.published?.slug).filter(Boolean))
+        const base = projectSlug(site.draft.content.title)
+        slug = base
+        for (let n = 2; taken.has(slug); n += 1) slug = `${base}-${n}`
+      }
+      const next = { draft: site.draft, published: { slug, content: site.draft.content, published_at: projectTime() } }
+      projectWebsites.set(target.id, next)
+      return send(res, 200, { success: true, data: next })
+    }
+    if (wm[2] === '/unpublish' && m === 'POST') {
+      projectWebsites.set(target.id, { draft: site.draft, published: null })
+      return send(res, 200, { success: true, data: { published: null, was_published: Boolean(site.published) } })
+    }
+    return fail(res, 404, 'Not found.')
   }
   const pm = /^\/api\/admin\/projects\/([0-9a-f-]{36})(?:\/photos(?:\/([0-9a-f-]{36}))?)?$/.exec(p)
   const row = pm && projects.find((item) => item.id === pm[1])
@@ -354,6 +439,8 @@ async function projectsApi(req, res, url, me) {
   if (m === 'GET') return sendPhoto(res, photo, 'private, no-store')
   if (m === 'DELETE') {
     if (!editor) return fail(res, 403, 'You do not have permission to change projects.')
+    // Like the database guard: a photo the published copy shows stays.
+    if (websiteOf(row.id).published?.content.photo_ids.includes(pm[2])) return fail(res, 409, 'This photo is shown on the website. Publish the project without it, or unpublish the project, and then remove it.', 'PHOTO_ON_WEBSITE')
     projectPhotos.delete(pm[2])
     return send(res, 200, { success: true, data: { id: pm[2] } })
   }

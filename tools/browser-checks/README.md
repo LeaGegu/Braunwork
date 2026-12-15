@@ -17,12 +17,19 @@ This builds the site (`npm run build`), then `tools/browser-checks/run.mjs`:
 
 1. **Public Contact and Footer** (`check-public.mjs`): the site with no API,
    with W1 switched off, and with published content; desktop and phone width.
-2. **Admin Website page** (`drive-website.mjs`): 36 checks covering admin,
+2. **Admin Website page** (`drive-website.mjs`): 108 checks covering admin,
    staff with access, staff without access, W1 off, and phone width.
 3. **Staff Management website access** (`drive-staff.mjs`): 21 checks.
 4. **Admin Projects page** (`drive-projects.mjs`): 66 checks covering an
    admin, staff with project access, view-only staff, Projects switched
    off, the project switch in Staff Management, and phone width.
+5. **Project Website tab and public Portfolio** (`drive-portfolio.mjs`):
+   76 checks covering the Website tab of a project (draft, preview, photo
+   choice, publish, publish changes, unpublish, a conflict, the layout of
+   its buttons), an editor and a view-only staff member, what a visitor
+   gets before and after each step (home section, project page, photos,
+   direct addresses), navigation from the project page, the website side
+   switched off, a backend older than the feature, and phone width.
 
 Each driver gets fresh fake servers. The run fails if any check fails, a
 page throws an error, or a driver stops early.
@@ -35,7 +42,7 @@ page throws an error, or a driver stops early.
 | `BROWSER_CHECK_PORT_ON` | `5098` | Fake API with W1 switched on |
 | `BROWSER_CHECK_PORT_OFF` | `5097` | Fake API with W1 switched off |
 
-Browser DevTools ports are 9341–9343.
+Browser DevTools ports are 9341–9345.
 
 ## Safety
 
@@ -43,8 +50,9 @@ Browser DevTools ports are 9341–9343.
   DevTools endpoints (`--remote-debugging-address=127.0.0.1`). The drivers
   refuse any base URL that isn't `http://127.0.0.1:<port>`.
 - `mock-api.mjs` serves the built `dist/` and imitates `/api/auth`,
-  `/api/admin/website`, `/api/admin/staff` and `/api/website/content` with
-  in-memory fake data (fake names, `@example.com` logins, fake passwords).
+  `/api/admin/website`, `/api/admin/staff`, `/api/admin/projects`,
+  `/api/website/content` and the public Portfolio routes under
+  `/api/website` with in-memory fake data (fake names, `@example.com` logins, fake passwords).
   It never reads `.env` and never contacts the real backend, Supabase or Gmail.
 - Screenshots go to `tools/browser-checks/.out/` and browser profiles to
   `tools/browser-checks/.edge-profile-*`; both are git-ignored.
@@ -59,4 +67,5 @@ Browser DevTools ports are 9341–9343.
 | `drive-website.mjs` | Admin Website page driver |
 | `drive-staff.mjs` | Staff Management website-access driver |
 | `drive-projects.mjs` | Admin Projects page driver |
-| `run.mjs` | Runs all four and reports a summary |
+| `drive-portfolio.mjs` | Project Website tab and public Portfolio driver |
+| `run.mjs` | Runs all five and reports a summary |

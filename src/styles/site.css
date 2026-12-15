@@ -406,3 +406,62 @@ select.bw-input { appearance: none; padding-right: 44px; background-image: url("
   .bw-f-grid { grid-template-columns: 1fr; gap: 40px; }
   .bw-f-base { flex-direction: column; align-items: flex-start; }
 }
+
+/* ---------- portfolio: published projects and the project page ---------- */
+.bw-projects-wait { min-height: 420px; margin: 34px 0 0; font-size: 15px; color: var(--on-dark-2); }
+.bw-feat a.bw-photo { display: block; }
+.bw-soon.is-cta { border-style: solid; border-color: var(--line-dark); }
+.bw-pf-page { background: var(--bg-ivory); color: var(--charcoal); font-family: var(--bw-sans); }
+.bw-pf { padding: 190px 0 110px; }
+.bw-pf-back { display: flex; width: fit-content; margin-bottom: 38px; }
+.bw-pf-title { max-width: 18em; margin: 22px 0 0; font: 400 58px/1.06 var(--bw-serif); letter-spacing: 0.02em; text-transform: uppercase; overflow-wrap: anywhere; color: var(--charcoal); }
+.bw-pf-facts { display: flex; flex-wrap: wrap; gap: 14px 0; margin: 30px 0 0; padding: 0; list-style: none; }
+.bw-pf-facts li { display: inline-flex; align-items: center; gap: 10px; margin-right: 26px; padding-right: 26px; border-right: 1px solid var(--line); font-size: 15px; }
+.bw-pf-facts li:last-child { margin-right: 0; padding-right: 0; border-right: 0; }
+.bw-pf-facts .bw-icon { color: var(--bronze); }
+.bw-pf-facts span { font: 700 10.5px/1 var(--bw-sans); letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+.bw-pf-facts b { font-weight: 600; overflow-wrap: anywhere; }
+.bw-pf-cover { width: 100%; height: min(72vh, 720px); min-height: 320px; margin-top: 46px; padding: 0; border: 0; border-radius: 26px; cursor: zoom-in; }
+.bw-pf-cover.is-empty { cursor: default; }
+.bw-pf-wait { display: grid; place-items: center; width: 100%; height: 100%; min-height: 160px; padding: 12px; font: 500 13.5px/1.4 var(--bw-sans); color: #b9ada0; text-align: center; }
+.bw-pf-text { max-width: 46em; margin: 56px 0 0; }
+.bw-pf-text p { margin: 0 0 1.2em; font-size: 18px; line-height: 1.85; color: #4d443c; white-space: pre-line; overflow-wrap: anywhere; }
+.bw-pf-text p:last-child { margin-bottom: 0; }
+.bw-pf-sub { margin: 70px 0 0; font: 400 26px/1.2 var(--bw-serif); letter-spacing: 0.05em; text-transform: uppercase; color: var(--charcoal); }
+.bw-pf-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 26px 0 0; padding: 0; list-style: none; }
+.bw-pf-gallery .bw-photo { width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; cursor: zoom-in; }
+.bw-pf-viewer { width: min(96vw, 1400px); max-width: none; max-height: 96dvh; margin: auto; padding: 16px; border: 0; border-radius: 22px; background: var(--ink); color: var(--on-dark); }
+.bw-pf-viewer::backdrop { background: rgba(15, 13, 11, 0.82); }
+.bw-pf-viewer .pic { display: grid; place-items: center; min-height: 200px; }
+.bw-pf-viewer .pic img { display: block; max-width: 100%; max-height: calc(96dvh - 120px); border-radius: 12px; object-fit: contain; }
+.bw-pf-viewer .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; font: 600 13px/1 var(--bw-sans); letter-spacing: 0.1em; }
+.bw-pf-message { min-height: 72vh; }
+.bw-pf-message .bw-intro { margin: 22px 0 28px; }
+.bw-pf-cta { padding: 0 0 110px; }
+.bw-pf-cta .box { display: flex; align-items: center; justify-content: space-between; gap: 20px 28px; padding: 30px 34px; border-radius: 22px; background: var(--charcoal); color: var(--on-dark-2); font-size: 16px; line-height: 1.6; }
+.bw-pf-cta p { margin: 0; }
+.bw-pf-cta b { color: var(--on-dark); font-weight: 600; }
+
+@media (max-width: 1100px) {
+  .bw-pf { padding: 170px 0 90px; }
+  .bw-pf-title { font-size: 44px; }
+  .bw-pf-gallery { grid-template-columns: repeat(2, 1fr); }
+  .bw-pf-cover { height: 460px; }
+}
+
+@media (max-width: 720px) {
+  .bw-projects-wait { min-height: 260px; }
+  .bw-pf { padding: 140px 0 70px; }
+  .bw-pf-back { margin-bottom: 28px; }
+  .bw-pf-title { font-size: 32px; }
+  .bw-pf-facts { flex-direction: column; gap: 12px; }
+  .bw-pf-facts li { margin-right: 0; padding-right: 0; border-right: 0; }
+  .bw-pf-cover { height: 300px; min-height: 0; margin-top: 30px; border-radius: 18px; }
+  .bw-pf-text { margin-top: 36px; }
+  .bw-pf-text p { font-size: 16px; }
+  .bw-pf-sub { margin-top: 48px; font-size: 22px; }
+  .bw-pf-gallery { gap: 10px; }
+  .bw-pf-viewer { padding: 10px; }
+  .bw-pf-cta { padding-bottom: 70px; }
+  .bw-pf-cta .box { flex-direction: column; align-items: flex-start; padding: 24px; }
+}

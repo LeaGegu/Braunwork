@@ -13,6 +13,7 @@ import ProjectManagement from './admin/ProjectManagement.jsx'
 import WebsiteManagement from './admin/WebsiteManagement.jsx'
 import ProtectedRoute from './admin/ProtectedRoute.jsx'
 import NotFound from './pages/NotFound.jsx'
+import PortfolioProject from './pages/PortfolioProject.jsx'
 import { AuthProvider } from './auth/AuthContext.jsx'
 
 createRoot(document.getElementById('root')).render(
@@ -21,6 +22,7 @@ createRoot(document.getElementById('root')).render(
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<App />} />
+          <Route path="/portfolio/:slug" element={<PortfolioProject />} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin/invite" element={<CompleteInvitation />} />
           <Route path="/admin" element={<ProtectedRoute />}>
