@@ -678,6 +678,78 @@ G3-reviewed; the owner can change any of them.
   production deployment, and whether to delete the empty test draft
   row. Until the owner asks, nothing more is published.
 
+## Website editing by section, Home video and core values: decisions of 2026-12-15
+
+The owner's requests (2026-12-15, about 16:20 PHT, after seeing the Home
+video and the Photos tab): the video must be editable in Website
+Management; photos and video belong with the section they are shown in,
+not in a separate Photos tab; the words "Silent video" are not needed on
+the public website; the core values become "C.A.R.E. as our CORE" with
+the supplied texts, each value with one text for the internal team and
+one for external stakeholders, behind two minimal buttons. How it was
+built is Claude Code's; none of it is G3-reviewed; the owner can change
+any of it.
+
+- **Photos and video sit in their section's tab.** Website Management
+  has one tab per section (Home, About, Services, Materials, Process,
+  Reviews, Contact, Footer). A tab with photo spots has a "Text / Photos"
+  switch (Home: "Photos & video"). There is no Photos tab any more.
+- **Still one Photos document underneath.** All photo spots and the
+  video are stored, previewed and published together, as before (W2).
+  Splitting them per section would need a larger database change and a
+  move of the published data. The page therefore says, before a publish,
+  which other sections' photo changes go live with it.
+- **The Home video is an upload, not a file in the code.** MP4 or MOV, up
+  to 60 MB, 2 to 45 seconds, at least 640 pixels wide. The backend
+  re-encodes every upload with `ffmpeg` (H.264, at most 1600 pixels wide
+  and 30 frames a second, **sound, subtitles, location and camera
+  details removed**) and keeps the first frame as a still picture. The
+  files go to a PRIVATE bucket `website-videos`; the public site gets a
+  video only through the backend and only while the published Photos
+  document names it. One video is processed at a time. A server without
+  `ffmpeg` answers video uploads with a plain message; photos are not
+  affected.
+- **Without an uploaded video the Home photos show**, as before the
+  video. No video is built into the code (`src/data/siteHeroVideo.js`
+  is `null`): the interim clip of 2026-12-15 was removed once the
+  uploaded one was published, and was never committed.
+- **No "Silent video" wording.** The hero card shows the caption (if one
+  is entered) and a Pause/Play button; without a caption only the button.
+- **Core values: two texts per value.** Up to six values, each with a
+  name, a text for the internal team and a text for external
+  stakeholders; the first letter of the name is shown large. The public
+  page shows the internal text first and switches with two small text
+  buttons ("Internal team" / "External stakeholders"). The owner's texts
+  are entered word for word. The older simple values stay stored and
+  show only if the new list is emptied.
+- **The new fields are optional in the rules (W3).** Content stored
+  before them stays valid as it is, so the database update changes no
+  stored row and the website keeps working before and after it: a
+  missing field is filled with the built-in value, and a save leaves a
+  new field out while nobody has changed it. On a database without W3
+  a changed core value or an uploaded video cannot be saved (the page
+  says so in plain words); everything else saves as before.
+- **W3 is a new migration, not a change of W2** (W2 is applied and
+  final): `backend/sql/w3_website_later_fields.sql`, generated like W2,
+  rehearsed on throwaway containers.
+- **W3 approved for the shared database (owner, 2026-12-15, about
+  17:21 PHT: "approve", after the complete SQL and its explanation)
+  and applied there at 18:35 PHT** through `tools/shared-db/apply.mjs
+  --from=P14` (backup, read-only checks, dry run, then the real run;
+  every phase as expected). Both files are final since then; a further
+  run needs the owner's new approval.
+- **Owner, 2026-12-15 (about 18:40 PHT, "yes plase"):** upload the
+  kickoff video through Website Management and publish it together
+  with the C.A.R.E. core values; then remove the built-in clip and
+  commit and push the work **without the clip file**. Done that
+  evening (published 18:43 and 18:45 PHT). The clip shows staff and
+  workers recognisably and comes from a file marked "For Checking":
+  the company's and their agreement stays the owner's to confirm.
+- **A video belongs in Website Management, not in the code**, so
+  people's pictures stay out of the public repository.
+- **Still the owner's decisions:** any further video or change of the
+  published one; production deployment.
+
 ## Implementation observations (not new product decisions)
 
 These statements describe the inspected code and do not replace the confirmed

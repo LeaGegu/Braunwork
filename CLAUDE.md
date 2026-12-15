@@ -66,7 +66,19 @@ one project record.
   `sitePageContent.js` the built-in page text, reviews and empty photo
   spots; `sitePhotoSpots.js` the 26 fixed photo spots with their sample
   photos; `sitePhotoRules.js` how a spot picks its photo). Public sections
-  read photos with `src/components/useSitePhotos.js`.
+  read photos with `src/components/useSitePhotos.js`. Since 2026-12-15
+  the public Home hero can show a short video instead of the four large
+  photos: the one uploaded in Website Management (Home → "Photos &
+  video") once it is published (`src/components/useHeroVideo.js`,
+  `siteVideoUrlContext.js`). No video is built into the code
+  (`src/data/siteHeroVideo.js` is `null`; a clip sat there for a few
+  hours on 2026-12-15 and was never committed);
+  `tools/hero-video/build-loop.mjs` cuts a short silent loop from a
+  source video (needs `ffmpeg`; the source is not in the repository).
+  The photos stay the fallback. The published clip
+  shows a kickoff day, not finished work: keep any caption to that. The
+  core values (C.A.R.E., two texts each) are `src/components/CoreValues.jsx`.
+  See "Website later fields (W3)".
 - `src/styles/` design system: `site.css` (`bw-` classes) and `admin.css`
   (`adm-` classes); palette tokens in `src/index.css`.
 - `src/admin/` admin UI. Shared shell `AdminLayout.jsx` with the grouped
@@ -118,7 +130,9 @@ one project record.
   creator lookup), `websiteCreatorLabels` (D8-1 labels, field allowlists);
   `websitePhotos` (upload cleaning with `sharp`, the private
   `website-photos` bucket, which photos are public; also used for the
-  private `project-photos` bucket); P1 `projectStore` (every Projects
+  private `project-photos` bucket); `websiteVideos` (the Home video:
+  upload cleaning with `ffmpeg`, the private `website-videos` bucket,
+  delivery in parts); P1 `projectStore` (every Projects
   database call, made with the signed-in person's own token; also the
   P2 draft, publish and unpublish calls); P2 `portfolioStore` (the
   public site's read of the published copies, with the service role,
@@ -129,12 +143,14 @@ one project record.
 - `tools/`: `offline-db-session/` (the protected local database sessions;
   see the `offline-db-session` skill), `shared-db/` (the shared-database
   stage runner; it ran on 2026-12-12, for W2 on 2026-12-13, for
-  Projects on 2026-12-14 and for the project website side on
-  2026-12-15; a further run needs the owner's new approval,
+  Projects on 2026-12-14, for the project website side on
+  2026-12-15 and for W3 that evening; a further run needs the owner's
+  new approval,
   see "Commands"),
   `browser-checks/` (headless checks against a fake API),
-  `website-sql/` (generator, rehearsal and stack check for the W2 SQL;
-  throwaway containers only, see "Website pages (W2)"),
+  `website-sql/` (generators, rehearsals and stack checks for the W2 and
+  W3 SQL; throwaway containers only, see "Website pages (W2)" and
+  "Website later fields (W3)"),
   `projects-sql/` (rehearsals and stack checks for the Projects SQL
   and the project website SQL; throwaway containers only, see "Projects
   (P1)" and "Project Website tab and Portfolio (P2)").
@@ -202,7 +218,9 @@ one project record.
   starts at a later phase when an earlier change is already on the
   database; P0 always runs. P8/P9 are W2 (done 2026-12-13); P10/P11 are
   Projects (`--from=P10`; done 2026-12-14); P12/P13 are the project
-  website side (`--from=P12`; done 2026-12-15). Between phases it waits until Claude Code has
+  website side (`--from=P12`; done 2026-12-15); P14/P15 are W3
+  (`--from=P14`; done 2026-12-15, 18:35 PHT).
+  Between phases it waits until Claude Code has
   read `tools/shared-db/.out/<run>/phase-P*.json` (git-ignored) and
   created `GO-<next phase>` there (a file named `STOP` ends it). Each
   `*-shared` results folder holds `P0_backup.dump`, a copy of real company
@@ -346,7 +364,7 @@ Known state (verified from a structure-only export of the shared DB,
   Since 2026-12-12 at the latest the shared DB also has Migration A, the
   last-admin fix and W1, since 2026-12-13 W2, since 2026-12-14 the
   Projects tables (P1) and since 2026-12-15 the two project website
-  tables (P2), none of which this
+  tables (P2) and the W3 rule change, none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -782,7 +800,10 @@ decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
 2026-12-12/13".
 
 - **What exists:** tabs Home, About, Services, Materials, Process,
-  Reviews and Photos on `/admin/website`, on the W1 engine (seven more
+  Reviews and Photos on `/admin/website` (since 2026-12-15 the photo
+  spots are shown inside each section's tab instead of a Photos tab;
+  the Photos document is unchanged, see "Website later fields (W3)"),
+  on the W1 engine (seven more
   documents; same draft, preview, publish, history, permissions). Photo
   uploads: `POST /api/admin/website/photos` (JPEG/PNG/WebP, 15 MB,
   re-encoded to WebP without camera or location details, private bucket
@@ -874,6 +895,153 @@ decisions: `PROJECT_DECISIONS.md`, "Website Management: decisions of
   only photos Braunwork may use go in; the Projects section and the
   Portfolio stay untouched until the Projects page exists (one project
   record, no duplicate).
+
+## Website later fields (W3): Home video, core values, photos per section — built; SQL applied on the shared database (2026-12-15, 18:35 PHT); the Home video and the core values PUBLISHED through the page at the owner's request (18:43 and 18:45 PHT)
+
+Details: `PROJECT_STATUS.md`, "Website editing by section, Home video
+upload and core values"; decisions: `PROJECT_DECISIONS.md`, "Website
+editing by section, Home video and core values: decisions of
+2026-12-15".
+
+- **What exists:** `/admin/website` has one tab per section (Home,
+  About, Services, Materials, Process, Reviews, Contact, Footer); a tab
+  with photo spots has a "Text / Photos" switch (Home: "Photos &
+  video"). **There is no Photos tab any more**, but there is still ONE
+  Photos document underneath: all photo spots and the video are saved,
+  previewed and published together, and the page says which other
+  sections a publish covers. Home → "Photos & video" takes a video
+  upload for the hero. About has the core values with two texts each
+  (internal team, external stakeholders); the public page shows them
+  with two small buttons per value (`src/components/CoreValues.jsx`).
+- **Video uploads:** `POST /api/admin/website/videos` (MP4/MOV, 60 MB,
+  2–45 s, at least 640 px wide; one at a time). The backend re-encodes
+  every upload with `ffmpeg` (no sound, subtitles, location or camera
+  details; H.264, at most 1600 px wide) and keeps a still picture;
+  private bucket `website-videos`, created private by the backend on the
+  first upload (it does not exist yet). Public delivery
+  `GET /api/website/videos/:id` and `/poster`, with byte ranges, only
+  while the published Photos document names the video. **The server
+  needs `ffmpeg` and `ffprobe`** (on this PC they are installed; set
+  `FFMPEG_PATH`/`FFPROBE_PATH` otherwise); without them video uploads
+  answer 503 with a plain message and nothing else is affected.
+- **The new fields are optional:** `about.core_values_label`,
+  `core_values_title`, `core_values`; `photos.home_video` (`optional` in
+  `shared/websiteContentSpec.js`). Content stored without them is valid;
+  readers fill them from the built-in content (`completePageContent`);
+  a save leaves a new field out while the stored draft lacks it and its
+  value is still the built-in one (`contentToSave`). So the newer
+  backend and website work on a database without W3, and the older text
+  stays valid with W3.
+- **W3 is on the shared database since 2026-12-15 (18:35 PHT)**, so a
+  changed core value and an uploaded video can be saved there. A
+  database without W3 (the local baseline) refuses such a save (the
+  page shows a plain hint); ordinary saves work there.
+- **First real use, 2026-12-15, 18:41–18:47 PHT: PASS** (at the
+  owner's request, in a separate Edge window the owner signed in to;
+  details in `PROJECT_STATUS.md`, "Home video and core values
+  published through the page"). The 14-second kickoff loop was
+  uploaded in Home → "Photos & video" (cleaned by the backend in 10 s
+  to 1600×900, 13.9 s, 3.8 MB; this created the private bucket
+  `website-videos` on the real Storage), saved, previewed and
+  **published at 18:42:54 PHT** with the caption "Kickoff day
+  highlights"; the draft video answered 404 publicly before the
+  publish and 200 (also in parts) after it. The four C.A.R.E. values
+  were stored through the About tab (one edit and its reversal, so the
+  stored text is the owner's, value by value) and **published at
+  18:45:04 PHT**. Every other document, text and photo spot is
+  unchanged. "Public" means this PC's development site (nothing is
+  deployed). The clip built into the code was removed afterwards
+  (`siteHeroVideo` is `null`; the two files were moved to the owner's
+  Downloads folder, never committed). Found and fixed on the way:
+  `useHeroVideo` did not start a video that replaced another one in
+  the same element (the uploaded one arriving after the built-in
+  clip), so it stayed paused on its first frame.
+- **Never remove or replace the published video, and never change the
+  published core values, without the owner asking.** Uploading or
+  publishing another video changes the live website: only when the
+  owner asks.
+- **SQL:** `backend/sql/w3_website_later_fields.sql` (SHA-256
+  `03343fb380e1fcdfaf2eda9d27f45e3db21c66614798602ad841282d2a531432`,
+  final `COMMIT` on line 804) and its rollback (`94a080f1…7d0d104`),
+  **generated** by `node tools/website-sql/build-w3.mjs` from
+  `tools/website-sql/w3-inputs.json` (the rules of 2026-12-15) and the
+  generated W2 functions. **Approved by the owner and applied on the
+  shared database on 2026-12-15, so both files are final now, like the
+  W1, W2, P1 and P2 files:** do not regenerate or change them, and
+  never change `w3-inputs.json`; a later change of the rules needs a
+  new, separately reviewed and approved migration. Never run either
+  file on the shared DB again without the owner's approval; the
+  rollback has never run there. The header inside both files still
+  reads "PROPOSED / NOT APPROVED": they were applied exactly as
+  pinned, so that text stays. W2's own inputs are frozen in `tools/website-sql/w2-inputs.json`
+  (never change that file; the W2 files must stay byte-identical). It
+  changes three things and **no stored row**: the CHECK constraint
+  `website_versions_fields_check` (the new field names), the validator
+  `braunwork_private.website_validate_content` (new embedded rules; an
+  optional field may be missing) and `public.website_save_draft` (the
+  longer list of field names; replaced acting as its owner role through
+  a temporary membership and a temporary CREATE on schema public, both
+  removed in the same transaction). No new table, function, role, grant
+  or policy. The rollback puts the W2 state back and **refuses once any
+  stored version uses a new field**.
+- **Rehearsals (throwaway containers, fake data; need Docker Desktop):**
+  the chain of "Website pages (W2)" (`setup-rehearsal.sh`,
+  `rehearse-w2.mjs`), optionally the Projects and P2 rehearsals, then
+  `node tools/website-sql/rehearse-w3.mjs` (65 checks; leaves W3
+  applied and in use, so the rollback refuses afterwards: make a fresh
+  container for another run), `node tools/website-sql/stack-check-w3.mjs`
+  (26 checks, real backend code through PostgREST, real `ffmpeg`), and
+  the runner with `--rehearsal --auto-go --from=P14 [--backup]` on a
+  container that stops at the project website side (run it BEFORE
+  `rehearse-w3.mjs`, or run the W3 rollback in the throwaway container
+  first). Remove the container and network after.
+- **Shared stage, 2026-12-15, 18:33–18:36 PHT: PASS**
+  (`node tools/shared-db/apply.mjs --from=P14` in a console window the
+  owner typed into; details in `PROJECT_STATUS.md`, "Shared stage for
+  W3"). A first start at 17:23 PHT stopped in P0 before anything was
+  read: for about an hour the Session pooler accepted connections but
+  did not answer (from this PC and from Docker alike, while the
+  project's API kept working); nothing was changed, and the second
+  start passed. P0: same database as after the project website stage
+  (`ea73a756…1fed07f2`), backup saved. P14: readiness (W2 there
+  exactly, nothing of W3, no stored version uses a new field) and dry
+  run; P15: `COMMIT`, a look from outside (two functions with the
+  generated text, owner and grants as before; every other function,
+  table, stored website row, role membership, Projects and its website
+  side unchanged; 11 schema lines replaced by 19), then the existing
+  checks at level 5 (inquiries, staff, BW001, the nine documents).
+  All as expected: dry run 0 errors and `ROLLBACK`, exports
+  byte-identical; `COMMIT` (2.1 s); every stored website row, every
+  other function, every table, role membership and row count
+  unchanged; the roles export unchanged. Shared structure export after
+  W3: `c0643c05…ae20c6e34` (differs from the local
+  `b1269d0b…68a69895` in the same two known lines). Through the
+  owner's running backend right after: the public content route
+  answers with the nine documents (none has a new field stored), an
+  unknown video ID answers 404, the admin routes 401. A second run is
+  refused by the readiness check and needs the owner's new approval
+  anyway.
+- **Tests (2026-12-15):** backend 397/397; frontend, shared and tools
+  243/243; browser checks 320/320 (15 + 142 + 21 + 66 + 76, after the
+  first real use; 319 before it);
+  rehearsal 65/65; stack check 26/26; runner rehearsal every phase as
+  expected (structure after: `b1269d0b…68a69895`). The W2, Projects and
+  P2 rehearsals still pass with the frozen W2 inputs (63, 33, 59, 70).
+- **Not verified:** replacing or removing the published video, restore
+  and discard with the new fields, a non-admin staff member; the bucket
+  `website-videos` was not looked at in the dashboard (the backend
+  creates it private; a draft video answered 404 without a login); a
+  real phone, Safari, Firefox; a production host (does it have
+  `ffmpeg`?).
+- **Content rules:** the core value texts are the owner's, word for
+  word (two phrases read oddly: "as we believe that treating our work
+  is an art form", "and respectful working culture"; change them only
+  if the owner asks). The kickoff clip shows staff and workers
+  recognisably and comes from a file marked "For Checking": the owner
+  asked for it on the website (2026-12-15); the company's and the
+  people's agreement is not confirmed. Keep such a clip out of the
+  public repository: a video belongs in Website Management, not in
+  the code.
 
 ## Projects (P1): internal project management — built; SQL applied on the shared database (2026-12-14, 21:09 PHT); switched on in the owner's `backend/.env` (21:16 PHT); real-use test on the live system passed (2026-12-14)
 
@@ -1243,7 +1411,12 @@ only for work that is implemented and verified.
    the page sections still use labelled sample stock photos; the
    Portfolio has one real project since 2026-12-15 (photos cut from the
    company profile, the client's agreement not confirmed);
-   `src/data/projects.js` is empty.
+   `src/data/projects.js` is empty. The Home video published on
+   2026-12-15 (uploaded through Website Management, kept in private
+   Storage, not in the repository) is cut from a company video marked
+   "For Checking" and shows staff and workers recognisably: the
+   company's and their agreement is not confirmed. It plays on this
+   PC's development site only (nothing is deployed).
 9. All commits up to `3f6b090` (Gmail work, Migration A support, redesign,
    Reconnect Gmail, W1, offline session tool, docs; the 2026-12-09 push
    moved `origin/arvin` from `958471f`, the roadmap documentation alignment,
@@ -1326,6 +1499,20 @@ only for work that is implemented and verified.
     it is unpublished and published again under a new title; public
     pages are rendered in the browser (no per-project link previews).
     See "Project Website tab and Portfolio (P2)".
+15. **Website later fields (W3), 2026-12-15:** the section tabs, the
+    Home video upload and the core values with two texts are built and
+    tested locally (mocks, fake API in a browser, real backend code
+    against a throwaway PostgreSQL, real `ffmpeg`). Its SQL is
+    **on the shared database since 2026-12-15** (every phase as
+    expected), and the first video and the core values were published
+    through the page that evening; replacing or removing a published
+    video, restore, discard and a non-admin staff member are unused
+    there with the new fields. Video uploads need `ffmpeg` on the server (a production host
+    may not have it); uploads are re-encoded, not malware-scanned;
+    replaced video files are never deleted; one Photos document still
+    carries the photos of every section (a publish from one tab covers
+    the others' photo changes; the page says so). See "Website later
+    fields (W3)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

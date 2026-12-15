@@ -2302,6 +2302,289 @@ test window the owner signed in to, with the page's own Publish button.
 - The rollback refuses to run while any draft or published project
   exists, and has to run before a Projects rollback.
 
+## Home hero video — 2026-12-15 (about 15:55–16:15 PHT)
+
+The owner asked for the video "Kickoff Day Highlights_For Checking"
+(their Downloads folder; 2 min 35 s, 222 MB, with sound) in place of the
+sample photos in the Home hero.
+
+- **What was built:** a 14-second silent loop (1600×900, 4.1 MB, 14 calm
+  shots with soft fades, seamless restart) and its still picture in
+  `src/assets/video/`; `src/data/siteHeroVideo.js`;
+  `src/components/useHeroVideo.js`; the video layer and a small card
+  ("Kickoff day highlights · Silent video" with a Pause/Play button;
+  the words "Silent video" were removed later that day, see the next
+  section) in `src/pages/Home.jsx`; two icons; styles. The cutting script is
+  `tools/hero-video/build-loop.mjs`. The full video is not in the
+  repository.
+- **Behaviour:** starts by itself, muted, loops; stops while the hero is
+  off screen; visitors who asked their device for less motion get the
+  still picture and a Play button; visitors who asked to save data, and
+  any case where the file cannot be loaded, get the four large photos
+  with their "Sample photo" label and Previous/Next as before. On tablet
+  and phone widths the video keeps to the upper part of the hero. The
+  Website Management preview still shows the four photos (they are what
+  is edited there). Home text is unchanged.
+- **Checked on this PC:** lint; build; unit tests 227/227; browser
+  checks against the fake API 286/286 (15 + 108 + 21 + 66 + 76,
+  unchanged tests); on the development site in a headless browser 16/16
+  (plays, silent, loops, pause and play, off screen, 1440/1280/1024/390
+  wide without sideways scrolling, less-motion case) and 2/2 for "the
+  file cannot be loaded"; screenshots looked at.
+- **Not checked:** a real phone; Safari and Firefox; a production build
+  on a real host (the file is 4 MB; a slow connection shows the still
+  picture first).
+- **For the owner to confirm:** the video shows a kickoff day in an
+  existing unit and the start of removal work, not finished Braunwork
+  work (its caption says only that); staff and workers are recognisable
+  (their agreement); the source is marked "For Checking"; the shirts and
+  the source video's end card read "Brownwork Builders Corporation"
+  (the end card is not in the loop; the shirts are, small).
+
+## Website editing by section, Home video upload and core values — 2026-12-15 (about 16:20–17:20 PHT)
+
+The owner's requests after seeing the video and the admin page: the
+video must be editable in Website Management; photos and video belong
+in each section's tab, not in a separate Photos tab; no "Silent video"
+text on the public website; the core values as "C.A.R.E. as our CORE"
+with the supplied texts, each with one text for the internal team and
+one for external stakeholders behind two minimal buttons. **Nothing of
+this is committed, on the shared database, in the real Storage or
+published.** Decisions: `PROJECT_DECISIONS.md`, "Website editing by
+section, Home video and core values: decisions of 2026-12-15".
+
+### What was built
+
+- **Public site:** the hero card shows only a caption (if one is
+  entered) and the Pause/Play button. The About section shows the four
+  values C, A, R, E with the owner's texts word for word
+  (`src/components/CoreValues.jsx`): large letter, name, two small text
+  buttons ("Internal team" / "External stakeholders"), the internal
+  text first. A published uploaded video is used for the hero; until
+  one exists the clip built into the code plays; without any video the
+  four photos show.
+- **Website Management:** one tab per section; a "Text / Photos" switch
+  in every tab that has photo spots (Home: "Photos & video"); no Photos
+  tab. Home → "Photos & video" has the video spot (upload, replace,
+  remove, description, optional caption, a small player). About has the
+  core values list (name and two texts per value, up to six). Because
+  all photo spots are still one document, the preview and the publish
+  dialog name the other sections whose photo changes go live with it.
+- **Backend:** `backend/services/websiteVideos.js` (cleaning with
+  `ffmpeg`, private bucket `website-videos`, delivery in parts) and the
+  routes `POST /api/admin/website/videos`,
+  `GET /api/admin/website/videos/:id` (+ `/poster`), and the public
+  `GET /api/website/videos/:id` (+ `/poster`), which serve a video only
+  while the published Photos document names it.
+- **Rules:** four optional fields in `shared/websiteContentSpec.js`
+  (`about.core_values_label`, `core_values_title`, `core_values`;
+  `photos.home_video`). Stored content without them stays valid.
+- **Database update W3 (proposed at that time; approved and applied
+  that evening, see "Shared stage for W3" below):**
+  `backend/sql/w3_website_later_fields.sql` (804 lines, SHA-256
+  `03343fb3…a531432`) and its rollback (672 lines, `94a080f1…7d0d104`),
+  generated by `tools/website-sql/build-w3.mjs`. It widens the rule
+  about field names, replaces the validator and `website_save_draft`,
+  and changes no stored row. Runner phases P14 and P15 in
+  `tools/shared-db/apply.mjs`, with a new read-only snapshot
+  (`sql/w3_snapshot.sql`).
+- **W2 kept final:** the W2 generator now reads the frozen
+  `tools/website-sql/w2-inputs.json`; both W2 files are still
+  byte-identical (`build-w2.mjs --check`), and the W2 rehearsal tools
+  compare with the frozen seed.
+
+### Tests performed (this PC only; throwaway containers with fake data)
+
+- Backend unit tests 397/397 (21 new: the video service incl. a real
+  `ffmpeg` run on a 3-second test clip, the upload and delivery routes).
+- Frontend, shared and tool tests 243/243; lint; build;
+  `git diff --check`.
+- Browser checks against the fake API: 319/319
+  (15 + 141 + 21 + 66 + 76), with the Website suite rewritten for the section tabs,
+  the video and the core values, and a fourth fake API that behaves
+  like a database without W3.
+- On the owner's development site (headless browser, 16:32 PHT): 6/6
+  (hero card without "Silent video"; four values with two buttons each;
+  desktop and phone width; no sideways scrolling; no console errors).
+- **Rehearsals, about 16:55–17:10 PHT** (container `bw-rehearsal-db`,
+  the pinned PostgreSQL image, no published port; removed afterwards
+  with its network): W2 63/63, W2 stack check 33/33, Projects 59/59,
+  project website side 70/70 (all unchanged tools, now on the frozen W2
+  inputs); **runner `--rehearsal --auto-go --from=P14 --backup`: P0,
+  P14, P15 as expected** (start state equals `afterProjectWebsite`
+  `e5bd1f88…413013`; dry run 0 errors, `ROLLBACK`, exports identical;
+  `COMMIT`; seen from outside as expected; functional checks level 5 as
+  expected, nothing kept; 11 schema lines replaced by 19; structure
+  after `b1269d0b…68a69895`); a second run is refused by the readiness
+  check; the W3 rollback put the container back to exactly
+  `e5bd1f88…`; **`rehearse-w3.mjs` 65/65** (dry run; apply; second run
+  refused; rollback dry run and rollback, schema byte-identical to
+  before; apply again; saves without and with the new fields, preview,
+  publish, restore, discard, permissions, 18 refusals; the database
+  rules equal the JavaScript rules on generated cases; everything the
+  W2 rules accepted is still accepted; the rollback refuses once a new
+  field is stored and changes nothing); **`stack-check-w3.mjs` 26/26**
+  (real content store and public routes through PostgREST; a real video
+  cleaned by `ffmpeg`, not served before it is published, served whole
+  and in byte ranges after, its still picture too, gone when taken out).
+- One rehearsal run showed 9 failures that were the rehearsal's own
+  mistake (it sent the About introduction as one text; it is a list of
+  paragraphs). Corrected in the rehearsal, container rebuilt, 65/65.
+
+### Not done, not verified
+
+- *(State at 17:20 PHT; W3 was applied at 18:35 PHT, see "Shared stage
+  for W3" below.)* W3 was not on the shared database, so the owner's
+  backend (which runs this working tree against the shared database)
+  refused a changed core value or an uploaded video; the page showed a
+  plain hint. Public pages were unaffected.
+- No video was uploaded to the real Storage; the bucket
+  `website-videos` does not exist there yet.
+- Not checked: the signed-in page through the real backend; a real
+  phone; Safari and Firefox; a production host (`ffmpeg` must be
+  installed there for video uploads).
+- *(State at 17:20 PHT.)* Nothing was committed. The clip built into
+  the code (`src/assets/video/`) showed staff recognisably; it was
+  removed that evening, before the commit, once the uploaded video was
+  published (see below).
+
+### Limits to know
+
+- One Photos document for all sections: a publish from one tab's photos
+  part also publishes the other sections' photo changes (shown before
+  publishing); the photo history is shared.
+- One video at a time is processed (a second upload meanwhile is
+  refused); a 14-second clip took about 7 seconds on this PC.
+- Replaced or removed video files stay in the private bucket (never
+  deleted), like photos. Uploads are re-encoded, not malware-scanned.
+- A video that was taken out can stay in a visitor's browser for up to
+  a day (it never changes under its address); the page itself stops
+  naming it within about a minute.
+- The W3 rollback is possible only until the first save of a new field.
+
+### Shared stage for W3, 2026-12-15, 18:33–18:36 PHT: PASS
+
+The owner approved the W3 update for the shared database ("approve",
+about 17:21 PHT, after the complete SQL and its explanation). Run:
+`node tools/shared-db/apply.mjs --from=P14` in a console window Claude
+Code opened and only the owner typed into (connection text, backup
+answer; Claude Code never read that window). Docker Desktop was
+started for the run and stopped after it.
+
+- **First start, 17:23 PHT: stopped in P0, nothing read, nothing
+  changed.** The first read-only step got no answer from the Session
+  pooler (three addresses, each timed out). Checked without signing
+  in: the address accepted connections but stayed silent, from this PC
+  and from Docker alike, on both pooler ports (3 answers in about 50
+  tries between 17:25 and 17:38 PHT); the owner's backend reached the
+  project normally through the API; Supabase's status page showed no
+  incident. Cause not established (the line or Supabase's side). At
+  18:33 PHT the address answered 6 of 6 tries.
+- **Second start, 18:33:33–18:35:59 PHT: every phase as expected.**
+  - **P0:** same database as after the project website stage
+    (structure export `ea73a756…1fed07f2`, roles export
+    `2616c78e…dc31c558`); Migration A, the fix, W1 as before; no
+    waiting locks; backup copy saved (21 tables, 393,528 bytes).
+  - **P14:** readiness without a problem (the rule lists none of the
+    four new names; the two functions have their W2 text; no stored
+    version uses a new field; the published About and Photos pass the
+    rules); dry run 0 errors, ended in `ROLLBACK` (2.0 s); exports and
+    the snapshot afterwards identical to before.
+  - **P15:** `COMMIT` (2.1 s, 0 errors). Seen from outside: the rule
+    lists the four new names; exactly the two functions have new text
+    (the generated W3 text), with owner, grants and settings as
+    before; the other 55 functions, the 21 tables, the 29 role
+    memberships, the rights on both schemas and every row of the five
+    website tables (9 documents, 21 versions, 36 requests, 12
+    previews, 78 events) are unchanged; the nine published documents
+    are unchanged; the new rules accept a core-values list and a Home
+    video and still refuse a wrong core value and an unknown field.
+    Functional checks, rolled back: an inquiry and its duplicate,
+    a staff update, BW001 on demoting and on deactivating the last
+    administrator, the nine published documents. Every row count as
+    before. The structure export changed in 11 lines replaced by 19,
+    as rehearsed; the roles export is unchanged.
+- Shared structure export after W3:
+  `c0643c05a91ad7a0119656caf8a3eda4acb075ac98ee8893f4ed289ae20c6e34`
+  (differs from the rehearsed local `b1269d0b…68a69895` in the same two
+  known lines about how two older CHECK constraints are printed).
+- **Through the owner's running backend right after (18:36 PHT):**
+  `GET /api/website/content` 200 with nine documents (none has a new
+  field stored, so visitors see no change); the Portfolio list 200; an
+  unknown video ID 404; the admin website route 401 without a login;
+  the development site 200.
+- Both W3 files are final now (applied exactly as pinned). Results
+  folders `tools/shared-db/.out/2026-12-15T09-23-03-472Z-shared`
+  (the stopped start) and `…T10-33-33-122Z-shared` (git-ignored; the
+  second holds a backup copy of real data: never read, share, commit
+  or delete it).
+- **Not done:** no core value saved, no video uploaded (the bucket
+  `website-videos` still does not exist on the real Storage), nothing
+  published with a new field; the signed-in page was not used.
+
+### Home video and core values published through the page, 2026-12-15, 18:41–18:47 PHT: PASS
+
+The owner asked for it ("yes plase" to: upload the kickoff video
+through Website Management, publish it together with the C.A.R.E.
+core values, then remove the built-in clip and commit and push without
+the clip file). Done by Claude Code in a separate Edge window with its
+own empty profile; the owner signed in there themselves; signed out
+with "Log out" and the window closed at 18:47 PHT. Before the first
+change no document had unpublished changes (About, Reviews and Photos
+had been published by the owner that afternoon).
+
+- **Video (Home → "Photos & video"):** the 14-second loop (4.1 MB) was
+  accepted and cleaned by the real backend in 10 seconds (1600×900,
+  13.9 s, no sound, 3,830,921 bytes; still picture 76 KB); this created
+  the private bucket `website-videos` on the real Storage. Saving was
+  blocked until the video had a description; draft saved (Photos
+  revision 4); the public content named no video and the draft video
+  answered 404 without a login. Preview: the real Home section with
+  the video, the caption "Kickoff day highlights", no "Silent video"
+  text. **Published at 18:42:54 PHT** with the page's own button and
+  dialog. Afterwards: public content names the video; the video
+  answers 200 `video/mp4` (and 206 for a part), its still picture 200;
+  an unknown ID 404; every other document and every photo spot
+  unchanged. 23 checks, all passed, no failed request, no console
+  error.
+- **Defect found and fixed (18:44 PHT):** on the public page the
+  uploaded video stayed paused on its first frame. The page first
+  started the clip built into the code, then the published content
+  arrived and the same video element got the uploaded file, which
+  nothing started. `src/components/useHeroVideo.js` now starts the
+  video again when its file changes. Checked with the tab in front:
+  the picture moves (4.2 s → 6.2 s), desktop and phone width. The
+  browser checks got one check for it (142 in the Website suite).
+- **Core values (About):** the page showed the four values with the
+  owner's two texts each. One value was changed and saved (the first
+  save of a new field on the live system), then set back and saved, so
+  the stored list equals the owner's text value by value (About
+  revision 3; two "Core values" entries in the history). Preview:
+  C.A.R.E. with the team text first. **Published at 18:45:04 PHT.**
+  Afterwards: public content holds exactly the four values; every
+  other About text and every other document unchanged; no document
+  has unpublished changes. The label and title of the block are still
+  the built-in ones (never changed, so not stored). 14 checks, all
+  passed (one first failed on my own comparison, which depended on
+  the order of the fields; compared value by value it passes).
+- **Clip removed from the code:** `src/data/siteHeroVideo.js` is
+  `null`, `src/assets/video/` is gone; the two files were moved to the
+  owner's Downloads folder ("Braunwork hero video loop (kickoff
+  day)"). Checked afterwards: the public page plays the uploaded video
+  by itself at desktop and phone width; the admin spot shows "Your
+  video" with "Replace video" and "Remove video".
+- **Tests on the final code:** backend 397/397; frontend, shared and
+  tools 243/243; lint clean; build and browser checks 320/320
+  (15 + 142 + 21 + 66 + 76); `git diff --check` clean.
+- **Not verified:** replacing or removing the published video;
+  restore and discard with the new fields; a non-admin staff member;
+  the bucket `website-videos` in the dashboard (the backend creates it
+  private; not looked at); a real phone, Safari, Firefox.
+- **Content still to confirm (owner knows):** the clip comes from a
+  file marked "For Checking" and shows staff and workers
+  recognisably; "public" is this PC's development site, nothing is
+  deployed.
+
 ## Next steps
 
 - **Execution order since 2026-12-12 (owner):** one Admin page at a time;
@@ -2322,6 +2605,15 @@ test window the owner signed in to, with the page's own Publish button.
   company profile and published at 15:46 PHT at the owner's request;
   next: the owner's decision on a working email sender for staff
   invitations, more Portfolio projects as the owner asks, then
+  Customers. **Later on 2026-12-15:** Website Management was reworked
+  at the owner's request (photos and video inside each section's tab,
+  a Home video upload, core values with two texts); built and tested on
+  this PC only; the small database update W3 was approved and applied
+  on the shared database that evening (18:35 PHT), and the Home video
+  and the core values were published through the page at the owner's
+  request (18:43 and 18:45 PHT; the clip built into the code is
+  removed); next: the owner's decision on a working email sender for
+  staff invitations, more Portfolio projects as the owner asks, then
   Customers. *(Before that, 2026-12-13:)* (1) done: W2 approved and
   applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
