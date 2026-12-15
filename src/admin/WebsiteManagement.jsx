@@ -1,21 +1,10 @@
-import { Suspense, createContext, lazy, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import ConfirmationDialog from '../components/ConfirmationDialog.jsx'
-import Footer from '../components/Footer.jsx'
-import { SiteContentContext } from '../components/siteContentContext.js'
-import { SitePhotoUrlContext } from '../components/sitePhotoUrlContext.js'
-import { SiteVideoUrlContext } from '../components/siteVideoUrlContext.js'
-import About from '../pages/About.jsx'
-import Contact from '../pages/Contact.jsx'
-import Home from '../pages/Home.jsx'
-import Process from '../pages/Process.jsx'
-import { MaterialsSection, ServicesSection } from '../pages/Services.jsx'
-import Testimonials from '../pages/Testimonials.jsx'
+import { usePortfolio } from '../components/usePortfolio.js'
 import { completePageContent, loadSiteContent } from '../data/siteContent.js'
-import { siteHeroVideo } from '../data/siteHeroVideo.js'
-import { photoFocusPosition } from '../data/sitePhotoRules.js'
-import { sitePhotoSpots } from '../data/sitePhotoSpots.js'
+import { portfolioPhotoUrl } from '../data/portfolio.js'
 import { useAuth } from '../auth/useAuth.js'
 import AdminLayout from './AdminLayout.jsx'
 import { PageHeader } from './AdminUi.jsx'
@@ -29,12 +18,8 @@ import {
   describeWebsiteError,
   fieldLabel,
   formToContent,
-  isPhotoList,
-  isVideoList,
   itemToForm,
   listItemName,
-  photosPartLabel,
-  shownWebsiteFields,
   summarizeWebsiteValue,
   validateWebsiteForm,
   versionCreatorText,
@@ -46,33 +31,33 @@ import {
 import {
   blockOfField,
   blockOfSpot,
-  blockPhotoStrip,
+  blockSpots,
+  entryHighlight,
+  entrySnippet,
+  entryTitle,
+  fieldNotes,
+  overviewFocus,
   pairedPhotoField,
-  projectsSectionWhere,
+  sameContent,
   sectionBlocks,
-  websiteFixedText,
+  sectionPhotoCounts,
+  spotHighlight,
+  textRole,
   websiteOverviewOrder,
-  websiteSectionGuide,
 } from './websiteSections.js'
+import { AdminPhotosContext, hasSamplePhoto, useAdminPhotos } from './websiteMedia.js'
+import { FieldEditor, LiveView, PhotoEditor, PublicPreview, SpotPicture, SpotTag, VideoEditor } from './WebsiteVisual.jsx'
 import {
   discardWebsiteDraft,
   loadWebsiteAccess,
   loadWebsiteDocument,
   loadWebsiteDocuments,
-  loadWebsitePhoto,
-  loadWebsiteVideo,
   loadWebsiteVersion,
   loadWebsiteVersions,
   openWebsitePreview,
-  photoFileProblem,
   publishWebsiteDocument,
   restoreWebsiteVersion,
   saveWebsiteDraft,
-  uploadWebsitePhoto,
-  uploadWebsiteVideo,
-  videoFileProblem,
-  websitePhotoTypes,
-  websiteVideoTypes,
 } from './websiteManagementApi.js'
 
 const historyPageSize = 20
@@ -81,119 +66,24 @@ const historyPageSize = 20
 // visitors of the public website never download it.
 const WebsiteQrButton = lazy(() => import('./WebsiteQrCode.jsx'))
 
-// Uploaded photos as this page can show them. A photo of a draft is not
-// public, so it is fetched with the login and shown from memory; `urls`
-// holds the address per photo ID (null when it could not be loaded). The
-// Home video works the same way: `videos` holds { src, poster } per ID.
-const AdminPhotosContext = createContext({
-  urls: {},
-  urlOf: () => '',
-  ensure: () => {},
-  upload: null,
-  videos: {},
-  videoUrlsOf: () => null,
-  ensureVideo: () => {},
-  uploadVideo: null,
-})
+const photoFieldOf = (key) => websiteDocuments.photos.fields.find((field) => field.key === key)
+const fieldOf = (docKey, key) => websiteDocuments[docKey]?.fields.find((field) => field.key === key)
+const hasVideo = (photos) => Boolean(photos?.home_video?.[0]?.video)
+const sectionTitleOf = (key) => websiteDocuments[key]?.title ?? ''
+const sectionNames = (keys) => keys.map(sectionTitleOf).join(', ')
 
-function useAdminPhotos(request) {
-  const [urls, setUrls] = useState({})
-  const [videos, setVideos] = useState({})
-  const requested = useRef(new Set())
-  const created = useRef([])
-
-  useEffect(() => () => created.current.forEach((url) => URL.revokeObjectURL(url)), [])
-
-  const ensure = useCallback((photoId) => {
-    if (!photoId || requested.current.has(photoId)) return
-    requested.current.add(photoId)
-    loadWebsitePhoto(request, photoId)
-      .then((blob) => {
-        const url = URL.createObjectURL(blob)
-        created.current.push(url)
-        setUrls((current) => ({ ...current, [photoId]: url }))
-      })
-      .catch(() => setUrls((current) => ({ ...current, [photoId]: null })))
-  }, [request])
-  const urlOf = useCallback((photoId) => urls[photoId] || '', [urls])
-  const upload = useCallback((file) => uploadWebsitePhoto(request, file), [request])
-
-  const ensureVideo = useCallback((videoId) => {
-    if (!videoId || requested.current.has(videoId)) return
-    requested.current.add(videoId)
-    Promise.all([loadWebsiteVideo(request, videoId), loadWebsiteVideo(request, videoId, { poster: true })])
-      .then(([video, poster]) => {
-        const entry = { src: URL.createObjectURL(video), poster: URL.createObjectURL(poster) }
-        created.current.push(entry.src, entry.poster)
-        setVideos((current) => ({ ...current, [videoId]: entry }))
-      })
-      .catch(() => setVideos((current) => ({ ...current, [videoId]: null })))
-  }, [request])
-  const videoUrlsOf = useCallback((videoId) => videos[videoId] || null, [videos])
-  const uploadVideo = useCallback((file) => uploadWebsiteVideo(request, file), [request])
-
-  return useMemo(
-    () => ({ urls, urlOf, ensure, upload, videos, videoUrlsOf, ensureVideo, uploadVideo }),
-    [urls, urlOf, ensure, upload, videos, videoUrlsOf, ensureVideo, uploadVideo],
-  )
-}
-
-// Shows draft content through the real public components. `inert` makes the
-// preview non-interactive, so the inquiry form inside Contact can't be used.
-const previewSections = {
-  home: [Home],
-  about: [About],
-  services: [ServicesSection],
-  materials: [MaterialsSection],
-  process: [Process],
-  reviews: [Testimonials],
-  contact: [Contact],
-}
-
-// `section` is the tab: its text and its photos are previewed in the same
-// public section. The live picture beside the form uses its own class, so
-// it is never mistaken for the preview that publishing needs.
-function PublicPreview({ section, content, className = 'adm-w-preview' }) {
-  const photos = useContext(AdminPhotosContext)
-  const { ensure, ensureVideo } = photos
-  // Uploaded photos (and the video) anywhere in the previewed content are
-  // loaded with the login.
-  useEffect(() => {
-    for (const spots of Object.values(content.photos ?? {})) {
-      for (const spot of spots) {
-        ensure(spot.image)
-        ensureVideo(spot.video)
-      }
-    }
-  }, [content, ensure, ensureVideo])
-  return (
-    <div className={className} inert>
-      <SiteContentContext.Provider value={content}>
-        <SitePhotoUrlContext.Provider value={photos.urlOf}>
-          <SiteVideoUrlContext.Provider value={photos.videoUrlsOf}>
-            {(previewSections[section] ?? []).map((Section, index) => <Section key={index} />)}
-            {(section === 'contact' || section === 'footer') && <Footer />}
-          </SiteVideoUrlContext.Provider>
-        </SitePhotoUrlContext.Provider>
-      </SiteContentContext.Provider>
-    </div>
-  )
-}
-
-// What the section above cannot show at once: visitors page through the
+// What a visitor cannot see at once in a preview: they page through the
 // reviews and the large Home photos one at a time.
 function PreviewList({ docKey, content }) {
   let title
   let entries
   if (docKey === 'reviews') {
     const shown = content.reviews.reviews.filter((item) => !item.hidden)
-    title = `Visitors page through ${shown.length === 1 ? 'this 1 review' : `these ${shown.length} reviews`}, one at a time`
+    title = `Visitors page through ${shown.length === 1 ? 'this 1 review' : `these ${shown.length} reviews`}`
     entries = shown.map((item) => ({ lead: item.author, text: item.quote }))
   } else if (docKey === 'home') {
-    title = hasVideo(content.photos)
-      ? 'Captions of the four large photos. A background video is set, so visitors see these only if the video cannot play.'
-      : 'Captions of the four large photos (visitors page through them)'
-    entries = content.home.slides.map((item, index) => ({ lead: `Photo ${index + 1}`, text: item.caption }))
+    title = hasVideo(content.photos) ? 'Large photo captions (shown only if the video cannot play)' : 'Large photo captions'
+    entries = content.home.slides.map((item, index) => ({ lead: `${index + 1}`, text: item.caption }))
   } else {
     return null
   }
@@ -211,645 +101,108 @@ function PreviewList({ docKey, content }) {
   )
 }
 
-// Whether a Photos document holds a background video for the Home section.
-function hasVideo(photos) {
-  return Boolean(photos?.home_video?.[0]?.video)
+// A loaded document, with its stored draft kept as the database holds it
+// and the draft completed with fields that were added later.
+const prepare = (key, detail) => ({
+  ...detail,
+  stored_draft: detail.draft_content,
+  draft_content: completePageContent(key, detail.draft_content),
+})
+
+function StatusChip({ changed }) {
+  return changed
+    ? <span className="adm-wv-chip is-draft">Draft changes</span>
+    : <span className="adm-wv-chip is-live">Published</span>
 }
 
-const photoFieldOf = (key) => websiteDocuments.photos.fields.find((field) => field.key === key)
-
-// What a photo spot shows now, in words.
-function spotState(fieldKey, index, item) {
-  if (fieldKey === 'home_video') return item?.video ? 'Your video' : siteHeroVideo ? 'Built-in clip' : 'No video'
-  if (item?.image) return 'Your photo'
-  return sitePhotoSpots[fieldKey]?.[index]?.photo ? 'Sample photo' : 'Empty'
-}
-
-// A small picture of what a photo spot (or the video spot) shows now.
-function SpotThumb({ fieldKey, index, item }) {
-  const media = useContext(AdminPhotosContext)
-  const { ensure, ensureVideo } = media
-  const isVideo = fieldKey === 'home_video'
-  useEffect(() => {
-    if (isVideo) ensureVideo(item?.video)
-    else ensure(item?.image)
-  }, [ensure, ensureVideo, isVideo, item?.image, item?.video])
-  const src = isVideo
-    ? item?.video ? media.videoUrlsOf(item.video)?.poster ?? '' : siteHeroVideo?.poster ?? ''
-    : item?.image ? media.urlOf(item.image) : sitePhotoSpots[fieldKey]?.[index]?.photo?.src ?? ''
+// The Overview: one card per section, drawn from what is on the website.
+function OverviewCard({ section, content, summary, photos, savedPhotos, onOpen }) {
+  const photoChanged = savedPhotos && photos ? changedPhotoSections(savedPhotos, photos).includes(section) : false
+  const changed = summary.draft_differs === true || photoChanged
+  const counts = sectionPhotoCounts(section, photos, hasSamplePhoto)
+  const title = sectionTitleOf(section)
+  const needs = counts.sample + counts.empty
   return (
-    <span className="adm-w-thumb">
-      {src
-        ? <img alt="" src={src} style={item?.focus ? { objectPosition: photoFocusPosition[item.focus] } : undefined} />
-        : <span>{item?.image || item?.video ? '…' : isVideo ? 'No video' : 'No photo'}</span>}
-    </span>
-  )
-}
-
-// The photos of one part, shown small in its text, each with a way to
-// change it (in the tab's photos part).
-function PhotoStrip({ section, block, photos, onChangePhoto }) {
-  if (!photos) return null
-  const entries = blockPhotoStrip(section, block).flatMap((photo) => {
-    const field = photoFieldOf(photo.field)
-    if (!field) return []
-    return (photo.spots ?? field.names.map((_, index) => index)).map((index) => ({ field, index }))
-  })
-  if (entries.length === 0) return null
-  return (
-    <ul aria-label={`Photos of “${block.title}”`} className="adm-w-strip">
-      {entries.map(({ field, index }) => (
-        <li key={`${field.key}-${index}`}>
-          <SpotThumb fieldKey={field.key} index={index} item={photos[field.key]?.[index]} />
-          <div>
-            <b>{listItemName(field, index)}</b>
-            <small>{spotState(field.key, index, photos[field.key]?.[index])}</small>
-            <button className="adm-link" onClick={() => onChangePhoto(field.key, index)} type="button">
-              {field.key === 'home_video' ? 'Change video' : 'Change photo'}
-            </button>
-          </div>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-// The photo of one entry of a list (tile 3 and its photo).
-function ItemPhoto({ fieldKey, index, photos, onChangePhoto }) {
-  const field = photoFieldOf(fieldKey)
-  const item = photos?.[fieldKey]?.[index]
-  if (!field) return null
-  return (
-    <div className="adm-w-item-photo">
-      <SpotThumb fieldKey={fieldKey} index={index} item={item} />
-      <div>
-        <small>{listItemName(field, index)} · {spotState(fieldKey, index, item)}</small>
-        <button className="adm-link" onClick={() => onChangePhoto(fieldKey, index)} type="button">Change photo</button>
-      </div>
-    </div>
-  )
-}
-
-// A picture of the public section as it looks with the edits in the form:
-// the real section, drawn at desktop width and scaled down to fit. The
-// open part of the form is outlined. Nothing is saved or sent anywhere.
-const liveDesignWidth = 1280
-
-function LiveView({ section, content, highlight, focusKey }) {
-  const frame = useRef(null)
-  const inner = useRef(null)
-  const scrolledFor = useRef(null)
-  const [layout, setLayout] = useState({ scale: 0, height: 0, box: null })
-
-  const measure = useCallback(() => {
-    if (!frame.current || !inner.current) return
-    const scale = frame.current.clientWidth / liveDesignWidth
-    const target = highlight ? inner.current.querySelector(highlight) : null
-    let box = null
-    if (target && scale > 0) {
-      const a = target.getBoundingClientRect()
-      const b = inner.current.getBoundingClientRect()
-      box = { top: (a.top - b.top) / scale, left: (a.left - b.left) / scale, width: a.width / scale, height: a.height / scale }
-    }
-    setLayout({ scale, height: inner.current.offsetHeight, box })
-  }, [highlight])
-
-  useLayoutEffect(() => { measure() }, [measure, content])
-  useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return undefined
-    const observer = new ResizeObserver(() => measure())
-    observer.observe(frame.current)
-    observer.observe(inner.current)
-    return () => observer.disconnect()
-  }, [measure])
-  // When another part is opened, bring it into view in the picture.
-  useEffect(() => {
-    if (!layout.box || !frame.current || scrolledFor.current === focusKey) return
-    scrolledFor.current = focusKey
-    frame.current.scrollTop = Math.max(0, layout.box.top * layout.scale - 24)
-  }, [focusKey, layout])
-
-  return (
-    <div className="adm-w-live-frame" ref={frame}>
-      <div className="adm-w-live-canvas" style={{ height: layout.height * layout.scale }}>
-        <div className="adm-w-live-inner" ref={inner} style={{ width: liveDesignWidth, transform: `scale(${layout.scale})` }}>
-          <PublicPreview className="adm-w-live-view" content={content} section={section} />
-          {layout.box && (
-            <div
-              aria-hidden="true"
-              className="adm-w-live-spot"
-              style={{ top: layout.box.top, left: layout.box.left, width: layout.box.width, height: layout.box.height }}
-            />
+    <li className="adm-wv-card">
+      <span className="adm-wv-card-pic">
+        {content && <LiveView content={content} cover={176} section={section} zoom={overviewFocus[section]} />}
+      </span>
+        <span className="adm-wv-card-b">
+          <span className="adm-wv-card-t">{title}</span>
+          <StatusChip changed={changed} />
+        </span>
+        <span className="adm-wv-card-m">
+          {counts.video && <span><Icon name="play" />Video</span>}
+          {counts.photos > 0 && <span>{counts.photos === 1 ? '1 photo' : `${counts.photos} photos`}</span>}
+          {needs > 0 && (
+            <span className="is-attn">
+              {[counts.sample && `${counts.sample} sample`, counts.empty && `${counts.empty} empty`].filter(Boolean).join(' · ')}
+            </span>
           )}
-        </div>
-      </div>
-    </div>
+      </span>
+      <button aria-label={`Open ${title}`} className="adm-wv-card-btn" onClick={() => onOpen(section)} type="button" />
+    </li>
   )
 }
 
-// The first view of the page: every section in the order visitors see it,
-// with its parts, so any text is two clicks away.
-function WebsiteOverview({ summaries, photoChanges, onOpen }) {
+function ProjectsCard({ onOpen }) {
+  const projects = usePortfolio()
+  const shown = Array.isArray(projects) ? projects : []
+  const cover = shown[0] ? portfolioPhotoUrl(shown[0].cover_photo_id) : ''
   return (
-    <section aria-labelledby="website-overview-heading" className="adm-card adm-w-overview">
-      <div className="adm-card-h">
-        <h2 id="website-overview-heading">The website, section by section</h2>
-      </div>
-      <p className="adm-help adm-w-pad">
-        The sections are listed in the order visitors see them. Choose a part to edit it: the form opens at that part,
-        and a picture beside it shows how it looks while you type.
-      </p>
-      <ol className="adm-w-ov">
-        {websiteOverviewOrder.map((key) => {
-          if (key === 'projects') {
-            return (
-              <li key={key}>
-                <div className="adm-w-ov-h"><h3>Projects</h3></div>
-                <p className="adm-help">{projectsSectionWhere} Edited in Project Management.</p>
-                <div className="adm-w-ov-parts">
-                  <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={() => onOpen('projects')} type="button">
-                    How projects get onto the website
-                  </button>
-                  <Link className="adm-btn adm-btn-soft adm-btn-sm" to="/admin/projects">Open Project Management</Link>
-                </div>
-              </li>
-            )
-          }
-          const summary = summaries.find((item) => item.doc_key === key)
-          if (!summary) return null
-          return (
-            <li key={key}>
-              <div className="adm-w-ov-h">
-                <h3>{websiteDocuments[key].title}</h3>
-                {summary.draft_differs && <span className="adm-tag is-plan">Unpublished draft</span>}
-                {photoChanges.includes(key) && <span className="adm-tag is-plan">Unpublished photo changes</span>}
-              </div>
-              <p className="adm-help">{websiteSectionGuide[key].where}</p>
-              <div className="adm-w-ov-parts">
-                {sectionBlocks(key).map((block) => (
-                  <button className="adm-btn adm-btn-soft adm-btn-sm" key={block.key} onClick={() => onOpen(key, block.key)} type="button">
-                    {block.title}
-                  </button>
-                ))}
-              </div>
-            </li>
-          )
-        })}
-      </ol>
-      <p className="adm-help adm-w-pad adm-w-fixed">
-        <b>Not editable here</b> (fixed in the website’s code): {websiteFixedText}
-      </p>
-    </section>
+    <li className="adm-wv-card">
+        <span className="adm-wv-card-pic adm-wv-proj">
+          {cover ? <img alt="" src={cover} /> : <span className="adm-wv-none"><Icon name="project" /></span>}
+          {shown[0] && <span className="adm-wv-proj-name">{shown[0].title}</span>}
+        </span>
+        <span className="adm-wv-card-b">
+          <span className="adm-wv-card-t">Projects</span>
+          <span className="adm-wv-chip is-plain">
+            {projects === undefined ? '…' : projects === null ? 'Off' : `${shown.length} on the website`}
+          </span>
+        </span>
+        <span className="adm-wv-card-m"><span>Edited in Project Management</span></span>
+      <button aria-label="Open Projects" className="adm-wv-card-btn" onClick={onOpen} type="button" />
+    </li>
   )
 }
 
-// The Projects section of the website is fed by Project Management: this
-// tab says so and leads there.
+// The Projects section of the website is fed by Project Management.
 function WebsiteProjectsInfo() {
+  const projects = usePortfolio()
+  const shown = Array.isArray(projects) ? projects : []
   return (
     <section aria-labelledby="website-projects-heading" className="adm-card adm-w-projects">
       <div className="adm-card-h">
         <h2 id="website-projects-heading">Projects on the website</h2>
       </div>
       <div className="adm-w-pad">
-        <p className="adm-help">
-          {projectsSectionWhere} Its projects are not edited on this page: each project has one record in Project
-          Management, with two sides.
-        </p>
+        {shown.length > 0 && (
+          <ul className="adm-wv-projlist">
+            {shown.map((project) => (
+              <li key={project.slug}>
+                <img alt="" src={portfolioPhotoUrl(project.cover_photo_id)} />
+                <b>{project.title}</b>
+              </li>
+            ))}
+          </ul>
+        )}
         <dl className="adm-kv adm-w-sides">
           <div>
             <dt>Project · internal</dt>
-            <dd>The name, type, status, location, dates, description, notes and photos. For staff only: never shown on the website.</dd>
+            <dd>For staff only. Never shown on the website.</dd>
           </div>
           <div>
             <dt>Website · public</dt>
-            <dd>
-              A public title, category, general location, year, description and the photos chosen for the website.
-              Only these appear on the website, and only after an administrator publishes them.
-            </dd>
+            <dd>What visitors see, after an administrator publishes it.</dd>
           </div>
         </dl>
-        <ol className="adm-w-howto">
-          <li>Open Project Management.</li>
-          <li>Open the project.</li>
-          <li>Open its <b>Website · public</b> tab: save a draft and preview it; an administrator publishes it.</li>
-        </ol>
         <Link className="adm-btn adm-btn-dark" to="/admin/projects">
           <Icon name="arrow" />
           Open Project Management
         </Link>
-        <p className="adm-help adm-w-fixed">
-          The heading and texts of the Projects section itself (“Selected work and project highlights.”, “Portfolio
-          coming soon.”) are fixed in the website’s code.
-        </p>
       </div>
     </section>
-  )
-}
-
-// One value of the form: a text box, a larger text box or a tick box.
-function ValueInput({ field, id, value, error, onChange }) {
-  if (field.input === 'checkbox') {
-    return (
-      <label className="adm-check" htmlFor={id}>
-        <input checked={value === true} id={id} onChange={(event) => onChange(event.target.checked)} type="checkbox" />
-        <span>{field.label}</span>
-      </label>
-    )
-  }
-  const shared = {
-    'aria-describedby': `${id}-help`,
-    'aria-invalid': Boolean(error),
-    id,
-    onChange: (event) => onChange(event.target.value),
-    value,
-  }
-  if (field.input === 'lines' || field.input === 'multiline' || field.input === 'paragraph') {
-    const rows = field.input === 'paragraph' ? 3 : field.input === 'multiline' ? 5 : 8
-    return <textarea className={`adm-textarea ${field.input === 'paragraph' ? 'is-short' : ''}`} rows={rows} {...shared} />
-  }
-  if (field.input === 'choice') {
-    return (
-      <select className="adm-select" {...shared}>
-        {field.choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-      </select>
-    )
-  }
-  return <input className="adm-input" type={field.input} {...shared} />
-}
-
-// One photo spot: what it shows now, a button to upload a photo for it and,
-// with an uploaded photo, its description and which part stays in view.
-function PhotoSpotEditor({ field, path, index, docKey, item, errors, onChange }) {
-  const photos = useContext(AdminPhotosContext)
-  const { ensure } = photos
-  const spot = sitePhotoSpots[field.key][index]
-  const name = listItemName(field, index)
-  const input = useRef(null)
-  const [upload, setUpload] = useState({ busy: false, error: '' })
-
-  useEffect(() => { ensure(item.image) }, [ensure, item.image])
-
-  const uploadedUrl = item.image ? photos.urlOf(item.image) : ''
-  const unreadable = Boolean(item.image) && photos.urls[item.image] === null
-  const choose = async (event) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    const problem = photoFileProblem(file)
-    if (problem) {
-      setUpload({ busy: false, error: problem })
-      return
-    }
-    setUpload({ busy: true, error: '' })
-    try {
-      const photo = await photos.upload(file)
-      onChange({ ...item, image: photo.id })
-      setUpload({ busy: false, error: '' })
-    } catch (error) {
-      setUpload({ busy: false, error: error.message || 'The photo could not be uploaded. Please try again.' })
-    }
-  }
-  const imageError = errors[`${path}.${index}.image`]
-
-  return (
-    <fieldset className="adm-w-item adm-w-photo" id={`website-spot-${field.key}-${index}`}>
-      <legend>
-        {name}
-        {item.image
-          ? <span className="adm-tag is-admin">Your photo</span>
-          : <span className="adm-tag is-sample">{spot.photo ? 'Sample photo' : 'Empty'}</span>}
-      </legend>
-      <div className="adm-w-photo-row">
-        <div className="adm-w-photo-thumb">
-          {item.image && uploadedUrl && (
-            <img alt={item.alt || `Uploaded photo for ${name}`} src={uploadedUrl} style={{ objectPosition: photoFocusPosition[item.focus] }} />
-          )}
-          {item.image && !uploadedUrl && <span>{unreadable ? 'This photo could not be loaded.' : 'Loading…'}</span>}
-          {!item.image && spot.photo && <img alt={spot.photo.alt} src={spot.photo.src} />}
-          {!item.image && !spot.photo && <span>No photo</span>}
-        </div>
-        <div className="adm-w-photo-side">
-          <p className="adm-help">
-            {item.image
-              ? 'Your uploaded photo. It replaces the sample on the website once this draft is published.'
-              : spot.photo
-                ? 'The website shows a sample photo here, labelled “Sample photo”.'
-                : 'The website shows no photo here yet.'}
-          </p>
-          <div className="adm-w-actions">
-            <input
-              accept={websitePhotoTypes.join(',')}
-              aria-label={`Photo file for ${name}`}
-              className="adm-w-photo-file"
-              onChange={choose}
-              ref={input}
-              type="file"
-            />
-            <button className="adm-btn adm-btn-soft adm-btn-sm" disabled={upload.busy} onClick={() => input.current?.click()} type="button">
-              <Icon name="image" />
-              {upload.busy ? 'Uploading…' : item.image ? 'Replace photo' : 'Upload photo'}
-            </button>
-            {item.image && (
-              <button className="adm-btn adm-btn-soft adm-btn-sm" disabled={upload.busy} onClick={() => onChange({ ...item, image: '' })} type="button">
-                {spot.photo ? 'Use the sample photo again' : 'Remove photo'}
-              </button>
-            )}
-          </div>
-          {upload.error && <p className="adm-w-err" role="alert">{upload.error}</p>}
-          {imageError && <p className="adm-w-err">{imageError}</p>}
-        </div>
-      </div>
-      {item.image && field.fields.filter((sub) => sub.input !== 'photo').map((sub) => (
-        <FormField
-          docKey={docKey}
-          errors={errors}
-          field={sub.key === 'alt' && field.decorative?.includes(index)
-            ? { ...sub, help: `${sub.help} This spot is a background: the description may stay empty.` }
-            : sub.key === 'alt' ? { ...sub, optional: false } : sub}
-          isChanged={false}
-          key={sub.key}
-          onChange={(value) => onChange({ ...item, [sub.key]: value })}
-          path={`${path}.${index}.${sub.key}`}
-          value={item[sub.key]}
-        />
-      ))}
-    </fieldset>
-  )
-}
-
-// The one video spot (behind the Home headline): what shows now, a button
-// to upload a video and, with an uploaded one, its description and caption.
-function VideoSpotEditor({ field, path, docKey, item, errors, onChange }) {
-  const media = useContext(AdminPhotosContext)
-  const { ensureVideo } = media
-  const input = useRef(null)
-  const [upload, setUpload] = useState({ busy: false, error: '' })
-
-  useEffect(() => { ensureVideo(item.video) }, [ensureVideo, item.video])
-
-  const urls = item.video ? media.videoUrlsOf(item.video) : null
-  const unreadable = Boolean(item.video) && media.videos[item.video] === null
-  const choose = async (event) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    const problem = videoFileProblem(file)
-    if (problem) {
-      setUpload({ busy: false, error: problem })
-      return
-    }
-    setUpload({ busy: true, error: '' })
-    try {
-      const video = await media.uploadVideo(file)
-      onChange({ ...item, video: video.id })
-      setUpload({ busy: false, error: '' })
-    } catch (error) {
-      setUpload({ busy: false, error: error.message || 'The video could not be uploaded. Please try again.' })
-    }
-  }
-  const videoError = errors[`${path}.0.video`]
-
-  return (
-    <fieldset className="adm-w-item adm-w-photo adm-w-video" id={`website-spot-${field.key}-0`}>
-      <legend>
-        {listItemName(field, 0)}
-        {item.video
-          ? <span className="adm-tag is-admin">Your video</span>
-          : <span className="adm-tag is-sample">{siteHeroVideo ? 'Built-in clip' : 'None'}</span>}
-      </legend>
-      <div className="adm-w-photo-row">
-        <div className="adm-w-photo-thumb">
-          {urls && (
-            <video
-              aria-label={item.alt || 'Uploaded background video'}
-              controls
-              loop
-              muted
-              playsInline
-              poster={urls.poster}
-              preload="metadata"
-              src={urls.src}
-            />
-          )}
-          {item.video && !urls && <span>{unreadable ? 'This video could not be loaded.' : 'Loading…'}</span>}
-          {!item.video && siteHeroVideo && <img alt="" src={siteHeroVideo.poster} />}
-          {!item.video && !siteHeroVideo && <span>No video</span>}
-        </div>
-        <div className="adm-w-photo-side">
-          <p className="adm-help">
-            {item.video
-              ? 'Your uploaded video. It plays behind the headline, without sound, once this draft is published.'
-              : siteHeroVideo
-                ? 'The website shows the clip that is built into the site. Upload a video here and publish to replace it.'
-                : 'The website shows the four large photos. Upload a video to play behind the headline instead.'}
-          </p>
-          <div className="adm-w-actions">
-            <input
-              accept={websiteVideoTypes.join(',')}
-              aria-label="Video file for the background video"
-              className="adm-w-photo-file"
-              onChange={choose}
-              ref={input}
-              type="file"
-            />
-            <button className="adm-btn adm-btn-soft adm-btn-sm" disabled={upload.busy} onClick={() => input.current?.click()} type="button">
-              <Icon name="play" />
-              {upload.busy ? 'Uploading and preparing…' : item.video ? 'Replace video' : 'Upload video'}
-            </button>
-            {item.video && (
-              <button className="adm-btn adm-btn-soft adm-btn-sm" disabled={upload.busy} onClick={() => onChange({ ...item, video: '' })} type="button">
-                Remove video
-              </button>
-            )}
-          </div>
-          {upload.busy && <p className="adm-help" role="status">This can take a minute. Please keep this page open.</p>}
-          {upload.error && <p className="adm-w-err" role="alert">{upload.error}</p>}
-          {videoError && <p className="adm-w-err">{videoError}</p>}
-        </div>
-      </div>
-      {item.video && field.fields.filter((sub) => sub.input !== 'video').map((sub) => (
-        <FormField
-          docKey={docKey}
-          errors={errors}
-          field={sub.key === 'alt' ? { ...sub, optional: false } : sub}
-          isChanged={false}
-          key={sub.key}
-          onChange={(value) => onChange({ ...item, [sub.key]: value })}
-          path={`${path}.0.${sub.key}`}
-          value={item[sub.key]}
-        />
-      ))}
-    </fieldset>
-  )
-}
-
-// A label, its input, the hint and any error. `path` is where the value
-// sits in the form ("field" or "field.index.subfield").
-// `photoFor(index)` (lists paired with photos) shows each entry's photo.
-function FormField({ field, path, docKey, value, errors, isChanged, onChange, photoFor = null }) {
-  const id = `website-${docKey}-${path.replaceAll('.', '-')}`
-  const error = errors[path]
-  if (field.input === 'list') {
-    return (
-      <div className="adm-w-field">
-        <div className="adm-w-field-h">
-          <span className="adm-label" id={`${id}-label`}>{field.label}</span>
-          {isChanged && <span className="adm-tag is-admin">Changed</span>}
-        </div>
-        <p className="adm-help adm-w-list-help">{field.help}</p>
-        {error && <p className="adm-w-err">{error}</p>}
-        <ListEditor docKey={docKey} errors={errors} field={field} items={value} onChange={onChange} path={path} photoFor={photoFor} />
-      </div>
-    )
-  }
-  if (field.input === 'checkbox') {
-    return (
-      <div className="adm-w-field">
-        <ValueInput field={field} id={id} onChange={onChange} value={value} />
-      </div>
-    )
-  }
-  return (
-    <div className="adm-w-field">
-      <div className="adm-w-field-h">
-        <label className="adm-label" htmlFor={id}>{field.label}</label>
-        {field.optional && <span className="adm-w-optional">Optional</span>}
-        {isChanged && <span className="adm-tag is-admin">Changed</span>}
-      </div>
-      <ValueInput error={error} field={field} id={id} onChange={onChange} value={value} />
-      <p className="adm-help" id={`${id}-help`}>{field.help}</p>
-      {error && <p className="adm-w-err">{error}</p>}
-    </div>
-  )
-}
-
-// The text an entry is known by (its title or name), for its heading.
-function entryTitle(field, item) {
-  const first = field.fields.find((sub) => ['text', 'paragraph', 'multiline'].includes(sub.input))
-  const value = first ? String(item?.[first.key] ?? '').replace(/\s+/g, ' ').trim() : ''
-  return value.length > 48 ? `${value.slice(0, 47)}…` : value
-}
-
-// A list of entries (reviews, steps, tiles). Lists with a fixed number of
-// entries follow the photos on the website, so they cannot be reordered.
-// `indexes` limits a photo list to some of its spots (the About photos are
-// spread over several parts of the section).
-function ListEditor({ field, path, docKey, items, errors, onChange, photoFor = null, indexes = null }) {
-  const name = field.item.toLowerCase()
-  const setValue = (index, key, value) => {
-    onChange(items.map((item, position) => (position === index ? { ...item, [key]: value } : item)))
-  }
-  const move = (index, step) => {
-    const next = [...items]
-    const [moved] = next.splice(index, 1)
-    next.splice(index + step, 0, moved)
-    onChange(next)
-  }
-  if (isVideoList(field)) {
-    return (
-      <div className="adm-w-list adm-w-photos">
-        {items.slice(0, 1).map((item, index) => (
-          <VideoSpotEditor
-            docKey={docKey}
-            errors={errors}
-            field={field}
-            item={item}
-            key={index}
-            onChange={(next) => onChange([next])}
-            path={path}
-          />
-        ))}
-      </div>
-    )
-  }
-  if (isPhotoList(field)) {
-    return (
-      <div className="adm-w-list adm-w-photos">
-        {items.map((item, index) => (indexes && !indexes.includes(index) ? null : (
-          <PhotoSpotEditor
-            docKey={docKey}
-            errors={errors}
-            field={field}
-            index={index}
-            item={item}
-            key={index}
-            onChange={(next) => onChange(items.map((current, position) => (position === index ? next : current)))}
-            path={path}
-          />
-        )))}
-      </div>
-    )
-  }
-  return (
-    <div className="adm-w-list">
-      {items.length === 0 && <p className="adm-w-none">No {name} yet.</p>}
-      {items.map((item, index) => (
-        // Entries have no identity of their own; their place is their key.
-        <fieldset className={`adm-w-item ${item.hidden === true ? 'is-hidden' : ''}`} key={index}>
-          <legend>
-            {field.item} {index + 1}
-            {entryTitle(field, item) && <span className="adm-w-item-name">· {entryTitle(field, item)}</span>}
-            {item.hidden === true && <span className="adm-tag is-plan">Hidden</span>}
-          </legend>
-          {photoFor?.(index)}
-          {field.fields.map((sub) => (
-            <FormField
-              docKey={docKey}
-              errors={errors}
-              field={sub}
-              isChanged={false}
-              key={sub.key}
-              onChange={(value) => setValue(index, sub.key, value)}
-              path={`${path}.${index}.${sub.key}`}
-              value={item[sub.key]}
-            />
-          ))}
-          {!field.fixed && (
-            <div className="adm-w-actions adm-w-item-actions">
-              <button
-                aria-label={`Move ${name} ${index + 1} up`}
-                className="adm-btn adm-btn-soft adm-btn-sm"
-                disabled={index === 0}
-                onClick={() => move(index, -1)}
-                type="button"
-              >
-                Move up
-              </button>
-              <button
-                aria-label={`Move ${name} ${index + 1} down`}
-                className="adm-btn adm-btn-soft adm-btn-sm"
-                disabled={index === items.length - 1}
-                onClick={() => move(index, 1)}
-                type="button"
-              >
-                Move down
-              </button>
-              <button
-                aria-label={`Remove ${name} ${index + 1}`}
-                className="adm-btn adm-btn-soft adm-btn-sm"
-                disabled={items.length <= field.minItems}
-                onClick={() => onChange(items.filter((_, position) => position !== index))}
-                type="button"
-              >
-                Remove
-              </button>
-            </div>
-          )}
-        </fieldset>
-      ))}
-      {!field.fixed && (
-        <button
-          className="adm-btn adm-btn-soft adm-btn-sm adm-w-add"
-          disabled={items.length >= field.maxItems}
-          onClick={() => onChange([...items, itemToForm(field)])}
-          type="button"
-        >
-          <Icon name="plus" />
-          Add {name}
-        </button>
-      )}
-    </div>
   )
 }
 
@@ -858,41 +211,43 @@ function WebsiteManagement() {
   const [access, setAccess] = useState(null)
   const [accessError, setAccessError] = useState('')
   const [summaries, setSummaries] = useState([])
-  // `section` is the tab: 'overview', 'projects' or a section of the
-  // website; `docKey` is the document on screen: the section's own text, or
-  // 'photos' (all photo spots are stored together) for its photos part, or
-  // null for the Overview and Projects tabs.
+  // What is on the website now, and the saved photo draft.
+  const [published, setPublished] = useState(null)
+  const [savedPhotos, setSavedPhotos] = useState(null)
+  // 'overview', 'projects' or a section of the website.
   const [section, setSection] = useState('overview')
-  const [docKey, setDocKey] = useState(null)
-  // The open part of the section's text (undefined: the first; '': none).
-  const [openBlock, setOpenBlock] = useState(undefined)
-  // A photo spot to bring into view once the photos part has loaded.
-  const focusSpot = useRef(null)
-  const [doc, setDoc] = useState(null)
-  const [isLoadingDoc, setIsLoadingDoc] = useState(false)
+  // The item open in a section: null (the whole section), { kind: 'text',
+  // block }, { kind: 'entry', field, index } or { kind: 'spot', field, index }.
+  const [item, setItem] = useState(null)
+  // 'publish' or 'history' over the section, or null.
+  const [panel, setPanel] = useState(null)
+  // The documents of the open section: its own text and, for a section with
+  // photos, the Photos document (all photo spots are stored together).
+  const [docs, setDocs] = useState({})
+  const [forms, setForms] = useState({})
+  const [isLoading, setIsLoading] = useState(false)
   const [loadError, setLoadError] = useState('')
-  const [form, setForm] = useState(null)
-  const [versions, setVersions] = useState([])
-  const [hasMoreVersions, setHasMoreVersions] = useState(false)
-  const [versionsError, setVersionsError] = useState('')
-  const [viewedVersion, setViewedVersion] = useState(null)
+  // The result of the last save, per document.
+  const [saveResults, setSaveResults] = useState({})
+  // Documents whose last change has an unknown result or a conflict: they
+  // are reloaded before they can be saved again.
+  const [mustReload, setMustReload] = useState([])
+  const [hover, setHover] = useState(null)
+  const [mobilePane, setMobilePane] = useState('edit')
+  const [history, setHistory] = useState({ key: null, versions: [], hasMore: false, error: '', viewed: null })
   const [preview, setPreview] = useState(null)
   const [notice, setNotice] = useState('')
   const [actionError, setActionError] = useState(null)
   const [busy, setBusy] = useState('')
   const [dialog, setDialog] = useState(null)
-  // What is on the website now (the base of the live picture), and the
-  // saved photo draft (the small pictures beside the text).
-  const [published, setPublished] = useState(null)
-  const [photosDraft, setPhotosDraft] = useState(null)
   const loadSequence = useRef(0)
+  const sectionRef = useRef(section)
   const adminPhotos = useAdminPhotos(request)
 
   const isAdmin = access?.isAdmin === true
-  const definition = docKey ? websiteDocuments[docKey] : null
-  const isPhotosPart = docKey === 'photos'
-  const sectionTitle = websiteDocuments[section]?.title ?? ''
-  const partTitle = isPhotosPart ? `${sectionTitle} · ${photosPartLabel(section)}` : sectionTitle
+  const isSection = websiteSectionTabs.includes(section)
+  const title = sectionTitleOf(section)
+  useEffect(() => { sectionRef.current = section }, [section])
 
   const loadAccess = useCallback(async () => {
     setAccessError('')
@@ -903,311 +258,331 @@ function WebsiteManagement() {
     }
   }, [request])
 
-  const loadVersionsPage = useCallback(async (key, before = null) => {
-    setVersionsError('')
-    try {
-      const page = await loadWebsiteVersions(request, key, { before, limit: historyPageSize })
-      setVersions((current) => (before ? [...current, ...page] : page))
-      setHasMoreVersions(page.length === historyPageSize)
-    } catch (error) {
-      setVersionsError(error.message || 'Unable to load the version history.')
-    }
-  }, [request])
-
-  // Loads the summaries, the document and its history. Unsaved form edits are
-  // replaced, so callers ask first when the form has changes.
-  const loadDocument = useCallback(async (key) => {
-    const sequence = ++loadSequence.current
-    setIsLoadingDoc(true)
-    setLoadError('')
-    setViewedVersion(null)
-    try {
-      const [list, detail, onWebsite] = await Promise.all([
-        loadWebsiteDocuments(request),
-        loadWebsiteDocument(request, key),
-        // What is on the website now: the live picture shows the edits on
-        // top of it, and the photos part tells which sections have
-        // unpublished photo changes. Never fails (built-in content).
-        loadSiteContent(),
-      ])
-      // The saved photo draft, for the small pictures beside the text.
-      const photosDetail = key !== 'photos' && websiteSectionPhotoFields[key] && list.some((item) => item.doc_key === 'photos')
-        ? await loadWebsiteDocument(request, 'photos').catch(() => null)
-        : null
-      if (sequence !== loadSequence.current) return
-      // A stored draft may lack the fields that were added later; the form
-      // always works with complete content. `stored_draft` is what the
-      // database holds.
-      const draft = completePageContent(key, detail.draft_content)
-      setSummaries(list)
-      setDoc({ ...detail, stored_draft: detail.draft_content, draft_content: draft })
-      setForm(contentToForm(key, draft))
-      setPublished(onWebsite)
-      setPhotosDraft(key === 'photos' ? draft : photosDetail ? completePageContent('photos', photosDetail.draft_content) : null)
-    } catch (error) {
-      if (sequence !== loadSequence.current) return
-      setDoc(null)
-      setForm(null)
-      setLoadError(error.message || 'Unable to load the website content.')
-    } finally {
-      if (sequence === loadSequence.current) setIsLoadingDoc(false)
-    }
-    await loadVersionsPage(key)
-  }, [request, loadVersionsPage])
-
   useEffect(() => {
     const timer = setTimeout(loadAccess, 0)
     return () => clearTimeout(timer)
   }, [loadAccess])
 
-  // The Overview (and the Projects tab): which sections exist and which
-  // have unpublished changes. The sections come from the server: a
-  // database that only has Contact and Footer shows only those two.
+  // The Overview: which sections exist, what is on the website now, and
+  // the saved photo draft. A database that only has Contact and Footer
+  // shows only those two.
   const loadOverview = useCallback(async () => {
     const sequence = ++loadSequence.current
     setLoadError('')
     try {
       const list = await loadWebsiteDocuments(request)
-      if (!websiteSectionTabs.some((key) => list.some((item) => item.doc_key === key))) {
+      if (!websiteSectionTabs.some((key) => list.some((entry) => entry.doc_key === key))) {
         if (sequence === loadSequence.current) setLoadError('No website sections are available.')
         return
       }
       const [photosDetail, onWebsite] = await Promise.all([
-        list.some((item) => item.doc_key === 'photos') ? loadWebsiteDocument(request, 'photos').catch(() => null) : null,
+        list.some((entry) => entry.doc_key === 'photos') ? loadWebsiteDocument(request, 'photos').catch(() => null) : null,
         loadSiteContent(),
       ])
       if (sequence !== loadSequence.current) return
       setSummaries(list)
       setPublished(onWebsite)
-      setPhotosDraft(photosDetail ? completePageContent('photos', photosDetail.draft_content) : null)
+      setSavedPhotos(photosDetail ? completePageContent('photos', photosDetail.draft_content) : null)
     } catch (error) {
       if (sequence === loadSequence.current) setLoadError(error.message || 'Unable to load the website content.')
     }
   }, [request])
 
+  // A section: its text, its photos (if any) and what is on the website.
+  const loadSection = useCallback(async (key) => {
+    const sequence = ++loadSequence.current
+    setIsLoading(true)
+    setLoadError('')
+    try {
+      const list = await loadWebsiteDocuments(request)
+      const keys = [key, ...(websiteSectionPhotoFields[key] && list.some((entry) => entry.doc_key === 'photos') ? ['photos'] : [])]
+      const [details, onWebsite] = await Promise.all([
+        Promise.all(keys.map((docKey) => loadWebsiteDocument(request, docKey))),
+        loadSiteContent(),
+      ])
+      if (sequence !== loadSequence.current) return
+      const loaded = Object.fromEntries(keys.map((docKey, index) => [docKey, prepare(docKey, details[index])]))
+      setSummaries(list)
+      setPublished(onWebsite)
+      setDocs(loaded)
+      setForms(Object.fromEntries(keys.map((docKey) => [docKey, contentToForm(docKey, loaded[docKey].draft_content)])))
+      if (loaded.photos) setSavedPhotos(loaded.photos.draft_content)
+      setMustReload([])
+    } catch (error) {
+      if (sequence !== loadSequence.current) return
+      setDocs({})
+      setForms({})
+      setLoadError(error.message || 'Unable to load the website content.')
+    } finally {
+      if (sequence === loadSequence.current) setIsLoading(false)
+    }
+  }, [request])
+
+  // One document of the open section again (after a save, or to check the
+  // result of a change); the other document's edits stay.
+  const reloadDoc = useCallback(async (key) => {
+    const forSection = sectionRef.current
+    const [list, detail, onWebsite] = await Promise.all([
+      loadWebsiteDocuments(request),
+      loadWebsiteDocument(request, key),
+      loadSiteContent(),
+    ])
+    if (sectionRef.current !== forSection) return
+    const prepared = prepare(key, detail)
+    setSummaries(list)
+    setPublished(onWebsite)
+    setDocs((current) => ({ ...current, [key]: prepared }))
+    setForms((current) => ({ ...current, [key]: contentToForm(key, prepared.draft_content) }))
+    if (key === 'photos') setSavedPhotos(prepared.draft_content)
+    setMustReload((current) => current.filter((entry) => entry !== key))
+  }, [request])
+
   useEffect(() => {
     if (!access?.enabled || !access.canEdit) return undefined
-    const timer = setTimeout(() => (docKey ? loadDocument(docKey) : loadOverview()), 0)
+    const timer = setTimeout(() => (websiteSectionTabs.includes(section) ? loadSection(section) : loadOverview()), 0)
     return () => clearTimeout(timer)
-  }, [access, docKey, loadDocument, loadOverview])
+  }, [access, section, loadSection, loadOverview])
 
-  // The document on screen can be one step behind the chosen tab while the
-  // next one loads; the form always belongs to the loaded document.
-  const shownKey = doc?.doc_key === docKey ? docKey : null
-  const changed = useMemo(
-    () => (shownKey && form ? changedWebsiteFields(shownKey, form, doc.draft_content) : []),
-    [doc, form, shownKey],
-  )
-  // The fields on screen: for the photos part only this section's spots.
-  const shownFields = useMemo(() => (shownKey && form
-    ? shownWebsiteFields(shownKey, section)
-      .filter((field) => !field.onlyWhileEmpty || form[field.onlyWhileEmpty].length === 0)
-    : []), [form, section, shownKey])
-  const formErrors = useMemo(() => {
-    if (!shownKey || !form) return {}
-    const keys = new Set(shownFields.map((field) => field.key))
-    return Object.fromEntries(Object.entries(validateWebsiteForm(shownKey, form))
-      .filter(([path]) => keys.has(path.split('.')[0])))
-  }, [form, shownFields, shownKey])
-  const isDirty = changed.length > 0
-  const canSave = Boolean(shownKey) && !preview && !busy && Object.keys(formErrors).length === 0 && isDirty
+  // The documents on screen belong to the open section once it has loaded.
+  const ready = isSection && docs[section]?.doc_key === section && Boolean(forms[section])
+  const docKeys = useMemo(() => (ready ? Object.keys(docs) : []), [docs, ready])
+  const photoKeys = useMemo(() => websiteSectionPhotoFields[section] ?? [], [section])
 
-  // The parts of the section; in the text part one is open at a time.
-  const blocks = sectionBlocks(section)
-  const activeBlock = openBlock === ''
-    ? null
-    : blocks.some((block) => block.key === openBlock) ? openBlock : blocks[0]?.key ?? null
-  const activeBlockInfo = blocks.find((block) => block.key === activeBlock) ?? null
+  const changed = useMemo(() => Object.fromEntries(docKeys.map((key) => [
+    key,
+    changedWebsiteFields(key, forms[key], docs[key].draft_content)
+      .filter((field) => key !== 'photos' || photoKeys.includes(field)),
+  ])), [docKeys, docs, forms, photoKeys])
+  const errors = useMemo(() => Object.fromEntries(docKeys.map((key) => [
+    key,
+    Object.fromEntries(Object.entries(validateWebsiteForm(key, forms[key]))
+      .filter(([path]) => key !== 'photos' || photoKeys.includes(path.split('.')[0]))
+      // The simple core values are checked only while they are shown.
+      .filter(([path]) => !(path.split('.')[0] === 'values' && forms[key].core_values?.length > 0))),
+  ])), [docKeys, forms, photoKeys])
+  const dirtyKeys = docKeys.filter((key) => changed[key].length > 0)
+  const isDirty = dirtyKeys.length > 0
+  const errorCount = dirtyKeys.reduce((sum, key) => sum + Object.keys(errors[key]).length, 0)
+  const blocked = dirtyKeys.filter((key) => mustReload.includes(key))
+  const canSave = isDirty && !busy && !preview && errorCount === 0 && blocked.length === 0
 
-  // The live picture: the section as it looks with the edits in the form,
-  // on top of what is on the website now (photos as in their saved draft).
+  // Content of the form, for the cards and the live picture.
+  const formContent = useMemo(() => Object.fromEntries(docKeys.map((key) => [key, formToContent(key, forms[key])])), [docKeys, forms])
+  const sectionPhotosForm = formContent.photos ?? savedPhotos
+
+  // The live picture: what is on the website now, with this section's text
+  // and photos as they are in the form.
   const liveSource = useMemo(() => {
-    if (!shownKey || !form || !published) return null
-    const own = completePageContent(shownKey, formToContent(shownKey, form))
+    if (!ready || !published) return null
     return {
       ...published,
-      ...(shownKey !== 'photos' && photosDraft ? { photos: photosDraft } : {}),
-      [shownKey]: own,
+      ...(formContent.photos ? { photos: completePageContent('photos', formContent.photos) } : savedPhotos ? { photos: savedPhotos } : {}),
+      [section]: completePageContent(section, formContent[section]),
     }
-  }, [form, photosDraft, published, shownKey])
+  }, [formContent, published, ready, savedPhotos, section])
   const liveContent = useDeferredValue(liveSource)
 
-  // Opening another part keeps its heading on screen.
-  useEffect(() => {
-    if (!activeBlock || isPhotosPart) return
-    const element = document.getElementById(`website-block-${activeBlock}`)
-    if (element && element.getBoundingClientRect().top < 0) element.scrollIntoView({ block: 'start' })
-  }, [activeBlock, isPhotosPart])
-
-  // "Change photo" opens the photos part at that photo.
-  useEffect(() => {
-    const spot = focusSpot.current
-    if (!spot || shownKey !== 'photos') return undefined
-    const element = document.getElementById(`website-spot-${spot.field}-${spot.index}`)
-    if (!element) return undefined
-    focusSpot.current = null
-    element.scrollIntoView({ block: 'center' })
-    element.classList.add('is-focus')
-    const timer = setTimeout(() => element.classList.remove('is-focus'), 2400)
-    return () => {
-      clearTimeout(timer)
-      element.classList.remove('is-focus')
-    }
-  }, [shownKey, form])
+  // The section's state compared with the website.
+  const textDiffers = docs[section]?.draft_differs === true
+  const photosDiffer = Boolean(docs.photos && published?.photos) &&
+    changedPhotoSections(docs.photos.draft_content, published.photos).includes(section)
+  const publishable = ready ? docKeys.filter((key) => docs[key].draft_differs === true) : []
 
   const resetMessages = () => {
     setNotice('')
     setActionError(null)
   }
 
-  const handleFailure = (error, { change = false } = {}) => {
-    const described = describeWebsiteError(error, { change })
+  const go = ({ section: nextSection, item: nextItem = null }) => {
+    resetMessages()
+    setPreview(null)
+    setPanel(null)
+    setSaveResults({})
+    setHover(null)
+    setMobilePane('edit')
+    setItem(nextItem)
+    if (nextSection !== section) {
+      setDocs({})
+      setForms({})
+      setSection(nextSection)
+    }
+  }
+
+  // Opens another section (or the Overview): unsaved edits are asked about.
+  const openSection = (nextSection, nextItem = null) => {
+    if (busy) return
+    if (nextSection === section) {
+      go({ section, item: nextItem })
+      return
+    }
+    if (isDirty || preview) {
+      setDialog({ type: 'switch', section: nextSection, item: nextItem })
+      return
+    }
+    go({ section: nextSection, item: nextItem })
+  }
+
+  const openItem = (next) => {
+    setHover(null)
+    setMobilePane('edit')
+    setItem(next)
+    setPanel(null)
+    window.scrollTo?.({ top: 0 })
+  }
+
+  const setValue = (key, field, value) => setForms((current) => ({ ...current, [key]: { ...current[key], [field]: value } }))
+
+  const handleSave = async () => {
+    if (!canSave) return
+    resetMessages()
+    setBusy('save')
+    const results = {}
+    // Text first, then photos; each reports on its own. A part that fails
+    // keeps its edits, so the next save sends only that part. Nothing is
+    // ever sent again automatically.
+    for (const key of dirtyKeys) {
+      const content = contentToSave(key, forms[key], docs[key].stored_draft)
+      try {
+        await saveWebsiteDraft(request, key, { expectedRevision: docs[key].draft_revision, content })
+        results[key] = { ok: true }
+        try {
+          await reloadDoc(key)
+        } catch {
+          setLoadError('Saved, but the page could not load the result. Reload the page to see it.')
+        }
+      } catch (error) {
+        const described = describeWebsiteError(error, { change: true })
+        let message = described.message
+        if (error?.status === 400 && websiteOptionalFields(key).some((name) => Object.hasOwn(content, name))) {
+          message = 'Not saved. If you changed the background video or the core values: the database may not have the update for them yet.'
+        }
+        results[key] = { ok: false, kind: described.kind, message }
+        if (['unknown', 'conflict'].includes(described.kind)) setMustReload((current) => [...new Set([...current, key])])
+      }
+    }
+    setSaveResults(results)
+    setBusy('')
+  }
+
+  const undoEdits = () => {
+    setForms((current) => Object.fromEntries(Object.entries(current).map(([key, form]) => [
+      key,
+      changed[key]?.length ? contentToForm(key, docs[key].draft_content) : form,
+    ])))
+    setSaveResults({})
+  }
+
+  const askReload = (key) => {
+    if (changed[key]?.length) {
+      setDialog({ type: 'reload', key })
+      return
+    }
+    resetMessages()
+    setSaveResults((current) => Object.fromEntries(Object.entries(current).filter(([entry]) => entry !== key)))
+    reloadDoc(key).catch((error) => setLoadError(error.message || 'Unable to load the website content.'))
+  }
+
+  const handleFailure = (error) => {
+    const described = describeWebsiteError(error, { change: true })
     setActionError(described)
     if (described.kind === 'expired') setPreview(null)
     return described
   }
 
-  const switchTo = ({ section: nextSection, key: nextKey, block, spot }) => {
+  const openPreview = async (key) => {
     resetMessages()
-    setPreview(null)
-    // A new tab opens at its first part, unless a part was chosen; the two
-    // parts (text, photos) of one tab share the open part.
-    if (nextSection !== section || block) setOpenBlock(block)
-    focusSpot.current = spot ?? null
-    setSection(nextSection)
-    setDocKey(nextKey)
-  }
-
-  // Opens a tab (its text), the other part of the current tab, or a part
-  // of a section (`block`), or the photos part at one photo (`spot`).
-  const goTo = (nextSection, nextKey, { block, spot } = {}) => {
-    if (busy) return
-    if (nextSection === section && nextKey === docKey) {
-      if (block) setOpenBlock(block)
-      return
-    }
-    if (isDirty || preview) {
-      setDialog({ type: 'switch', section: nextSection, key: nextKey, block, spot })
-      return
-    }
-    switchTo({ section: nextSection, key: nextKey, block, spot })
-  }
-
-  const changePhoto = (field, index) => goTo(section, 'photos', { block: blockOfSpot(section, field, index), spot: { field, index } })
-
-  const handleSave = async (event) => {
-    event.preventDefault()
-    if (!canSave) return
-    resetMessages()
-    setBusy('save')
-    const content = contentToSave(docKey, form, doc.stored_draft)
+    setBusy(`preview-${key}`)
     try {
-      await saveWebsiteDraft(request, docKey, { expectedRevision: doc.draft_revision, content })
-      setNotice('Draft saved. It is not on the public website until an admin previews and publishes it.')
-      await loadDocument(docKey)
-    } catch (error) {
-      handleFailure(error, { change: true })
-      // The parts that were added to the website later need a database
-      // that knows them.
-      if (error?.status === 400 && websiteOptionalFields(docKey).some((key) => Object.hasOwn(content, key))) {
-        setActionError({
-          kind: 'error',
-          message: 'This could not be saved. If you changed the background video or the core values: the database may not have the update for them yet.',
-        })
-      }
-    } finally {
-      setBusy('')
-    }
-  }
-
-  const handleOpenPreview = async () => {
-    resetMessages()
-    setBusy('preview')
-    try {
-      const opened = await openWebsitePreview(request, docKey, { expectedRevision: doc.draft_revision })
-      // Show exactly the version the preview is bound to, with the other
-      // document's published content around it.
-      const [version, published] = await Promise.all([
-        loadWebsiteVersion(request, opened.version_id),
-        loadSiteContent(),
-      ])
-      const content = { ...published, [docKey]: completePageContent(docKey, version.content) }
+      const opened = await openWebsitePreview(request, key, { expectedRevision: docs[key].draft_revision })
+      // Exactly the version the preview is bound to, with the published
+      // content of everything else around it.
+      const [version, onWebsite] = await Promise.all([loadWebsiteVersion(request, opened.version_id), loadSiteContent()])
+      const content = { ...onWebsite, [key]: completePageContent(key, version.content) }
       setPreview({
-        docKey,
-        section,
+        docKey: key,
         token: opened.preview_token,
         expiresAt: opened.expires_at,
         content,
-        // Photos are published together: the other sections whose photos
-        // this would publish as well.
-        alsoSections: docKey === 'photos'
-          ? changedPhotoSections(content.photos, published.photos).filter((key) => key !== section)
-          : [],
+        sections: key === 'photos' ? changedPhotoSections(content.photos, onWebsite.photos) : [section],
       })
     } catch (error) {
-      handleFailure(error, { change: true })
+      handleFailure(error)
     } finally {
       setBusy('')
     }
+  }
+
+  const loadHistory = useCallback(async (key, before = null) => {
+    setHistory((current) => ({ ...current, key, error: '', ...(before ? {} : { versions: [], viewed: null }) }))
+    try {
+      const page = await loadWebsiteVersions(request, key, { before, limit: historyPageSize })
+      setHistory((current) => (current.key !== key ? current : {
+        ...current,
+        versions: before ? [...current.versions, ...page] : page,
+        hasMore: page.length === historyPageSize,
+      }))
+    } catch (error) {
+      setHistory((current) => ({ ...current, error: error.message || 'Unable to load the version history.' }))
+    }
+  }, [request])
+
+  const viewVersion = async (version) => {
+    try {
+      const loaded = await loadWebsiteVersion(request, version.version_id)
+      setHistory((current) => ({ ...current, viewed: loaded }))
+    } catch (error) {
+      setHistory((current) => ({ ...current, error: error.message || 'Unable to load that version.' }))
+    }
+  }
+
+  const openPanel = (name) => {
+    resetMessages()
+    setPreview(null)
+    setPanel(name)
+    if (name === 'history') loadHistory(section)
   }
 
   const runDialogAction = async () => {
     if (!dialog) return
     if (dialog.type === 'switch') {
-      switchTo(dialog)
+      go(dialog)
       setDialog(null)
       return
     }
     if (dialog.type === 'reload') {
-      resetMessages()
-      setPreview(null)
+      const key = dialog.key
       setDialog(null)
-      await loadDocument(docKey)
+      resetMessages()
+      setSaveResults((current) => Object.fromEntries(Object.entries(current).filter(([entry]) => entry !== key)))
+      reloadDoc(key).catch((error) => setLoadError(error.message || 'Unable to load the website content.'))
       return
     }
+    const key = dialog.key
     setBusy(dialog.type)
     try {
       if (dialog.type === 'discard') {
-        await discardWebsiteDraft(request, docKey, { expectedRevision: doc.draft_revision })
-        setNotice('Draft discarded. The form now shows the published content.')
+        await discardWebsiteDraft(request, key, { expectedRevision: docs[key].draft_revision })
+        setNotice('Draft discarded. The draft is back to what is on the website.')
       } else if (dialog.type === 'restore') {
-        await restoreWebsiteVersion(request, docKey, {
-          expectedRevision: doc.draft_revision,
-          versionId: dialog.version.version_id,
-        })
-        setNotice('Version restored as the new draft. Preview and publish it to put it on the website.')
+        await restoreWebsiteVersion(request, key, { expectedRevision: docs[key].draft_revision, versionId: dialog.version.version_id })
+        setNotice('Version restored as the draft. Preview and publish it to put it on the website.')
       } else if (dialog.type === 'publish') {
-        await publishWebsiteDocument(request, docKey, { previewToken: preview.token })
-        setNotice(`${partTitle} published. The public website shows it within about a minute.`)
+        await publishWebsiteDocument(request, key, { previewToken: preview.token })
+        setNotice(key === 'photos'
+          ? `Photos published: ${sectionNames(preview.sections) || 'all sections'}. The website shows them within about a minute.`
+          : `${title} text published. The website shows it within about a minute.`)
       }
       setDialog(null)
       setPreview(null)
-      await loadDocument(docKey)
+      await reloadDoc(key)
+      if (panel === 'history') loadHistory(history.key ?? section)
     } catch (error) {
-      const described = handleFailure(error, { change: true })
+      const described = handleFailure(error)
       setDialog(null)
+      if (['conflict', 'unknown'].includes(described.kind)) setMustReload((current) => [...new Set([...current, key])])
       if (described.kind === 'conflict' || described.kind === 'expired') setPreview(null)
     } finally {
       setBusy('')
-    }
-  }
-
-  const askReload = () => {
-    if (isDirty) {
-      setDialog({ type: 'reload' })
-    } else {
-      resetMessages()
-      setPreview(null)
-      loadDocument(docKey)
-    }
-  }
-
-  const viewVersion = async (version) => {
-    setVersionsError('')
-    try {
-      setViewedVersion(await loadWebsiteVersion(request, version.version_id))
-    } catch (error) {
-      setVersionsError(error.message || 'Unable to load that version.')
     }
   }
 
@@ -1215,8 +590,7 @@ function WebsiteManagement() {
     <PageHeader
       actions={<Suspense fallback={null}><WebsiteQrButton /></Suspense>}
       crumb="Administration"
-      description="Choose a section of the website and the part you want to change; a picture beside the form shows how it looks while you type. Changes go live only after an administrator previews and publishes them."
-      title="Website content"
+      title="Website"
     />
   )
 
@@ -1258,153 +632,599 @@ function WebsiteManagement() {
     )
   }
 
-  const summary = summaries.find((item) => item.doc_key === docKey)
-  const photosSummary = summaries.find((item) => item.doc_key === 'photos')
-  const sectionHasPhotos = Boolean(websiteSectionPhotoFields[section] && photosSummary)
-  const draftDiffers = doc?.draft_differs === true
-  // For the photos part: which sections have unpublished photo changes.
-  const photoSectionsChanged = shownKey === 'photos' && published?.photos
-    ? changedPhotoSections(doc.draft_content, published.photos)
-    : []
-  // For the Overview: the same, from the saved photo draft.
-  const overviewPhotoChanges = photosDraft && published?.photos ? changedPhotoSections(photosDraft, published.photos) : []
-  const sectionNames = (keys) => keys.map((key) => websiteDocuments[key].title).join(', ')
-  const isTextPart = Boolean(shownKey) && !isPhotosPart
-  const errorBlocks = isTextPart
-    ? [...new Set(Object.keys(formErrors).map((path) => blockOfField(section, path)).filter(Boolean))]
-      .map((key) => blocks.find((block) => block.key === key)?.title)
-    : []
-  const tab = (key, title, tag = null) => (
-    <button
-      aria-selected={key === section}
-      className={`adm-w-tab ${key === section ? 'is-active' : ''}`}
-      key={key}
-      onClick={() => goTo(key, ['overview', 'projects'].includes(key) ? null : key)}
-      role="tab"
-      type="button"
-    >
-      {title}
-      {tag}
-    </button>
-  )
+  const available = websiteOverviewOrder.filter((key) => key === 'projects' || summaries.some((entry) => entry.doc_key === key))
+  const sectionChanged = (key) => {
+    const summary = summaries.find((entry) => entry.doc_key === key)
+    const photoChanged = savedPhotos && published?.photos ? changedPhotoSections(savedPhotos, published.photos).includes(key) : false
+    return summary?.draft_differs === true || photoChanged
+  }
 
-  // One field of the text part, with the photos of a list beside its entries.
-  const textField = (field) => {
-    const pairedWith = pairedPhotoField(section, field.key)
+  // ---- Overview ---------------------------------------------------------
+  const overview = () => {
+    const sections = available.filter((key) => key !== 'projects')
+    const withDrafts = sections.filter(sectionChanged)
+    const needs = sections.reduce((sum, key) => {
+      const counts = sectionPhotoCounts(key, published?.photos, hasSamplePhoto)
+      return sum + counts.sample + counts.empty
+    }, 0)
     return (
-      <FormField
-        docKey={docKey}
-        errors={formErrors}
-        field={field}
-        isChanged={changed.includes(field.key)}
-        key={field.key}
-        onChange={(value) => setForm((current) => ({ ...current, [field.key]: value }))}
-        path={field.key}
-        photoFor={pairedWith && photosDraft
-          ? (index) => <ItemPhoto fieldKey={pairedWith} index={index} onChangePhoto={changePhoto} photos={photosDraft} />
-          : null}
-        value={form[field.key]}
-      />
+      <section aria-label="Website sections" className="adm-wv-overview">
+        <div className="adm-wv-status">
+          {withDrafts.length > 0
+            ? <span className="adm-wv-chip is-draft">{withDrafts.length === 1 ? '1 section with draft changes' : `${withDrafts.length} sections with draft changes`}</span>
+            : <span className="adm-wv-chip is-live">Everything is published</span>}
+          {needs > 0 && <span className="adm-wv-chip is-plain">{needs === 1 ? '1 photo to replace' : `${needs} photos to replace`}</span>}
+        </div>
+        <ul className="adm-wv-cards">
+          {available.map((key) => (key === 'projects'
+            ? <ProjectsCard key={key} onOpen={() => openSection('projects')} />
+            : (
+              <OverviewCard
+                content={published}
+                key={key}
+                onOpen={(next) => openSection(next)}
+                photos={published?.photos}
+                savedPhotos={savedPhotos}
+                section={key}
+                summary={summaries.find((entry) => entry.doc_key === key)}
+              />
+            )))}
+        </ul>
+        <p className="adm-wv-fixed">Fixed in the code: the menu, the Projects heading, the Contact heading and form, the Footer tagline and links.</p>
+      </section>
     )
   }
 
-  // A note on what visitors do and do not see of a part, where it matters.
-  const blockNote = (block) => {
-    if (section === 'home' && block.key === 'slides' && photosDraft) {
-      return hasVideo(photosDraft)
-        ? 'A background video is set (in “Hero — top of the page”), so visitors do not see these photos or their captions. They appear only if the video cannot play.'
-        : 'Visitors page through these four photos at the top of the website, one at a time.'
-    }
-    if (section === 'about' && block.key === 'values' && form?.core_values?.length > 0) {
-      return 'The website shows the core values with two texts each. The simple form, used only while that list is empty, is hidden.'
-    }
-    return null
-  }
+  // ---- One field, wired to its document ----------------------------------
+  const notesOf = fieldNotes[section] ?? {}
+  const renderField = (docKey) => (field, path, value, onChange) => (
+    <FieldEditor
+      error={errors[docKey]?.[path]}
+      field={field}
+      id={`website-${docKey}-${path.replaceAll('.', '-')}`}
+      key={path}
+      note={notesOf[path] ?? (path.endsWith('.title') ? notesOf[path.split('.')[0]] : undefined)}
+      onChange={onChange}
+      value={value}
+    />
+  )
+  const sectionField = (field) => renderField(section)(field, field.key, forms[section][field.key], (value) => setValue(section, field.key, value))
 
-  // The text part: the section's parts, one open at a time (a section with
-  // one part shows it directly).
-  const textBlocks = () => blocks.map((block) => {
-    const single = blocks.length === 1
-    const open = single || block.key === activeBlock
-    const inBlock = (path) => block.fields.includes(path.split('.')[0])
-    const changedIn = changed.some(inBlock)
-    const errorsIn = Object.keys(formErrors).some(inBlock)
-    const note = blockNote(block)
-    const head = (
-      <>
-        <span className="t">{block.title}</span>
-        <span className="w">{block.where}</span>
-        {(changedIn || errorsIn) && (
-          <span className="s">
-            {changedIn && <span className="adm-tag is-admin">Changed</span>}
-            {errorsIn && <span className="adm-tag is-warn">Needs correcting</span>}
+  const entryChanged = (docKey, field, index) => !sameContent(formContent[docKey]?.[field]?.[index], docs[docKey]?.draft_content?.[field]?.[index])
+  const entryHasError = (docKey, field, index) => Object.keys(errors[docKey] ?? {}).some((path) => path.startsWith(`${field}.${index}.`))
+  const spotOf = (field, index) => forms.photos?.[field]?.[index]
+
+  const shownList = (field) => !field.onlyWhileEmpty || (forms[section][field.onlyWhileEmpty]?.length ?? 0) === 0
+
+  // ---- Section map --------------------------------------------------------
+  const textCard = (block, textFields) => {
+    const values = textFields.map((field) => ({ field, role: textRole(field.key), value: formContent[section][field.key] }))
+    const hasChange = textFields.some((field) => changed[section].includes(field.key))
+    const hasError = textFields.some((field) => Object.keys(errors[section]).some((path) => path.split('.')[0] === field.key))
+    const heading = values.filter((entry) => entry.role === 'heading' || entry.role === 'accent')
+    return (
+      <button
+        aria-label={`Edit ${block.title}`}
+        className={`adm-wv-text ${hasError ? 'has-error' : ''}`}
+        onClick={() => openItem({ kind: 'text', block: block.key })}
+        onMouseEnter={() => setHover(block.highlight)}
+        onMouseLeave={() => setHover(null)}
+        type="button"
+      >
+        {values.filter((entry) => entry.role === 'kicker' && entry.value).slice(0, 1).map((entry) => (
+          <span className="k" key={entry.field.key}>{entry.value}</span>
+        ))}
+        {heading.length > 0 && (
+          <span className="h">
+            {heading.map((entry) => (
+              <span className={entry.role === 'accent' ? 'a' : ''} key={entry.field.key}>{entry.value} </span>
+            ))}
           </span>
         )}
-      </>
+        {values.filter((entry) => entry.role === 'text' && entry.value && (!Array.isArray(entry.value) || entry.value.length > 0)).slice(0, 4).map((entry) => (
+          Array.isArray(entry.value)
+            ? (
+              <span className="pills" key={entry.field.key}>
+                {entry.value.slice(0, 6).map((line, index) => <span key={index}>{typeof line === 'string' ? line : ''}</span>)}
+              </span>
+            )
+            : <span className="p" key={entry.field.key}>{String(entry.value).slice(0, 180)}{String(entry.value).length > 180 ? '…' : ''}</span>
+        ))}
+        {values.some((entry) => entry.role === 'button' && entry.value) && (
+          <span className="pills">
+            {values.filter((entry) => entry.role === 'button' && entry.value).map((entry) => <span className="is-btn" key={entry.field.key}>{entry.value}</span>)}
+          </span>
+        )}
+        <span className="adm-wv-edit">
+          {hasChange && <span className="adm-wv-dot">Changed</span>}
+          {hasError && <span className="adm-wv-dot is-err">Fix</span>}
+          Edit
+        </span>
+      </button>
     )
+  }
+
+  const entryCards = (field) => {
+    const items = forms[section][field.key]
+    const photoField = pairedPhotoField(section, field.key)
+    const isText = !photoField
+    const values = formContent[section][field.key]
     return (
-      <section className={`adm-w-block ${open ? 'is-open' : ''}`} id={`website-block-${block.key}`} key={block.key}>
-        {single ? (
-          <div className="adm-w-block-h is-static">{head}</div>
-        ) : (
-          <h3 className="adm-w-block-title">
+      <ul className={`adm-wv-grid ${isText ? 'is-text' : ''} is-${field.key}`} key={field.key}>
+        {items.map((entry, index) => {
+          const name = entryTitle(section, field.key, values[index]) || listItemName(field, index)
+          const snippet = entrySnippet(section, field.key, values[index])
+          const changedHere = entryChanged(section, field.key, index) || (photoField && entryChanged('photos', photoField, index))
+          const errorHere = entryHasError(section, field.key, index) || (photoField && entryHasError('photos', photoField, index))
+          const highlight = entryHighlight(section, field.key, index, values)
+          return (
+            <li key={index}>
+              <button
+                aria-label={`Edit ${field.item.toLowerCase()} ${index + 1}: ${name}`}
+                className={`adm-wv-entry ${entry.hidden === true ? 'is-hidden' : ''} ${errorHere ? 'has-error' : ''}`}
+                onClick={() => openItem({ kind: 'entry', field: field.key, index })}
+                onMouseEnter={() => setHover(highlight)}
+                onMouseLeave={() => setHover(null)}
+                type="button"
+              >
+                {photoField && (
+                  <span className="adm-wv-entry-pic">
+                    <SpotPicture field={photoField} index={index} item={spotOf(photoField, index)} />
+                    <SpotTag field={photoField} index={index} item={spotOf(photoField, index)} />
+                  </span>
+                )}
+                <span className="adm-wv-entry-b">
+                  {isText && <span className="n">{String(index + 1).padStart(2, '0')}</span>}
+                  <span className="t">{name}</span>
+                  {isText && snippet && <span className="s">{snippet}</span>}
+                </span>
+                {(changedHere || errorHere || entry.hidden === true) && (
+                  <span className="adm-wv-flags">
+                    {entry.hidden === true && <span className="adm-wv-dot is-off">Hidden</span>}
+                    {changedHere && <span className="adm-wv-dot">Changed</span>}
+                    {errorHere && <span className="adm-wv-dot is-err">Fix</span>}
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
+        {!field.fixed && (
+          <li>
             <button
-              aria-controls={`website-block-${block.key}-body`}
-              aria-expanded={open}
-              className="adm-w-block-h"
-              onClick={() => setOpenBlock(open ? '' : block.key)}
+              className="adm-wv-entry is-add"
+              disabled={items.length >= field.maxItems || Boolean(busy)}
+              onClick={() => {
+                setValue(section, field.key, [...items, itemToForm(field)])
+                openItem({ kind: 'entry', field: field.key, index: items.length })
+              }}
               type="button"
             >
-              {head}
-              <Icon name="chevronDown" />
+              <Icon name="plus" />
+              Add {field.item.toLowerCase()}
             </button>
-          </h3>
+          </li>
         )}
-        {open && (
-          <div className="adm-w-block-b" id={`website-block-${block.key}-body`}>
-            {note && <p className="adm-notice"><Icon name="info" /><span>{note}</span></p>}
-            <PhotoStrip block={block} onChangePhoto={changePhoto} photos={photosDraft} section={section} />
-            {shownFields.filter((field) => block.fields.includes(field.key)).map(textField)}
+      </ul>
+    )
+  }
+
+  const spotCards = (block) => {
+    const spots = blockSpots(section, block).filter((spot) => forms.photos?.[spot.field])
+    if (spots.length === 0) return null
+    return (
+      <ul className="adm-wv-grid is-media">
+        {spots.map(({ field, index }) => {
+          const photoField = photoFieldOf(field)
+          const name = listItemName(photoField, index)
+          const changedHere = entryChanged('photos', field, index)
+          const errorHere = entryHasError('photos', field, index)
+          return (
+            <li key={`${field}-${index}`}>
+              <button
+                aria-label={`Edit ${name}`}
+                className={`adm-wv-entry ${field === 'home_video' ? 'is-video' : ''} ${errorHere ? 'has-error' : ''}`}
+                onClick={() => openItem({ kind: 'spot', field, index })}
+                onMouseEnter={() => setHover(spotHighlight(field, index))}
+                onMouseLeave={() => setHover(null)}
+                type="button"
+              >
+                <span className="adm-wv-entry-pic">
+                  <SpotPicture field={field} index={index} item={spotOf(field, index)} />
+                  <SpotTag field={field} index={index} item={spotOf(field, index)} />
+                </span>
+                <span className="adm-wv-entry-b"><span className="t">{name}</span></span>
+                {(changedHere || errorHere) && (
+                  <span className="adm-wv-flags">
+                    {changedHere && <span className="adm-wv-dot">Changed</span>}
+                    {errorHere && <span className="adm-wv-dot is-err">Fix</span>}
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    )
+  }
+
+  const sectionMap = () => (
+    <div className="adm-wv-map">
+      {sectionBlocks(section).map((block) => {
+        const fields = block.fields.map((key) => fieldOf(section, key)).filter(Boolean)
+        const textFields = fields.filter((field) => field.input !== 'list')
+        const lists = fields.filter((field) => field.input === 'list' && shownList(field))
+        const countList = lists.find((field) => field.fixed) ?? lists[0]
+        return (
+          <section aria-label={block.title} className="adm-wv-part" id={`website-part-${block.key}`} key={block.key} title={block.where}>
+            <h3 className="adm-wv-part-h">
+              {block.title}
+              {countList && <span className="adm-wv-count">{forms[section][countList.key].length}</span>}
+            </h3>
+            {section === 'home' && block.key === 'slides' && hasVideo(sectionPhotosForm) && (
+              <p className="adm-wv-banner"><Icon name="play" />Hidden while the video plays.</p>
+            )}
+            {block.key === 'hero' && spotCards(block)}
+            {textFields.length > 0 && textCard(block, textFields)}
+            {lists.map(entryCards)}
+            {block.key !== 'hero' && spotCards(block)}
+          </section>
+        )
+      })}
+    </div>
+  )
+
+  // ---- One item -----------------------------------------------------------
+  const itemView = () => {
+    const blocks = sectionBlocks(section)
+    let heading
+    let body
+    let step = null
+    let highlight
+    let blockKey
+    if (item.kind === 'text') {
+      const block = blocks.find((entry) => entry.key === item.block)
+      blockKey = block.key
+      heading = block.title
+      highlight = block.highlight
+      body = block.fields.map((key) => fieldOf(section, key)).filter((field) => field && field.input !== 'list').map(sectionField)
+    } else if (item.kind === 'entry') {
+      const field = fieldOf(section, item.field)
+      const items = forms[section][item.field]
+      if (!field || item.index >= items.length) return null
+      const index = item.index
+      const entry = items[index]
+      const photoField = pairedPhotoField(section, field.key)
+      blockKey = blockOfField(section, field.key)
+      heading = entryTitle(section, field.key, formContent[section][field.key][index]) || listItemName(field, index)
+      highlight = entryHighlight(section, field.key, index, formContent[section][field.key])
+      step = { index, count: items.length, go: (next) => openItem({ ...item, index: next }) }
+      const setEntry = (key, value) => setValue(section, field.key, items.map((current, position) => (position === index ? { ...current, [key]: value } : current)))
+      const move = (by) => {
+        const next = [...items]
+        const [moved] = next.splice(index, 1)
+        next.splice(index + by, 0, moved)
+        setValue(section, field.key, next)
+        openItem({ ...item, index: index + by })
+      }
+      body = (
+        <>
+          {photoField && forms.photos?.[photoField] && (
+            <PhotoEditor
+              errors={errors.photos ?? {}}
+              field={photoFieldOf(photoField)}
+              idPrefix={`website-${photoField}-${index}`}
+              index={index}
+              item={forms.photos[photoField][index]}
+              onChange={(next) => setValue('photos', photoField, forms.photos[photoField].map((current, position) => (position === index ? next : current)))}
+              path={photoField}
+              renderField={renderField('photos')}
+            />
+          )}
+          {field.fields.map((sub) => renderField(section)(sub, `${field.key}.${index}.${sub.key}`, entry[sub.key], (value) => setEntry(sub.key, value)))}
+          {!field.fixed && (
+            <div className="adm-wv-row">
+              <button aria-label={`Move ${field.item.toLowerCase()} ${index + 1} up`} className="adm-btn adm-btn-soft adm-btn-sm" disabled={index === 0} onClick={() => move(-1)} type="button">
+                <Icon name="arrowUp" />Earlier
+              </button>
+              <button aria-label={`Move ${field.item.toLowerCase()} ${index + 1} down`} className="adm-btn adm-btn-soft adm-btn-sm" disabled={index === items.length - 1} onClick={() => move(1)} type="button">
+                Later
+              </button>
+              <button
+                aria-label={`Remove ${field.item.toLowerCase()} ${index + 1}`}
+                className="adm-btn adm-btn-soft adm-btn-sm"
+                disabled={items.length <= field.minItems}
+                onClick={() => {
+                  setValue(section, field.key, items.filter((_, position) => position !== index))
+                  setItem(null)
+                }}
+                type="button"
+              >
+                Remove
+              </button>
+            </div>
+          )}
+        </>
+      )
+    } else {
+      const field = photoFieldOf(item.field)
+      const spots = forms.photos?.[item.field]
+      if (!field || !spots) return null
+      const index = item.index
+      blockKey = blockOfSpot(section, item.field, index)
+      heading = listItemName(field, index)
+      highlight = spotHighlight(item.field, index)
+      const onChange = (next) => setValue('photos', item.field, spots.map((current, position) => (position === index ? next : current)))
+      body = item.field === 'home_video'
+        ? <VideoEditor errors={errors.photos ?? {}} field={field} idPrefix="website-home_video-0" item={spots[0]} onChange={onChange} path="home_video" renderField={renderField('photos')} />
+        : <PhotoEditor errors={errors.photos ?? {}} field={field} idPrefix={`website-${item.field}-${index}`} index={index} item={spots[index]} onChange={onChange} path={item.field} renderField={renderField('photos')} />
+    }
+    const block = blocks.find((entry) => entry.key === blockKey)
+    return { heading, body, step, highlight, block }
+  }
+
+  // ---- Save bar -----------------------------------------------------------
+  const partName = (key) => (key === 'photos' ? 'Photos' : `${title} text`)
+  const saveBar = () => {
+    const results = Object.entries(saveResults)
+    if (!isDirty && results.length === 0) return null
+    return (
+      <div aria-label="Save" className="adm-wv-savebar" role="region">
+        <div className="adm-wv-save-state">
+          {isDirty && (
+            <span>Not saved: <b>{dirtyKeys.map(partName).join(' · ')}</b></span>
+          )}
+          {results.map(([key, result]) => (
+            <span className={`adm-wv-result ${result.ok ? 'is-ok' : 'is-err'}`} key={key} role={result.ok ? 'status' : 'alert'}>
+              <Icon name={result.ok ? 'check' : 'close'} />
+              {result.ok ? `${partName(key)} saved` : `${partName(key)} not saved. ${result.message}`}
+              {!result.ok && mustReload.includes(key) && (
+                <button className="adm-link" onClick={() => askReload(key)} type="button">Reload {key === 'photos' ? 'photos' : 'text'}</button>
+              )}
+            </span>
+          ))}
+          {isDirty && errorCount > 0 && (
+            <span className="adm-wv-result is-err">{errorCount === 1 ? '1 value needs fixing' : `${errorCount} values need fixing`}</span>
+          )}
+        </div>
+        {isDirty && (
+          <div className="adm-wv-save-actions">
+            <button className="adm-btn adm-btn-soft adm-btn-sm" disabled={Boolean(busy)} onClick={undoEdits} type="button">Undo</button>
+            <button className="adm-btn adm-btn-bronze adm-btn-sm" disabled={!canSave} onClick={handleSave} type="button">
+              {busy === 'save' ? 'Saving…' : blocked.length > 0 ? 'Reload first' : 'Save draft'}
+            </button>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  // ---- Publish panel (administrators) -------------------------------------
+  const publishPanel = () => {
+    const photoSections = docs.photos && published?.photos ? changedPhotoSections(docs.photos.draft_content, published.photos) : []
+    return (
+      <section aria-labelledby="website-publish-heading" className="adm-card adm-wv-panel">
+        <div className="adm-card-h">
+          <h2 id="website-publish-heading">Preview &amp; publish</h2>
+          <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={() => { setPanel(null); setPreview(null) }} type="button">Back to editing</button>
+        </div>
+        {publishable.length === 0 && <p className="adm-wv-empty">Nothing to publish: the saved drafts match the website.</p>}
+        <ul className="adm-wv-pubrows">
+          {publishable.map((key) => {
+            const isPhotos = key === 'photos'
+            const unsaved = changed[key]?.length > 0
+            const open = preview?.docKey === key
+            return (
+              <li className={open ? 'is-open' : ''} key={key}>
+                <div className="adm-wv-pubrow">
+                  <div>
+                    <b>{isPhotos ? 'Photos' : `${title} text`}</b>
+                    {isPhotos && <span className="adm-wv-chip is-plain">All sections</span>}
+                    <small>
+                      {isPhotos
+                        ? `The photos of every section go live together${photoSections.length > 0 ? `: ${sectionNames(photoSections)}` : ''}.`
+                        : 'The saved text of this section.'}
+                    </small>
+                  </div>
+                  <div className="adm-wv-row">
+                    {unsaved && <span className="adm-wv-dot">Save first</span>}
+                    {!open ? (
+                      <button className="adm-btn adm-btn-dark adm-btn-sm" disabled={unsaved || Boolean(busy) || mustReload.includes(key)} onClick={() => openPreview(key)} type="button">
+                        <Icon name="globe" />
+                        {busy === `preview-${key}` ? 'Opening…' : 'Preview'}
+                      </button>
+                    ) : (
+                      <>
+                        <button className="adm-btn adm-btn-bronze adm-btn-sm" disabled={Boolean(busy)} onClick={() => setDialog({ type: 'publish', key })} type="button">
+                          {isPhotos ? 'Publish all photos' : 'Publish'}
+                        </button>
+                        <button className="adm-btn adm-btn-soft adm-btn-sm" disabled={Boolean(busy)} onClick={() => setPreview(null)} type="button">Close preview</button>
+                      </>
+                    )}
+                  </div>
+                </div>
+                {open && (
+                  <div className="adm-wv-pubpreview" aria-label="Preview of the public website" role="region">
+                    <p className="adm-wv-note">Preview · not published · open until {formatInquiryDateTime(preview.expiresAt)}</p>
+                    {(isPhotos ? (preview.sections.length > 0 ? preview.sections : [section]) : [section]).map((shown) => (
+                      <PublicPreview content={preview.content} key={shown} section={shown} />
+                    ))}
+                    <PreviewList content={preview.content} docKey={isPhotos ? (preview.sections.includes('home') ? 'home' : null) : key} />
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    )
+  }
+
+  // ---- History panel --------------------------------------------------------
+  const historyPanel = () => {
+    const key = history.key ?? section
+    const doc = docs[key]
+    return (
+      <section aria-labelledby="website-history-heading" className="adm-card adm-wv-panel">
+        <div className="adm-card-h">
+          <h2 id="website-history-heading">History</h2>
+          <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={() => setPanel(null)} type="button">Back to editing</button>
+        </div>
+        <div className="adm-wv-row adm-w-pad">
+          {docKeys.length > 1 && (
+            <div aria-label="Which history" className="adm-wv-seg" role="group">
+              {docKeys.map((entry) => (
+                <button aria-pressed={entry === key} className={entry === key ? 'is-on' : ''} key={entry} onClick={() => loadHistory(entry)} type="button">
+                  {entry === 'photos' ? 'Photos · all sections' : `${title} text`}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            className="adm-btn adm-btn-soft adm-btn-sm"
+            disabled={!doc?.draft_differs || changed[key]?.length > 0 || Boolean(busy)}
+            onClick={() => setDialog({ type: 'discard', key })}
+            type="button"
+          >
+            Discard draft
+          </button>
+        </div>
+        {history.error && <p className="adm-alert is-error adm-w-pad" role="alert">{history.error}</p>}
+        <ul className="adm-w-history">
+          {history.versions.map((version) => (
+            <li key={version.version_id}>
+              <div className="r1">
+                <b>{versionSourceLabel(version.source)}</b>
+                {version.is_published && <span className="adm-badge is-active">On website</span>}
+                {version.is_draft && <span className="adm-badge is-admin">Current draft</span>}
+              </div>
+              <small>{formatInquiryDateTime(version.created_at)} · {versionCreatorText(version)}</small>
+              {Array.isArray(version.changed_fields) && version.changed_fields.length > 0 && (
+                <small>Changed: {version.changed_fields.map((name) => fieldLabel(key, name)).join(', ')}</small>
+              )}
+              <div className="adm-w-actions">
+                <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={() => viewVersion(version)} type="button">View</button>
+                {isAdmin && !version.is_draft && (
+                  <button
+                    className="adm-btn adm-btn-soft adm-btn-sm"
+                    disabled={Boolean(busy) || changed[key]?.length > 0}
+                    onClick={() => setDialog({ type: 'restore', key, version })}
+                    type="button"
+                  >
+                    Restore as draft
+                  </button>
+                )}
+              </div>
+              {history.viewed?.version_id === version.version_id && (
+                <dl className="adm-kv adm-w-view">
+                  {websiteDocuments[key].fields.map((field) => (
+                    <div key={field.key}>
+                      <dt>{field.label}</dt>
+                      <dd>{summarizeWebsiteValue(field, history.viewed.content?.[field.key])}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </li>
+          ))}
+        </ul>
+        {history.hasMore && (
+          <div className="adm-w-pad">
+            <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={() => loadHistory(key, history.versions[history.versions.length - 1]?.version_id)} type="button">
+              Show older versions
+            </button>
           </div>
         )}
       </section>
     )
-  })
+  }
 
-  // The photos part: the section's photos, grouped by the part they belong to.
-  const photoGroups = () => blocks.filter((block) => block.photos?.length).map((block) => (
-    <section className="adm-w-group" id={`website-group-${block.key}`} key={block.key}>
-      <h3 className="adm-w-group-h">{block.title}<small>{block.where}</small></h3>
-      {block.photos.map((photo) => {
-        const field = shownFields.find((item) => item.key === photo.field)
-        if (!field) return null
-        const onChange = (value) => setForm((current) => ({ ...current, [field.key]: value }))
-        return photo.spots ? (
-          <ListEditor
-            docKey={docKey}
-            errors={formErrors}
-            field={field}
-            indexes={photo.spots}
-            items={form[field.key]}
-            key={`${field.key}-${photo.spots.join('-')}`}
-            onChange={onChange}
-            path={field.key}
-          />
-        ) : (
-          <FormField
-            docKey={docKey}
-            errors={formErrors}
-            field={field}
-            isChanged={changed.includes(field.key)}
-            key={field.key}
-            onChange={onChange}
-            path={field.key}
-            value={form[field.key]}
-          />
-        )
-      })}
-    </section>
-  ))
+  // ---- The section workspace ------------------------------------------------
+  const workspace = () => {
+    const opened = item ? itemView() : null
+    if (item && !opened) return null
+    const live = liveContent?.[section] ? liveContent : null
+    const highlight = opened ? opened.highlight : hover
+    return (
+      <div className={`adm-wv-work ${mobilePane === 'live' ? 'show-live' : ''}`}>
+        <div className="adm-wv-left">
+          {opened ? (
+            <div className="adm-wv-item">
+              <div className="adm-wv-item-h">
+                <button className="adm-wv-back" onClick={() => setItem(null)} type="button">
+                  <Icon name="arrowLeft" />
+                  {title}{opened.block ? ` · ${opened.block.title}` : ''}
+                </button>
+                <h3>{opened.heading}</h3>
+                {opened.step && (
+                  <span className="adm-wv-step">
+                    <button aria-label="Previous" disabled={opened.step.index === 0} onClick={() => opened.step.go(opened.step.index - 1)} type="button">
+                      <Icon name="arrowLeft" />
+                    </button>
+                    {opened.step.index + 1} / {opened.step.count}
+                    <button aria-label="Next" disabled={opened.step.index >= opened.step.count - 1} onClick={() => opened.step.go(opened.step.index + 1)} type="button">
+                      <Icon name="arrow" />
+                    </button>
+                  </span>
+                )}
+                <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={() => setItem(null)} type="button">Done</button>
+              </div>
+              <fieldset className="adm-wv-fields" disabled={Boolean(busy) || Boolean(preview)}>
+                {opened.body}
+              </fieldset>
+            </div>
+          ) : sectionMap()}
+          {saveBar()}
+        </div>
+        {live && (
+          <section aria-labelledby="website-live-heading" className="adm-wv-live">
+            <div className="adm-wv-live-h">
+              <h2 id="website-live-heading">{opened ? 'On the website' : 'Live picture'}</h2>
+              <span className="adm-wv-chip is-plain">Not saved · not public</span>
+            </div>
+            <LiveView content={live} highlight={highlight} section={section} zoom={opened ? opened.highlight : null} />
+          </section>
+        )}
+      </div>
+    )
+  }
+
+  const sectionHead = () => (
+    <div className="adm-wv-head">
+      <div>
+        <button className="adm-wv-back" onClick={() => openSection('overview')} type="button">
+          <Icon name="arrowLeft" />
+          Website
+        </button>
+        <h2 className="adm-wv-title">
+          {title}
+          {ready && <StatusChip changed={textDiffers || photosDiffer} />}
+        </h2>
+      </div>
+      {ready && (
+        <div className="adm-wv-row">
+          <button className={`adm-btn adm-btn-soft adm-btn-sm ${panel === 'history' ? 'is-on' : ''}`} onClick={() => (panel === 'history' ? setPanel(null) : openPanel('history'))} type="button">
+            History
+          </button>
+          {isAdmin
+            ? (
+              <button className="adm-btn adm-btn-bronze adm-btn-sm" disabled={Boolean(busy)} onClick={() => {
+                  if (panel !== 'publish') {
+                    openPanel('publish')
+                    return
+                  }
+                  setPanel(null)
+                  setPreview(null)
+                }} type="button">
+                <Icon name="globe" />
+                Preview &amp; publish
+              </button>
+            )
+            : <span className="adm-wv-note">An administrator publishes.</span>}
+        </div>
+      )}
+    </div>
+  )
 
   return (
     <AdminPhotosContext.Provider value={adminPhotos}>
@@ -1412,305 +1232,79 @@ function WebsiteManagement() {
       {header}
 
       <div aria-label="Website sections" className="adm-w-tabs" role="tablist">
-        {tab('overview', 'Overview')}
-        {websiteOverviewOrder.map((key) => {
-          if (key === 'projects') return tab('projects', 'Projects')
-          const item = summaries.find((entry) => entry.doc_key === key)
-          if (!item) return null
-          return tab(key, websiteDocuments[key].title, item.draft_differs ? <span className="adm-tag is-plan">Unpublished draft</span> : null)
-        })}
+        <button aria-selected={section === 'overview'} className={`adm-w-tab ${section === 'overview' ? 'is-active' : ''}`} onClick={() => openSection('overview')} role="tab" type="button">
+          Overview
+        </button>
+        {available.map((key) => (
+          <button
+            aria-selected={key === section}
+            className={`adm-w-tab ${key === section ? 'is-active' : ''}`}
+            key={key}
+            onClick={() => openSection(key)}
+            role="tab"
+            type="button"
+          >
+            {key === 'projects' ? 'Projects' : sectionTitleOf(key)}
+            {key !== 'projects' && sectionChanged(key) && <span aria-label="draft changes" className="adm-wv-tabdot" />}
+          </button>
+        ))}
       </div>
-
-      {sectionHasPhotos && (
-        <div aria-label={`Parts of ${sectionTitle}`} className="adm-w-parts" role="group">
-          <button
-            aria-pressed={!isPhotosPart}
-            className={`adm-w-part ${isPhotosPart ? '' : 'is-active'}`}
-            onClick={() => goTo(section, section)}
-            type="button"
-          >
-            Text
-          </button>
-          <button
-            aria-pressed={isPhotosPart}
-            className={`adm-w-part ${isPhotosPart ? 'is-active' : ''}`}
-            onClick={() => goTo(section, 'photos')}
-            type="button"
-          >
-            {photosPartLabel(section)}
-            {photosSummary.draft_differs && <span className="adm-tag is-plan">Unpublished changes</span>}
-          </button>
-        </div>
-      )}
 
       {notice && <p className="adm-alert is-success" role="status">{notice}</p>}
       {actionError && (
         <div className="adm-alert is-error adm-alert-row" role="alert">
           <span>{actionError.message}</span>
-          {['conflict', 'unknown'].includes(actionError.kind) && (
-            <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={askReload} type="button">
-              Reload latest
-            </button>
-          )}
         </div>
       )}
       {loadError && (
         <div className="adm-alert is-error adm-alert-row" role="alert">
           <span>{loadError}</span>
-          <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={() => (docKey ? loadDocument(docKey) : loadOverview())} type="button">
+          <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={() => (isSection ? loadSection(section) : loadOverview())} type="button">
             Try again
           </button>
         </div>
       )}
-      {((docKey && isLoadingDoc && !shownKey) || (section === 'overview' && summaries.length === 0 && !loadError)) && (
-        <p className="adm-empty" role="status">Loading {partTitle || 'the website sections'}…</p>
-      )}
 
-      {section === 'overview' && summaries.length > 0 && (
-        <WebsiteOverview
-          onOpen={(key, block) => goTo(key, key === 'projects' ? null : key, { block })}
-          photoChanges={overviewPhotoChanges}
-          summaries={summaries}
-        />
-      )}
+      {section === 'overview' && summaries.length === 0 && !loadError && <p className="adm-empty" role="status">Loading the website sections…</p>}
+      {section === 'overview' && summaries.length > 0 && overview()}
       {section === 'projects' && <WebsiteProjectsInfo />}
 
-      {shownKey && form && (
-        <div className={`adm-w-grid ${preview ? 'is-single' : ''}`}>
-          <section aria-labelledby="website-form-heading" className="adm-card adm-w-card">
-            <div className="adm-card-h">
-              <h2 id="website-form-heading">{partTitle}</h2>
-              <span className={`adm-badge ${draftDiffers ? 'is-admin' : 'is-active'}`}>
-                {draftDiffers ? 'Draft differs from the website' : 'Matches the website'}
-              </span>
-            </div>
-            <p className="adm-help adm-w-pad">
-              {isPhotosPart ? definition.description : websiteSectionGuide[section]?.where ?? definition.description}
-              {' '}
-              <button className="adm-link" onClick={() => goTo('overview', null)} type="button">Back to the overview</button>
-            </p>
-            {isPhotosPart && (
-              <p className="adm-help adm-w-pad">
-                Upload only photos Braunwork is allowed to use. JPEG, PNG or WebP, up to 15 MB, at least 300 pixels on
-                the shorter side. Location and camera details are removed from every photo before it is stored.
-              </p>
-            )}
-            {isPhotosPart && section === 'home' && (
-              <p className="adm-help adm-w-pad">
-                Video: MP4 or MOV, a short clip of up to 45 seconds and 60 MB, at least 640 pixels wide. It is stored
-                without sound and without location or camera details. Upload only a video Braunwork is allowed to
-                show, with the agreement of the people in it.
-              </p>
-            )}
-            {isPhotosPart && (
-              <p className="adm-help adm-w-pad">
-                The photos of all sections are saved, previewed and published together.
-                {photoSectionsChanged.length > 0 && ` Unpublished photo changes: ${sectionNames(photoSectionsChanged)}.`}
-              </p>
-            )}
-
-            <form className="adm-w-form" noValidate onSubmit={handleSave}>
-              <fieldset disabled={Boolean(preview) || Boolean(busy)}>
-                {isPhotosPart ? photoGroups() : textBlocks()}
-                {Object.keys(formErrors).length > 0 && isDirty && (
-                  <p className="adm-w-err" role="status">
-                    {Object.keys(formErrors).length === 1 ? 'One value needs' : `${Object.keys(formErrors).length} values need`} correcting before you can save.
-                    {errorBlocks.length > 0 && ` See: ${errorBlocks.join(', ')}.`}
-                  </p>
-                )}
-                <div className="adm-w-actions">
-                  <button className="adm-btn adm-btn-bronze" disabled={!canSave} type="submit">
-                    {busy === 'save' ? 'Saving…' : 'Save draft'}
-                  </button>
-                  <button
-                    className="adm-btn adm-btn-soft"
-                    disabled={!isDirty}
-                    onClick={() => setForm(contentToForm(docKey, doc.draft_content))}
-                    type="button"
-                  >
-                    Undo edits
-                  </button>
-                  <button
-                    className="adm-btn adm-btn-soft"
-                    disabled={!draftDiffers || isDirty}
-                    onClick={() => setDialog({ type: 'discard' })}
-                    type="button"
-                  >
-                    Discard draft
-                  </button>
-                </div>
-              </fieldset>
-            </form>
-
-            {isAdmin && (
-              <div className="adm-w-publish adm-w-pad">
-                <h3>Preview and publish</h3>
-                {!preview ? (
-                  <>
-                    <p className="adm-help">
-                      {draftDiffers
-                        ? 'Open a preview of the saved draft. Publishing is possible only from a preview.'
-                        : 'The saved draft matches the website. Save a change first.'}
-                      {isDirty && ' Save or undo your edits first.'}
-                    </p>
-                    <button
-                      className="adm-btn adm-btn-dark"
-                      disabled={!draftDiffers || isDirty || Boolean(busy)}
-                      onClick={handleOpenPreview}
-                      type="button"
-                    >
-                      <Icon name="globe" />
-                      {busy === 'preview' ? 'Opening preview…' : 'Preview draft'}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <p className="adm-help">
-                      Preview open until {formatInquiryDateTime(preview.expiresAt)}. The form is locked while the preview is open.
-                    </p>
-                    <div className="adm-w-actions">
-                      <button
-                        className="adm-btn adm-btn-bronze"
-                        disabled={Boolean(busy)}
-                        onClick={() => setDialog({ type: 'publish' })}
-                        type="button"
-                      >
-                        Publish to website
-                      </button>
-                      <button className="adm-btn adm-btn-soft" disabled={Boolean(busy)} onClick={() => setPreview(null)} type="button">
-                        Close preview
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-            {!isAdmin && (
-              <p className="adm-help adm-w-pad">An administrator previews and publishes drafts.</p>
-            )}
-          </section>
-
-          {!preview && liveContent && liveContent[shownKey] && (
-            <section aria-labelledby="website-live-heading" className="adm-card adm-w-live">
-              <div className="adm-card-h">
-                <h2 id="website-live-heading">How it looks</h2>
-                <span className="adm-tag is-sample">Not saved · not public</span>
-              </div>
-              <p className="adm-help adm-w-pad">
-                {isTextPart && activeBlockInfo && blocks.length > 1
-                  ? `The ${sectionTitle} section with your edits. The outlined area is “${activeBlockInfo.title}”.`
-                  : `The ${sectionTitle} section with your edits.`}
-                {' '}Only this page shows it: save the draft to keep it.
-              </p>
-              <LiveView
-                content={liveContent}
-                focusKey={`${section}-${isPhotosPart ? 'photos' : activeBlock}`}
-                highlight={isTextPart ? activeBlockInfo?.highlight ?? null : null}
-                section={section}
-              />
-            </section>
-          )}
-        </div>
-      )}
-
-      {preview && (
-        <section aria-label="Preview of the public website" className="adm-card adm-w-preview-card">
-          <div className="adm-card-h">
-            <h2>Preview · {partTitle}</h2>
-            <span className="adm-tag is-sample">Preview · not published</span>
-          </div>
-          {preview.alsoSections.length > 0 && (
-            <p className="adm-help adm-w-pad">
-              Publishing also puts the unpublished photo changes of {sectionNames(preview.alsoSections)} on the website
-              (photos are published together). Open those tabs to look at them first.
-            </p>
-          )}
-          <PublicPreview content={preview.content} section={preview.section} />
-          <PreviewList content={preview.content} docKey={preview.docKey} />
-        </section>
-      )}
-
-      {shownKey && form && (
-        <section aria-labelledby="website-history-heading" className="adm-card adm-w-card adm-w-history-card">
-          <div className="adm-card-h">
-            <h2 id="website-history-heading">{isPhotosPart ? 'Version history · photos of all sections' : 'Version history'}</h2>
-            {summary && <small>Published {summary.published_generation} {summary.published_generation === 1 ? 'time' : 'times'}</small>}
-          </div>
-          {versionsError && <p className="adm-alert is-error adm-w-pad" role="alert">{versionsError}</p>}
-          <ul className="adm-w-history">
-            {versions.map((version) => (
-              <li key={version.version_id}>
-                <div className="r1">
-                  <b>{versionSourceLabel(version.source)}</b>
-                  {version.is_published && <span className="adm-badge is-active">On website</span>}
-                  {version.is_draft && <span className="adm-badge is-admin">Current draft</span>}
-                </div>
-                <small>
-                  {formatInquiryDateTime(version.created_at)} · {versionCreatorText(version)}
-                </small>
-                {Array.isArray(version.changed_fields) && version.changed_fields.length > 0 && (
-                  <small>Changed: {version.changed_fields.map((key) => fieldLabel(docKey, key)).join(', ')}</small>
-                )}
-                <div className="adm-w-actions">
-                  <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={() => viewVersion(version)} type="button">
-                    View
-                  </button>
-                  {isAdmin && !version.is_draft && (
-                    <button
-                      className="adm-btn adm-btn-soft adm-btn-sm"
-                      disabled={Boolean(busy) || Boolean(preview) || isDirty}
-                      onClick={() => setDialog({ type: 'restore', version })}
-                      type="button"
-                    >
-                      Restore as draft
-                    </button>
-                  )}
-                </div>
-                {viewedVersion?.version_id === version.version_id && (
-                  <dl className="adm-kv adm-w-view">
-                    {websiteDocuments[docKey].fields.map((field) => (
-                      <div key={field.key}>
-                        <dt>{field.label}</dt>
-                        <dd>{summarizeWebsiteValue(field, viewedVersion.content?.[field.key])}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </li>
-            ))}
-          </ul>
-          {hasMoreVersions && (
-            <div className="adm-w-pad">
-              <button
-                className="adm-btn adm-btn-soft adm-btn-sm"
-                onClick={() => loadVersionsPage(docKey, versions[versions.length - 1]?.version_id)}
-                type="button"
-              >
-                Show older versions
-              </button>
+      {isSection && (
+        <>
+          {sectionHead()}
+          {!ready && isLoading && <p className="adm-empty" role="status">Loading {title}…</p>}
+          {ready && item && (
+            <div aria-label="Edit or see the result" className="adm-wv-seg adm-wv-mobile" role="group">
+              <button aria-pressed={mobilePane === 'edit'} className={mobilePane === 'edit' ? 'is-on' : ''} onClick={() => setMobilePane('edit')} type="button">Edit</button>
+              <button aria-pressed={mobilePane === 'live'} className={mobilePane === 'live' ? 'is-on' : ''} onClick={() => setMobilePane('live')} type="button">Preview</button>
             </div>
           )}
-        </section>
+          {ready && panel === 'publish' && isAdmin && publishPanel()}
+          {ready && panel === 'history' && historyPanel()}
+          {ready && !panel && workspace()}
+        </>
       )}
 
       <ConfirmationDialog
         confirmLabel={{
           discard: 'Discard draft',
           restore: 'Restore as draft',
-          publish: 'Publish now',
+          publish: dialog?.key === 'photos' ? 'Publish all photos' : 'Publish now',
           switch: 'Leave without saving',
           reload: 'Reload and lose edits',
         }[dialog?.type] ?? 'Confirm'}
         description={{
-          discard: isPhotosPart
+          discard: dialog?.key === 'photos'
             ? 'The photo draft of every section goes back to the photos that are on the website now.'
-            : `The ${partTitle} draft goes back to the content that is on the website now.`,
-          restore: isPhotosPart
-            ? 'The photos of every section, as they were in this version, become the new draft. The website does not change until an admin publishes.'
-            : 'This version becomes the new draft. The website does not change until an admin publishes.',
-          publish: `The previewed ${partTitle} content will replace what is on the public website.`,
+            : `The ${title} draft goes back to the text that is on the website now.`,
+          restore: dialog?.key === 'photos'
+            ? 'The photos of every section, as they were in this version, become the draft. The website does not change until an administrator publishes.'
+            : 'This version becomes the draft. The website does not change until an administrator publishes.',
+          publish: dialog?.key === 'photos'
+            ? 'All photos are published together: every section’s saved photos replace what is on the website.'
+            : `The previewed ${title} text replaces what is on the website.`,
           switch: 'You have unsaved edits or an open preview.',
-          reload: 'You have unsaved edits in the form.',
+          reload: 'You have unsaved edits here. Reloading shows what is stored now.',
         }[dialog?.type] ?? ''}
         isProcessing={['discard', 'restore', 'publish'].includes(busy)}
         onCancel={() => setDialog(null)}
@@ -1720,18 +1314,18 @@ function WebsiteManagement() {
         title={{
           discard: 'Discard the draft?',
           restore: 'Restore this version?',
-          publish: 'Publish to the website?',
-          switch: 'Leave this section?',
+          publish: dialog?.key === 'photos' ? 'Publish all photos?' : 'Publish to the website?',
+          switch: 'Leave without saving?',
           reload: 'Reload the latest version?',
         }[dialog?.type] ?? ''}
         warning={dialog?.type === 'publish'
-          ? `Visitors see the new content as soon as you publish.${preview?.alsoSections.length > 0
-            ? ` This also publishes the unpublished photo changes of ${sectionNames(preview.alsoSections)}.`
-            : ''}`
+          ? dialog.key === 'photos' && preview?.sections.length > 0
+            ? `Goes live: ${sectionNames(preview.sections)}. Visitors see it as soon as you publish.`
+            : 'Visitors see it as soon as you publish.'
           : dialog?.type === 'restore'
             ? `Version from ${formatInquiryDateTime(dialog.version.created_at)} (${versionCreatorText(dialog.version)}).`
             : dialog?.type === 'discard'
-              ? 'The discarded draft stays in the version history, so an administrator can restore it later.'
+              ? 'The discarded draft stays in the history, so an administrator can restore it later.'
               : 'Your unsaved edits will be lost.'}
       />
       <p className="adm-foot">Braunwork Builders Corporation · Admin workspace</p>

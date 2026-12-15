@@ -17,15 +17,22 @@ This builds the site (`npm run build`), then `tools/browser-checks/run.mjs`:
 
 1. **Public Contact and Footer** (`check-public.mjs`): the site with no API,
    with W1 switched off, and with published content; desktop and phone width.
-2. **Admin Website page** (`drive-website.mjs`): 173 checks covering admin,
-   staff with access, staff without access, W1 off, and phone width; the
-   Overview, the named parts of each section (one open at a time), the
-   "How it looks" picture beside the form, "Change photo", the Projects
-   tab, the section tabs with their "Text / Photos" parts, photo uploads, the Home
-   video (upload, preview, publish, what a visitor gets, removal), the
-   core values, and a database that does not have the later fields yet
-   (a fourth fake API in mode `w2`). The test clip and its still picture
-   are in `fixtures/` (a 3-second test pattern, no real footage).
+2. **Admin Website page** (`drive-website.mjs`): 203 checks covering admin,
+   staff with access, staff without access, W1 off, and widths 1440, 768
+   and 390. The page works visual first: the Overview cards (a picture of
+   each public section, status, photo counts), a section's parts as cards
+   with the live picture beside them, one item (text, entry with its
+   photo, photo spot, the video) with the live picture zoomed to it,
+   saving text and photos apart (including a save where only one part
+   fails, and an unknown result that must be reloaded), Preview &
+   publish (the Photos row publishes the photos of every section
+   together), history, restore and discard, the Projects tab, the QR
+   code, the core values, and a database that does not have the later
+   fields yet (a fourth fake API in mode `w2`). The test clip and its
+   still picture are in `fixtures/` (a 3-second test pattern, no real
+   footage). Test hooks of the fake API: `/__test/bump?key=` (someone
+   else saves), `/__test/fail-next-save?key=&mode=unknown|error`,
+   `/__test/draft-count?key=`.
 3. **Staff Management website access** (`drive-staff.mjs`): 21 checks.
 4. **Admin Projects page** (`drive-projects.mjs`): 66 checks covering an
    admin, staff with project access, view-only staff, Projects switched

@@ -101,6 +101,8 @@ one project record.
   Website page's parts per section, where they sit, their photos; names
   only, since 2026-12-15), `staffWebsiteAccess.js`,
   `projects.js`, `staffProjectsAccess.js`; the
+  visual pieces of the Website page in `WebsiteVisual.jsx` (live
+  picture, photo and video editors) and `websiteMedia.js`; the
   website QR code in `WebsiteQrCode.jsx` + `websiteQr.js` (browser only,
   loaded with the Website page).
 - `src/auth/` Supabase session handling and protected-route policy.
@@ -1041,6 +1043,20 @@ editing by section, Home video and core values: decisions of
   fixed texts, needs a migration) are not started and need the owner's
   approval. Details: `PROJECT_STATUS.md`, "Website Management
   reorganised for easier finding".
+- **Visual first (2026-12-15, evening, admin page only; Step 1 is
+  committed locally as `88135e9`, this work is NOT committed):**
+  Overview cards are pictures of the real sections; a section shows
+  its parts as picture cards beside the live picture; one item opens
+  at a time (`WebsiteManagement.jsx`, `WebsiteVisual.jsx`,
+  `websiteMedia.js`). Save sends the section's text, then the photos,
+  and reports each; a failed part keeps its edits and is the only one
+  sent next time; an unknown result or conflict needs "Reload" first.
+  The Photos row of Preview & publish says all sections' photos go
+  live together and offers only "Publish all photos". Keep it that
+  way: the Photos document cannot publish one section or one photo.
+  No backend, SQL, stored content or permission changed. Browser
+  checks: Website suite 203. Details: `PROJECT_STATUS.md`, "Website
+  Management made visual first".
 - **Not verified:** replacing or removing the published video, restore
   and discard with the new fields, a non-admin staff member; the bucket
   `website-videos` was not looked at in the dashboard (the backend

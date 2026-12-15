@@ -1,0 +1,437 @@
+// The visual pieces of the admin Website page: the public sections drawn
+// small (live picture, Overview cards), photo and video spots, and one
+// field with its counter. Nothing here saves anything.
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import Icon from '../components/Icon.jsx'
+import Footer from '../components/Footer.jsx'
+import { SiteContentContext } from '../components/siteContentContext.js'
+import { SitePhotoUrlContext } from '../components/sitePhotoUrlContext.js'
+import { SiteVideoUrlContext } from '../components/siteVideoUrlContext.js'
+import About from '../pages/About.jsx'
+import Contact from '../pages/Contact.jsx'
+import Home from '../pages/Home.jsx'
+import Process from '../pages/Process.jsx'
+import { MaterialsSection, ServicesSection } from '../pages/Services.jsx'
+import Testimonials from '../pages/Testimonials.jsx'
+import { photoFocusPosition } from '../data/sitePhotoRules.js'
+import { sitePhotoSpots } from '../data/sitePhotoSpots.js'
+import { AdminPhotosContext, hasSamplePhoto } from './websiteMedia.js'
+import { listItemName } from './websiteManagement.js'
+import { spotStatus } from './websiteSections.js'
+import { photoFileProblem, videoFileProblem, websitePhotoTypes, websiteVideoTypes } from './websiteManagementApi.js'
+
+// Shows content through the real public components. `inert` makes it
+// non-interactive, so the inquiry form inside Contact can't be used.
+const previewSections = {
+  home: [Home],
+  about: [About],
+  services: [ServicesSection],
+  materials: [MaterialsSection],
+  process: [Process],
+  reviews: [Testimonials],
+  contact: [Contact],
+}
+
+export function PublicPreview({ section, content, className = 'adm-w-preview' }) {
+  const photos = useContext(AdminPhotosContext)
+  const { ensure, ensureVideo } = photos
+  // Uploaded photos (and the video) anywhere in the content are loaded
+  // with the login.
+  useEffect(() => {
+    for (const spots of Object.values(content.photos ?? {})) {
+      for (const spot of spots) {
+        ensure(spot.image)
+        ensureVideo(spot.video)
+      }
+    }
+  }, [content, ensure, ensureVideo])
+  return (
+    <div className={className} inert>
+      <SiteContentContext.Provider value={content}>
+        <SitePhotoUrlContext.Provider value={photos.urlOf}>
+          <SiteVideoUrlContext.Provider value={photos.videoUrlsOf}>
+            {(previewSections[section] ?? []).map((Section, index) => <Section key={index} />)}
+            {(section === 'contact' || section === 'footer') && <Footer />}
+          </SiteVideoUrlContext.Provider>
+        </SitePhotoUrlContext.Provider>
+      </SiteContentContext.Provider>
+    </div>
+  )
+}
+
+// Where an element sits inside `container`, in its own (unscaled) pixels.
+function boxIn(container, element) {
+  let top = 0
+  let left = 0
+  let node = element
+  while (node && node !== container) {
+    top += node.offsetTop
+    left += node.offsetLeft
+    node = node.offsetParent
+  }
+  if (node !== container || element.offsetWidth === 0) return null
+  return { top, left, width: element.offsetWidth, height: element.offsetHeight }
+}
+
+// A public section drawn at desktop width and scaled to the frame.
+//   highlight  an element to outline (selector)
+//   zoom       an element to fill the frame with (selector); otherwise the
+//              whole section, scrollable
+//   cover      with zoom: a fixed-height frame that the element covers
+//              (the Overview cards)
+const designWidth = 1280
+
+export function LiveView({ section, content, highlight = null, zoom = null, cover = 0, label }) {
+  const frame = useRef(null)
+  const inner = useRef(null)
+  const [layout, setLayout] = useState({ scale: 0, x: 0, y: 0, height: 0, box: null })
+
+  const measure = useCallback(() => {
+    if (!frame.current || !inner.current) return
+    const width = frame.current.clientWidth
+    const target = zoom ? inner.current.querySelector(zoom) : null
+    const area = target ? boxIn(inner.current, target) : null
+    const marked = highlight ? inner.current.querySelector(highlight) : null
+    const box = marked ? boxIn(inner.current, marked) : null
+    let next
+    if (area && cover) {
+      // Anchored at the top left, where a section's heading starts.
+      const scale = Math.max(width / area.width, cover / area.height)
+      next = { scale, x: -area.left, y: -area.top, height: cover }
+    } else if (area) {
+      const pad = 32
+      const scale = Math.min(1, width / (area.width + pad * 2))
+      next = {
+        scale,
+        x: -area.left + (width / scale - area.width) / 2,
+        y: -area.top + pad,
+        height: (area.height + pad * 2) * scale,
+      }
+    } else {
+      const scale = width / designWidth
+      next = { scale, x: 0, y: 0, height: inner.current.offsetHeight * scale }
+    }
+    setLayout((current) => {
+      const same = current.scale === next.scale && current.x === next.x && current.y === next.y &&
+        current.height === next.height && JSON.stringify(current.box) === JSON.stringify(box)
+      return same ? current : { ...next, box }
+    })
+  }, [cover, highlight, zoom])
+
+  useLayoutEffect(() => { measure() }, [measure, content])
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(() => measure())
+    observer.observe(frame.current)
+    observer.observe(inner.current)
+    return () => observer.disconnect()
+  }, [measure])
+  // In the whole-section view, bring the outlined part into view.
+  useEffect(() => {
+    if (zoom || !layout.box || !frame.current) return
+    const top = layout.box.top * layout.scale
+    const bottom = top + layout.box.height * layout.scale
+    const view = frame.current
+    if (top < view.scrollTop || bottom > view.scrollTop + view.clientHeight) {
+      view.scrollTo({ top: Math.max(0, top - 24), behavior: 'smooth' })
+    }
+  }, [layout, zoom])
+
+  return (
+    <div
+      aria-label={label}
+      className={`adm-wv-frame ${zoom ? 'is-zoom' : ''} ${cover ? 'is-cover' : ''}`}
+      ref={frame}
+      role={label ? 'img' : undefined}
+    >
+      <div className="adm-wv-canvas" style={{ height: layout.height }}>
+        <div
+          className="adm-wv-inner"
+          ref={inner}
+          style={{ width: designWidth, transform: `scale(${layout.scale}) translate(${layout.x}px, ${layout.y}px)` }}
+        >
+          <PublicPreview className="adm-w-live-view" content={content} section={section} />
+          {layout.box && !cover && (
+            <div
+              aria-hidden="true"
+              className="adm-wv-spot"
+              style={{ top: layout.box.top, left: layout.box.left, width: layout.box.width, height: layout.box.height }}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// What a photo spot (or the video) shows now: an address, or ''.
+function useSpotPicture(field, index, item) {
+  const media = useContext(AdminPhotosContext)
+  const { ensure, ensureVideo } = media
+  const isVideo = field === 'home_video'
+  useEffect(() => {
+    if (isVideo) ensureVideo(item?.video)
+    else ensure(item?.image)
+  }, [ensure, ensureVideo, isVideo, item?.image, item?.video])
+  if (isVideo) return item?.video ? media.videoUrlsOf(item.video)?.poster ?? '' : ''
+  return item?.image ? media.urlOf(item.image) : sitePhotoSpots[field]?.[index]?.photo?.src ?? ''
+}
+
+const statusText = { uploaded: 'Your photo', sample: 'Sample', empty: 'Empty' }
+
+export function SpotTag({ field, index, item }) {
+  const status = spotStatus(field, item, hasSamplePhoto(field, index))
+  if (field === 'home_video') {
+    return <span className={`adm-wv-tag ${status === 'uploaded' ? 'is-own' : 'is-sample'}`}>{status === 'uploaded' ? 'Video' : 'No video'}</span>
+  }
+  return <span className={`adm-wv-tag ${status === 'uploaded' ? 'is-own' : 'is-sample'}`}>{statusText[status]}</span>
+}
+
+// A picture of a spot, cropped like on the website.
+export function SpotPicture({ field, index, item, className = '' }) {
+  const src = useSpotPicture(field, index, item)
+  const spot = sitePhotoSpots[field]?.[index]
+  // Close-up crops (the material swatches) are drawn like on the website.
+  const crop = !item?.image && spot?.size
+  return (
+    <span className={`adm-wv-pic ${className}`}>
+      {src && crop && (
+        <span className="adm-wv-crop" style={{ backgroundImage: `url(${src})`, backgroundSize: spot.size, backgroundPosition: spot.position }} />
+      )}
+      {src && !crop
+        ? <img alt="" src={src} style={{ objectPosition: item?.image ? photoFocusPosition[item.focus] : spot?.position }} />
+        : !src && <span className="adm-wv-none">{field === 'home_video' ? <Icon name="play" /> : <Icon name="image" />}</span>}
+      {field === 'home_video' && src && <span className="adm-wv-play" aria-hidden="true" />}
+    </span>
+  )
+}
+
+function lineCount(value) {
+  return String(value ?? '').split(/\r?\n/).filter((line) => line.trim()).length
+}
+
+// The counter beside a label: characters, lines or nothing.
+function counterOf(field, value) {
+  if (!field.rule) return null
+  const [type] = field.rule
+  if (type === 's' || type === 't') return `${[...String(value ?? '')].length} / ${field.rule[2]}`
+  if (type === 'l') return `${lineCount(value)} / ${field.rule[2]} lines`
+  return null
+}
+
+// One value: label, counter, input, a short note and any error.
+export function FieldEditor({ field, id, value, error, note, onChange }) {
+  if (field.input === 'checkbox') {
+    return (
+      <div className="adm-wv-field">
+        <label className="adm-wv-toggle" htmlFor={id}>
+          <input checked={value === true} id={id} onChange={(event) => onChange(event.target.checked)} type="checkbox" />
+          <span>{field.label}</span>
+        </label>
+      </div>
+    )
+  }
+  const counter = counterOf(field, value)
+  const tooLong = counter && field.rule?.[0] !== 'l' && [...String(value ?? '')].length > field.rule[2]
+  const shared = {
+    'aria-describedby': note || error ? `${id}-note` : undefined,
+    'aria-invalid': Boolean(error),
+    id,
+    onChange: (event) => onChange(event.target.value),
+    value: value ?? '',
+  }
+  let input
+  if (field.input === 'lines' || field.input === 'multiline' || field.input === 'paragraph') {
+    const rows = field.input === 'paragraph' ? 3 : field.input === 'multiline' ? 5 : Math.max(3, lineCount(value) + 1)
+    input = <textarea className="adm-textarea" rows={rows} {...shared} />
+  } else if (field.input === 'choice' || field.options) {
+    // Choices come as a list ({ value, label }) or, for the photo focus, as
+    // an object of value → label.
+    const choices = field.choices ?? Object.entries(field.options).map(([choice, label]) => ({ value: choice, label }))
+    input = (
+      <select className="adm-select" {...shared}>
+        {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+      </select>
+    )
+  } else {
+    input = <input className="adm-input" type={field.input ?? 'text'} {...shared} />
+  }
+  return (
+    <div className={`adm-wv-field ${error ? 'has-error' : ''}`}>
+      <div className="adm-wv-label">
+        <label htmlFor={id}>{field.label}</label>
+        {field.optional && <span className="adm-wv-opt">Optional</span>}
+        {counter && <span className={`adm-wv-count ${tooLong ? 'is-over' : ''}`}>{counter}</span>}
+      </div>
+      {input}
+      {(note || error) && (
+        <p className={error ? 'adm-w-err' : 'adm-wv-note'} id={`${id}-note`}>{error || note}</p>
+      )}
+    </div>
+  )
+}
+
+function useUpload(kind) {
+  const media = useContext(AdminPhotosContext)
+  const [state, setState] = useState({ busy: false, error: '' })
+  const run = async (file, onDone) => {
+    const problem = kind === 'video' ? videoFileProblem(file) : photoFileProblem(file)
+    if (problem) {
+      setState({ busy: false, error: problem })
+      return
+    }
+    setState({ busy: true, error: '' })
+    try {
+      const stored = kind === 'video' ? await media.uploadVideo(file) : await media.upload(file)
+      onDone(stored.id)
+      setState({ busy: false, error: '' })
+    } catch (error) {
+      setState({
+        busy: false,
+        error: error.message || (kind === 'video' ? 'The video could not be uploaded. Please try again.' : 'The photo could not be uploaded. Please try again.'),
+      })
+    }
+  }
+  return [state, run]
+}
+
+// One photo spot, large: what it shows now, upload or replace, back to the
+// sample, and for an uploaded photo its description and the part to keep
+// in view. `fields` are the Photos document's fields of one spot.
+export function PhotoEditor({ field, index, item, errors, path, idPrefix, onChange, renderField }) {
+  const media = useContext(AdminPhotosContext)
+  const spot = sitePhotoSpots[field.key][index]
+  const name = listItemName(field, index)
+  const input = useRef(null)
+  const [size, setSize] = useState(null)
+  const [upload, runUpload] = useUpload('photo')
+  const src = useSpotPicture(field.key, index, item)
+  const unreadable = Boolean(item.image) && media.urls[item.image] === null
+  const choose = (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (file) runUpload(file, (id) => onChange({ ...item, image: id }))
+  }
+  const imageError = errors[`${path}.${index}.image`]
+  return (
+    <div className="adm-wv-media" id={`${idPrefix}-media`}>
+      <div className="adm-wv-stage">
+        {src
+          ? (
+            <img
+              alt={item.image ? item.alt || `Uploaded photo for ${name}` : spot.photo?.alt ?? ''}
+              onLoad={(event) => setSize([event.currentTarget.naturalWidth, event.currentTarget.naturalHeight])}
+              src={src}
+              style={{ objectPosition: item.image ? photoFocusPosition[item.focus] : spot.position }}
+            />
+          )
+          : <span className="adm-wv-none">{item.image ? (unreadable ? 'This photo could not be loaded.' : 'Loading…') : 'No photo'}</span>}
+        <SpotTag field={field.key} index={index} item={item} />
+      </div>
+      <div className="adm-wv-media-bar">
+        <input
+          accept={websitePhotoTypes.join(',')}
+          aria-label={`Photo file for ${name}`}
+          className="adm-w-photo-file"
+          onChange={choose}
+          ref={input}
+          type="file"
+        />
+        <button className="adm-btn adm-btn-dark adm-btn-sm" disabled={upload.busy} onClick={() => input.current?.click()} type="button">
+          <Icon name="image" />
+          {upload.busy ? 'Uploading…' : item.image ? 'Replace photo' : 'Upload photo'}
+        </button>
+        {item.image && (
+          <button className="adm-btn adm-btn-soft adm-btn-sm" disabled={upload.busy} onClick={() => onChange({ ...item, image: '' })} type="button">
+            {spot.photo ? 'Use sample again' : 'Remove photo'}
+          </button>
+        )}
+        {size && src && <span className="adm-wv-size">{size[0]} × {size[1]} px</span>}
+      </div>
+      <p className="adm-wv-note">Only photos Braunwork may use · JPEG, PNG or WebP · up to 15 MB</p>
+      {upload.error && <p className="adm-w-err" role="alert">{upload.error}</p>}
+      {imageError && <p className="adm-w-err">{imageError}</p>}
+      {item.image && field.fields.filter((sub) => sub.input !== 'photo').map((sub) => renderField(
+        sub.key === 'alt' ? { ...sub, optional: Boolean(field.decorative?.includes(index)) } : sub,
+        `${path}.${index}.${sub.key}`,
+        item[sub.key],
+        (value) => onChange({ ...item, [sub.key]: value }),
+      ))}
+    </div>
+  )
+}
+
+// The background video: its picture and player, upload or replace, remove,
+// and for an uploaded video its description and caption.
+export function VideoEditor({ field, item, errors, path, idPrefix, onChange, renderField }) {
+  const media = useContext(AdminPhotosContext)
+  const input = useRef(null)
+  const [info, setInfo] = useState(null)
+  const [upload, runUpload] = useUpload('video')
+  useEffect(() => { media.ensureVideo(item.video) }, [media, item.video])
+  const urls = item.video ? media.videoUrlsOf(item.video) : null
+  const unreadable = Boolean(item.video) && media.videos[item.video] === null
+  const choose = (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (file) runUpload(file, (id) => onChange({ ...item, video: id }))
+  }
+  const videoError = errors[`${path}.0.video`]
+  return (
+    <div className="adm-wv-media" id={`${idPrefix}-media`}>
+      <div className="adm-wv-stage is-video">
+        {urls && (
+          <video
+            aria-label={item.alt || 'Uploaded background video'}
+            controls
+            loop
+            muted
+            onLoadedMetadata={(event) => setInfo({
+              width: event.currentTarget.videoWidth,
+              height: event.currentTarget.videoHeight,
+              seconds: event.currentTarget.duration,
+            })}
+            playsInline
+            poster={urls.poster}
+            preload="metadata"
+            src={urls.src}
+          />
+        )}
+        {!urls && <span className="adm-wv-none">{item.video ? (unreadable ? 'This video could not be loaded.' : 'Loading…') : 'No video · the large photos show'}</span>}
+        <SpotTag field="home_video" index={0} item={item} />
+      </div>
+      <div className="adm-wv-media-bar">
+        <input
+          accept={websiteVideoTypes.join(',')}
+          aria-label="Video file for the background video"
+          className="adm-w-photo-file"
+          onChange={choose}
+          ref={input}
+          type="file"
+        />
+        <button className="adm-btn adm-btn-dark adm-btn-sm" disabled={upload.busy} onClick={() => input.current?.click()} type="button">
+          <Icon name="play" />
+          {upload.busy ? 'Uploading and preparing…' : item.video ? 'Replace video' : 'Upload video'}
+        </button>
+        {item.video && (
+          <button className="adm-btn adm-btn-soft adm-btn-sm" disabled={upload.busy} onClick={() => onChange({ ...item, video: '' })} type="button">
+            Remove video
+          </button>
+        )}
+        {info && Number.isFinite(info.seconds) && (
+          <span className="adm-wv-size">{info.width} × {info.height} · {Math.round(info.seconds)} s</span>
+        )}
+      </div>
+      <p className="adm-wv-note">MP4 or MOV · 2–45 s · up to 60 MB · only with the agreement of the people in it</p>
+      {upload.busy && <p className="adm-wv-note" role="status">This can take a minute. Please keep this page open.</p>}
+      {upload.error && <p className="adm-w-err" role="alert">{upload.error}</p>}
+      {videoError && <p className="adm-w-err">{videoError}</p>}
+      {item.video && field.fields.filter((sub) => sub.input !== 'video').map((sub) => renderField(
+        sub,
+        `${path}.0.${sub.key}`,
+        item[sub.key],
+        (value) => onChange({ ...item, [sub.key]: value }),
+      ))}
+    </div>
+  )
+}

@@ -9,9 +9,22 @@ import {
   blockOfField,
   blockOfSpot,
   blockPhotoStrip,
+  blockSpots,
+  entryHighlight,
+  entrySnippet,
+  entryTitle,
+  fieldNotes,
   firstBlockKey,
+  overviewFocus,
+  pairedListField,
   pairedPhotoField,
+  sameContent,
   sectionBlocks,
+  sectionPhotoCounts,
+  spotCount,
+  spotHighlight,
+  spotStatus,
+  textRole,
   websiteOverviewOrder,
   websiteSectionGuide,
 } from './websiteSections.js'
@@ -47,10 +60,21 @@ test('every photo spot of a section belongs to exactly one part', () => {
   }
 })
 
+const sources = ['pages', 'components'].flatMap((folder) => fs.readdirSync(path.join(root, folder))
+  .filter((name) => name.endsWith('.jsx'))
+  .map((name) => fs.readFileSync(path.join(root, folder, name), 'utf8'))).join('\n')
+
+// Every class or id a selector names exists in the public sections' code.
+function assertInSources(selector, label) {
+  for (const name of selector.match(/[.#][a-z][a-z0-9-]*/g) ?? []) {
+    const word = name.slice(1)
+    // A numbered class (bw-tile-3) is built from the entry's position.
+    const numbered = /-\d+$/.test(word) && sources.includes(`${word.replace(/\d+$/, '')}\${index + 1}`)
+    assert.ok(numbered || sources.includes(name.startsWith('#') ? `id="${word}"` : word), `${label}: ${name} not found`)
+  }
+}
+
 test('every part has a name, a place on the page and an outline target in the public section', () => {
-  const sources = ['pages', 'components'].flatMap((folder) => fs.readdirSync(path.join(root, folder))
-    .filter((name) => name.endsWith('.jsx'))
-    .map((name) => fs.readFileSync(path.join(root, folder, name), 'utf8'))).join('\n')
   for (const section of websiteSectionTabs) {
     const keys = new Set()
     for (const block of sectionBlocks(section)) {
@@ -59,10 +83,7 @@ test('every part has a name, a place on the page and an outline target in the pu
       keys.add(block.key)
       // Words that would read as "edited" on an untouched form are avoided.
       assert.ok(!/changed/i.test(`${block.title} ${block.where}`), `${section}.${block.key}`)
-      for (const name of block.highlight.match(/[.#][a-z][a-z0-9-]*/g)) {
-        const word = name.slice(1)
-        assert.ok(sources.includes(name.startsWith('#') ? `id="${word}"` : word), `${section}.${block.key}: ${name} not found`)
-      }
+      assertInSources(block.highlight, `${section}.${block.key}`)
     }
   }
 })
@@ -93,4 +114,86 @@ test('finding the part of a field, a photo and the photos shown small', () => {
   assert.deepEqual(blockPhotoStrip('home', hero), [{ field: 'home_video' }])
   assert.deepEqual(sectionBlocks('nothing'), [])
   assert.equal(firstBlockKey('overview'), null)
+})
+
+test('the overview cards, entries and photo spots point at places that exist in the public sections', () => {
+  assert.deepEqual(Object.keys(overviewFocus), websiteSectionTabs)
+  for (const [section, selector] of Object.entries(overviewFocus)) assertInSources(selector, `overview ${section}`)
+  for (const section of websiteSectionTabs) {
+    for (const block of sectionBlocks(section)) {
+      for (const key of block.fields) assertInSources(entryHighlight(section, key, 0, [{}]) ?? '', `${section}.${key}`)
+    }
+    for (const field of websiteSectionPhotoFields[section] ?? []) {
+      for (let index = 0; index < spotCount(field); index += 1) {
+        const selector = spotHighlight(field, index)
+        assert.ok(selector, `${field}:${index} has a place`)
+        assertInSources(selector, `${field}:${index}`)
+      }
+    }
+  }
+})
+
+test('the place of an entry counts only the entries visitors see', () => {
+  const items = [{ title: 'a' }, { title: 'b', hidden: true }, { title: 'c' }]
+  assert.equal(entryHighlight('services', 'products', 0, items), '.bw-tile-1')
+  assert.equal(entryHighlight('services', 'products', 2, items), '.bw-tile-2')
+  // A hidden entry and a list without places of its own point at their part.
+  assert.equal(entryHighlight('services', 'products', 1, items), '.bw-mosaic')
+  assert.equal(entryHighlight('home', 'slides', 2, items), '.bw-hero')
+  assert.equal(entryHighlight('reviews', 'reviews', 3, items), '.bw-qcard')
+  assert.equal(spotHighlight('about', 3), '.bw-team-photo')
+  assert.equal(spotHighlight('nothing', 0), null)
+})
+
+test('field notes name only fields that exist', () => {
+  for (const [section, notes] of Object.entries(fieldNotes)) {
+    const keys = websiteDocuments[section].fields.map((field) => field.key)
+    for (const [key, note] of Object.entries(notes)) {
+      assert.ok(keys.includes(key), `${section}.${key}`)
+      assert.ok(note.length > 3 && note.length <= 60, `${section}.${key}: short note`)
+    }
+  }
+})
+
+test('photo spots: status, counts and the spots of a part', () => {
+  assert.equal(spotStatus('home_slides', { image: '' }, true), 'sample')
+  assert.equal(spotStatus('about', { image: '' }, false), 'empty')
+  assert.equal(spotStatus('about', { image: '11111111-1111-4111-8111-111111111111' }, false), 'uploaded')
+  assert.equal(spotStatus('home_video', { video: '' }, true), 'empty')
+  assert.equal(spotStatus('home_video', { video: '11111111-1111-4111-8111-111111111111' }, false), 'uploaded')
+  const onlyTeamEmpty = (field, index) => !(field === 'about' && index === 3)
+  assert.deepEqual(sectionPhotoCounts('about', {}, onlyTeamEmpty), { photos: 4, sample: 3, empty: 1, video: false })
+  const home = { home_slides: [{ image: '11111111-1111-4111-8111-111111111111' }], home_video: [{ video: '22222222-2222-4222-8222-222222222222' }] }
+  assert.deepEqual(sectionPhotoCounts('home', home, () => true), { photos: 7, sample: 6, empty: 0, video: true })
+  assert.deepEqual(sectionPhotoCounts('footer', {}, () => true), { photos: 0, sample: 0, empty: 0, video: false })
+  const team = sectionBlocks('about').find((block) => block.key === 'team')
+  assert.deepEqual(blockSpots('about', team), [{ field: 'about', index: 3 }])
+  const hero = sectionBlocks('home').find((block) => block.key === 'hero')
+  assert.deepEqual(blockSpots('home', hero), [{ field: 'home_video', index: 0 }])
+  const tiles = sectionBlocks('services').find((block) => block.key === 'tiles')
+  assert.deepEqual(blockSpots('services', tiles), [])
+  assert.equal(pairedListField('services', 'services'), 'products')
+  assert.equal(pairedListField('about', 'about'), null)
+})
+
+test('how a text looks on its card, and how entries are named', () => {
+  assert.equal(textRole('cta_primary'), 'button')
+  assert.equal(textRole('heading_accent'), 'accent')
+  assert.equal(textRole('hero_kicker'), 'kicker')
+  assert.equal(textRole('vision_label'), 'kicker')
+  assert.equal(textRole('hero_title'), 'heading')
+  assert.equal(textRole('company_name'), 'heading')
+  assert.equal(textRole('intro'), 'text')
+  const products = websiteDocuments.services.fields.find((field) => field.key === 'products')
+  const first = products.fields.find((sub) => ['text', 'paragraph', 'multiline'].includes(sub.input))
+  assert.equal(entryTitle('services', 'products', { [first.key]: '  Kitchen   cabinets ' }), 'Kitchen cabinets')
+  assert.equal(entryTitle('services', 'products', { [first.key]: 'x'.repeat(60) }).length, 48)
+  assert.equal(entryTitle('nothing', 'nothing', {}), '')
+  assert.equal(entrySnippet('nothing', 'nothing', {}), '')
+})
+
+test('same content ignores the order of keys, not the order of entries', () => {
+  assert.ok(sameContent({ a: 1, b: [{ x: 1, y: 2 }] }, { b: [{ y: 2, x: 1 }], a: 1 }))
+  assert.ok(!sameContent({ b: [1, 2] }, { b: [2, 1] }))
+  assert.ok(!sameContent({ a: '1' }, { a: 1 }))
 })

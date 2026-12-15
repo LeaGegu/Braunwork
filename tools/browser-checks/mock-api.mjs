@@ -176,7 +176,13 @@ async function api(req, res, url) {
   if (p === '/__test/sample-video') { res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' }); return res.end(fixture('sample-video.mp4')) }
   // The field names the stored draft of a section has.
   if (p === '/__test/website-draft') { const d = docs[url.searchParams.get('key')]; return send(res, 200, { fields: d ? Object.keys(version(d.draft).content) : [] }) }
-  if (p === '/__test/bump') { docs.contact.revision += 1; return send(res, 200, { ok: true }) }
+  // Someone else saves a document meanwhile (?key=, Contact by default).
+  if (p === '/__test/bump') { docs[url.searchParams.get('key') ?? 'contact'].revision += 1; return send(res, 200, { ok: true }) }
+  // The next draft save of one document fails: ?mode=unknown (no answer,
+  // nothing stored) or ?mode=error (refused, nothing stored).
+  if (p === '/__test/fail-next-save') { globalThis.failNextSave = { key: url.searchParams.get('key'), mode: url.searchParams.get('mode') ?? 'error' }; return send(res, 200, { ok: true }) }
+  // How many drafts a document has had saved (each save makes a version).
+  if (p === '/__test/draft-count') { return send(res, 200, { count: versions.filter((v) => v.doc_key === url.searchParams.get('key') && v.source === 'draft').length }) }
   if (p === '/__test/fail-next-access') { globalThis.failNextAccess = true; return send(res, 200, { ok: true }) }
   // Projects test hooks: the next request fails; the next upload is refused;
   // someone else changes the first project meanwhile.
@@ -283,6 +289,12 @@ async function api(req, res, url) {
   if (adminOnly.includes(action) && me.role !== 'admin') return fail(res, 403, 'Admin access is required.')
   const checkRevision = () => body.expected_revision !== d.revision
   if (action === '/draft' && m === 'PUT') {
+    if (globalThis.failNextSave?.key === key) {
+      const { mode } = globalThis.failNextSave
+      globalThis.failNextSave = null
+      if (mode === 'unknown') return fail(res, 503, 'The result of this change is unknown. Reload to check the current content before trying again.')
+      return fail(res, 500, 'The draft could not be saved. Please try again.')
+    }
     if (checkRevision()) return fail(res, 409, 'This content was changed meanwhile. Reload and try again.')
     const confirm = body.confirm_fields ?? []
     if (confirm.length && me.role !== 'admin') return fail(res, 403, 'Only an admin can confirm fields.')

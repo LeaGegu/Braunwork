@@ -1,21 +1,24 @@
 // How the Website page is organised: for every section of the public
 // website, the parts ("blocks") a visitor sees, in page order, with the
-// fields and photo spots that belong to each part. Names and notes only:
-// the rules of every field stay in shared/websiteContentSpec.js and the
-// field labels in websiteManagement.js. Nothing here changes what is
-// stored.
+// fields and photo spots that belong to each part, and where each part and
+// each entry sits in the public section (for the live picture). Names and
+// notes only: the rules of every field stay in shared/websiteContentSpec.js
+// and the field labels in websiteManagement.js. Nothing here changes what
+// is stored.
 //
 // A block:
-//   key, title     the part's name in the form
-//   where          one line: where visitors see it
+//   key, title     the part's short name on the page
+//   where          one line: where visitors see it (shown as a tooltip)
 //   fields         the section's own fields shown in this part
 //   photos         photo spots of this part: { field, spots? } (spots =
 //                  the positions within that photo list; all when left out)
 //   highlight      a CSS selector in the public section, outlined in the
-//                  live picture while the part is open
+//                  live picture for this part
 //
 // `listPhotos` pairs a list with a photo list entry by entry (tile 3 and
 // its photo), so each entry shows its own photo.
+import { websitePageSpecs } from '../../shared/websiteContentSpec.js'
+import { websiteDocuments, websiteSectionPhotoFields } from './websiteManagement.js'
 
 export const websiteSectionGuide = Object.freeze({
   home: {
@@ -23,7 +26,7 @@ export const websiteSectionGuide = Object.freeze({
     blocks: [
       {
         key: 'hero',
-        title: 'Hero — top of the page',
+        title: 'Hero',
         where: 'The big heading, the introduction, the two buttons and the background video.',
         fields: ['hero_script', 'hero_kicker', 'hero_title', 'hero_title_accent', 'hero_lead', 'cta_primary', 'cta_secondary', 'hero_facts', 'hero_side'],
         photos: [{ field: 'home_video' }],
@@ -31,7 +34,7 @@ export const websiteSectionGuide = Object.freeze({
       },
       {
         key: 'slides',
-        title: 'Large photos behind the hero',
+        title: 'Large photos',
         where: 'The four large photos behind the big heading, with their captions.',
         fields: ['slides'],
         photos: [{ field: 'home_slides' }],
@@ -39,7 +42,7 @@ export const websiteSectionGuide = Object.freeze({
       },
       {
         key: 'cards',
-        title: 'Three cards under the hero',
+        title: 'Cards',
         where: 'The three cards just below the top of the page. They lead to the Services section.',
         fields: ['cards'],
         photos: [{ field: 'home_cards' }],
@@ -53,14 +56,14 @@ export const websiteSectionGuide = Object.freeze({
     blocks: [
       {
         key: 'opening',
-        title: 'Heading, introduction and story',
+        title: 'Heading & story',
         where: 'The start of the About section, next to the two photos.',
         fields: ['label', 'heading', 'heading_accent', 'motto', 'intro', 'story'],
         highlight: '.bw-about-grid > :not(.bw-stack)',
       },
       {
         key: 'photos',
-        title: 'Two photos and the badge',
+        title: 'Photos & badge',
         where: 'The two photos at the start of the About section, with the small badge on them.',
         fields: ['badge_label', 'badge_value', 'badge_text'],
         photos: [{ field: 'about', spots: [0, 1] }],
@@ -68,7 +71,7 @@ export const websiteSectionGuide = Object.freeze({
       },
       {
         key: 'vision',
-        title: 'Vision and Mission',
+        title: 'Vision & Mission',
         where: 'The two cards below the story.',
         fields: ['vision_label', 'vision_title', 'vision_text', 'mission_label', 'mission_title', 'mission_text'],
         photos: [{ field: 'about', spots: [2] }],
@@ -76,7 +79,7 @@ export const websiteSectionGuide = Object.freeze({
       },
       {
         key: 'values',
-        title: 'Core values (C.A.R.E.)',
+        title: 'Core values',
         where: 'The core values below Vision and Mission, each with its two small buttons.',
         fields: ['core_values_label', 'core_values_title', 'core_values', 'values'],
         highlight: '.bw-values-block',
@@ -96,14 +99,14 @@ export const websiteSectionGuide = Object.freeze({
     blocks: [
       {
         key: 'opening',
-        title: 'Heading and introduction',
+        title: 'Heading',
         where: 'The start of the Services section.',
         fields: ['label', 'heading', 'heading_accent', 'intro', 'link_label'],
         highlight: '#services .bw-head',
       },
       {
         key: 'tiles',
-        title: 'Service tiles',
+        title: 'Tiles',
         where: 'The six tiles with photos.',
         fields: ['products'],
         photos: [{ field: 'services' }],
@@ -131,7 +134,7 @@ export const websiteSectionGuide = Object.freeze({
     blocks: [
       {
         key: 'opening',
-        title: 'Heading and introduction',
+        title: 'Heading',
         where: 'The start of the Materials section.',
         fields: ['label', 'heading', 'heading_accent', 'intro'],
         highlight: '#materials .bw-head',
@@ -159,7 +162,7 @@ export const websiteSectionGuide = Object.freeze({
     blocks: [
       {
         key: 'opening',
-        title: 'Heading and introduction',
+        title: 'Heading',
         where: 'The dark card on the left, with its photo.',
         fields: ['label', 'heading', 'heading_accent', 'intro'],
         photos: [{ field: 'process' }],
@@ -179,14 +182,14 @@ export const websiteSectionGuide = Object.freeze({
     blocks: [
       {
         key: 'opening',
-        title: 'Heading and introduction',
+        title: 'Heading',
         where: 'The start of the Reviews section.',
         fields: ['label', 'heading', 'heading_accent', 'intro'],
         highlight: '.bw-rev-grid > :first-child',
       },
       {
         key: 'reviews',
-        title: 'Client reviews',
+        title: 'Reviews',
         where: 'The review card next to the photo. Visitors page through the reviews.',
         fields: ['reviews'],
         photos: [{ field: 'reviews' }],
@@ -194,7 +197,7 @@ export const websiteSectionGuide = Object.freeze({
       },
       {
         key: 'mentions',
-        title: 'Notable mentions',
+        title: 'Mentions',
         where: 'The row of short mentions at the end of the section.',
         fields: ['mentions_label', 'mentions'],
         highlight: '.bw-mentions',
@@ -233,6 +236,69 @@ export const websiteSectionGuide = Object.freeze({
 // project's Website tab in Project Management.
 export const websiteOverviewOrder = Object.freeze(['home', 'about', 'services', 'materials', 'process', 'projects', 'reviews', 'contact', 'footer'])
 
+// The part of each public section its Overview card shows.
+export const overviewFocus = Object.freeze({
+  home: '.bw-hero',
+  about: '.bw-about-grid',
+  services: '.bw-mosaic',
+  materials: '.bw-mat-grid',
+  process: '.bw-proc-grid',
+  reviews: '.bw-rev-grid',
+  contact: '.bw-c-grid',
+  footer: '.bw-footer',
+})
+
+// Short notes kept beside a field: only where the same value is typed in
+// more than one place, or where a format must be followed.
+export const fieldNotes = Object.freeze({
+  home: { hero_facts: 'Location also in Contact · year also in About', hero_side: 'Wide screens only', cards: 'Names also in Services and the Footer' },
+  about: { motto: 'The Footer tagline is fixed in the code', badge_value: 'Year also in Home', badge_text: 'Location also in Home and Contact' },
+  services: { products: 'Names also in the Home cards and the Footer' },
+  contact: { phone_e164: 'Like +639054528100', instagram_handle: 'Without the @', location: 'Also in Home and the About badge' },
+  footer: { service_labels: 'One per line · typed separately from the Services tiles' },
+})
+
+// Where one entry of a list sits in the public section. Hidden entries are
+// not shown to visitors, so the place counts only the shown ones; a hidden
+// entry (and a list without places of its own) points at its part.
+const entryPlaces = {
+  home: { cards: (n) => `.bw-trio > :nth-child(${n})` },
+  about: {
+    story: (n) => `.bw-story > :nth-child(${n})`,
+    core_values: (n) => `.bw-values > :nth-child(${n})`,
+    values: (n) => `.bw-values > :nth-child(${n})`,
+  },
+  services: { products: (n) => `.bw-tile-${n}` },
+  materials: { categories: (n) => `.bw-spec > :nth-child(${n})`, swatches: (n) => `.bw-swatches > :nth-child(${n})` },
+  process: { steps: (n) => `.bw-steps > :nth-child(${n})` },
+  reviews: { mentions: (n) => `.bw-mention-grid > :nth-child(${n})`, reviews: () => '.bw-qcard' },
+}
+
+export function entryHighlight(section, fieldKey, index, items = []) {
+  const place = entryPlaces[section]?.[fieldKey]
+  const fallback = sectionBlocks(section).find((block) => block.fields.includes(fieldKey))?.highlight ?? null
+  if (!place || items[index]?.hidden === true) return fallback
+  const shown = items.slice(0, index).filter((item) => item?.hidden !== true).length
+  return place(shown + 1)
+}
+
+// Where one photo spot (or the video) sits in the public section.
+const spotPlaces = {
+  home_video: () => '.bw-hero',
+  home_slides: () => '.bw-hero',
+  home_cards: (index) => `.bw-trio > :nth-child(${index + 1})`,
+  about: (index) => ['.bw-stack-main', '.bw-stack-sub', '.bw-vision', '.bw-team-photo'][index],
+  services: (index) => `.bw-tile-${index + 1}`,
+  materials: (index) => `.bw-swatches > :nth-child(${index + 1})`,
+  process: () => '.bw-pcard',
+  reviews: () => '.bw-rev-photo',
+  contact: () => '.bw-contact',
+}
+
+export function spotHighlight(field, index) {
+  return spotPlaces[field]?.(index) ?? null
+}
+
 export const projectsSectionWhere = 'The “Projects” section: the projects an administrator has published, each with its own page.'
 
 // Words on the website that are fixed in its code and cannot be changed on
@@ -264,9 +330,102 @@ export function pairedPhotoField(section, fieldKey) {
   return websiteSectionGuide[section]?.listPhotos?.[fieldKey] ?? null
 }
 
-// The photo spots a block shows as small pictures in its text part: those
-// that no list of the block shows entry by entry.
+// The list paired with a photo list, if any (the other way round).
+export function pairedListField(section, photoField) {
+  const pairs = Object.entries(websiteSectionGuide[section]?.listPhotos ?? {})
+  return pairs.find(([, photos]) => photos === photoField)?.[0] ?? null
+}
+
+// The photo spots a block shows on their own: those that no list of the
+// block shows entry by entry.
 export function blockPhotoStrip(section, block) {
   const paired = new Set(block.fields.map((key) => pairedPhotoField(section, key)).filter(Boolean))
   return (block.photos ?? []).filter((photo) => !paired.has(photo.field))
+}
+
+// How many spots a photo list has (fixed by the rules).
+export function spotCount(field) {
+  return websitePageSpecs.photos.fields[field]?.[1] ?? 0
+}
+
+// The photo spots of a block one by one: [{ field, index }].
+export function blockSpots(section, block) {
+  return blockPhotoStrip(section, block).flatMap((photo) => {
+    const count = spotCount(photo.field)
+    return (photo.spots ?? Array.from({ length: count }, (_, index) => index)).map((index) => ({ field: photo.field, index }))
+  })
+}
+
+// How a text field looks on its part's card: a small label, the heading,
+// the accent after it, a button, a list of short lines or plain text.
+export function textRole(fieldKey) {
+  if (/^cta_(primary|secondary|button)$|^link_label$/.test(fieldKey)) return 'button'
+  if (/accent$/.test(fieldKey)) return 'accent'
+  if (/(^|_)label$|kicker|script/.test(fieldKey)) return 'kicker'
+  if (/(^|_)(heading|title)$|^company_name$/.test(fieldKey)) return 'heading'
+  return 'text'
+}
+
+// What a photo spot (or the video spot) shows: 'uploaded', 'sample' (the
+// photo the layout ships with; `hasSample` says whether the spot has one)
+// or 'empty'.
+export function spotStatus(field, item, hasSample) {
+  if (field === 'home_video') return item?.video ? 'uploaded' : 'empty'
+  if (item?.image) return 'uploaded'
+  return hasSample ? 'sample' : 'empty'
+}
+
+// Counts of a section's photo spots in a Photos document: how many show a
+// sample photo or nothing (both need a real photo before launch), and
+// whether a video is set.
+// `hasSample(field, index)` says whether a spot ships with a photo.
+export function sectionPhotoCounts(section, photos, hasSample) {
+  const counts = { photos: 0, sample: 0, empty: 0, video: false }
+  for (const field of websiteSectionPhotoFields[section] ?? []) {
+    if (field === 'home_video') {
+      counts.video = spotStatus(field, photos?.home_video?.[0]) === 'uploaded'
+      continue
+    }
+    for (let index = 0; index < spotCount(field); index += 1) {
+      counts.photos += 1
+      const status = spotStatus(field, photos?.[field]?.[index], hasSample(field, index))
+      if (status !== 'uploaded') counts[status] += 1
+    }
+  }
+  return counts
+}
+
+// Two stored values are the same when they hold the same data; the order
+// of the keys of an entry is never a difference (the database keeps its
+// own order).
+function stable(value) {
+  if (Array.isArray(value)) return value.map(stable)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable(value[key])]))
+  }
+  return value
+}
+
+export function sameContent(a, b) {
+  return JSON.stringify(stable(a)) === JSON.stringify(stable(b))
+}
+
+// The text a list entry is known by (its title or name).
+export function entryTitle(docKey, fieldKey, item) {
+  const field = websiteDocuments[docKey]?.fields.find((entry) => entry.key === fieldKey)
+  const first = field?.fields?.find((sub) => ['text', 'paragraph', 'multiline'].includes(sub.input))
+  const value = first ? String(item?.[first.key] ?? '').replace(/\s+/g, ' ').trim() : ''
+  return value.length > 48 ? `${value.slice(0, 47)}…` : value
+}
+
+// A short line of an entry under its title (its description or quote).
+export function entrySnippet(docKey, fieldKey, item, max = 90) {
+  const field = websiteDocuments[docKey]?.fields.find((entry) => entry.key === fieldKey)
+  const texts = (field?.fields ?? []).filter((sub) => ['text', 'paragraph', 'multiline', 'lines'].includes(sub.input))
+  const second = texts[1]
+  if (!second) return ''
+  const raw = item?.[second.key]
+  const lines = Array.isArray(raw) ? raw : String(raw ?? '').split(/\r?\n/)
+  const value = lines.map((line) => line.trim()).filter(Boolean).join(' · ').replace(/\s+/g, ' ')
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value
 }

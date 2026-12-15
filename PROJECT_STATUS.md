@@ -2659,6 +2659,89 @@ place in the stored content.
 - On a phone the live picture is small; it draws the public section at
   desktop width.
 
+## Website Management made visual first — 2026-12-15 (about 20:50–22:10 PHT); NOT COMMITTED
+
+The owner approved the visual-first proposal ("Overview → Section → One
+item") on top of Step 1, which was first committed locally as
+`88135e9` as a restore point (not pushed). This work is uncommitted on
+`arvin`. **No backend, database, SQL, stored content, permission,
+publishing rule or public page changed; nothing was published or
+unpublished.**
+
+### What was built
+
+- **Overview:** one card per section, each a small picture of the real
+  public section as it is on the website, with "Published" or "Draft
+  changes", its photo count and how many still show a sample or
+  nothing ("26 photos to replace" across the site today). The Projects
+  card shows the published projects and leads to Project Management.
+  One line names what is fixed in the code.
+- **A section:** its parts as cards in page order: text parts drawn
+  like the website (heading, accent, buttons, short lines), lists as
+  picture cards (cards, tiles, large photos, swatches, reviews, core
+  values), photo spots and the video as pictures tagged "Your photo",
+  "Sample" or "Empty". Pointing at a card outlines its place in the live
+  picture beside it. Changed and wrong values are marked on the cards.
+- **One item:** a text part, one entry with its own photo, or one photo
+  spot, with Previous / Next through a list, character and line
+  counters, short notes only where a value is typed in two places or
+  must follow a format, and the live picture zoomed to that place. A
+  photo is shown large with its real size; a video plays with its size
+  and length. On a phone an Edit / Preview switch shows the form or
+  the picture.
+- **Saving, text and photos apart:** one "Save draft" saves the
+  section's text first, then the photos, and reports each part
+  ("Contact text saved", "Photos not saved. …"). A part that fails keeps
+  its edits, so the next Save sends only that part; the saved part is
+  never sent twice. A part with an unknown result or a conflict must be
+  reloaded before it can be saved again ("Reload text" / "Reload
+  photos"); nothing is resent by itself.
+- **Preview & publish (administrators):** one row per saved draft. The
+  Photos row is marked "All sections" and says "The photos of every
+  section go live together: …"; its preview shows every section whose
+  photos change, its only button is "Publish all photos", and the
+  question names the sections that go live. Staff see "An administrator
+  publishes."
+- **History** per part (the section's text, or "Photos · all
+  sections"), with View, Restore as draft (administrators) and Discard
+  draft; discarding the photos says every section goes back.
+- Files: `src/admin/WebsiteManagement.jsx` (rewritten),
+  `src/admin/WebsiteVisual.jsx` (live picture, photo and video editors,
+  one field), `src/admin/websiteMedia.js` (photo and video loading,
+  moved out of the page), `src/admin/websiteSections.js` (short part
+  names, where each entry and photo sits on the public page),
+  `src/styles/admin.css` (`adm-wv-` classes; unused Step 1 rules
+  removed). The photo focus choice is a dropdown again (it was a plain
+  text box in the first draft of the item view; found by the checks).
+
+### Tests performed (this PC only, fake API)
+
+- Frontend, shared and tools 255/255 (`websiteSections.test.js` grew
+  from 6 to 12 tests: every place the live picture and the Overview
+  point at exists in the public pages); backend 397/397; lint clean;
+  build passes; `git diff --check` clean.
+- Browser checks 381/381 (15 + 203 + 21 + 66 + 76; the Website suite
+  rewritten: 203 checks).
+  New: a save where the text fails and the photos are saved (each
+  reported, only the photos stored, the second save sends only the
+  text), an unknown result that blocks saving until reload, the Photos
+  row and question naming every section that goes live, and the
+  Overview counts. The fake API gained `/__test/fail-next-save`,
+  `/__test/draft-count` and `?key=` on `/__test/bump`.
+- Screenshots looked at: Overview at 1440, 768 and 390 px wide; Home at
+  1440 and 768; one item at 1440 and 390 (with the Edit / Preview
+  switch); the publish screen with the photos of two sections.
+
+### Not done, not verified
+
+- Not looked at on the live system, and not committed.
+- The live picture follows the window's width: on a tablet or phone it
+  shows that width's layout of the public site, small. A separate
+  "phone preview" was left out because the public styles react to the
+  window, not to the frame.
+- Restore, discard and a non-admin staff member are still unused on the
+  live system (as before).
+
 ## Next steps
 
 - **Execution order since 2026-12-12 (owner):** one Admin page at a time;
