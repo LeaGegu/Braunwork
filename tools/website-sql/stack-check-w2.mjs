@@ -31,13 +31,16 @@ import { mapWebsiteRpcError } from '../../backend/services/websiteCms.js'
 import { createWebsiteContentStore } from '../../backend/services/websiteContentStore.js'
 import { createWebsitePhotoStore } from '../../backend/services/websitePhotos.js'
 import { websitePageKeys } from '../../shared/websiteContentSpec.js'
-import { REPO } from './build-w2.mjs'
+import { REPO, W2_INPUTS } from './build-w2.mjs'
 
 const requireBackend = createRequire(path.join(REPO, 'backend', 'package.json'))
 const { createClient } = requireBackend('@supabase/supabase-js')
 const express = requireBackend('express')
 const sharp = requireBackend('sharp')
 const DOCUMENTS = websitePageKeys.length + 2
+// What a database with W2 holds: the text W2 seeded (fields added to the
+// website later are not in it; the website's loader fills those in).
+const seeded = { ...builtInSiteContent, ...structuredClone(W2_INPUTS.seed) }
 
 // Stand-in for Supabase Storage: one private bucket kept in memory.
 function memoryStorage() {
@@ -138,17 +141,17 @@ async function main() {
       // ---- Public route ----
       const first = await rawPublic()
       check(`public route: success with all ${DOCUMENTS} sections`, first.success === true && Object.keys(first.data).length === DOCUMENTS, Object.keys(first.data ?? {}).join(','))
-      check('public route: every section equals the built-in website text', same(first.data, builtInSiteContent))
+      check('public route: every section equals the built-in website text', same(first.data, seeded))
       check('the website loader accepts it (no fallback needed)', same(await publicContent(), builtInSiteContent))
 
       // ---- Reads the admin routes use ----
       const list = await store.listDocuments({ actorId: ADMIN })
       check(`list: ${DOCUMENTS} documents`, !list.error && list.data.length === DOCUMENTS, list.error?.code)
       const before = await store.getDocument({ actorId: ADMIN, docKey: 'services' })
-      check('read: the Services document with draft and published text', !before.error && same(before.data.draft_content, builtInSiteContent.services) && before.data.draft_differs === false, before.error?.code)
+      check('read: the Services document with draft and published text', !before.error && same(before.data.draft_content, seeded.services) && before.data.draft_differs === false, before.error?.code)
 
       // ---- Save -> preview -> publish ----
-      const services = structuredClone(builtInSiteContent.services)
+      const services = structuredClone(seeded.services)
       services.heading = 'Stack check heading'
       services.products[2].description = 'Stack check description with ñ, “quotes” and \u{1F60D}.'
       const saved = await store.saveDraft({ actorId: ADMIN, docKey: 'services', expectedRevision: before.data.draft_revision, content: services, confirmFields: [] })
@@ -159,7 +162,7 @@ async function main() {
       check('save with markup: refused by the database, shown as 400', refused.error?.code === '22023' && mapWebsiteRpcError(refused.error, { mutation: true }).status === 400, JSON.stringify(refused.error))
       const noAccess = await store.saveDraft({ actorId: STAFF, docKey: 'services', expectedRevision: saved.data.draft_revision, content: { ...services, heading: 'Other' }, confirmFields: [] })
       check('save by staff without website access: refused, shown as 403', noAccess.error?.code === '42501' && mapWebsiteRpcError(noAccess.error, { mutation: true }).status === 403, JSON.stringify(noAccess.error))
-      check('public route: still the published text while a draft exists', same((await rawPublic()).data, builtInSiteContent))
+      check('public route: still the published text while a draft exists', same((await rawPublic()).data, seeded))
       const versions = await store.listVersions({ actorId: ADMIN, docKey: 'services', limit: 20 })
       check('history: the draft is listed with its changed fields', !versions.error && versions.data[0].is_draft === true && same(versions.data[0].changed_fields, ['heading', 'products']), JSON.stringify(versions.data?.[0]?.changed_fields))
       const preview = await store.openPreview({ actorId: ADMIN, docKey: 'services', expectedRevision: saved.data.draft_revision })
@@ -180,13 +183,13 @@ async function main() {
       check('restore: the first version becomes the draft', !restored.error, restored.error?.code)
       const draftNow = await store.getDocument({ actorId: ADMIN, docKey: 'services' })
       check('restore: draft holds the built-in text again, the website still the published one',
-        same(draftNow.data.draft_content, builtInSiteContent.services) && same(draftNow.data.published_content, services))
+        same(draftNow.data.draft_content, seeded.services) && same(draftNow.data.published_content, services))
       const discarded = await store.discardDraft({ actorId: ADMIN, docKey: 'services', expectedRevision: draftNow.data.draft_revision })
       const end = await store.getDocument({ actorId: ADMIN, docKey: 'services' })
       check('discard: draft equals the published text again', !discarded.error && end.data.draft_differs === false && same(end.data.draft_content, services), discarded.error?.code)
 
       // ---- A full-size Reviews document through the whole path ----
-      const reviews = structuredClone(builtInSiteContent.reviews)
+      const reviews = structuredClone(seeded.reviews)
       reviews.reviews = Array.from({ length: 30 }, (_, i) => ({ author: `Reviewer ${i + 1}`, quote: `Line one of review ${i + 1}.\n${'Kind words. '.repeat(100)}`.trim(), hidden: i % 7 === 0 }))
       const bigBefore = await store.getDocument({ actorId: ADMIN, docKey: 'reviews' })
       const big = await store.saveDraft({ actorId: ADMIN, docKey: 'reviews', expectedRevision: bigBefore.data.draft_revision, content: reviews, confirmFields: [] })
@@ -203,7 +206,7 @@ async function main() {
       check('photo upload: stored as WebP without camera or location details', photo.width === 1200 && storedMeta.format === 'webp' && !storedMeta.exif && !storedMeta.xmp, JSON.stringify({ format: storedMeta.format, exif: Boolean(storedMeta.exif) }))
       const photoUrl = `${base}/api/website/photos/${photo.id}`
       check('public photo route: an uploaded but unpublished photo is not served', (await fetch(photoUrl)).status === 404)
-      const photos = structuredClone(builtInSiteContent.photos)
+      const photos = structuredClone(seeded.photos)
       photos.home_slides[0] = { image: photo.id, alt: 'Stack check photo', focus: 'top' }
       const photosBefore = await store.getDocument({ actorId: ADMIN, docKey: 'photos' })
       const photosSaved = await store.saveDraft({ actorId: ADMIN, docKey: 'photos', expectedRevision: photosBefore.data.draft_revision, content: photos, confirmFields: [] })
@@ -222,9 +225,9 @@ async function main() {
         served.status === 200 && served.headers.get('content-type') === 'image/webp' && /public/.test(served.headers.get('cache-control') ?? '') &&
         served.headers.get('x-content-type-options') === 'nosniff' && servedBytes.equals(storage.files.get(`${photo.id}.webp`)),
         `${served.status} ${served.headers.get('content-type')} ${served.headers.get('cache-control')}`)
-      check('public route and website loader: the Photos document names the photo', same((await publicContent()).photos, photos))
+      check('public route: the Photos document names the photo; the website loader accepts it', same((await rawPublic()).data.photos, photos) && (await publicContent()).photos.home_slides[0].image === photo.id)
       const photosNow = await store.getDocument({ actorId: ADMIN, docKey: 'photos' })
-      const back = await store.saveDraft({ actorId: ADMIN, docKey: 'photos', expectedRevision: photosNow.data.draft_revision, content: builtInSiteContent.photos, confirmFields: [] })
+      const back = await store.saveDraft({ actorId: ADMIN, docKey: 'photos', expectedRevision: photosNow.data.draft_revision, content: seeded.photos, confirmFields: [] })
       const backPreview = await store.openPreview({ actorId: ADMIN, docKey: 'photos', expectedRevision: back.data?.draft_revision })
       const backPublished = await store.publish({ actorId: ADMIN, docKey: 'photos', previewToken: backPreview.data?.preview_token })
       check('public photo route: no longer served once the sample photo is published again', !backPublished.error && (await fetch(photoUrl)).status === 404, backPublished.error?.code)

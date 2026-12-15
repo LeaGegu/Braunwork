@@ -1,10 +1,9 @@
+import CoreValues from '../components/CoreValues.jsx'
 import Icon from '../components/Icon.jsx'
 import PlanLines from '../components/PlanLines.jsx'
 import SampleTag from '../components/SampleTag.jsx'
 import { useSiteContent } from '../components/useSiteContent.js'
 import { useSitePhotos } from '../components/useSitePhotos.js'
-
-const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI']
 
 function About() {
 	const { about } = useSiteContent()
@@ -70,15 +69,7 @@ function About() {
 					</article>
 				</div>
 
-				<div className="bw-values" aria-label="Our core values">
-					{about.values.map((value, index) => (
-						<article key={index}>
-							<span className="rn">{numerals[index]}</span>
-							<h3>{value.title}</h3>
-							<p>{value.description}</p>
-						</article>
-					))}
-				</div>
+				<CoreValues about={about} />
 
 				<div className="bw-team">
 					<div>

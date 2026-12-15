@@ -15,6 +15,12 @@ export const photoFocusPosition = Object.freeze({
 // are part of the published Photos document).
 export const publishedPhotoUrl = (id) => `/api/website/photos/${id}`
 
+// The same for the published Home video and its still picture.
+export const publishedVideoUrls = (id) => ({
+  src: `/api/website/videos/${id}`,
+  poster: `/api/website/videos/${id}/poster`,
+})
+
 // One spot as the pages use it: { photo: { src, alt, sample }, position,
 // size, uploaded }, or null when the spot has neither an uploaded nor a
 // built-in photo. `spot` is the layout's spot ({ photo, position, size });

@@ -2,8 +2,11 @@
 // Materials, Process, Reviews) and the built-in state of the photo spots
 // (every spot shows its built-in photo): the content the site shipped with. It is
 // shown until published content arrives from Website Management, and
-// whenever that content is missing or not valid. The W2 database seed is
-// generated from this file (backend/sql/w2_website_pages.sql).
+// whenever that content is missing or not valid. The W2 database seed was
+// generated from this file as it was on 2026-12-13 (frozen copy:
+// tools/website-sql/w2-inputs.json). Fields added later (the `optional`
+// ones of shared/websiteContentSpec.js) are not in stored content until
+// someone saves them; until then the website shows their values from here.
 
 function emptySpots(count) {
   return Array.from({ length: count }, () => ({ image: '', alt: '', focus: 'center' }))
@@ -106,6 +109,40 @@ export const builtInPageContent = deepFreeze({
     team_title: 'Meet the Team',
     team_text:
       'Every project is made possible by the people who bring experience, skill, and dedication to the work.',
+    // The company's core values as supplied by the owner on 2026-12-15, each
+    // with its text for the internal team and for external stakeholders.
+    core_values_label: 'Core values',
+    core_values_title: 'C.A.R.E. as our CORE',
+    core_values: [
+      {
+        title: 'Craftsmanship',
+        internal:
+          'We hold ourselves to the highest standard of precision and pride in every cut, installation, and construction phase as we believe that treating our work is an art form.',
+        external:
+          'We deliver flawless, world-class execution that exceeds the exacting expectations of our clients and elevates every property.',
+      },
+      {
+        title: 'Accountability',
+        internal:
+          'We take complete ownership of our roles, respect our commitments to one another, and maintain total integrity on every site.',
+        external:
+          'We honor our promises with absolute reliability, transparent updates, and unwavering trustworthiness on every high-profile project.',
+      },
+      {
+        title: 'Reliability',
+        internal:
+          'We support and trust one another, creating a reassuring, stable workplace where everyone feels secure and empowered to grow.',
+        external:
+          'We provide complete peace of mind through absolute discretion, dependable timelines, and a completely stress-free client journey.',
+      },
+      {
+        title: 'Excellence',
+        internal:
+          'We uphold professionalism, grace under pressure, and respectful working culture while continuously mastering our craft, maintaining high standards, and taking pride in our collective work.',
+        external:
+          'We deliver world-class execution and uncompromising quality that matches the prestige of our high-profile clients and properties.',
+      },
+    ],
   },
   services: {
     label: '02 — Services & Solutions',
@@ -252,5 +289,7 @@ export const builtInPageContent = deepFreeze({
     process: emptySpots(1),
     reviews: emptySpots(1),
     contact: emptySpots(1),
+    // No uploaded video: the Home hero shows the four large photos.
+    home_video: [{ video: '', alt: '', caption: '' }],
   },
 })

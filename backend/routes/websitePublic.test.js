@@ -260,3 +260,113 @@ test('photos: their own, larger request limit; the content limit is unchanged', 
     },
   });
 });
+
+// ---- The Home background video ----
+
+const videoA = '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f';
+const videoB = '9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d';
+const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(300, 3)]);
+const poster = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40, 4)]);
+const photosWithVideo = (id) => ({ ...photosWith(null), home_video: [{ video: id ?? '', alt: id ? 'Site visit' : '', caption: '' }] });
+function createVideoStore(stored = { [videoA]: mp4, [videoB]: mp4 }) {
+  const reads = [];
+  return { reads, videoStore: {
+    async read(id) { reads.push(['video', id]); if (stored[id] === 'fail') throw new Error('storage detail'); return stored[id] ?? null; },
+    async readPoster(id) { reads.push(['poster', id]); return stored[id] ? poster : null; },
+  } };
+}
+const videoUrl = (contentUrl, id) => contentUrl.replace(/content$/, `videos/${id}`);
+
+test('video: only the video the published Photos document names is served, whole or in parts, with its still picture', async () => {
+  const { videoStore, reads } = createVideoStore();
+  await withServer({
+    options: { videoStore },
+    result: { data: { contact, footer, photos: photosWithVideo(videoA) }, error: null },
+    run: async (url) => {
+      const whole = await fetch(videoUrl(url, videoA));
+      assert.equal(whole.status, 200);
+      assert.equal(whole.headers.get('content-type'), 'video/mp4');
+      assert.equal(whole.headers.get('cache-control'), 'public, max-age=86400');
+      assert.equal(whole.headers.get('x-content-type-options'), 'nosniff');
+      assert.equal(whole.headers.get('accept-ranges'), 'bytes');
+      assert.ok(Buffer.from(await whole.arrayBuffer()).equals(mp4));
+      const part = await fetch(videoUrl(url, videoA), { headers: { Range: 'bytes=0-99' } });
+      assert.equal(part.status, 206);
+      assert.equal(part.headers.get('content-range'), `bytes 0-99/${mp4.length}`);
+      assert.ok(Buffer.from(await part.arrayBuffer()).equals(mp4.subarray(0, 100)));
+      assert.equal((await fetch(videoUrl(url, videoA), { headers: { Range: `bytes=${mp4.length}-` } })).status, 416);
+      const still = await fetch(`${videoUrl(url, videoA)}/poster`);
+      assert.equal(still.status, 200);
+      assert.equal(still.headers.get('content-type'), 'image/jpeg');
+      assert.ok(Buffer.from(await still.arrayBuffer()).equals(poster));
+      // Uploaded but not published: not served, and Storage is never asked.
+      const hidden = await fetch(videoUrl(url, videoB));
+      assert.equal(hidden.status, 404);
+      assert.equal(hidden.headers.get('cache-control'), 'no-store');
+      assert.equal((await fetch(`${videoUrl(url, videoB)}/poster`)).status, 404);
+      for (const bad of ['not-an-id', `${videoA}.mp4`, videoA.toUpperCase()]) assert.equal((await fetch(videoUrl(url, bad))).status, 404, bad);
+      assert.ok(reads.every(([, id]) => id === videoA));
+      // The content route carries the video spot too.
+      const content = await (await fetch(url)).json();
+      assert.deepEqual(content.data.photos.home_video, [{ video: videoA, alt: 'Site visit', caption: '' }]);
+    },
+  });
+});
+
+test('video: publishing and taking it out take effect once the short memory of the published list has run out', async () => {
+  const { videoStore } = createVideoStore();
+  let published = photosWithVideo(null);
+  let clock = 1_000_000;
+  await withServer({
+    options: { videoStore, now: () => clock, publishedPhotosTtlMs: 15_000 },
+    result: () => ({ data: { contact, footer, photos: published }, error: null }),
+    run: async (url) => {
+      assert.equal((await fetch(videoUrl(url, videoA))).status, 404);
+      published = photosWithVideo(videoA);
+      clock += 14_000;
+      assert.equal((await fetch(videoUrl(url, videoA))).status, 404);
+      clock += 2_000;
+      assert.equal((await fetch(videoUrl(url, videoA))).status, 200);
+      published = photosWithVideo(null);
+      clock += 16_000;
+      assert.equal((await fetch(videoUrl(url, videoA))).status, 404);
+      assert.equal((await fetch(`${videoUrl(url, videoA)}/poster`)).status, 404);
+    },
+  });
+});
+
+test('video: nothing is served for a Photos document without the video field, when switched off, without a video store, or when the list cannot be read', async () => {
+  const { videoStore, reads } = createVideoStore();
+  await withServer({
+    options: { videoStore }, result: { data: { contact, footer, photos: photosWith(photoA) }, error: null },
+    run: async (url) => { assert.equal((await fetch(videoUrl(url, videoA))).status, 404); },
+  });
+  await withServer({ options: { videoStore }, run: async (url) => { assert.equal((await fetch(videoUrl(url, videoA))).status, 404); } });
+  await withServer({
+    enabled: false, options: { videoStore },
+    run: async (url, { calls }) => { assert.equal((await fetch(videoUrl(url, videoA))).status, 404); assert.deepEqual(calls, []); },
+  });
+  await withServer({
+    result: { data: { contact, footer, photos: photosWithVideo(videoA) }, error: null },
+    run: async (url) => { assert.equal((await fetch(videoUrl(url, videoA))).status, 404); },
+  });
+  assert.deepEqual(reads, []);
+  await withServer({
+    options: { videoStore }, result: { data: null, error: { code: 'XX000', message: 'database detail' } },
+    run: async (url) => {
+      const response = await fetch(videoUrl(url, videoA));
+      assert.equal(response.status, 503);
+      assert.equal(/detail/.test(await response.text()), false);
+    },
+  });
+  const failing = createVideoStore({ [videoA]: 'fail' });
+  await withServer({
+    options: { videoStore: failing.videoStore }, result: { data: { contact, footer, photos: photosWithVideo(videoA) }, error: null },
+    run: async (url, { logs }) => {
+      const response = await fetch(videoUrl(url, videoA));
+      assert.equal(response.status, 503);
+      assert.equal(/detail/.test(await response.text()), false);
+      assert.deepEqual(logs.at(-1), ['Website video read failed.', { code: 'unknown' }]);
+    },
+  });
+});

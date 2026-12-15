@@ -1,6 +1,7 @@
 // Pure helpers for the admin Website page: field definitions, form
 // conversion and checks (mirroring the server rules), labels and messages.
-import { isWebsitePhotoId, textProblem, websitePageSpecs } from '../../shared/websiteContentSpec.js'
+import { isWebsitePhotoId, textProblem, websiteOptionalFields, websitePageSpecs } from '../../shared/websiteContentSpec.js'
+import { builtInPageContent } from '../data/sitePageContent.js'
 import { WebsiteApiError } from './websiteManagementApi.js'
 
 // What each page field is called in the form. The rules (lengths, how many
@@ -30,6 +31,20 @@ const photoSpotFields = [
   },
 ]
 const photoSpots = (key, label, names, extra = {}) => ({ key, label, item: 'Photo', names, fields: photoSpotFields, ...extra })
+// The one video spot (behind the Home headline).
+const videoSpotFields = [
+  { key: 'video', label: 'Video', media: 'video' },
+  {
+    key: 'alt',
+    label: 'Description of the video',
+    help: 'A few words for people who cannot see the video, for example “The team walks through a unit on kickoff day”.',
+  },
+  {
+    key: 'caption',
+    label: 'Short line next to the pause button',
+    help: 'For example “Kickoff day highlights”. May be left empty.',
+  },
+]
 
 const pageDefinitions = {
   home: {
@@ -91,10 +106,26 @@ const pageDefinitions = {
       { key: 'mission_label', label: 'Mission: small label' },
       { key: 'mission_title', label: 'Mission: title' },
       { key: 'mission_text', label: 'Mission: text' },
+      { key: 'core_values_label', label: 'Core values: small label', help: 'May be left empty.' },
+      { key: 'core_values_title', label: 'Core values: title', help: 'For example “C.A.R.E. as our CORE”. May be left empty.' },
+      {
+        key: 'core_values',
+        label: 'Core values',
+        help: 'Each value shows its first letter, its name and two small buttons: visitors choose the text for the internal team or for external stakeholders.',
+        item: 'Value',
+        fields: [
+          { key: 'title', label: 'Name', help: 'For example “Craftsmanship”. Its first letter is shown large.' },
+          { key: 'internal', label: 'Text for the internal team' },
+          { key: 'external', label: 'Text for external stakeholders' },
+        ],
+      },
       {
         key: 'values',
-        label: 'Core values',
+        label: 'Core values, simple form',
+        help: 'One text per value, without the two buttons. The website shows these only while the list above has no entries.',
         item: 'Value',
+        // Shown in the form only while the newer list is empty.
+        onlyWhileEmpty: 'core_values',
         fields: [{ key: 'title', label: 'Title' }, { key: 'description', label: 'Text' }],
       },
       { key: 'team_label', label: 'Team: small label' },
@@ -191,8 +222,16 @@ const pageDefinitions = {
     title: 'Photos',
     description: 'The photos in the fixed photo spots of the website. A spot keeps its sample photo, with the “Sample photo” label, until you upload your own photo for it and publish.',
     fields: [
+      {
+        key: 'home_video',
+        label: 'Home: background video',
+        help: 'A short video behind the headline at the top of the website. It plays without sound and repeats. While there is none, the four large photos below are shown.',
+        item: 'Video',
+        names: ['Background video'],
+        fields: videoSpotFields,
+      },
       photoSpots('home_slides', 'Home: the four large photos', ['Large photo 1', 'Large photo 2', 'Large photo 3', 'Large photo 4'],
-        { help: 'Visitors page through these at the top of the website.' }),
+        { help: 'Visitors page through these at the top of the website. With a background video they are shown only when the video cannot play.' }),
       photoSpots('home_cards', 'Home: the three cards', ['Card 1', 'Card 2', 'Card 3']),
       photoSpots('about', 'About', ['Main photo', 'Small photo', 'Background of the Vision card', 'Team photo'],
         { decorative: [2], help: 'The team photo spot stays empty on the website until a photo is published for it.' }),
@@ -218,7 +257,7 @@ function describeField(field, rule) {
     return { ...field, input: 'checkbox', rule }
   }
   if (type === 'i') {
-    return { ...field, input: 'photo', rule }
+    return { ...field, input: field.media === 'video' ? 'video' : 'photo', rule }
   }
   if (type === 'c') {
     const missing = rule[1].filter((word) => !field.options?.[word])
@@ -310,9 +349,37 @@ export const websiteDocuments = Object.freeze({
 
 export const websiteDocumentKeys = Object.freeze(Object.keys(websiteDocuments))
 
-// The order of the tabs: the order of the sections on the website.
-// Photos, which belong to several sections, come last.
+// The documents in the order of the sections on the website. Photos, which
+// belong to several sections, come last.
 export const websiteTabOrder = Object.freeze(['home', 'about', 'services', 'materials', 'process', 'reviews', 'contact', 'footer', 'photos'])
+
+// The tabs of the page: one per section. The photo spots (and the Home
+// video) are stored together in the Photos document, but each tab shows
+// the ones of its own section (its "Photos" part).
+export const websiteSectionTabs = Object.freeze(websiteTabOrder.filter((key) => key !== 'photos'))
+export const websiteSectionPhotoFields = Object.freeze({
+  home: Object.freeze(['home_video', 'home_slides', 'home_cards']),
+  about: Object.freeze(['about']),
+  services: Object.freeze(['services']),
+  materials: Object.freeze(['materials']),
+  process: Object.freeze(['process']),
+  reviews: Object.freeze(['reviews']),
+  contact: Object.freeze(['contact']),
+})
+
+// The fields a tab shows: for the text part every field of the section's
+// own document; for the photos part the Photos fields of that section.
+export function shownWebsiteFields(docKey, section) {
+  const fields = websiteDocuments[docKey]?.fields ?? []
+  if (docKey !== 'photos' || !section) return fields
+  const keys = websiteSectionPhotoFields[section] ?? []
+  return keys.map((key) => fields.find((field) => field.key === key)).filter(Boolean)
+}
+
+// What the photos part of a tab is called.
+export function photosPartLabel(section) {
+  return (websiteSectionPhotoFields[section] ?? []).includes('home_video') ? 'Photos & video' : 'Photos'
+}
 
 export function fieldLabel(docKey, fieldKey) {
   return websiteDocuments[docKey]?.fields.find((field) => field.key === fieldKey)?.label ?? fieldKey
@@ -321,6 +388,11 @@ export function fieldLabel(docKey, fieldKey) {
 // A list of photo spots (its entries have a photo field).
 export function isPhotoList(field) {
   return field.input === 'list' && field.fields.some((sub) => sub.input === 'photo')
+}
+
+// The video spot (its entry has a video field).
+export function isVideoList(field) {
+  return field.input === 'list' && field.fields.some((sub) => sub.input === 'video')
 }
 
 function emptyPhotoSpot(field) {
@@ -361,8 +433,11 @@ function fieldToContent(field, value) {
   if (field.input === 'list') {
     return (value ?? []).map((item) => {
       const entry = Object.fromEntries(field.fields.map((sub) => [sub.key, fieldToContent(sub, item[sub.key])]))
-      // A photo spot without an uploaded photo carries nothing else.
-      return isPhotoList(field) && entry.image === '' ? emptyPhotoSpot(field) : entry
+      // A photo spot without an uploaded photo carries nothing else, and
+      // neither does the video spot without a video.
+      if (isPhotoList(field) && entry.image === '') return emptyPhotoSpot(field)
+      if (isVideoList(field) && entry.video === '') return emptyPhotoSpot(field)
+      return entry
     })
   }
   if (field.input === 'multiline') {
@@ -443,11 +518,18 @@ function collectFieldErrors(field, value, path, errors) {
       if (isPhotoList(field) && item.image !== '' && item.alt === '' && !field.decorative?.includes(index)) {
         errors[`${path}.${index}.alt`] ??= 'Describe the photo in a few words.'
       }
+      if (isVideoList(field) && item.video !== '' && item.alt === '') {
+        errors[`${path}.${index}.alt`] ??= 'Describe the video in a few words.'
+      }
     })
     return
   }
   if (field.input === 'photo') {
     if (value !== '' && !isWebsitePhotoId(value)) errors[path] = 'Upload the photo again.'
+    return
+  }
+  if (field.input === 'video') {
+    if (value !== '' && !isWebsitePhotoId(value)) errors[path] = 'Upload the video again.'
     return
   }
   if (field.input === 'choice') {
@@ -499,6 +581,10 @@ export function summarizeWebsiteValue(field, value) {
       const uploaded = value.map((item, index) => (item?.image ? `${listItemName(field, index)}${item.alt ? ` (${item.alt})` : ''}` : null)).filter(Boolean)
       return uploaded.length === 0 ? 'No uploaded photo' : `Uploaded: ${uploaded.join(' · ')}`
     }
+    if (isVideoList(field)) {
+      const item = value[0]
+      return item?.video ? `Uploaded video${item.alt ? ` (${item.alt})` : ''}` : 'No video'
+    }
     const first = field.fields.find((sub) => sub.input !== 'checkbox')
     return value.map((item) => {
       const text = String(item?.[first.key] ?? '')
@@ -519,6 +605,29 @@ function comparable(value) {
     return Object.fromEntries(Object.keys(value).sort().map((key) => [key, comparable(value[key])]))
   }
   return value
+}
+
+const sameValue = (a, b) => JSON.stringify(comparable(a)) === JSON.stringify(comparable(b))
+
+// What a save sends. A field that was added to the rules later (an
+// "optional" one) and that the stored draft does not have yet is left out
+// while it still holds the website's built-in value. The stored content
+// then keeps its form, and a database that does not know the field yet
+// still accepts the save.
+export function contentToSave(docKey, form, storedDraft) {
+  const content = formToContent(docKey, form)
+  for (const key of websiteOptionalFields(docKey)) {
+    if (!Object.hasOwn(storedDraft ?? {}, key) && sameValue(content[key], builtInPageContent[docKey][key])) {
+      delete content[key]
+    }
+  }
+  return content
+}
+
+// The sections whose photos (or video) differ between two Photos documents.
+export function changedPhotoSections(photos, otherPhotos) {
+  return websiteSectionTabs.filter((section) => (websiteSectionPhotoFields[section] ?? [])
+    .some((key) => !sameValue(photos?.[key], otherPhotos?.[key])))
 }
 
 export function changedWebsiteFields(docKey, form, draftContent) {

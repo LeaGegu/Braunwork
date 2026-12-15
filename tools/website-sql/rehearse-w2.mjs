@@ -20,9 +20,15 @@ import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { jsonbTextLength, validateWebsitePageContent, websitePageKeys, websitePageSpecs } from '../../shared/websiteContentSpec.js'
-import { builtInSiteContent } from '../../src/data/siteContent.js'
-import { REPO, W2_FILE, W2_ROLLBACK_FILE, build } from './build-w2.mjs'
+import { jsonbTextLength, validateWebsitePageContent } from '../../shared/websiteContentSpec.js'
+import { builtInSiteContent as liveSiteContent } from '../../src/data/siteContent.js'
+import { REPO, W2_FILE, W2_INPUTS, W2_ROLLBACK_FILE, build } from './build-w2.mjs'
+
+// W2 as it was applied: its documents, rules and seeded text (frozen in
+// w2-inputs.json). Fields added to the website later are not part of it.
+const websitePageKeys = W2_INPUTS.pageKeys
+const websitePageSpecs = W2_INPUTS.specs
+const builtInSiteContent = { ...liveSiteContent, ...structuredClone(W2_INPUTS.seed) }
 
 const CONTAINER = 'bw-rehearsal-db'
 const ADMIN = '11111111-1111-4111-8111-111111111111'
@@ -255,7 +261,7 @@ END $f$;
 SELECT c.i || ':' || pg_temp.accepts(c.k, c.content) FROM (VALUES\n${rows}) AS c(i, k, content) ORDER BY c.i;`)
   check('rule comparison ran', answer.status === 0, answer.err)
   const dbAccepts = new Map(answer.out.trim().split('\n').map((line) => { const [i, v] = line.split(':'); return [Number(i), v === 't' || v === 'true'] }))
-  const differ = cases.filter((c, i) => dbAccepts.get(i) !== (validateWebsitePageContent(c.key, c.content) !== null))
+  const differ = cases.filter((c, i) => dbAccepts.get(i) !== (validateWebsitePageContent(c.key, c.content, websitePageSpecs) !== null))
   const accepted = cases.filter((c, i) => dbAccepts.get(i)).length
   check(`database rules = JavaScript rules on ${cases.length} cases (${accepted} accepted, ${cases.length - accepted} refused)`,
     differ.length === 0 && accepted > 20 && cases.length - accepted > 100, differ.slice(0, 5).map((c) => c.label).join(' | '))

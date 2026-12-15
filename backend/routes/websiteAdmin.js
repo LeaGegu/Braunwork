@@ -31,6 +31,16 @@ import {
   WEBSITE_PHOTO_UPLOAD_TYPES,
   WebsitePhotoError,
 } from '../services/websitePhotos.js';
+import {
+  isWebsiteVideoId,
+  sendMediaBytes,
+  videoIdsOf,
+  WEBSITE_VIDEO_MAX_UPLOAD_BYTES,
+  WEBSITE_VIDEO_POSTER_TYPE,
+  WEBSITE_VIDEO_STORED_TYPE,
+  WEBSITE_VIDEO_UPLOAD_TYPES,
+  WebsiteVideoError,
+} from '../services/websiteVideos.js';
 
 // W1 admin API, mounted at /api/admin/website. The database functions repeat
 // every permission and validation check; the checks here only reject
@@ -122,14 +132,25 @@ const photoMessages = {
   PHOTO_TOO_LARGE: 'This photo is too large. Use a file of up to 15 MB.',
 };
 const PHOTO_UNAVAILABLE = 'Photo storage is unavailable right now. Please try again.';
+const videoMessages = {
+  VIDEO_INVALID: 'This file could not be read as a video. Use an MP4 or MOV video.',
+  VIDEO_TOO_LONG: 'This video is too long. Use a short clip of up to 45 seconds.',
+  VIDEO_TOO_SHORT: 'This video is too short. Use a clip of at least 2 seconds.',
+  VIDEO_TOO_SMALL: 'This video is too small. Use one that is at least 640 pixels wide.',
+  VIDEO_TOO_LARGE: 'This video is too large. Use a shorter clip, in a file of up to 60 MB.',
+};
+const VIDEO_UNAVAILABLE = 'Video storage is unavailable right now. Please try again.';
+const VIDEO_TOOL_MISSING = 'Videos cannot be processed on this server yet (ffmpeg is not installed). Photos are not affected.';
 
 export function createWebsiteAdminRouter({
   enabled = false,
   store,
   photoStore = null,
+  videoStore = null,
   logger = console,
   photoUploadWindowMs = 10 * 60 * 1000,
   photoUploadMax = 60,
+  videoUploadMax = 10,
 } = {}) {
   const router = express.Router();
 
@@ -285,6 +306,92 @@ export function createWebsiteAdminRouter({
     return false;
   }
 
+  // ---- The Home background video (private until the Photos document
+  // that names it is published; every upload is cleaned by the video
+  // store: no sound, no location or camera details) ----
+
+  const requireVideoStore = (req, res, next) => (videoStore
+    ? next()
+    : res.status(503).json({ success: false, message: VIDEO_UNAVAILABLE }));
+
+  const videoUploadLimit = rateLimit({
+    windowMs: photoUploadWindowMs,
+    limit: videoUploadMax,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user.id,
+    handler: (req, res) => res.status(429).json({
+      success: false,
+      message: 'Too many uploads in a short time. Please wait a few minutes.',
+    }),
+  });
+  const videoBody = express.raw({ type: WEBSITE_VIDEO_UPLOAD_TYPES, limit: WEBSITE_VIDEO_MAX_UPLOAD_BYTES });
+  const videoFailure = (res, operation, error) => {
+    logger.error(`Website video ${operation} failed.`, {
+      code: error instanceof WebsiteVideoError ? error.code : 'unknown',
+    });
+    return res.status(503).json({ success: false, message: VIDEO_UNAVAILABLE });
+  };
+
+  // The request body is the video file itself (MP4 or MOV).
+  router.post('/videos', requireVideoStore, videoUploadLimit, videoBody, async (req, res) => {
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return res.status(415).json({ success: false, message: videoMessages.VIDEO_INVALID });
+    }
+    try {
+      const video = await videoStore.save(req.body);
+      return res.status(201).json({ success: true, data: video });
+    } catch (error) {
+      if (error instanceof WebsiteVideoError && videoMessages[error.code]) {
+        return res.status(400).json({ success: false, message: videoMessages[error.code] });
+      }
+      if (error instanceof WebsiteVideoError && error.code === 'VIDEO_BUSY') {
+        return res.status(409).json({
+          success: false,
+          message: 'Another video is being processed right now. Please try again in a minute.',
+        });
+      }
+      if (error instanceof WebsiteVideoError && error.code === 'VIDEO_TOOL_MISSING') {
+        logger.error('Website video upload failed.', { code: error.code });
+        return res.status(503).json({ success: false, message: VIDEO_TOOL_MISSING });
+      }
+      return videoFailure(res, 'upload', error);
+    }
+  });
+
+  // An uploaded video and its still picture, for people who may edit the
+  // website (drafts and previews show a video that is not public yet).
+  const sendVideoPart = (read, contentType) => async (req, res) => {
+    const notFound = () => res.status(404).json({ success: false, message: 'Video not found.' });
+    if (!isWebsiteVideoId(req.params.videoId)) {
+      return notFound();
+    }
+    let data;
+    try {
+      data = await read(req.params.videoId);
+    } catch (error) {
+      return videoFailure(res, 'read', error);
+    }
+    if (!data) {
+      return notFound();
+    }
+    return sendMediaBytes(req, res, data, { contentType, cacheControl: 'private, max-age=3600' });
+  };
+  router.get('/videos/:videoId', requireVideoStore,
+    sendVideoPart((id) => videoStore.read(id), WEBSITE_VIDEO_STORED_TYPE));
+  router.get('/videos/:videoId/poster', requireVideoStore,
+    sendVideoPart((id) => videoStore.readPoster(id), WEBSITE_VIDEO_POSTER_TYPE));
+
+  // A Photos draft may only name a video that was uploaded here.
+  async function missingVideo(content) {
+    for (const id of videoIdsOf(content)) {
+      if (!videoStore || !(await videoStore.read(id)) || !(await videoStore.readPoster(id))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   router.get('/documents', async (req, res) => {
     const result = await store.listDocuments({ actorId: req.user.id });
     return respond(res, 'document list', result, {
@@ -386,6 +493,14 @@ export function createWebsiteAdminRouter({
       }
       if (missing) {
         return invalid(res, 'A photo in this draft could not be found. Upload it again.');
+      }
+      try {
+        missing = await missingVideo(content);
+      } catch (error) {
+        return videoFailure(res, 'read', error);
+      }
+      if (missing) {
+        return invalid(res, 'The video in this draft could not be found. Upload it again.');
       }
     }
     const result = await store.saveDraft({

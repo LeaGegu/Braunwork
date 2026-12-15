@@ -1,11 +1,13 @@
 // Builds the W2 migration and its rollback (page documents for the Website
-// CMS) from two reviewed sources, so that nothing is retyped by hand:
+// CMS) from reviewed sources, so that nothing is retyped by hand:
 //
 //   1. backend/sql/w1_website_cms.sql (pinned): the text of the functions W2
 //      replaces is taken from it and changed only by the substitutions
 //      listed below. The rollback puts the W1 text back unchanged.
-//   2. shared/websiteContentSpec.js and src/data/sitePageContent.js: the
-//      rules of each page document and the text the site ships with.
+//   2. tools/website-sql/w2-inputs.json (frozen since W2 was applied): the
+//      rules of each page document and the seeded text as they were then
+//      (taken from shared/websiteContentSpec.js and
+//      src/data/sitePageContent.js on 2026-12-13).
 //
 // Usage:  node tools/website-sql/build-w2.mjs          (writes both files)
 //         node tools/website-sql/build-w2.mjs --check  (exit 1 if a file differs)
@@ -16,11 +18,18 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { MIGRATION as W1 } from '../offline-db-session/mg2.mjs'
-import { websitePageFields, websitePageKeys, websitePageSpecs } from '../../shared/websiteContentSpec.js'
-import { builtInPageContent } from '../../src/data/sitePageContent.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const REPO = path.resolve(HERE, '..', '..')
+// W2 was applied on the shared database on 2026-12-13, so its two files are
+// final. They are built from the rules and the seeded text exactly as they
+// were then (w2-inputs.json, frozen), never from the live modules, which
+// have moved on (see build-w3.mjs).
+export const W2_INPUTS = JSON.parse(fs.readFileSync(path.join(HERE, 'w2-inputs.json'), 'utf8'))
+const websitePageKeys = W2_INPUTS.pageKeys
+const websitePageSpecs = W2_INPUTS.specs
+const builtInPageContent = W2_INPUTS.seed
+const websitePageFields = (key) => (Object.hasOwn(websitePageSpecs, key) ? Object.keys(websitePageSpecs[key].fields).sort() : null)
 // The reviewed W1 migration (file and SHA-256 pin of the session tools).
 export const W1_FILE = W1.file
 export const W1_SHA256 = W1.sha256
@@ -1042,6 +1051,13 @@ export function build(repo = REPO) {
     if (commits.length !== 1 || !text.endsWith('COMMIT;   -- ROLLBACK; for a dry run\n')) throw new Error(`${name}: COMMIT line not as expected`)
   }
   return { files, functions: fns }
+}
+
+// Pieces the later migrations of the Website CMS reuse (build-w3.mjs).
+// Exporting them changes nothing in the two W2 files.
+export {
+  HELPER, VALIDATOR, W1_FIELDS, W1_KEYS, asciiJson, bodyText, functionCheck, helperBody, keyList, mapBody, quote,
+  replaceOnce, roleCheck, statement, tableCheck, textArray, triggerCheck,
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

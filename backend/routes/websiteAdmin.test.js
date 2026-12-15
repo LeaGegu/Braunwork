@@ -885,3 +885,251 @@ test('Photos draft: saved when every named photo exists; refused when one does n
     },
   });
 });
+
+// ---- The Home background video ----
+
+const videoId = '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f';
+const mp4Bytes = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(300, 3)]);
+const posterBytes = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40, 4)]);
+function createVideoStore({ saveError, readError, stored = { [videoId]: mp4Bytes }, posters = { [videoId]: posterBytes } } = {}) {
+  const videoCalls = [];
+  return {
+    videoCalls,
+    videoStore: {
+      async save(bytes) {
+        videoCalls.push(['save', bytes.length]);
+        if (saveError) throw saveError;
+        return { id: videoId, width: 1600, height: 900, seconds: 13.9, bytes: 3830921 };
+      },
+      async read(id) { videoCalls.push(['read', id]); if (readError) throw readError; return stored[id] ?? null; },
+      async readPoster(id) { videoCalls.push(['poster', id]); if (readError) throw readError; return posters[id] ?? null; },
+    },
+  };
+}
+const videoError = async (code) => new (await import('../services/websiteVideos.js')).WebsiteVideoError(code, 'internal detail');
+const uploadVideo = (url, body, type = 'video/mp4', headers = auth) => fetch(`${url}/videos`, {
+  method: 'POST', headers: { ...headers, 'Content-Type': type }, body,
+});
+const photosWithVideo = (video) => ({ ...photosContent(), home_video: [{ video, alt: video ? 'Site visit' : '', caption: '' }] });
+
+test('video upload: the file is handed to the video store and its ID returned; MOV files too', async () => {
+  const { videoStore, videoCalls } = createVideoStore();
+  await withServer({
+    routerOptions: { videoStore },
+    run: async (url, { calls }) => {
+      const response = await uploadVideo(url, mp4Bytes);
+      assert.equal(response.status, 201);
+      assert.deepEqual(await response.json(), { success: true, data: { id: videoId, width: 1600, height: 900, seconds: 13.9, bytes: 3830921 } });
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.equal((await uploadVideo(url, mp4Bytes, 'video/quicktime')).status, 201);
+      assert.deepEqual(videoCalls, [['save', mp4Bytes.length], ['save', mp4Bytes.length]]);
+      assert.deepEqual(calls, []); // no database call
+    },
+  });
+});
+
+test('video upload: needs a login and website access; staff with access may upload', async () => {
+  const { videoStore, videoCalls } = createVideoStore();
+  await withServer({
+    routerOptions: { videoStore },
+    run: async (url) => {
+      assert.equal((await uploadVideo(url, mp4Bytes, 'video/mp4', {})).status, 401);
+      assert.equal((await uploadVideo(url, mp4Bytes, 'video/mp4', { Authorization: 'Bearer wrong' })).status, 401);
+      assert.equal((await fetch(`${url}/videos/${videoId}`)).status, 401);
+      assert.equal((await fetch(`${url}/videos/${videoId}/poster`)).status, 401);
+    },
+  });
+  await withServer({
+    routerOptions: { videoStore }, role: 'staff', canManageWebsite: false,
+    run: async (url) => {
+      assert.equal((await uploadVideo(url, mp4Bytes)).status, 403);
+      assert.equal((await fetch(`${url}/videos/${videoId}`, { headers: auth })).status, 403);
+      assert.equal((await fetch(`${url}/videos/${videoId}/poster`, { headers: auth })).status, 403);
+    },
+  });
+  assert.deepEqual(videoCalls, []);
+  await withServer({
+    routerOptions: { videoStore }, role: 'staff', canManageWebsite: true,
+    run: async (url) => { assert.equal((await uploadVideo(url, mp4Bytes)).status, 201); },
+  });
+  assert.deepEqual(videoCalls, [['save', mp4Bytes.length]]);
+});
+
+test('video upload: other file types and empty bodies never reach the video store', async () => {
+  const { videoStore, videoCalls } = createVideoStore();
+  await withServer({
+    routerOptions: { videoStore },
+    run: async (url) => {
+      for (const type of ['video/webm', 'video/x-matroska', 'image/jpeg', 'application/octet-stream', 'text/html', 'application/json']) {
+        const response = await uploadVideo(url, mp4Bytes, type);
+        assert.equal(response.status, 415, type);
+        assert.match((await response.json()).message, /MP4 or MOV/);
+      }
+      assert.equal((await uploadVideo(url, Buffer.alloc(0))).status, 415);
+    },
+  });
+  assert.deepEqual(videoCalls, []);
+});
+
+test('video upload: what the video store refuses is explained in plain words; other trouble is a 503 with a code-only log', async () => {
+  for (const [code, pattern] of [['VIDEO_INVALID', /could not be read as a video/], ['VIDEO_TOO_LONG', /up to 45 seconds/], ['VIDEO_TOO_SHORT', /at least 2 seconds/],
+    ['VIDEO_TOO_SMALL', /at least 640 pixels wide/], ['VIDEO_TOO_LARGE', /up to 60 MB/]]) {
+    const { videoStore } = createVideoStore({ saveError: await videoError(code) });
+    await withServer({
+      routerOptions: { videoStore },
+      run: async (url, { logs }) => {
+        const response = await uploadVideo(url, mp4Bytes);
+        assert.equal(response.status, 400, code);
+        assert.match((await response.json()).message, pattern);
+        assert.deepEqual(logs, []);
+      },
+    });
+  }
+  const busy = createVideoStore({ saveError: await videoError('VIDEO_BUSY') });
+  await withServer({
+    routerOptions: { videoStore: busy.videoStore },
+    run: async (url) => {
+      const response = await uploadVideo(url, mp4Bytes);
+      assert.equal(response.status, 409);
+      assert.match((await response.json()).message, /Another video is being processed/);
+    },
+  });
+  const noTool = createVideoStore({ saveError: await videoError('VIDEO_TOOL_MISSING') });
+  await withServer({
+    routerOptions: { videoStore: noTool.videoStore },
+    run: async (url, { logs }) => {
+      const response = await uploadVideo(url, mp4Bytes);
+      assert.equal(response.status, 503);
+      assert.match((await response.json()).message, /ffmpeg is not installed/);
+      assert.deepEqual(logs, [['Website video upload failed.', { code: 'VIDEO_TOOL_MISSING' }]]);
+    },
+  });
+  for (const [saveError, code] of [[await videoError('VIDEO_STORAGE'), 'VIDEO_STORAGE'], [await videoError('VIDEO_BUCKET_PUBLIC'), 'VIDEO_BUCKET_PUBLIC'], [new Error('secret storage detail'), 'unknown']]) {
+    const { videoStore } = createVideoStore({ saveError });
+    await withServer({
+      routerOptions: { videoStore },
+      run: async (url, { logs }) => {
+        const response = await uploadVideo(url, mp4Bytes);
+        assert.equal(response.status, 503, code);
+        const body = await response.json();
+        assert.match(body.message, /unavailable right now/);
+        assert.equal(/secret|detail/.test(JSON.stringify(body)), false);
+        assert.deepEqual(logs, [['Website video upload failed.', { code }]]);
+      },
+    });
+  }
+  // Without a video store (not configured): a plain 503, nothing else.
+  await withServer({
+    run: async (url) => {
+      assert.equal((await uploadVideo(url, mp4Bytes)).status, 503);
+      assert.equal((await fetch(`${url}/videos/${videoId}`, { headers: auth })).status, 503);
+    },
+  });
+});
+
+test('video upload: a person can only send so many in a short time', async () => {
+  const { videoStore } = createVideoStore();
+  await withServer({
+    routerOptions: { videoStore, videoUploadMax: 2 },
+    run: async (url) => {
+      assert.equal((await uploadVideo(url, mp4Bytes)).status, 201);
+      assert.equal((await uploadVideo(url, mp4Bytes)).status, 201);
+      const third = await uploadVideo(url, mp4Bytes);
+      assert.equal(third.status, 429);
+      assert.match((await third.json()).message, /Too many uploads/);
+    },
+  });
+});
+
+test('video read: an uploaded video and its still picture for people who may edit the website, whole or in parts, never cached publicly', async () => {
+  const { videoStore } = createVideoStore();
+  await withServer({
+    routerOptions: { videoStore },
+    run: async (url) => {
+      const whole = await fetch(`${url}/videos/${videoId}`, { headers: auth });
+      assert.equal(whole.status, 200);
+      assert.equal(whole.headers.get('content-type'), 'video/mp4');
+      assert.equal(whole.headers.get('cache-control'), 'private, max-age=3600');
+      assert.equal(whole.headers.get('x-content-type-options'), 'nosniff');
+      assert.ok(Buffer.from(await whole.arrayBuffer()).equals(mp4Bytes));
+      const part = await fetch(`${url}/videos/${videoId}`, { headers: { ...auth, Range: 'bytes=12-111' } });
+      assert.equal(part.status, 206);
+      assert.equal(part.headers.get('content-range'), `bytes 12-111/${mp4Bytes.length}`);
+      assert.ok(Buffer.from(await part.arrayBuffer()).equals(mp4Bytes.subarray(12, 112)));
+      const poster = await fetch(`${url}/videos/${videoId}/poster`, { headers: auth });
+      assert.equal(poster.status, 200);
+      assert.equal(poster.headers.get('content-type'), 'image/jpeg');
+      assert.ok(Buffer.from(await poster.arrayBuffer()).equals(posterBytes));
+      assert.equal((await fetch(`${url}/videos/5e0f3c1a-7b2d-4e6f-8a9b-0c1d2e3f4a5b`, { headers: auth })).status, 404);
+      for (const bad of ['not-an-id', `${videoId}.mp4`, videoId.toUpperCase()]) {
+        assert.equal((await fetch(`${url}/videos/${bad}`, { headers: auth })).status, 404, bad);
+        assert.equal((await fetch(`${url}/videos/${bad}/poster`, { headers: auth })).status, 404, bad);
+      }
+    },
+  });
+  const failing = createVideoStore({ readError: await videoError('VIDEO_STORAGE') });
+  await withServer({
+    routerOptions: { videoStore: failing.videoStore },
+    run: async (url, { logs }) => {
+      assert.equal((await fetch(`${url}/videos/${videoId}`, { headers: auth })).status, 503);
+      assert.deepEqual(logs, [['Website video read failed.', { code: 'VIDEO_STORAGE' }]]);
+    },
+  });
+});
+
+test('photos draft: a video it names must have been uploaded here, with its still picture', async () => {
+  const good = createPhotoStore();
+  const video = createVideoStore();
+  await withServer({
+    photoStore: good.photoStore, routerOptions: { videoStore: video.videoStore },
+    run: async (url, { calls }) => {
+      const response = await send(`${url}/documents/photos/draft`, 'PUT', { expected_revision: 0, content: photosWithVideo(videoId) });
+      assert.equal(response.status, 200);
+      assert.deepEqual(calls.at(-1).args.content.home_video, [{ video: videoId, alt: 'Site visit', caption: '' }]);
+      // No video in the spot: nothing to look up.
+      assert.equal((await send(`${url}/documents/photos/draft`, 'PUT', { expected_revision: 1, content: photosWithVideo('') })).status, 200);
+      // A document without the video field (as stored before it existed) is fine too.
+      assert.equal((await send(`${url}/documents/photos/draft`, 'PUT', { expected_revision: 2, content: photosContent() })).status, 200);
+    },
+  });
+  for (const stores of [createVideoStore({ stored: {} }), createVideoStore({ posters: {} })]) {
+    await withServer({
+      photoStore: good.photoStore, routerOptions: { videoStore: stores.videoStore },
+      run: async (url, { calls }) => {
+        const response = await send(`${url}/documents/photos/draft`, 'PUT', { expected_revision: 0, content: photosWithVideo(videoId) });
+        assert.equal(response.status, 400);
+        assert.match((await response.json()).message, /video in this draft could not be found/);
+        assert.deepEqual(calls, []);
+      },
+    });
+  }
+  // Without a video store a draft cannot name a video.
+  await withServer({
+    photoStore: good.photoStore,
+    run: async (url, { calls }) => {
+      assert.equal((await send(`${url}/documents/photos/draft`, 'PUT', { expected_revision: 0, content: photosWithVideo(videoId) })).status, 400);
+      assert.deepEqual(calls, []);
+    },
+  });
+  const failing = createVideoStore({ readError: await videoError('VIDEO_STORAGE') });
+  await withServer({
+    photoStore: good.photoStore, routerOptions: { videoStore: failing.videoStore },
+    run: async (url, { calls }) => {
+      assert.equal((await send(`${url}/documents/photos/draft`, 'PUT', { expected_revision: 0, content: photosWithVideo(videoId) })).status, 503);
+      assert.deepEqual(calls, []);
+    },
+  });
+  // Values that are not an uploaded video's ID are refused before any lookup.
+  await withServer({
+    photoStore: good.photoStore, routerOptions: { videoStore: video.videoStore },
+    run: async (url, { calls }) => {
+      for (const bad of ['clip.mp4', 'https://example.com/a.mp4', videoId.toUpperCase()]) {
+        assert.equal((await send(`${url}/documents/photos/draft`, 'PUT', { expected_revision: 0, content: photosWithVideo(bad) })).status, 400, bad);
+      }
+      const two = photosWithVideo(videoId);
+      two.home_video.push(two.home_video[0]);
+      assert.equal((await send(`${url}/documents/photos/draft`, 'PUT', { expected_revision: 0, content: two })).status, 400);
+      assert.deepEqual(calls, []);
+    },
+  });
+});

@@ -11,17 +11,27 @@ import {
   WEBSITE_PHOTO_STORED_TYPE,
   WebsitePhotoError,
 } from '../services/websitePhotos.js';
+import {
+  isWebsiteVideoId,
+  sendMediaBytes,
+  videoIdsOf,
+  WEBSITE_VIDEO_POSTER_TYPE,
+  WEBSITE_VIDEO_STORED_TYPE,
+  WebsiteVideoError,
+} from '../services/websiteVideos.js';
 
 // Public website read API, mounted at /api/website. /content returns the
 // published content only (website_get_published), re-checked and reduced to
 // the known fields. /photos/:id returns an uploaded photo only while the
-// published Photos document names it (uploads and drafts stay private).
+// published Photos document names it (uploads and drafts stay private);
+// /videos/:id and /videos/:id/poster do the same for the Home video.
 // With the Website CMS switched off, /content returns data: null (the site
 // keeps its built-in content) and no photo is served.
 export function createWebsitePublicRouter({
   enabled = false,
   store,
   photoStore = null,
+  videoStore = null,
   logger = console,
   rateLimitWindowMs = 60 * 1000,
   rateLimitMax = 60,
@@ -50,10 +60,10 @@ export function createWebsitePublicRouter({
 
   // The IDs the published Photos document names, read at most every few
   // seconds. A failed read is not kept.
-  let publishedPhotos = { at: -Infinity, ids: new Set() };
-  async function publishedPhotoIds() {
+  let publishedPhotos = { at: -Infinity, ids: new Set(), videoIds: new Set() };
+  async function publishedMedia() {
     if (now() - publishedPhotos.at < publishedPhotosTtlMs) {
-      return publishedPhotos.ids;
+      return publishedPhotos;
     }
     const { data, error } = await store.getPublished();
     if (error) {
@@ -61,9 +71,10 @@ export function createWebsitePublicRouter({
       return null;
     }
     const photos = data?.photos ? validateWebsiteContent('photos', data.photos) : null;
-    publishedPhotos = { at: now(), ids: photoIdsOf(photos) };
-    return publishedPhotos.ids;
+    publishedPhotos = { at: now(), ids: photoIdsOf(photos), videoIds: videoIdsOf(photos) };
+    return publishedPhotos;
   }
+  const publishedPhotoIds = async () => (await publishedMedia())?.ids ?? null;
 
   const photoNotFound = (res) => {
     res.set('Cache-Control', 'no-store');
@@ -107,6 +118,46 @@ export function createWebsitePublicRouter({
     });
     return res.status(200).send(data);
   });
+
+  // The Home background video and its still picture. A browser asks for
+  // a video in several parts, so these share the photo limit.
+  const sendVideoPart = (read, contentType) => async (req, res) => {
+    const notFound = () => {
+      res.set('Cache-Control', 'no-store');
+      return res.status(404).json({ success: false, message: 'Video not found.' });
+    };
+    const unavailable = () => {
+      res.set('Cache-Control', 'no-store');
+      return res.status(503).json({ success: false, message: 'The video is unavailable right now.' });
+    };
+    if (!enabled || !videoStore || !isWebsiteVideoId(req.params.videoId)) {
+      return notFound();
+    }
+    const media = await publishedMedia();
+    if (!media) {
+      return unavailable();
+    }
+    if (!media.videoIds.has(req.params.videoId)) {
+      return notFound();
+    }
+    let data;
+    try {
+      data = await read(req.params.videoId);
+    } catch (error) {
+      logger.error('Website video read failed.', {
+        code: error instanceof WebsiteVideoError ? error.code : 'unknown',
+      });
+      return unavailable();
+    }
+    if (!data) {
+      return notFound();
+    }
+    return sendMediaBytes(req, res, data, { contentType, cacheControl: 'public, max-age=86400' });
+  };
+  router.get('/videos/:videoId', photoLimit,
+    sendVideoPart((id) => videoStore.read(id), WEBSITE_VIDEO_STORED_TYPE));
+  router.get('/videos/:videoId/poster', photoLimit,
+    sendVideoPart((id) => videoStore.readPoster(id), WEBSITE_VIDEO_POSTER_TYPE));
 
   router.get('/content', contentLimit, async (req, res) => {
     if (!enabled) {

@@ -12,17 +12,28 @@ import {
   W2_ALL_KEYS, W2_HELPER, W2_REPLACED, firstConnectionProblem, judgeChange, judgeVerify, judgeW2, lastTag, makeRunner, mg1Copy, noteStart, noticesOf, parseKv, parsePoolerString, parseYesNo,
   pinProblems, tablesInToc,
   PROJECT_FUNCTIONS, PROJECT_GRANTS, PROJECT_POLICIES, PROJECT_TABLES, PROJECT_TRIGGERS, PROJECTS_VERIFY_ERRORS, judgeProjects, judgeProjectsVerify, onlyAdditions, projectsReadiness,
+  W3_FIELD_NAMES, W3_FUNCTION_MD5, W3_SCHEMA_DIFF, judgeW3, lineDiff, w3Readiness,
   PORTFOLIO_FUNCTIONS, PORTFOLIO_GRANTS, PORTFOLIO_PHOTO_TRIGGER, PORTFOLIO_POLICIES, PORTFOLIO_TABLES, PORTFOLIO_TRIGGERS, PORTFOLIO_VERIFY_ERRORS, judgePortfolio, judgePortfolioVerify, portfolioReadiness,
 } from './apply.mjs';
 import { projectFields } from '../../shared/projectSpec.js';
-import { build as buildW2 } from '../website-sql/build-w2.mjs';
-import { builtInPageContent } from '../../src/data/sitePageContent.js';
+import { W2_INPUTS, build as buildW2 } from '../website-sql/build-w2.mjs';
+import { build as buildW3 } from '../website-sql/build-w3.mjs';
+
+// What a database holds right after W2: the page text W2 seeded.
+const builtInPageContent = W2_INPUTS.seed;
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
 
-test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, then the project website side)', () => {
+test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, then W3)', () => {
   assert.deepEqual(pinProblems(), []);
-  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite']);
+  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3']);
+  // W3: the pinned file is exactly what its generator produces.
+  assert.equal(CHANGES.w3.file, 'backend/sql/w3_website_later_fields.sql');
+  assert.equal(CHANGES.w3.sha256, '03343fb380e1fcdfaf2eda9d27f45e3db21c66614798602ad841282d2a531432');
+  assert.equal(CHANGES.w3.commitLine, 804);
+  assert.equal(bytes('w3').toString('utf8'), buildW3().files[CHANGES.w3.file]);
+  assert.deepEqual({ ...W3_SCHEMA_DIFF }, { removed: 11, added: 19 });
+  assert.deepEqual([...W3_FIELD_NAMES], ['core_values_label', 'core_values_title', 'core_values', 'home_video']);
   assert.equal(CHANGES.projectWebsite.file, 'backend/sql/p2_project_website.sql');
   assert.equal(CHANGES.projectWebsite.sha256, 'c2cb2645eda938170462fb0ee1b22155f8ec20e84a8d84a1a0acc63a23f4cfa1');
   assert.equal(CHANGES.projectWebsite.commitLine, 418);
@@ -44,9 +55,10 @@ test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, P
     afterW2: 'fdfedd5f1f89ab1055befc5dd41db32847ff22d82ff45cd3742f7852c2104f66',
     afterProjects: '5f2ca1b1759b3501660799849c987e9c59f6b45ecc59fb713212e3ec6d803bd7',
     afterProjectWebsite: 'e5bd1f889159ebdcc1f0ca010f8e3cfa9933ef3bab0cd039fe1a915bbf413013',
+    afterW3: 'b1269d0bb7a380fade7179099d1b6b33563b824decf90d3dfff2479368a69895',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
-  assert.equal(pinProblems(REPO, changed).length, 6);
+  assert.equal(pinProblems(REPO, changed).length, 7);
 });
 
 test('dry runs: exact copies with only the final COMMIT line changed to ROLLBACK (line endings kept), no COMMIT left', () => {
@@ -266,9 +278,9 @@ test('verify.sql: the staff check runs as service_role inside a savepoint that i
 });
 
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
-  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13']);
+  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15']);
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
-  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql']) {
+  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql']) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
     assert.match(code, /^BEGIN READ ONLY;$/m, f);
@@ -366,6 +378,17 @@ test('judging the functional checks: exact results per level; anything missing, 
       errors: level >= 3 ? [VERIFY_DENIED.submit, VERIFY_DENIED.published] : [VERIFY_DENIED.submit] };
   };
   for (const level of [1, 2, 3, 4]) assert.deepEqual(judgeVerify(level, good(level), before, after()), [], `level ${level}`);
+  // Level 5 (after W3, a website in real use): the nine documents must be
+  // there; what their editors published is not compared with the seed.
+  const inUse = good(4);
+  inUse.values.verify_level = { level: 5 };
+  inUse.values.verify_w1_published.home = { ...inUse.values.verify_w1_published.home, hero_title: 'Edited by the company' };
+  inUse.values.verify_w1_published.about = { ...inUse.values.verify_w1_published.about, core_values: [] };
+  assert.deepEqual(judgeVerify(5, inUse, before, after()), []);
+  assert.match(judgeVerify(4, { ...inUse, values: { ...inUse.values, verify_level: { level: 4 } } }, before, after()).join(), /home is not the website's built-in text/);
+  const gone = structuredClone(inUse);
+  delete gone.values.verify_w1_published.photos;
+  assert.match(judgeVerify(5, gone, before, after()).join(), /documents .*expected the 9 documents.*no photos content/);
   // Other NOTICEs (not ours) are ignored; one administrator is fine too.
   const one = good(2);
   one.notices = ['some other notice', ...staffNotices(1)];
@@ -487,6 +510,86 @@ test('judging W2 from outside: only the listed functions change, one is added, d
   bad((b) => { b.w2.w2_doc_lists.fields = 7; }, /document lists after W2/);
   bad((b, a) => { a.w2.w2_doc_lists.fields = 2; }, /document lists before W2/);
   assert.ok(judgeW2(undefined, undefined).length > 5);
+});
+
+test('judging W3 from outside: the field-name rule lists the new names, two functions get the generated text, everything else as before', () => {
+  const sigs = Object.keys(W3_FUNCTION_MD5);
+  assert.deepEqual(sigs.sort(), ['braunwork_private.website_validate_content(text, jsonb)', 'public.website_save_draft(uuid, text, integer, jsonb, text[], uuid)']);
+  const other = 'public.website_publish(uuid, text, text, uuid)';
+  const two = (which) => Object.fromEntries(sigs.map((s) => [s, { owner: s.startsWith('public.') ? 'braunwork_website_editor' : 'postgres', acl: '{x=X/x}', security_definer: s.startsWith('public.'), config: '{search_path=""}', md5: W3_FUNCTION_MD5[s][which] }]));
+  const listed = (which) => ({ ...Object.fromEntries(sigs.map((s) => [s, { owner: 'o', acl: '{o=X/o}', md5: W3_FUNCTION_MD5[s][which] }])), [other]: { owner: 'o', acl: '{o=X/o}', md5: 'same' } });
+  const rule = (on) => ({ count: 1, validated: true, ...Object.fromEntries(W3_FIELD_NAMES.map((n) => [n, on])) });
+  const hash = (n) => ({ count: n, md5: String(n).repeat(32).slice(0, 32) });
+  const docs = ['contact', 'footer', 'home', 'about', 'services', 'materials', 'process', 'reviews', 'photos'];
+  const pre = () => ({
+    w1: { V1: [1], V2: [2], V5: { bypassrls: true }, w1_execute: { a: 1 }, migration_a_execute: { b: 1 }, private_schema_access: { c: false }, w1_tables_rls: [{ t: 1 }] },
+    w2: { w2_documents: docs.map((k) => ({ doc_key: k, draft_revision: 1, versions: 2 })), w2_functions: listed('w2'), w2_helper: { exists: true }, w2_schema_create: { braunwork_website_editor: false }, w2_triggers: { t: 5 }, w2_doc_lists: { a: 9 } },
+    w3: { w3_fields_rule: rule(false), w3_two_functions: two('w2'), w3_other_functions: hash(40), w3_tables: hash(21), w3_memberships: hash(12), w3_schema_rights: { public: '{}', braunwork_private: '{}' },
+      w3_rows: { versions: hash(30), documents: hash(9) }, w3_published: Object.fromEntries(docs.map((k) => [k, 'h'])), w3_uses: { versions: 0 },
+      w3_accepts_published_about: { ok: true }, w3_accepts_published_photos: { ok: true } },
+    projects: { p_tables: { projects: {} }, p_rows: { projects: 2 }, p_policies: [1], p_grants: { g: 1 }, p_public_grants: { count: 0 }, p_functions: { f: 1 }, p_public_functions: { count: 0 }, p_triggers: ['t'], p_published: [], p_staff_table: { rows: 3 }, p_auth_uid: { reads_request_claims: true } },
+    portfolio: { w_tables: { project_website: {} }, w_rows: { project_website: 2 }, w_policies: [1], w_grants: { g: 1 }, w_public_grants: { count: 0 }, w_functions: { f: 1 }, w_public_functions: { count: 0 }, w_triggers: ['t'], w_realtime: [], w_auth_uid: { reads_request_claims: true } },
+  });
+  const post = () => {
+    const p = pre();
+    p.w3.w3_fields_rule = rule(true);
+    p.w3.w3_two_functions = two('w3');
+    p.w2.w2_functions = listed('w3');
+    p.w3.w3_accepts_core_values = { ok: true };
+    p.w3.w3_accepts_home_video = { ok: true };
+    return p;
+  };
+  assert.deepEqual(w3Readiness(pre().w3), []);
+  assert.deepEqual(judgeW3(pre(), post()), []);
+  // Readiness: W3 already there, W2 text not exact, a later field in use.
+  assert.match(w3Readiness(post().w3).join(), /already lists: core_values_label, core_values_title, core_values, home_video.*does not have its W2 text.*accepted before W3/);
+  assert.match(w3Readiness({ ...pre().w3, w3_uses: { versions: 2 } }).join(), /stored versions that use a later field/);
+  assert.match(w3Readiness({ ...pre().w3, w3_accepts_published_about: undefined }).join(), /do not accept what the website shows today/);
+  assert.match(w3Readiness({ ...pre().w3, w3_fields_rule: { count: 0, validated: null } }).join(), /not there or not validated/);
+  assert.deepEqual(w3Readiness(undefined), ['the W3 snapshot could not be read']);
+  const bad = (change, match) => {
+    const a = pre();
+    const b = post();
+    change(b, a);
+    const problems = judgeW3(a, b);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((b) => { b.w3.w3_rows.versions.md5 = 'x'; }, /w3_rows differs/);
+  bad((b) => { b.w3.w3_published.about = 'other'; }, /w3_published differs/);
+  bad((b) => { b.w3.w3_other_functions.md5 = 'x'; }, /w3_other_functions differs/);
+  bad((b) => { b.w3.w3_tables.md5 = 'x'; }, /w3_tables differs/);
+  bad((b) => { b.w3.w3_memberships.count = 13; }, /w3_memberships differs/);
+  bad((b) => { b.w3.w3_schema_rights.public = '{editor=C/postgres}'; }, /w3_schema_rights differs/);
+  bad((b) => { b.w3.w3_uses.versions = 1; }, /w3_uses differs/);
+  bad((b) => { b.w2.w2_schema_create.braunwork_website_editor = true; }, /w2_schema_create differs/);
+  bad((b, a) => { a.w2.w2_schema_create.braunwork_website_editor = true; b.w2.w2_schema_create.braunwork_website_editor = true; }, /may still create objects/);
+  bad((b) => { b.w2.w2_documents[3].versions = 3; }, /w2_documents differs/);
+  bad((b) => { b.w1.V1.push(9); }, /V1 differs/);
+  bad((b) => { b.projects.p_grants.g = 2; }, /p_grants differs/);
+  bad((b) => { b.portfolio.w_policies.push(2); }, /w_policies differs/);
+  bad((b) => { b.w3.w3_fields_rule.home_video = false; }, /does not list: home_video/);
+  bad((b) => { b.w3.w3_fields_rule.validated = false; }, /not validated afterwards/);
+  bad((b) => { b.w3.w3_two_functions[sigs[0]].md5 = W3_FUNCTION_MD5[sigs[0]].w2; }, /does not have the generated W3 text/);
+  bad((b) => { b.w3.w3_two_functions[sigs[1]].owner = 'postgres'; }, /owner, grants or settings changed/);
+  bad((b) => { b.w3.w3_two_functions[sigs[1]].acl = '{=X/x}'; }, /owner, grants or settings changed/);
+  bad((b) => { b.w3.w3_two_functions[sigs[0]].config = ''; }, /owner, grants or settings changed/);
+  bad((b) => { delete b.w3.w3_two_functions[sigs[0]]; }, /were not found afterwards/);
+  bad((b) => { b.w2.w2_functions[other].md5 = 'changed'; }, /function text changed unexpectedly/);
+  bad((b) => { b.w2.w2_functions[sigs[0]].md5 = W3_FUNCTION_MD5[sigs[0]].w2; }, /function text not replaced/);
+  bad((b) => { b.w2.w2_functions['public.extra()'] = { owner: 'o', acl: '', md5: 'x' }; }, /added or removed/);
+  bad((b) => { b.w2.w2_functions[other].acl = '{=X/o}'; }, /owner or grants changed/);
+  bad((b) => { delete b.w3.w3_accepts_home_video; }, /w3_accepts_home_video: not accepted after W3/);
+  bad((b) => { b.w3.w3_accepts_bad_core_value = { ok: true }; }, /faulty content was accepted/);
+  bad((b) => { b.w3.w3_accepts_unknown_field = { ok: true }; }, /faulty content was accepted/);
+  bad((b, a) => { a.w3.w3_fields_rule.core_values = true; }, /before the change: .*already lists: core_values/);
+  assert.ok(judgeW3(undefined, undefined).length >= 1);
+});
+
+test('line differences between two schema exports are counted line by line', () => {
+  assert.deepEqual(lineDiff('a\nb\nc', 'a\nb\nc'), { removed: 0, added: 0 });
+  assert.deepEqual(lineDiff('a\nb\nc', 'a\nx\ny\nc'), { removed: 1, added: 2 });
+  assert.deepEqual(lineDiff('a\na\nb', 'a\nb\nb'), { removed: 1, added: 1 });
+  assert.deepEqual(lineDiff('', 'a'), { removed: 1, added: 1 });
 });
 
 test('first connection: a failed sign-in stops the run before any second attempt', () => {

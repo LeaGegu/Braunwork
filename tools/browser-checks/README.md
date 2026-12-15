@@ -17,8 +17,13 @@ This builds the site (`npm run build`), then `tools/browser-checks/run.mjs`:
 
 1. **Public Contact and Footer** (`check-public.mjs`): the site with no API,
    with W1 switched off, and with published content; desktop and phone width.
-2. **Admin Website page** (`drive-website.mjs`): 108 checks covering admin,
-   staff with access, staff without access, W1 off, and phone width.
+2. **Admin Website page** (`drive-website.mjs`): 142 checks covering admin,
+   staff with access, staff without access, W1 off, and phone width; the
+   section tabs with their "Text / Photos" parts, photo uploads, the Home
+   video (upload, preview, publish, what a visitor gets, removal), the
+   core values, and a database that does not have the later fields yet
+   (a fourth fake API in mode `w2`). The test clip and its still picture
+   are in `fixtures/` (a 3-second test pattern, no real footage).
 3. **Staff Management website access** (`drive-staff.mjs`): 21 checks.
 4. **Admin Projects page** (`drive-projects.mjs`): 66 checks covering an
    admin, staff with project access, view-only staff, Projects switched

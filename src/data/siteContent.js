@@ -8,7 +8,7 @@
 // content; a page section that is missing or not valid keeps its own
 // built-in content while the others use what was published.
 // Only plain values are stored; links are built here, never taken from data.
-import { validateWebsitePageContent, websitePageKeys } from '../../shared/websiteContentSpec.js'
+import { validateWebsitePageContent, websiteOptionalFields, websitePageKeys } from '../../shared/websiteContentSpec.js'
 import { builtInPageContent } from './sitePageContent.js'
 
 export const siteContentPath = '/api/website/content'
@@ -42,6 +42,22 @@ const instagramPattern = /^[A-Za-z0-9._]{1,30}$/
 
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+// Stored content of a page may lack the fields that were added after it was
+// written (the `optional` ones of the rules). This gives every such field
+// the website's built-in value, so the pages and the admin forms always
+// work with complete content. Anything else is returned unchanged.
+export function completePageContent(docKey, content) {
+  const optional = websiteOptionalFields(docKey)
+  if (!isRecord(content) || optional.every((key) => Object.hasOwn(content, key))) {
+    return content
+  }
+  const complete = { ...content }
+  for (const key of optional) {
+    if (!Object.hasOwn(complete, key)) complete[key] = builtInPageContent[docKey][key]
+  }
+  return complete
 }
 
 function hasExactKeys(record, keys) {
@@ -92,7 +108,7 @@ export function normalizeSiteContent(data) {
     },
     ...Object.fromEntries(websitePageKeys.map((key) => [
       key,
-      validateWebsitePageContent(key, data[key]) ?? builtInPageContent[key],
+      completePageContent(key, validateWebsitePageContent(key, data[key])) ?? builtInPageContent[key],
     ])),
   }
 }

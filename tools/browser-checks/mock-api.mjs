@@ -11,10 +11,9 @@ import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { validateWebsitePageContent, websitePageFields, websitePageKeys } from '../../shared/websiteContentSpec.js'
+import { validateWebsitePageContent, websiteOptionalFields, websitePageFields, websitePageKeys } from '../../shared/websiteContentSpec.js'
 import { projectLimits, projectSorts, projectStatuses, projectTypeKeys, validateProject } from '../../shared/projectSpec.js'
 import { projectSlug, projectWebsitePublishProblems, publicProject, validateProjectWebsite } from '../../shared/projectWebsiteSpec.js'
-import { builtInPageContent } from '../../src/data/sitePageContent.js'
 import { LOCAL_HOST, PORTS, REPO_ROOT } from './config.mjs'
 
 const repo = path.resolve(process.argv[2] ?? REPO_ROOT)
@@ -24,8 +23,11 @@ const enabled = process.argv[4] !== 'off'
 const docKeys = process.argv[4] === 'w1' ? ['contact', 'footer'] : ['contact', 'footer', ...websitePageKeys]
 // The same "older database" also has no public side of projects (Portfolio off).
 const portfolioOn = enabled && process.argv[4] !== 'w1'
+// "w2": a database with the page sections whose rules do not know the fields
+// that were added later (it refuses content that has one of them).
+const knowsLaterFields = process.argv[4] !== 'w2'
 const dist = path.join(repo, 'dist')
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4' }
 
 const ids = {
   admin: 'a0000000-0000-4000-8000-000000000001',
@@ -48,8 +50,11 @@ const seed = {
   footer: { company_name: 'Braunwork Builders Corporation', service_labels: ['Modular Kitchen', 'Closet', 'Vanity', 'Entertainment Cabinet', 'Countertops', 'Official / Store Installations'] },
 }
 const fields = { contact: ['email', 'instagram_handle', 'location', 'phone_e164'], footer: ['company_name', 'service_labels'] }
+// Like the real database: the page sections were stored before the later
+// fields existed, so the stored content does not have them.
+const firstPages = JSON.parse(fs.readFileSync(path.join(repo, 'tools', 'website-sql', 'w2-inputs.json'), 'utf8')).seed
 for (const key of websitePageKeys) {
-  seed[key] = JSON.parse(JSON.stringify(builtInPageContent[key]))
+  seed[key] = JSON.parse(JSON.stringify(firstPages[key]))
   fields[key] = websitePageFields(key)
 }
 // Like the real database (jsonb): the keys of every object come back sorted
@@ -83,6 +88,13 @@ const photos = new Map()
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp']
 const photoIdsOf = (content) => Object.values(content ?? {}).flat().map((spot) => spot.image).filter(Boolean)
 const sendPhoto = (res, photo, cache) => { res.writeHead(200, { 'Content-Type': photo.type, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' }); res.end(photo.bytes) }
+// The Home background video (kept as sent; the real backend encodes it
+// afresh). Its still picture is one fixed test picture.
+const videos = new Map()
+const videoTypes = ['video/mp4', 'video/quicktime']
+const videoIdsOf = (content) => Object.values(content ?? {}).flat().map((spot) => spot.video).filter(Boolean)
+const fixture = (name) => fs.readFileSync(path.join(repo, 'tools', 'browser-checks', 'fixtures', name))
+const sendVideoPart = (res, id, poster, cache) => sendPhoto(res, poster ? { type: 'image/jpeg', bytes: fixture('sample-video-poster.jpg') } : { type: 'video/mp4', bytes: videos.get(id) }, cache)
 async function readBytes(req) { const parts = []; for await (const c of req) parts.push(c); return Buffer.concat(parts) }
 
 const send = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)) }
@@ -121,6 +133,12 @@ async function api(req, res, url) {
     const published = enabled && docs.photos ? photoIdsOf(version(docs.photos.published).content) : []
     return published.includes(pp[1]) && photos.has(pp[1]) ? sendPhoto(res, photos.get(pp[1]), 'public, max-age=86400') : fail(res, 404, 'Not found.')
   }
+  // The public Home video: only the one the published Photos document names.
+  const pv = /^\/api\/website\/videos\/([0-9a-f-]{36})(\/poster)?$/.exec(p)
+  if (pv) {
+    const published = enabled && docs.photos ? videoIdsOf(version(docs.photos.published).content) : []
+    return published.includes(pv[1]) && videos.has(pv[1]) ? sendVideoPart(res, pv[1], Boolean(pv[2]), 'public, max-age=86400') : fail(res, 404, 'Video not found.')
+  }
   // Public Portfolio: only the published copies; a photo only while a
   // published project names it.
   if (p === '/__test/portfolio-fail-next') { globalThis.failNextPortfolio = true; return send(res, 200, { ok: true }) }
@@ -155,6 +173,9 @@ async function api(req, res, url) {
   if (p === '/api/auth/logout') return send(res, 200, { success: true })
   if (p === '/api/auth/refresh') return send(res, 401, {})
   // Test hook: someone else saves meanwhile (bumps the revision).
+  if (p === '/__test/sample-video') { res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' }); return res.end(fixture('sample-video.mp4')) }
+  // The field names the stored draft of a section has.
+  if (p === '/__test/website-draft') { const d = docs[url.searchParams.get('key')]; return send(res, 200, { fields: d ? Object.keys(version(d.draft).content) : [] }) }
   if (p === '/__test/bump') { docs.contact.revision += 1; return send(res, 200, { ok: true }) }
   if (p === '/__test/fail-next-access') { globalThis.failNextAccess = true; return send(res, 200, { ok: true }) }
   // Projects test hooks: the next request fails; the next upload is refused;
@@ -230,6 +251,17 @@ async function api(req, res, url) {
   const ap = /^\/api\/admin\/website\/photos\/([0-9a-f-]{36})$/.exec(p)
   if (ap && m === 'GET') return photos.has(ap[1]) ? sendPhoto(res, photos.get(ap[1]), 'private, max-age=3600') : fail(res, 404, 'Not found.')
 
+  if (p === '/api/admin/website/videos' && m === 'POST') {
+    const type = String(req.headers['content-type'] ?? '')
+    const bytes = await readBytes(req)
+    if (!videoTypes.includes(type) || bytes.subarray(4, 8).toString('latin1') !== 'ftyp') return fail(res, 400, 'This file could not be read as a video. Use an MP4 or MOV video.')
+    const id = randomUUID()
+    videos.set(id, bytes)
+    return send(res, 201, { success: true, data: { id, width: 640, height: 360, seconds: 3, bytes: bytes.length } })
+  }
+  const av = /^\/api\/admin\/website\/videos\/([0-9a-f-]{36})(\/poster)?$/.exec(p)
+  if (av && m === 'GET') return videos.has(av[1]) ? sendVideoPart(res, av[1], Boolean(av[2]), 'private, max-age=3600') : fail(res, 404, 'Video not found.')
+
   if (p === '/api/admin/website/documents') {
     return send(res, 200, { success: true, data: docKeys.map((key) => { const d = docs[key]; return { doc_key: key, draft_revision: d.revision, draft_differs: d.draft !== d.published, draft_unconfirmed_count: version(d.draft).unconfirmed.length, published_unconfirmed_count: version(d.published).unconfirmed.length, published_generation: d.generation, draft_updated_at: null, published_at: null } }) })
   }
@@ -255,7 +287,9 @@ async function api(req, res, url) {
     const confirm = body.confirm_fields ?? []
     if (confirm.length && me.role !== 'admin') return fail(res, 403, 'Only an admin can confirm fields.')
     if (websitePageKeys.includes(key) && !validateWebsitePageContent(key, body.content)) return fail(res, 400, 'Invalid request.')
+    if (!knowsLaterFields && websiteOptionalFields(key).some((name) => Object.hasOwn(body.content, name))) return fail(res, 400, 'Invalid request.')
     if (key === 'photos' && photoIdsOf(body.content).some((id) => !photos.has(id))) return fail(res, 400, 'A photo in this draft could not be found. Upload it again.')
+    if (key === 'photos' && videoIdsOf(body.content).some((id) => !videos.has(id))) return fail(res, 400, 'The video in this draft could not be found. Upload it again.')
     const cur = version(d.draft)
     const changed = fields[key].filter((f) => JSON.stringify(body.content[f]) !== JSON.stringify(cur.content[f]))
     const unconf = [...new Set([...cur.unconfirmed, ...changed])].filter((f) => !confirm.includes(f)).sort()

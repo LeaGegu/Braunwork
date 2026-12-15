@@ -26,6 +26,7 @@ const ON = requireLocalUrl(process.argv[2], 'baseUrlOn')
 const OFF = requireLocalUrl(process.argv[3], 'baseUrlOff')
 const OUT = path.resolve(process.argv[4] ?? path.join(OUT_DIR, 'website'))
 const W1ONLY = process.argv[5] ? requireLocalUrl(process.argv[5], 'baseUrlW1Only') : null
+const W2ONLY = process.argv[6] ? requireLocalUrl(process.argv[6], 'baseUrlW2Only') : null
 fs.mkdirSync(OUT, { recursive: true })
 const DEBUG_PORT = PORTS.debugWebsite
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -52,6 +53,10 @@ const text = (sel) => js(`document.querySelector(${JSON.stringify(sel)})?.innerT
 const bodyText = () => js('document.body.innerText')
 const clickButton = (label) => js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)} && !x.disabled); if (!b) return false; b.click(); return true })()`)
 const clickTab = (title) => js(`(() => { const t = [...document.querySelectorAll('[role=tab]')].find((x) => x.textContent.startsWith(${JSON.stringify(title)})); if (!t) return false; t.click(); return true })()`)
+// The two parts of a tab: "Text" and "Photos" (Home: "Photos & video").
+const clickPart = (label) => js(`(() => { const b = [...document.querySelectorAll('.adm-w-part')].find((x) => x.firstChild.textContent.trim() === ${JSON.stringify(label)}); if (!b) return false; b.click(); return true })()`)
+// A photo spot (the video spot of Home has its own class on top).
+const P = '.adm-w-photo:not(.adm-w-video)'
 const tabTitles = () => js(`[...document.querySelectorAll('[role=tab]')].map((t) => t.firstChild.textContent.trim()).join(',')`)
 const clickWhenReady = async (label) => { await waitFor(`[...document.querySelectorAll('button')].some((x) => x.textContent.trim() === ${JSON.stringify(label)} && !x.disabled)`); return clickButton(label) }
 const clickDialog = (label) => js(`(() => { const b = [...document.querySelectorAll('dialog[open] button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)} && !x.disabled); if (!b) return false; b.click(); return true })()`)
@@ -67,6 +72,15 @@ const chooseFile = (sel, name, type) => js(`(async () => {
     blob = await new Promise((resolve) => canvas.toBlob(resolve, ${JSON.stringify(type)}, 0.9))
   }
   const data = new DataTransfer(); data.items.add(new File([blob], ${JSON.stringify(name)}, { type: ${JSON.stringify(type)} }))
+  input.files = data.files
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+  return true
+})()`)
+// The small test video of the fake API, chosen like a file from disk.
+const chooseVideo = (sel) => js(`(async () => {
+  const input = document.querySelector(${JSON.stringify(sel)})
+  const blob = await fetch('/__test/sample-video').then((r) => r.blob())
+  const data = new DataTransfer(); data.items.add(new File([blob], 'clip.mp4', { type: 'video/mp4' }))
   input.files = data.files
   input.dispatchEvent(new Event('change', { bubbles: true }))
   return true
@@ -111,7 +125,7 @@ try {
   // ---- Admin ----
   await login(ON, 'admin@example.com')
   await waitFor(`document.querySelector('#website-home-hero_title')`)
-  check('admin: tabs follow the website, Home first', (await tabTitles()) === 'Home,About,Services,Materials,Process,Reviews,Contact,Footer,Photos', await tabTitles())
+  check('admin: tabs follow the website, Home first', (await tabTitles()) === 'Home,About,Services,Materials,Process,Reviews,Contact,Footer', await tabTitles())
   check('admin: Home form shows the current headline', (await js(`document.querySelector('#website-home-hero_title').value`)) === 'Built on experience.')
 
   // ---- QR code of the public website ----
@@ -173,7 +187,7 @@ try {
   // Opening and leaving every section without an edit never asks about
   // unsaved edits (the fake API returns fields in the database's order).
   const dialogOpen = () => js(`Boolean(document.querySelector('dialog[open]'))`)
-  for (const [title, key] of [['Footer', 'footer'], ['Home', 'home'], ['About', 'about'], ['Services', 'services'], ['Materials', 'materials'], ['Process', 'process'], ['Reviews', 'reviews'], ['Photos', 'photos'], ['Contact', 'contact']]) {
+  for (const [title, key] of [['Footer', 'footer'], ['Home', 'home'], ['About', 'about'], ['Services', 'services'], ['Materials', 'materials'], ['Process', 'process'], ['Reviews', 'reviews'], ['Contact', 'contact']]) {
     await clickTab(title)
     await sleep(150)
     const asked = await dialogOpen()
@@ -182,6 +196,30 @@ try {
     await sleep(150)
     check(`untouched: opening ${title} asks nothing and shows no unsaved edits`, loaded && !asked && (await buttonState('Save draft')) === 'disabled' && (await buttonState('Undo edits')) === 'disabled' && !(await text('.adm-w-form')).toUpperCase().includes('CHANGED'), `asked=${asked} loaded=${loaded}`)
   }
+
+  // The photos of each section sit in its own tab (there is no separate
+  // Photos tab); opening them untouched asks nothing either.
+  const spotTags = []
+  for (const [title, part, count] of [['Home', 'Photos & video', 7], ['About', 'Photos', 4], ['Services', 'Photos', 6], ['Materials', 'Photos', 6], ['Process', 'Photos', 1], ['Reviews', 'Photos', 1], ['Contact', 'Photos', 1]]) {
+    await clickTab(title)
+    await sleep(150)
+    let asked = await dialogOpen()
+    if (asked) await clickDialog('Leave without saving')
+    await waitFor(`document.querySelector('[role=tab][aria-selected=true]')?.textContent.startsWith(${JSON.stringify(title)}) && document.querySelector('.adm-w-part')`)
+    await clickPart(part)
+    await sleep(150)
+    if (await dialogOpen()) { asked = true; await clickDialog('Leave without saving') }
+    const loaded = await waitFor(`document.querySelector('#website-form-heading')?.textContent === ${JSON.stringify(`${title} · ${part}`)} && document.querySelectorAll('${P}').length === ${count}`)
+    await sleep(150)
+    spotTags.push(...await js(`[...document.querySelectorAll('${P} legend .adm-tag')].map((t) => t.textContent.trim())`))
+    check(`untouched: ${title} shows its own ${count} photo spot${count === 1 ? '' : 's'} and asks nothing`, loaded && !asked && (await buttonState('Save draft')) === 'disabled' && (await buttonState('Undo edits')) === 'disabled' && !(await text('.adm-w-form')).toUpperCase().includes('CHANGED'), `asked=${asked} loaded=${loaded}`)
+  }
+  check('photos: 26 spots across the tabs, 25 with a sample photo and one empty (team photo)', spotTags.length === 26 && spotTags.filter((t) => t === 'Sample photo').length === 25 && spotTags.filter((t) => t === 'Empty').length === 1, spotTags.join(','))
+  await clickTab('Footer')
+  await waitFor(`document.querySelector('#website-footer-company_name')`)
+  check('photos: the Footer tab, which has no photos, has no photos part', (await js(`document.querySelector('.adm-w-part') === null`)))
+  await clickTab('Contact')
+  await waitFor(`document.querySelector('#website-contact-location')`)
 
   await setValue('#website-contact-location', 'Imus City, Cavite, Philippines')
   await sleep(150)
@@ -357,23 +395,63 @@ try {
     await waitFor(`document.querySelector('#website-${key}-${fieldId}')?.value === ${JSON.stringify('')} + ${JSON.stringify(original)}`)
   }
 
-  // ---- Photos ----
-  await clickTab('Photos')
+  // About: the core values with two texts (C.A.R.E.). The stored About
+  // content is older than these fields; the form fills them in.
+  await clickTab('About')
   await sleep(150)
-  if (await dialogOpen()) { check('photos: no question about unsaved edits when nothing was edited', false); await clickDialog('Leave without saving') }
-  await waitFor(`document.querySelectorAll('.adm-w-photo').length === 26`)
-  const spotTags = await js(`[...document.querySelectorAll('.adm-w-photo legend .adm-tag')].map((t) => t.textContent.trim())`)
-  check('photos: 26 spots, 25 with a sample photo and one empty (team photo)', spotTags.length === 26 && spotTags.filter((t) => t === 'Sample photo').length === 25 && spotTags.filter((t) => t === 'Empty').length === 1, spotTags.join(','))
-  check('photos: every sample spot shows its sample photo', (await js(`[...document.querySelectorAll('.adm-w-photo-thumb img')].filter((img) => img.complete && img.naturalWidth > 0).length`)) === 25)
+  if (await dialogOpen()) { check('about: no question about unsaved edits when nothing was edited', false); await clickDialog('Leave without saving') }
+  await waitFor(`document.querySelector('#website-about-core_values-0-title')`)
+  const valueNames = await js(`[...document.querySelectorAll('[id^=website-about-core_values-][id$=-title]')].map((el) => el.value).join(',')`)
+  check('about: four core values, each with a text for the team and one for stakeholders', valueNames === 'Craftsmanship,Accountability,Reliability,Excellence' && (await js(`document.querySelectorAll('[id^=website-about-core_values-][id$=-internal]').length + document.querySelectorAll('[id^=website-about-core_values-][id$=-external]').length`)) === 8, valueNames)
+  check('about: the simple values list is hidden while the new list has entries', (await js(`document.querySelector('#website-about-values-0-title') === null`)) && (await buttonState('Save draft')) === 'disabled')
+  const aboutHeading = await js(`document.querySelector('#website-about-heading').value`)
+  await setValue('#website-about-heading', `${aboutHeading} again`)
+  await sleep(120)
+  await clickButton('Save draft')
+  await waitFor(`document.body.innerText.includes('Draft saved.')`)
+  await waitFor(`document.body.innerText.includes('Draft differs from the website')`)
+  const storedAbout = await js(`fetch('/__test/website-draft?key=about').then((r) => r.json())`)
+  check('about: saving another value leaves the untouched new fields out of the stored content', storedAbout.fields.includes('heading') && !storedAbout.fields.some((name) => name.startsWith('core_values')), storedAbout.fields.join(','))
+  await setValue('#website-about-core_values-0-internal', 'Checked text for the team.')
+  await sleep(120)
+  await clickButton('Save draft')
+  await waitFor(`document.querySelector('#website-about-core_values-0-internal')?.value === 'Checked text for the team.' && document.querySelector('.adm-w-history li')?.innerText.includes('Core values')`)
+  const storedAbout2 = await js(`fetch('/__test/website-draft?key=about').then((r) => r.json())`)
+  check('about: an edited core value is stored', storedAbout2.fields.includes('core_values'), storedAbout2.fields.join(','))
+  await clickWhenReady('Preview draft')
+  await waitFor(`document.querySelector('.adm-w-preview .bw-values-block')`)
+  const valuesPreview = await js(`(() => { const block = document.querySelector('.adm-w-preview .bw-values-block'); return { letters: [...block.querySelectorAll('.rn')].map((el) => el.textContent.trim()).join(''), buttons: block.querySelectorAll('.bw-value-tabs button').length, shown: block.querySelector('.bw-value-texts .is-shown')?.textContent ?? '' } })()`)
+  check('about: preview shows C.A.R.E. with two small buttons per value and the edited text', valuesPreview.letters === 'CARE' && valuesPreview.buttons === 8 && valuesPreview.shown === 'Checked text for the team.', JSON.stringify(valuesPreview))
+  await shot('admin-1440-about-values-preview', '.adm-w-preview-card')
+  await clickButton('Close preview')
+  await sleep(120)
+  await clickWhenReady('Discard draft')
+  await waitFor(`document.querySelector('dialog[open]')`)
+  await clickDialog('Discard draft')
+  await waitFor(`document.body.innerText.includes('Draft discarded.')`)
+
+  // ---- Photos and the video, inside the tab of their section ----
+  const openPhotos = async (title, part = 'Photos') => {
+    await clickTab(title)
+    await sleep(150)
+    if (await dialogOpen()) await clickDialog('Leave without saving')
+    await waitFor(`document.querySelector('[role=tab][aria-selected=true]')?.textContent.startsWith(${JSON.stringify(title)}) && document.querySelector('.adm-w-part')`)
+    await clickPart(part)
+    await sleep(150)
+    if (await dialogOpen()) await clickDialog('Leave without saving')
+    return waitFor(`document.querySelector('#website-form-heading')?.textContent === ${JSON.stringify(`${title} · ${part}`)} && document.querySelector('${P}')`)
+  }
+  await openPhotos('Home', 'Photos & video')
   check('photos: no description or focus fields before an upload', (await js(`document.querySelectorAll('.adm-w-photo select, .adm-w-photo input[type=text]').length`)) === 0)
+  check('photos: every sample spot of Home shows its sample photo', (await js(`[...document.querySelectorAll('${P} .adm-w-photo-thumb img')].filter((img) => img.complete && img.naturalWidth > 0).length`)) === 7)
   const firstFile = '[aria-label="Photo file for Large photo 1"]'
   await chooseFile(firstFile, 'notes.txt', 'text/plain')
-  await waitFor(`document.querySelector('.adm-w-photo [role=alert]')`)
-  check('photos: a file that is not a photo is refused with a plain message', (await text('.adm-w-photo [role=alert]')).includes('Use a JPEG, PNG or WebP photo.'))
+  await waitFor(`document.querySelector('${P} [role=alert]')`)
+  check('photos: a file that is not a photo is refused with a plain message', (await text(`${P} [role=alert]`)).includes('Use a JPEG, PNG or WebP photo.'))
   await chooseFile(firstFile, 'kitchen.jpg', 'image/jpeg')
-  await waitFor(`document.querySelector('.adm-w-photo legend .adm-tag')?.textContent.trim() === 'Your photo'`)
-  await waitFor(`document.querySelector('.adm-w-photo-thumb img')?.src.startsWith('blob:') && document.querySelector('.adm-w-photo-thumb img').naturalWidth > 0`)
-  check('photos: the uploaded photo is shown in its spot', (await js(`(() => { const img = document.querySelector('.adm-w-photo-thumb img'); return img.src.startsWith('blob:') && img.naturalWidth === 640 })()`)))
+  await waitFor(`document.querySelector('${P} legend .adm-tag')?.textContent.trim() === 'Your photo'`)
+  await waitFor(`document.querySelector('${P} .adm-w-photo-thumb img')?.src.startsWith('blob:') && document.querySelector('${P} .adm-w-photo-thumb img').naturalWidth > 0`)
+  check('photos: the uploaded photo is shown in its spot', (await js(`(() => { const img = document.querySelector('${P} .adm-w-photo-thumb img'); return img.src.startsWith('blob:') && img.naturalWidth === 640 })()`)))
   await sleep(150)
   check('photos: a photo without a description blocks saving', (await buttonState('Save draft')) === 'disabled' && (await text('.adm-w-form')).includes('Describe the photo in a few words.'))
   await setValue('#website-photos-home_slides-0-alt', 'Walnut kitchen with a stone island')
@@ -383,22 +461,44 @@ try {
   const photoSaved = await waitFor(`document.body.innerText.includes('Draft saved.')`)
   check('photos: draft saved', photoSaved, await js(`[...document.querySelectorAll('.adm-alert, .adm-w-err')].map((el) => el.innerText).join(' | ')`))
   await waitFor(`document.body.innerText.includes('Draft differs from the website')`)
+  check('photos: the page names the section with unpublished photo changes', (await text('.adm-w-card')).includes('Unpublished photo changes: Home.'))
   const draftPhotos = await js(`fetch('/api/website/content').then((r) => r.json())`)
   check('photos: nothing public before publishing', draftPhotos.data.photos.home_slides[0].image === '')
+  const storedPhotos = await js(`fetch('/__test/website-draft?key=photos').then((r) => r.json())`)
+  check('photos: a photo save leaves the untouched video field out of the stored content', storedPhotos.fields.includes('home_slides') && !storedPhotos.fields.includes('home_video'), storedPhotos.fields.join(','))
   await clickWhenReady('Preview draft')
   await waitFor(`document.querySelector('.adm-w-preview .bw-hero-img')?.src.startsWith('blob:')`)
   const previewHero = await js(`(() => { const img = document.querySelector('.adm-w-preview .bw-hero-img'); return { src: img.src.slice(0, 5), alt: img.alt, position: img.style.objectPosition } })()`)
   check('photos: preview shows the uploaded photo in the real Home section', previewHero.src === 'blob:' && previewHero.alt === 'Walnut kitchen with a stone island' && /top| 0%$/.test(previewHero.position), JSON.stringify(previewHero))
   check('photos: preview drops the sample label on the uploaded photo only', (await js(`document.querySelector('.adm-w-preview .bw-hero-sample') === null && document.querySelectorAll('.adm-w-preview .bw-sample').length > 0`)))
-  check('photos: preview shows every section that has photo spots', (await js(`['#home', '#about', '#services', '#process', '#contact'].every((id) => document.querySelector('.adm-w-preview ' + id))`)))
+  check('photos: preview shows this section only, and no video while none is uploaded', (await js(`Boolean(document.querySelector('.adm-w-preview #home')) && !document.querySelector('.adm-w-preview #about') && !document.querySelector('.adm-w-preview video')`)))
   await shot('admin-1440-photos-preview', '.adm-w-preview-card')
+  await clickButton('Close preview')
+  await sleep(150)
+
+  // A photo of another section: saved into the same draft, and the preview
+  // says that publishing covers both sections.
+  await openPhotos('About')
+  check('photos: the About tab shows only its own four spots', (await js(`document.querySelectorAll('.adm-w-photo').length`)) === 4 && (await buttonState('Save draft')) === 'disabled')
+  await chooseFile('[aria-label="Photo file for Main photo"]', 'workshop.jpg', 'image/jpeg')
+  await waitFor(`document.querySelector('#website-photos-about-0-alt')`)
+  await setValue('#website-photos-about-0-alt', 'Workshop bench with tools')
+  await sleep(150)
+  await clickButton('Save draft')
+  await waitFor(`document.body.innerText.includes('Draft saved.')`)
+  await waitFor(`document.body.innerText.includes('Unpublished photo changes: Home, About.')`)
+  await clickWhenReady('Preview draft')
+  await waitFor(`document.querySelector('.adm-w-preview #about img[src^="blob:"]')`)
+  const aboutPreview = await text('.adm-w-preview-card')
+  check('photos: the About preview shows About only and says Home is published with it', (await js(`Boolean(document.querySelector('.adm-w-preview #about')) && !document.querySelector('.adm-w-preview #home')`)) && aboutPreview.includes('unpublished photo changes of Home'), aboutPreview.slice(0, 200))
   await clickButton('Publish to website')
   await waitFor(`document.querySelector('dialog[open]')`)
+  check('photos: the publish question names the other section too', (await text('dialog[open]')).includes('also publishes the unpublished photo changes of Home'))
   await clickDialog('Publish now')
-  await waitFor(`document.body.innerText.includes('Photos published.')`)
+  await waitFor(`document.body.innerText.includes('About · Photos published.')`)
   const publishedPhotos = await js(`fetch('/api/website/content').then((r) => r.json())`)
   const photoId = publishedPhotos.data.photos.home_slides[0].image
-  check('photos: public content names the uploaded photo', /^[0-9a-f-]{36}$/.test(photoId) && publishedPhotos.data.photos.home_slides[0].focus === 'top')
+  check('photos: public content names both uploaded photos', /^[0-9a-f-]{36}$/.test(photoId) && publishedPhotos.data.photos.home_slides[0].focus === 'top' && /^[0-9a-f-]{36}$/.test(publishedPhotos.data.photos.about[0].image))
   check('photos: the published photo is served without a login', (await js(`fetch('/api/website/photos/${photoId}', { credentials: 'omit' }).then((r) => r.status + ' ' + r.headers.get('content-type'))`)) === '200 image/jpeg')
   check('photos: an unknown photo is not served', (await js(`fetch('/api/website/photos/00000000-0000-4000-8000-000000000000').then((r) => r.status)`)) === 404)
   await shot('admin-1440-photos')
@@ -417,11 +517,68 @@ try {
   await shot('public-1440-home-photo', '#home')
   await login(ON, 'admin@example.com')
   await waitFor(`document.querySelector('#website-home-hero_title')`)
-  await clickTab('Photos')
+  await openPhotos('Home', 'Photos & video')
   await waitFor(`document.querySelector('#website-photos-home_slides-0-alt')`)
   await clickButton('Use the sample photo again')
   await sleep(150)
-  check('photos: "Use the sample photo again" puts the sample back in the form', (await js(`document.querySelector('.adm-w-photo legend .adm-tag').textContent.trim()`)) === 'Sample photo' && (await buttonState('Save draft')) === 'enabled')
+  check('photos: "Use the sample photo again" puts the sample back in the form', (await js(`document.querySelector('${P} legend .adm-tag').textContent.trim()`)) === 'Sample photo' && (await buttonState('Save draft')) === 'enabled')
+  await clickButton('Undo edits')
+  await sleep(150)
+
+  // ---- The Home background video ----
+  const V = '.adm-w-video'
+  const videoFile = '[aria-label="Video file for the background video"]'
+  check('video: the Home tab has one video spot, empty at first', (await js(`document.querySelectorAll('${V}').length`)) === 1 && (await js(`document.querySelector('${V} video') === null && document.querySelectorAll('${V} input[type=text]').length === 0`)))
+  await chooseFile(videoFile, 'notes.txt', 'text/plain')
+  await waitFor(`document.querySelector('${V} [role=alert]')`)
+  check('video: a file that is not a video is refused with a plain message', (await text(`${V} [role=alert]`)).includes('Use an MP4 or MOV video.'))
+  await chooseVideo(videoFile)
+  await waitFor(`document.querySelector('${V} legend .adm-tag')?.textContent.trim() === 'Your video'`)
+  await waitFor(`document.querySelector('${V} video')?.src.startsWith('blob:') && document.querySelector('${V} video').readyState >= 1`)
+  check('video: the uploaded video is shown in its spot', (await js(`(() => { const v = document.querySelector('${V} video'); return v.src.startsWith('blob:') && v.videoWidth === 640 && v.muted })()`)))
+  await sleep(150)
+  check('video: a video without a description blocks saving', (await buttonState('Save draft')) === 'disabled' && (await text('.adm-w-form')).includes('Describe the video in a few words.'))
+  await setValue('#website-photos-home_video-0-alt', 'Test pattern video')
+  await setValue('#website-photos-home_video-0-caption', 'Checked caption')
+  await sleep(150)
+  await clickButton('Save draft')
+  const videoSaved = await waitFor(`document.body.innerText.includes('Draft saved.')`)
+  check('video: draft saved', videoSaved, await js(`[...document.querySelectorAll('.adm-alert, .adm-w-err')].map((el) => el.innerText).join(' | ')`))
+  await waitFor(`document.body.innerText.includes('Draft differs from the website')`)
+  const draftVideo = await js(`fetch('/api/website/content').then((r) => r.json())`)
+  check('video: nothing public before publishing', !draftVideo.data.photos.home_video?.[0]?.video)
+  await clickWhenReady('Preview draft')
+  await waitFor(`document.querySelector('.adm-w-preview video.bw-hero-video')?.src.startsWith('blob:')`)
+  await waitFor(`document.querySelector('.adm-w-preview video.bw-hero-video').readyState >= 2`)
+  const previewVideo = await js(`(() => { const v = document.querySelector('.adm-w-preview video.bw-hero-video'); const card = document.querySelector('.adm-w-preview .bw-hero-film'); return { label: v.getAttribute('aria-label'), muted: v.muted, loop: v.loop, card: card?.innerText.trim() ?? '', slider: Boolean(document.querySelector('.adm-w-preview .bw-hero-slider .num')) } })()`)
+  check('video: preview plays the uploaded video in the real Home section, with its caption and no "Silent video" text', previewVideo.label === 'Test pattern video' && previewVideo.muted && previewVideo.loop && previewVideo.card.toUpperCase() === 'CHECKED CAPTION' && !previewVideo.slider, JSON.stringify(previewVideo))
+  await shot('admin-1440-video-preview', '.adm-w-preview-card')
+  await clickButton('Publish to website')
+  await waitFor(`document.querySelector('dialog[open]')`)
+  await clickDialog('Publish now')
+  await waitFor(`document.body.innerText.includes('Home · Photos & video published.')`)
+  const publishedVideo = await js(`fetch('/api/website/content').then((r) => r.json())`)
+  const videoId = publishedVideo.data.photos.home_video[0].video
+  check('video: public content names the uploaded video', /^[0-9a-f-]{36}$/.test(videoId) && publishedVideo.data.photos.home_video[0].caption === 'Checked caption')
+  check('video: the published video and its still picture are served without a login', (await js(`Promise.all(['', '/poster'].map((part) => fetch('/api/website/videos/${videoId}' + part, { credentials: 'omit' }).then((r) => r.status + ' ' + r.headers.get('content-type')))).then((all) => all.join(' | '))`)) === '200 video/mp4 | 200 image/jpeg')
+  check('video: an unknown video is not served', (await js(`fetch('/api/website/videos/00000000-0000-4000-8000-000000000000').then((r) => r.status)`)) === 404)
+  await shot('admin-1440-video')
+  await send('Page.navigate', { url: `${ON}/` })
+  await waitFor(`document.querySelector('#home video.bw-hero-video')?.src.includes('/api/website/videos/')`)
+  await waitFor(`document.querySelector('#home video.bw-hero-video').readyState >= 2`)
+  const publicVideo = await js(`(() => { const v = document.querySelector('#home video.bw-hero-video'); return { src: new URL(v.src).pathname, poster: new URL(v.poster).pathname, width: v.videoWidth, card: document.querySelector('#home .bw-hero-film').innerText.trim(), text: document.querySelector('#home').innerText } })()`)
+  check('video: the public Home section plays the published video', publicVideo.src === `/api/website/videos/${videoId}` && publicVideo.poster === `/api/website/videos/${videoId}/poster` && publicVideo.width === 640 && publicVideo.card.toUpperCase() === 'CHECKED CAPTION', JSON.stringify({ ...publicVideo, text: undefined }))
+  check('video: the public page does not say "Silent video"', !/silent video/i.test(publicVideo.text))
+  await sleep(1500)
+  check('video: the published video starts by itself on the public page', await js(`(() => { const v = document.querySelector('#home video.bw-hero-video'); return !v.paused && v.currentTime > 0 })()`))
+  await shot('public-1440-home-video', '#home')
+  await login(ON, 'admin@example.com')
+  await waitFor(`document.querySelector('#website-home-hero_title')`)
+  await openPhotos('Home', 'Photos & video')
+  await waitFor(`document.querySelector('#website-photos-home_video-0-alt')`)
+  await clickButton('Remove video')
+  await sleep(150)
+  check('video: "Remove video" empties the spot in the form', (await js(`document.querySelector('${V} video') === null && document.querySelector('#website-photos-home_video-0-alt') === null`)) && (await buttonState('Save draft')) === 'enabled')
   await clickButton('Undo edits')
   await sleep(150)
 
@@ -480,6 +637,28 @@ try {
     await send('Page.navigate', { url: `${W1ONLY}/` })
     await waitFor(`document.querySelector('#home h1')`)
     check('w1 only: the public site shows its built-in Home text', (await text('#home h1')).toUpperCase().includes('BUILT ON EXPERIENCE.'))
+  }
+
+  // ---- A database that has the page sections but not the later fields ----
+  if (W2ONLY) {
+    await login(W2ONLY, 'admin@example.com')
+    await waitFor(`document.querySelector('#website-home-hero_title')`)
+    await clickTab('About')
+    await waitFor(`document.querySelector('#website-about-core_values-0-internal')`)
+    const heading = await js(`document.querySelector('#website-about-heading').value`)
+    await setValue('#website-about-heading', `${heading} again`)
+    await sleep(120)
+    await clickButton('Save draft')
+    check('older database: an ordinary About edit is still saved', await waitFor(`document.body.innerText.includes('Draft saved.')`), await js(`[...document.querySelectorAll('.adm-alert, .adm-w-err')].map((el) => el.innerText).join(' | ')`))
+    await waitFor(`document.body.innerText.includes('Draft differs from the website')`)
+    await setValue('#website-about-core_values-0-internal', 'Text the older database cannot store.')
+    await sleep(120)
+    await clickButton('Save draft')
+    await waitFor(`document.querySelector('.adm-alert.is-error')`)
+    check('older database: a core value edit is refused with a plain reason', (await text('.adm-alert.is-error')).includes('the database may not have the update for them yet'), await text('.adm-alert.is-error'))
+    await send('Page.navigate', { url: `${W2ONLY}/` })
+    await waitFor(`document.querySelector('#about .bw-values-block .bw-value-tabs')`)
+    check('older database: the public site still shows the built-in core values', (await js(`[...document.querySelectorAll('#about .bw-values-block .rn')].map((el) => el.textContent.trim()).join('')`)) === 'CARE')
   }
 } catch (error) {
   problems.push(`driver: ${error.message}`)

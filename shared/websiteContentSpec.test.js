@@ -5,6 +5,7 @@ import {
   jsonbTextLength,
   textProblem,
   validateWebsitePageContent,
+  websiteOptionalFields,
   websitePageFields,
   websitePageKeys,
   websitePageSpecs,
@@ -25,7 +26,7 @@ const process = {
 
 test('the page documents and their sorted field lists', () => {
   assert.deepEqual(websitePageKeys, ['home', 'about', 'services', 'materials', 'process', 'reviews', 'photos'])
-  assert.deepEqual(websitePageFields('photos'), ['about', 'contact', 'home_cards', 'home_slides', 'materials', 'process', 'reviews', 'services'])
+  assert.deepEqual(websitePageFields('photos'), ['about', 'contact', 'home_cards', 'home_slides', 'home_video', 'materials', 'process', 'reviews', 'services'])
   assert.deepEqual(websitePageFields('process'), ['heading', 'heading_accent', 'intro', 'label', 'steps'])
   assert.equal(websitePageFields('contact'), null)
   assert.equal(websitePageFields('__proto__'), null)
@@ -37,6 +38,57 @@ test('valid content is copied; unknown documents are refused', () => {
   assert.notEqual(copy.steps, process.steps)
   assert.equal(validateWebsitePageContent('contact', process), null)
   assert.equal(validateWebsitePageContent('constructor', process), null)
+})
+
+test('fields added later are optional: content without them stays valid, and they are checked when present', () => {
+  assert.deepEqual(websiteOptionalFields('about'), ['core_values_label', 'core_values_title', 'core_values'])
+  assert.deepEqual(websiteOptionalFields('photos'), ['home_video'])
+  assert.deepEqual(websiteOptionalFields('process'), [])
+  assert.deepEqual(websiteOptionalFields('contact'), [])
+  assert.deepEqual(websiteOptionalFields('__proto__'), [])
+
+  // Content as it was stored before the fields existed.
+  const about = structuredClone(builtInPageContent.about)
+  for (const key of websiteOptionalFields('about')) delete about[key]
+  const olderAbout = validateWebsitePageContent('about', about)
+  assert.deepEqual(olderAbout, about)
+  assert.equal(Object.hasOwn(olderAbout, 'core_values'), false)
+  // Some of them, all of them.
+  assert.notEqual(validateWebsitePageContent('about', { ...about, core_values: builtInPageContent.about.core_values }), null)
+  assert.deepEqual(validateWebsitePageContent('about', builtInPageContent.about), builtInPageContent.about)
+  // Checked like every other field when present.
+  const set = (change) => { const copy = structuredClone(builtInPageContent.about); change(copy); return validateWebsitePageContent('about', copy) }
+  assert.notEqual(set((a) => { a.core_values = [] }), null)
+  assert.notEqual(set((a) => { a.core_values_label = ''; a.core_values_title = '' }), null)
+  assert.equal(set((a) => { a.core_values[0].internal = '' }), null)
+  assert.equal(set((a) => { a.core_values[0].external = 'x'.repeat(401) }), null)
+  assert.equal(set((a) => { delete a.core_values[1].external }), null)
+  assert.equal(set((a) => { a.core_values[1].extra = 'x' }), null)
+  assert.equal(set((a) => { a.core_values = Array.from({ length: 7 }, () => ({ title: 'T', internal: 'I', external: 'E' })) }), null)
+  assert.equal(set((a) => { a.core_values = null }), null)
+  // A field that is not optional is still required.
+  assert.equal(set((a) => { delete a.values }), null)
+  // An unknown field is still refused.
+  assert.equal(set((a) => { a.core_values_extra = '' }), null)
+})
+
+test('the Home video spot: no video or the ID of an uploaded one, a description, a short caption', () => {
+  const id = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  const photos = structuredClone(builtInPageContent.photos)
+  assert.deepEqual(photos.home_video, [{ video: '', alt: '', caption: '' }])
+  const older = structuredClone(photos)
+  delete older.home_video
+  assert.deepEqual(validateWebsitePageContent('photos', older), older)
+  const set = (change) => { const copy = structuredClone(photos); change(copy); return validateWebsitePageContent('photos', copy) }
+  assert.notEqual(set((p) => { p.home_video[0] = { video: id, alt: 'The team on kickoff day', caption: 'Kickoff day highlights' } }), null)
+  for (const video of [id.toUpperCase(), 'clip.mp4', 'https://example.com/a.mp4', null, 5]) {
+    assert.equal(set((p) => { p.home_video[0].video = video }), null, String(video))
+  }
+  assert.equal(set((p) => { p.home_video[0].caption = 'x'.repeat(61) }), null)
+  assert.equal(set((p) => { p.home_video[0].alt = 'a <b> c' }), null)
+  assert.equal(set((p) => { p.home_video = [] }), null)
+  assert.equal(set((p) => { p.home_video.push({ video: '', alt: '', caption: '' }) }), null)
+  assert.equal(set((p) => { p.home_video[0].image = '' }), null)
 })
 
 test('text rules: edges, control characters, angle brackets, lengths', () => {
@@ -108,7 +160,7 @@ test('text with half of a character pair is refused; whole pairs are fine', () =
 test('photo spots: an empty image or the ID of an uploaded photo, a description, one of the focus words', () => {
   const photos = structuredClone(builtInPageContent.photos)
   assert.deepEqual(validateWebsitePageContent('photos', photos), photos)
-  assert.equal(Object.values(photos).flat().length, 26)
+  assert.equal(Object.entries(photos).filter(([key]) => key !== 'home_video').flatMap(([, spots]) => spots).length, 26)
   const id = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
   assert.equal(isWebsitePhotoId(id), true)
   const set = (change) => { const copy = structuredClone(photos); change(copy); return validateWebsitePageContent('photos', copy) }

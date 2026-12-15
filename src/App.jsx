@@ -8,6 +8,7 @@ import Process from './pages/Process.jsx'
 import Projects from './pages/Projects.jsx'
 import Testimonials from './pages/Testimonials.jsx'
 import Contact from './pages/Contact.jsx'
+import { siteHeroVideo } from './data/siteHeroVideo.js'
 
 const sectionOrder = [
   'home',
@@ -75,7 +76,7 @@ function App() {
   return (
     <SiteContentProvider>
       <MainLayout currentPage={activeSection}>
-        <Home />
+        <Home heroVideo={siteHeroVideo} />
         <About />
         <Services />
         <Process />

@@ -46,15 +46,20 @@ async function withMocks(run) {
   const off = startMock(PORTS.apiOff, 'off')
   // A database that only has Contact and Footer (no page sections).
   const w1Only = startMock(PORTS.apiW1Only, 'w1')
+  // A database that has the page sections but not the fields added later
+  // (the Home video, the core values with two texts).
+  const w2Only = startMock(PORTS.apiW2Only, 'w2')
   try {
     await waitForServer(PORTS.apiOn)
     await waitForServer(PORTS.apiOff)
     await waitForServer(PORTS.apiW1Only)
-    return await run(`http://${LOCAL_HOST}:${PORTS.apiOn}`, `http://${LOCAL_HOST}:${PORTS.apiOff}`, `http://${LOCAL_HOST}:${PORTS.apiW1Only}`)
+    await waitForServer(PORTS.apiW2Only)
+    return await run(`http://${LOCAL_HOST}:${PORTS.apiOn}`, `http://${LOCAL_HOST}:${PORTS.apiOff}`, `http://${LOCAL_HOST}:${PORTS.apiW1Only}`, `http://${LOCAL_HOST}:${PORTS.apiW2Only}`)
   } finally {
     on.kill()
     off.kill()
     w1Only.kill()
+    w2Only.kill()
     await sleep(300)
   }
 }
@@ -63,7 +68,7 @@ const outcomes = []
 console.log('\n=== Public Contact and Footer ===')
 outcomes.push(['public', await runScript('check-public.mjs', [])])
 console.log('\n=== Admin Website page ===')
-outcomes.push(['website', await withMocks((on, offUrl, w1Only) => runScript('drive-website.mjs', [on, offUrl, path.join(HERE, '.out', 'website'), w1Only]))])
+outcomes.push(['website', await withMocks((on, offUrl, w1Only, w2Only) => runScript('drive-website.mjs', [on, offUrl, path.join(HERE, '.out', 'website'), w1Only, w2Only]))])
 console.log('\n=== Staff Management website access ===')
 outcomes.push(['staff', await withMocks((on, offUrl) => runScript('drive-staff.mjs', [on, offUrl]))])
 console.log('\n=== Admin Projects page ===')

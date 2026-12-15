@@ -188,6 +188,45 @@ export async function loadWebsitePhoto(request, photoId) {
   return response.blob()
 }
 
+// What may be uploaded as the Home background video (the server checks
+// again and encodes every video afresh, without sound).
+export const websiteVideoTypes = Object.freeze(['video/mp4', 'video/quicktime'])
+export const websiteVideoMaxBytes = 60 * 1024 * 1024
+
+// Why a chosen file cannot be uploaded, or null.
+export function videoFileProblem(file) {
+  if (!websiteVideoTypes.includes(file?.type)) {
+    return 'Use an MP4 or MOV video.'
+  }
+  if (file.size > websiteVideoMaxBytes) {
+    return 'This video file is too large. Use a short clip of up to 60 MB.'
+  }
+  return file.size > 0 ? null : 'This file is empty.'
+}
+
+// Sends the video file itself. Resolves to { id, width, height, seconds, bytes }.
+export async function uploadWebsiteVideo(request, file) {
+  const data = await readResponse(await request(`${websitePath}/videos`, {
+    method: 'POST',
+    headers: { 'Content-Type': file.type },
+    body: file,
+  }))
+  if (!isRecord(data) || typeof data.id !== 'string') {
+    throw invalidResponse()
+  }
+  return data
+}
+
+// An uploaded video (or its still picture) as the server stored it,
+// fetched with the login like the photos of a draft.
+export async function loadWebsiteVideo(request, videoId, { poster = false } = {}) {
+  const response = await request(`${websitePath}/videos/${encodeURIComponent(videoId)}${poster ? '/poster' : ''}`)
+  if (!response.ok) {
+    throw new WebsiteApiError('The video could not be loaded.', { status: response.status ?? 0 })
+  }
+  return response.blob()
+}
+
 export async function publishWebsiteDocument(request, docKey, { previewToken }) {
   return readResponse(await request(
     documentPath(docKey, '/publish'),

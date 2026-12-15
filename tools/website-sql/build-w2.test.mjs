@@ -4,9 +4,9 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import { validateWebsitePageContent, websitePageKeys, websitePageSpecs } from '../../shared/websiteContentSpec.js'
+import { validateWebsitePageContent, websiteOptionalFields, websitePageKeys, websitePageSpecs } from '../../shared/websiteContentSpec.js'
 import { builtInPageContent } from '../../src/data/sitePageContent.js'
-import { ALL_KEYS, REPO, W1_FILE, W2_FILE, W2_ROLLBACK_FILE, build, pagesSpecJson } from './build-w2.mjs'
+import { ALL_KEYS, REPO, W1_FILE, W2_FILE, W2_INPUTS, W2_ROLLBACK_FILE, build, pagesSpecJson } from './build-w2.mjs'
 
 const { files, functions } = build()
 const read = (name) => fs.readFileSync(path.join(REPO, name), 'utf8').replaceAll('\r\n', '\n')
@@ -70,18 +70,41 @@ test('the rollback puts the W1 function text back unchanged', () => {
   }
 })
 
-test('the embedded rules and seed are the shared rules and the built-in page text', () => {
+// W2 is applied and final. Its rules and seed are the ones frozen in
+// w2-inputs.json (the shared rules and the built-in text of that day).
+test('the embedded rules and seed are the frozen W2 rules and page text', () => {
   const sql = files[W2_FILE]
   const pages = JSON.parse(sql.match(/c_pages CONSTANT jsonb := '(\{.*\})'::jsonb;/)[1])
   assert.deepEqual(pages, pagesSpecJson())
-  assert.deepEqual(Object.keys(pages), websitePageKeys)
-  for (const key of websitePageKeys) {
-    assert.equal(pages[key].max_bytes, websitePageSpecs[key].maxBytes)
-    assert.deepEqual(pages[key].fields, websitePageSpecs[key].fields)
+  assert.deepEqual(Object.keys(pages), W2_INPUTS.pageKeys)
+  for (const key of W2_INPUTS.pageKeys) {
+    assert.equal(pages[key].max_bytes, W2_INPUTS.specs[key].maxBytes)
+    assert.deepEqual(pages[key].fields, W2_INPUTS.specs[key].fields)
     const literal = sql.match(new RegExp(`  c_${key} jsonb := '(.*)'::jsonb;`))[1].replaceAll("''", "'")
     const content = JSON.parse(literal)
-    assert.deepEqual(content, builtInPageContent[key], key)
-    assert.deepEqual(validateWebsitePageContent(key, content), builtInPageContent[key], key)
+    assert.deepEqual(content, W2_INPUTS.seed[key], key)
+  }
+})
+
+// What keeps the content already in the database valid: the rules of today
+// are the W2 rules plus fields that may be missing, and today's built-in
+// text is the W2 text plus exactly those fields.
+test('today\'s rules are the W2 rules plus optional fields; the W2 seed is still valid content', () => {
+  assert.deepEqual(websitePageKeys, W2_INPUTS.pageKeys)
+  for (const key of websitePageKeys) {
+    const optional = websiteOptionalFields(key)
+    const live = websitePageSpecs[key]
+    assert.equal(live.maxBytes, W2_INPUTS.specs[key].maxBytes, key)
+    const first = Object.fromEntries(Object.entries(live.fields).filter(([name]) => !optional.includes(name)))
+    assert.deepEqual(JSON.parse(JSON.stringify(first)), W2_INPUTS.specs[key].fields, key)
+    assert.equal(optional.every((name) => Object.hasOwn(live.fields, name)), true, key)
+    // The stored seed passes today's rules unchanged.
+    assert.deepEqual(validateWebsitePageContent(key, W2_INPUTS.seed[key]), W2_INPUTS.seed[key], key)
+    // Today's built-in content: the seed and the optional fields.
+    const builtIn = JSON.parse(JSON.stringify(builtInPageContent[key]))
+    assert.deepEqual(Object.keys(builtIn).filter((name) => !optional.includes(name)).toSorted(), Object.keys(W2_INPUTS.seed[key]).toSorted(), key)
+    for (const name of Object.keys(W2_INPUTS.seed[key])) assert.deepEqual(builtIn[name], W2_INPUTS.seed[key][name], `${key}.${name}`)
+    assert.deepEqual(validateWebsitePageContent(key, builtIn), builtIn, key)
   }
 })
 

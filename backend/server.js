@@ -25,6 +25,7 @@ import { createPortfolioStore } from './services/portfolioStore.js';
 import { isPortfolioEnabled, isProjectsEnabled } from './services/projectStore.js';
 import { createWebsiteContentStore } from './services/websiteContentStore.js';
 import { createWebsitePhotoStore } from './services/websitePhotos.js';
+import { createWebsiteVideoStore } from './services/websiteVideos.js';
 import { createGoogleOAuthStateStore } from './services/googleOAuthStateStore.js';
 import { createGoogleMailboxConnectionStore } from './services/googleMailboxConnectionStore.js';
 import { createGmailInboundImportService } from './services/gmailInboundImportService.js';
@@ -100,6 +101,11 @@ const websiteContentStore = websiteCmsEnabled
 // here with the service role (services/websitePhotos.js).
 const websitePhotoStore = websiteCmsEnabled
   ? createWebsitePhotoStore({ storageClient: supabaseAdmin.storage })
+  : null;
+// The Home background video: a private bucket of its own; uploads are
+// cleaned with ffmpeg (services/websiteVideos.js).
+const websiteVideoStore = websiteCmsEnabled
+  ? createWebsiteVideoStore({ storageClient: supabaseAdmin.storage })
   : null;
 
 // Projects (internal project management): off unless PROJECTS_ENABLED is
@@ -224,6 +230,7 @@ app.use(
     enabled: websiteCmsEnabled,
     store: websiteContentStore,
     photoStore: websitePhotoStore,
+    videoStore: websiteVideoStore,
   }),
 );
 app.use(
@@ -232,6 +239,7 @@ app.use(
     enabled: websiteCmsEnabled,
     store: websiteContentStore,
     photoStore: websitePhotoStore,
+    videoStore: websiteVideoStore,
   }),
 );
 app.use(

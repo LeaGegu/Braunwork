@@ -15,6 +15,12 @@
 //   ['c', [words]]                       one of a fixed list of words
 // Lengths count characters. Text has no spaces (or line breaks) at either
 // end and never contains control characters or the characters < and >.
+//
+// `optional` lists fields that were added after a document's first rules
+// went into the database (W3, 2026-12-15). A stored document may lack them:
+// content written before they existed stays valid, and whoever reads it
+// uses the website's built-in value for a missing one. When present, an
+// optional field is checked like any other.
 
 // One photo spot of the layout. image '' keeps the built-in photo (with its
 // own description and framing); alt describes an uploaded photo for people
@@ -22,6 +28,11 @@
 // which part of an uploaded photo stays visible when the spot crops it.
 export const websitePhotoFocus = Object.freeze(['center', 'top', 'bottom', 'left', 'right'])
 const photoSpot = Object.freeze({ image: ['i'], alt: ['s', 0, 160], focus: ['c', websitePhotoFocus] })
+// The one video spot of the layout (behind the Home headline). video ''
+// means no video: the four large photos show. Otherwise the ID of an
+// uploaded video (same form as a photo ID); alt describes it, caption is
+// the short line next to the pause button.
+const videoSpot = Object.freeze({ video: ['i'], alt: ['s', 0, 160], caption: ['s', 0, 60] })
 
 export const websitePageSpecs = Object.freeze({
   home: {
@@ -58,11 +69,19 @@ export const websitePageSpecs = Object.freeze({
       mission_label: ['s', 1, 60],
       mission_title: ['s', 1, 60],
       mission_text: ['s', 1, 500],
+      // The older, simple form of the core values (one text each). Shown
+      // only while core_values below is empty.
       values: ['o', 2, 6, { title: ['s', 1, 60], description: ['s', 1, 300] }],
       team_label: ['s', 1, 60],
       team_title: ['s', 1, 60],
       team_text: ['s', 1, 400],
+      // Core values with one text for the internal team and one for
+      // external stakeholders (visitors switch between the two).
+      core_values_label: ['s', 0, 60],
+      core_values_title: ['s', 0, 80],
+      core_values: ['o', 0, 6, { title: ['s', 1, 60], internal: ['s', 1, 400], external: ['s', 1, 400] }],
     },
+    optional: ['core_values_label', 'core_values_title', 'core_values'],
   },
   services: {
     maxBytes: 8192,
@@ -126,7 +145,9 @@ export const websitePageSpecs = Object.freeze({
       process: ['o', 1, 1, photoSpot],
       reviews: ['o', 1, 1, photoSpot],
       contact: ['o', 1, 1, photoSpot],
+      home_video: ['o', 1, 1, videoSpot],
     },
+    optional: ['home_video'],
   },
 })
 
@@ -135,6 +156,12 @@ export const websitePageKeys = Object.freeze(Object.keys(websitePageSpecs))
 export function websitePageFields(docKey) {
   const spec = Object.hasOwn(websitePageSpecs, docKey) ? websitePageSpecs[docKey] : null
   return spec ? Object.keys(spec.fields).sort() : null
+}
+
+// The fields of a document that stored content may lack (see `optional`).
+export function websiteOptionalFields(docKey, specs = websitePageSpecs) {
+  const spec = Object.hasOwn(specs, docKey) ? specs[docKey] : null
+  return spec ? [...(spec.optional ?? [])] : []
 }
 
 // [[:cntrl:]<>] in the database.
@@ -232,11 +259,18 @@ export function jsonbTextLength(value) {
 }
 
 // Returns a clean copy (keys in the spec's order), or null when the database
-// would reject the content.
-export function validateWebsitePageContent(docKey, content) {
-  const spec = Object.hasOwn(websitePageSpecs, docKey) ? websitePageSpecs[docKey] : null
+// would reject the content. An optional field that the content lacks stays
+// out of the copy. `specs` is only given by the tools that check an older
+// state of the rules.
+export function validateWebsitePageContent(docKey, content, specs = websitePageSpecs) {
+  const spec = Object.hasOwn(specs, docKey) ? specs[docKey] : null
   if (!spec) return null
-  const copy = copyRecord(content, spec.fields)
+  let fields = spec.fields
+  const left = isRecord(content) ? (spec.optional ?? []).filter((key) => !Object.hasOwn(content, key)) : []
+  if (left.length > 0) {
+    fields = Object.fromEntries(Object.entries(spec.fields).filter(([key]) => !left.includes(key)))
+  }
+  const copy = copyRecord(content, fields)
   if (copy === null) return null
   return jsonbTextLength(copy) <= spec.maxBytes ? copy : null
 }

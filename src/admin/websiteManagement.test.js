@@ -2,22 +2,29 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { validateWebsiteContent } from '../../backend/services/websiteCms.js'
 import { validateWebsitePageContent, websitePageKeys } from '../../shared/websiteContentSpec.js'
-import { builtInSiteContent } from '../data/siteContent.js'
+import { builtInSiteContent, completePageContent } from '../data/siteContent.js'
 import {
+  changedPhotoSections,
   changedWebsiteFields,
   contentToForm,
+  contentToSave,
   describeWebsiteError,
   fieldLabel,
   formToContent,
   isPhotoList,
+  isVideoList,
   itemToForm,
   listItemName,
+  photosPartLabel,
+  shownWebsiteFields,
   summarizeWebsiteValue,
   validateWebsiteForm,
   versionCreatorText,
   versionSourceLabel,
   websiteDocumentKeys,
   websiteDocuments,
+  websiteSectionPhotoFields,
+  websiteSectionTabs,
   websiteTabOrder,
 } from './websiteManagement.js'
 import { WebsiteApiError } from './websiteManagementApi.js'
@@ -237,8 +244,9 @@ test('photos form: 26 named spots; an uploaded photo needs a description unless 
   const photoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
   const definition = websiteDocuments.photos
   assert.equal(websiteTabOrder.at(-1), 'photos')
-  assert.equal(definition.fields.every(isPhotoList), true)
-  assert.equal(definition.fields.reduce((sum, field) => sum + field.names.length, 0), 26)
+  assert.equal(definition.fields.every((field) => isPhotoList(field) !== isVideoList(field)), true)
+  assert.deepEqual(definition.fields.filter(isVideoList).map((field) => field.key), ['home_video'])
+  assert.equal(definition.fields.filter(isPhotoList).reduce((sum, field) => sum + field.names.length, 0), 26)
   const about = definition.fields.find((field) => field.key === 'about')
   assert.equal(listItemName(about, 3), 'Team photo')
   assert.equal(listItemName(websiteDocuments.reviews.fields.find((field) => field.key === 'reviews'), 1), 'Review 2')
@@ -275,6 +283,84 @@ test('photos form: 26 named spots; an uploaded photo needs a description unless 
     'process.0.alt': 'Remove line breaks and the characters < and >.',
     'process.0.focus': 'Choose one of the options.',
   })
+})
+
+test('the tabs: one per section, no Photos tab; each tab shows its own photo spots', () => {
+  assert.deepEqual(websiteSectionTabs, ['home', 'about', 'services', 'materials', 'process', 'reviews', 'contact', 'footer'])
+  // Every Photos field belongs to exactly one tab.
+  const placed = Object.values(websiteSectionPhotoFields).flat()
+  assert.deepEqual(placed.toSorted(), websiteDocuments.photos.fields.map((field) => field.key).toSorted())
+  assert.equal(websiteSectionPhotoFields.footer, undefined)
+  assert.deepEqual(shownWebsiteFields('photos', 'home').map((field) => field.key), ['home_video', 'home_slides', 'home_cards'])
+  assert.deepEqual(shownWebsiteFields('photos', 'about').map((field) => field.key), ['about'])
+  assert.deepEqual(shownWebsiteFields('photos', 'footer'), [])
+  assert.equal(shownWebsiteFields('about', 'about'), websiteDocuments.about.fields)
+  assert.equal(photosPartLabel('home'), 'Photos & video')
+  assert.equal(photosPartLabel('services'), 'Photos')
+})
+
+test('the Home video in the form: needs a description; without a video nothing else is kept', () => {
+  const videoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  const field = websiteDocuments.photos.fields.find((item) => item.key === 'home_video')
+  assert.equal(listItemName(field, 0), 'Background video')
+  const form = contentToForm('photos', builtInSiteContent.photos)
+  assert.deepEqual(form.home_video, [{ video: '', alt: '', caption: '' }])
+  form.home_video = [{ video: videoId, alt: '', caption: ' Kickoff day highlights ' }]
+  assert.deepEqual(validateWebsiteForm('photos', form), { 'home_video.0.alt': 'Describe the video in a few words.' })
+  form.home_video[0].alt = 'The team walks through a unit'
+  assert.deepEqual(validateWebsiteForm('photos', form), {})
+  const content = formToContent('photos', form)
+  assert.deepEqual(content.home_video, [{ video: videoId, alt: 'The team walks through a unit', caption: 'Kickoff day highlights' }])
+  assert.deepEqual(validateWebsitePageContent('photos', content), content)
+  assert.equal(summarizeWebsiteValue(field, content.home_video), 'Uploaded video (The team walks through a unit)')
+  assert.equal(summarizeWebsiteValue(field, builtInSiteContent.photos.home_video), 'No video')
+  form.home_video = [{ video: '', alt: 'left over', caption: 'left over' }]
+  assert.deepEqual(formToContent('photos', form).home_video, [{ video: '', alt: '', caption: '' }])
+  form.home_video = [{ video: 'clip.mp4', alt: 'x', caption: '' }]
+  assert.deepEqual(validateWebsiteForm('photos', form), { 'home_video.0.video': 'Upload the video again.' })
+})
+
+test('saving: a later field the stored draft lacks is left out while it still has its built-in value', () => {
+  // The stored About content is older than the core values with two texts.
+  const stored = structuredClone(builtInSiteContent.about)
+  for (const key of ['core_values_label', 'core_values_title', 'core_values']) delete stored[key]
+  const form = contentToForm('about', completePageContent('about', stored))
+  assert.equal(form.core_values.length, 4)
+  assert.deepEqual(changedWebsiteFields('about', form, completePageContent('about', stored)), [])
+  form.heading = 'A new heading'
+  const saved = contentToSave('about', form, stored)
+  assert.equal(saved.heading, 'A new heading')
+  assert.equal(['core_values_label', 'core_values_title', 'core_values'].some((key) => Object.hasOwn(saved, key)), false)
+  assert.deepEqual(validateWebsitePageContent('about', saved), saved)
+  // Changed: it is sent (the others still are not).
+  form.core_values[0].internal = 'Our own words.'
+  const edited = contentToSave('about', form, stored)
+  assert.equal(edited.core_values[0].internal, 'Our own words.')
+  assert.equal(Object.hasOwn(edited, 'core_values_title'), false)
+  // Once the stored draft has a field, it is always sent, changed or not.
+  const later = contentToSave('about', contentToForm('about', builtInSiteContent.about), builtInSiteContent.about)
+  assert.deepEqual(later, formToContent('about', contentToForm('about', builtInSiteContent.about)))
+  // The same for the Home video in the Photos content.
+  const photos = structuredClone(builtInSiteContent.photos)
+  delete photos.home_video
+  const photosForm = contentToForm('photos', completePageContent('photos', photos))
+  assert.equal(Object.hasOwn(contentToSave('photos', photosForm, photos), 'home_video'), false)
+  // Sections without later fields are sent whole.
+  assert.deepEqual(contentToSave('process', contentToForm('process', builtInSiteContent.process), builtInSiteContent.process), builtInSiteContent.process)
+})
+
+test('photos: which sections differ between two Photos documents', () => {
+  const photoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  const published = builtInSiteContent.photos
+  const draft = structuredClone(published)
+  assert.deepEqual(changedPhotoSections(draft, published), [])
+  draft.about[0] = { image: photoId, alt: 'Workshop', focus: 'center' }
+  draft.home_video[0] = { video: photoId, alt: 'Kickoff day', caption: '' }
+  assert.deepEqual(changedPhotoSections(draft, published), ['home', 'about'])
+  // The order of the keys inside a spot is never a change.
+  const reordered = structuredClone(published)
+  reordered.contact[0] = { focus: 'center', alt: '', image: '' }
+  assert.deepEqual(changedPhotoSections(reordered, published), [])
 })
 
 test('photos history: names the spots that have an uploaded photo', () => {
