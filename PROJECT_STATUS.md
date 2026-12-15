@@ -1695,11 +1695,13 @@ holds `P0_backup.dump`, real company data: never read, share or delete).
 
 ## Project Website tab and public Portfolio — status (2026-12-15)
 
-Built and tested on this PC. **Its database script is NOT on the shared
-database** (it waits for the owner's approval), **and the feature is
-switched off** (`PORTFOLIO_ENABLED` is not set), so the live system is
-unchanged: the Projects page has no Website tab there and the public site
-keeps its "Portfolio coming soon" section. Decisions:
+Built and tested on this PC. **Its database script is on the shared
+database since 2026-12-15, 10:48 PHT** (approved by the owner; see
+"Shared stage for the project website side" below), **and the feature is
+still switched off** (`PORTFOLIO_ENABLED` is not set; the owner wants a
+separate review before it is enabled or anything is published), so what
+people see is unchanged: the Projects page has no Website tab and the
+public site keeps its "Portfolio coming soon" section. Decisions:
 `PROJECT_DECISIONS.md`, "Project Website tab and Portfolio: decisions of
 2026-12-15".
 
@@ -1829,13 +1831,85 @@ after P12 (the run ended "stopped before P13"). Results folder:
   passed before the rollback.
 - **Afterwards:** structure and roles exports byte-identical to P0; every
   row count as at P0; nothing of the website side on the database.
-- **Not done:** P13 (the real apply) and its checks. That needs the
-  owner's own approval.
+- **Not done in that run:** P13 (the real apply) and its checks; the
+  owner approved them separately afterwards (next section).
+
+### Shared stage for the project website side, 2026-12-15, 10:46–10:49 PHT: PASS
+
+The owner approved **P13** after reviewing the P12 results, with
+conditions: fresh P0 checks and a new backup first; the same reviewed
+file (fingerprint `c2cb2645…23f4cfa1`, checked again before the run and
+by the tool's own pin); only this migration; `PORTFOLIO_ENABLED` stays
+off; nothing published, no permanent test records; no change to existing
+company records, staff accounts, permissions or unrelated objects; stop
+on anything unexpected, no repair and no rollback without reporting
+first. Run: `node tools/shared-db/apply.mjs --from=P12` in a console
+window the owner typed into (P0, then P12 again, then P13; Claude Code
+read each phase's results before creating `GO-P12` and `GO-P13`).
+Results folder: `tools/shared-db/.out/2026-12-15T02-46-22-636Z-shared/`
+(git-ignored).
+
+- **P0 (read-only):** as in the first run: no errors, no waiting locks,
+  exports `ec7b0688…8f46e422` / roles `2616c78e…c31c558`, row counts
+  unchanged. **New backup copy:** `P0_backup.dump`, 19 tables, 368,706
+  bytes (real company data; never read, share or commit).
+- **P12 again:** readiness as expected; dry run exit 0, 0 errors,
+  `ROLLBACK`; exports byte-identical afterwards.
+- **P13 apply (10:48 PHT):** exit 0, 0 errors, 0 notices, last statement
+  `COMMIT`, 4.5 s in all. The script's own post-checks passed.
+- **Seen from outside afterwards:** `project_website` and
+  `project_published` exist, owned by `postgres`, row security enabled
+  and forced, both empty; 8 policies (7 for `authenticated`, 1 read rule
+  for `service_role`); grants as designed (`authenticated`: read both,
+  insert `project_id`/`content` and update `content` on the draft;
+  read, delete, insert `project_id`/`slug`/`content` and update
+  `content` on the published copy; `service_role`: read `slug`,
+  `content`, `published_at` of the published copy and nothing else;
+  `anon`, `braunwork_function_owner` and PUBLIC: nothing); 3 trigger
+  functions (not SECURITY DEFINER, empty search path, not callable by
+  the API roles); triggers: one on each new table and the photo guard on
+  `project_photos` next to its two existing ones; no realtime
+  publication. Every other table and function unchanged (fingerprints
+  of 19 tables and 54 functions identical before and after); the W1 and
+  W2 snapshots identical before and after.
+- **Existing checks (level 4, all rolled back):** inquiry submit
+  "created", its repeat "duplicate"; an ordinary staff update works;
+  BW001 on demoting and on deactivating the last active administrator;
+  the published website content is returned; the two expected refusals
+  (`anon` may not call the two internal functions).
+- **New checks (one transaction, rolled back):** with the real
+  administrator and a real staff member without project access, on two
+  temporary projects: draft saved and stamped with the caller; publish
+  stamped with the caller; a draft edit leaves the published copy
+  unchanged; a photo shown on the website cannot be removed (`BWPUB`),
+  another photo can; the staff member reads but can neither save nor
+  publish nor unpublish; a stranger and `anon` see nothing; the service
+  role reads one published copy with exactly the seven fields and is
+  refused on the draft and on `projects`; unpublish removes only the
+  published copy (draft, photo and project kept). 11 refusals, exactly
+  the 11 expected. Nothing kept: both new tables hold 0 rows afterwards,
+  and `projects`, `project_photos` and `project_editors` hold what they
+  held before (1, 0, 0).
+- **Structure comparison:** the export after is the export before plus
+  412 new lines; no existing line changed or was removed (7,107 →
+  7,519 lines). Roles export byte-identical. New structure fingerprint
+  `ea73a756ab8262e9d4d097ba3fd802ade17b7e96b2abf7697c510cdf1fed07f2`;
+  it differs from the locally rehearsed `e5bd1f88…413013` in exactly the
+  two known lines (how two older CHECK constraints are printed), compared
+  line by line with the rehearsal's export.
+- **Data:** every row count of every existing table as at P0.
+- **Still off:** `PORTFOLIO_ENABLED` was not set; checked on the owner's
+  running backend right after the stage: `GET /api/website/projects`
+  answers `data: null`, a project address and a photo address answer
+  404. Nothing was published; no draft exists.
+- Both SQL files are final now (never edit; a change needs a new
+  reviewed migration). The rollback has never run on the shared
+  database.
 
 ### Not done, not verified
 
-- **Nothing on the live system:** the script is not applied (only its
-  dry run ran there, see above), the switch
+- **Not in use on the live system:** the script is applied (see above),
+  but the switch
   is off, no real-use test was done. Supabase Auth and real Supabase
   Storage were not part of any test of this feature (stand-ins above).
 - What Supabase Storage itself answers to a guessed file address of the
@@ -1871,10 +1945,11 @@ after P12 (the run ended "stopped before P13"). Results folder:
   and tested on this PC, and its database stage is on the shared
   database (2026-12-14, 21:09 PHT), switched on and verified by a
   real-use test the same evening. **2026-12-15:** the Project Website
-  tab and the public Portfolio are built and tested on this PC; next:
-  the owner's approval for its database script on the shared database
-  (`apply.mjs --from=P12`), then switching it on and a real-use test,
-  then Customers. *(Before that, 2026-12-13:)* (1) done: W2 approved and
+  tab and the public Portfolio are built and tested on this PC, and its
+  database script is on the shared database (2026-12-15, 10:48 PHT);
+  next: the owner's separate review before switching it on
+  (`PORTFOLIO_ENABLED`) and before a real-use test with live
+  publishing, then Customers. *(Before that, 2026-12-13:)* (1) done: W2 approved and
   applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
   photo), which is also the first real use of W1's write paths and of

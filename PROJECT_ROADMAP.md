@@ -191,10 +191,10 @@ the shared database and switched on since 2026-12-14 (real-use test
 passed). **Website tab and public Portfolio (2026-12-15):** built and
 tested on this PC (draft, preview, admin-only publish and unpublish,
 chosen photos only, public Portfolio section and project pages); its
-database script (`backend/sql/p2_project_website.sql`) is **not on the
-shared database yet** and waits for the owner's approval; until then it
-stays switched off (`PORTFOLIO_ENABLED`) and the public site keeps its
-"Portfolio coming soon" section. Not built: a manual display order (the
+database script (`backend/sql/p2_project_website.sql`) is **on the
+shared database since 2026-12-15** (approved by the owner); the feature
+stays switched off (`PORTFOLIO_ENABLED`) until the owner's separate
+review, and the public site keeps its "Portfolio coming soon" section. Not built: a manual display order (the
 Portfolio shows the newest year first) and a separate Website → Portfolio
 page (not needed without a manual order).
 

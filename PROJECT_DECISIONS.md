@@ -591,6 +591,24 @@ G3-reviewed; the owner can change any of them.
 - **Shared database:** the script needs the owner's approval; it then
   runs only through `tools/shared-db/apply.mjs --from=P12` (backup,
   readiness check, dry run, apply, checks).
+- **Owner's approvals of 2026-12-15, in three steps:** (1) after the
+  completion report, the owner asked for the complete SQL and its
+  rollback and a review against seven points before deciding (given the
+  same morning; nothing applied). (2) **P12 only** approved: read-only
+  checks, backup, dry run; no P13, no setting change, nothing published
+  (run 10:36–10:38 PHT, passed, ended with a `STOP` file). (3) **P13**
+  approved after the owner reviewed those results, with conditions:
+  fresh P0 checks and a new backup; the same file (`c2cb2645…23f4cfa1`);
+  only this migration; `PORTFOLIO_ENABLED` stays off; nothing published
+  and no permanent test records; no change to existing records, staff
+  accounts, permissions or unrelated objects; stop on anything
+  unexpected, no repair and no rollback without reporting first (run
+  10:46–10:49 PHT, passed; `PROJECT_STATUS.md`, "Shared stage for the
+  project website side").
+- **Not approved yet (owner, 2026-12-15):** enabling the feature and
+  live publishing tests. "That will require a separate review." Until
+  the owner asks, `PORTFOLIO_ENABLED` is not set and nothing is
+  published.
 
 ## Implementation observations (not new product decisions)
 

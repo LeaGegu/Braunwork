@@ -128,8 +128,9 @@ one project record.
   helper migrations, fake seed). See "Local test database" below.
 - `tools/`: `offline-db-session/` (the protected local database sessions;
   see the `offline-db-session` skill), `shared-db/` (the shared-database
-  stage runner; it ran on 2026-12-12, for W2 on 2026-12-13 and for
-  Projects on 2026-12-14; a further run needs the owner's new approval,
+  stage runner; it ran on 2026-12-12, for W2 on 2026-12-13, for
+  Projects on 2026-12-14 and for the project website side on
+  2026-12-15; a further run needs the owner's new approval,
   see "Commands"),
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generator, rehearsal and stack check for the W2 SQL;
@@ -201,9 +202,7 @@ one project record.
   starts at a later phase when an earlier change is already on the
   database; P0 always runs. P8/P9 are W2 (done 2026-12-13); P10/P11 are
   Projects (`--from=P10`; done 2026-12-14); P12/P13 are the project
-  website side (`--from=P12`; **P12, the dry run, passed on the shared
-  database on 2026-12-15; P13, the real apply, is not run and not
-  approved yet**). Between phases it waits until Claude Code has
+  website side (`--from=P12`; done 2026-12-15). Between phases it waits until Claude Code has
   read `tools/shared-db/.out/<run>/phase-P*.json` (git-ignored) and
   created `GO-<next phase>` there (a file named `STOP` ends it). Each
   `*-shared` results folder holds `P0_backup.dump`, a copy of real company
@@ -345,8 +344,9 @@ Known state (verified from a structure-only export of the shared DB,
   the reviewed export; roles in `supabase/roles.sql`). It can lag behind the
   shared DB if anything changes there; re-export before relying on it.
   Since 2026-12-12 at the latest the shared DB also has Migration A, the
-  last-admin fix and W1, since 2026-12-13 W2 and since 2026-12-14 the
-  Projects tables (P1), none of which this
+  last-admin fix and W1, since 2026-12-13 W2, since 2026-12-14 the
+  Projects tables (P1) and since 2026-12-15 the two project website
+  tables (P2), none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -890,7 +890,8 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   Management. No project deletion (status Cancelled). **No customer
   link** (no Customers system yet). Its public side (Website tab,
   Portfolio) is the next section; it uses the same `public.projects`
-  record and is off until its own script is on the database.
+  record; its script is on the shared database since 2026-12-15, and
+  it stays off until its own switch is set.
 - **Safety switch:** `PROJECTS_ENABLED` (backend env) must be exactly
   `"true"`; anything else keeps Projects off (503 `PROJECTS_DISABLED`,
   no Projects table touched, the page says it is not switched on). Keep
@@ -967,7 +968,7 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   signed in on the live system; the bucket `project-photos` and its
   settings read directly.
 
-## Project Website tab and Portfolio (P2): the public side of a project — built and tested locally (2026-12-15); SQL NOT on the shared database (awaiting the owner's approval); switched off
+## Project Website tab and Portfolio (P2): the public side of a project — built and tested locally; SQL applied on the shared database (2026-12-15, 10:48 PHT); still SWITCHED OFF (enabling and live publishing tests need the owner's separate review)
 
 Details: `PROJECT_STATUS.md`, "Project Website tab and public
 Portfolio"; decisions: `PROJECT_DECISIONS.md`, "Project Website tab and
@@ -1007,17 +1008,21 @@ Portfolio: decisions of 2026-12-15".
   public list answers `data: null` and the site shows "Portfolio coming
   soon"; a project address and its photos answer 404; the Website-tab
   routes answer 503 `PORTFOLIO_DISABLED`; the tab is hidden). **It is
-  not set in the owner's `backend/.env`.** Keep it off on any database
-  without P2: the shared database (until the stage runs) and the local
-  baseline. The `.env` rule from W1 applies.
+  not set in the owner's `backend/.env`, and the owner said on
+  2026-12-15 that enabling it and live publishing tests need a separate
+  review: do not set it, and publish nothing, until the owner asks.**
+  Keep it off on any database without P2 (the local baseline). The
+  `.env` rule from W1 applies.
 - **SQL:** `backend/sql/p2_project_website.sql` (SHA-256
   `c2cb2645eda938170462fb0ee1b22155f8ec20e84a8d84a1a0acc63a23f4cfa1`,
   final `COMMIT` on line 418) and `p2_project_website_rollback.sql`
-  (`c8507424…26f12e`). **PROPOSED: not approved, not applied on the
-  shared database.** Pinned in `tools/shared-db/apply.mjs`; a change to
-  the file needs a new pin, a new rehearsal (`afterProjectWebsite`) and
-  the test updates. Once approved and applied it becomes final like the
-  W1, W2 and P1 files. It only adds: the two tables (RLS enabled and
+  (`c8507424…26f12e`). **Approved by the owner and applied on the
+  shared database on 2026-12-15, so both files are final now, like the
+  W1, W2 and P1 files:** never edit them; a later change needs a new,
+  separately reviewed and approved migration. Never run either file on
+  the shared DB again without the owner's approval; the rollback has
+  never run there. The header inside the files still reads "PROPOSED":
+  they were applied exactly as pinned, so that text stays. It only adds: the two tables (RLS enabled and
   forced; eight policies, seven for `authenticated` and one read policy
   for `service_role`; narrow column grants; nothing for `anon` or
   `braunwork_function_owner`), three SECURITY INVOKER trigger functions
@@ -1025,17 +1030,27 @@ Portfolio: decisions of 2026-12-15".
   existing `public.project_photos` (the photo guard). The rollback
   refuses while any draft or published project exists and must run
   before a P1 rollback.
-- **Shared stage (P13 not run):** `node tools/shared-db/apply.mjs --from=P12`
-  (P12 readiness check and dry run; P13 apply and checks), only with the
-  owner's approval, in a console window the owner types into.
-  **P12 only ran on 2026-12-15, 10:36–10:38 PHT (the owner approved
-  just that): PASS.** P0 found the database as after the Projects stage
-  (`ec7b0688…8f46e422`; one project row, the test project); backup copy
-  saved (19 tables); readiness as expected; dry run 0 errors,
-  `ROLLBACK`, exports byte-identical afterwards. The run was ended with
-  a `STOP` file before P13. P13 needs the owner's own approval; never
-  create `GO-P13` without it. Details: `PROJECT_STATUS.md`, "Shared
-  database: dry run only (P12)".
+- **Shared stage, 2026-12-15: PASS** (`node tools/shared-db/apply.mjs
+  --from=P12` in a console window the owner typed into; details in
+  `PROJECT_STATUS.md`, "Shared stage for the project website side").
+  Two runs, each approved by the owner on its own. **10:36–10:38 PHT,
+  P12 only:** P0 found the database as after the Projects stage
+  (`ec7b0688…8f46e422`; one project row, the test project), backup
+  saved, readiness as expected, dry run 0 errors and `ROLLBACK`,
+  exports byte-identical; ended with a `STOP` file before P13.
+  **10:46–10:49 PHT, P0 + P12 + P13:** the same again with a fresh
+  backup, then `COMMIT` (4.5 s); 2 tables with RLS forced, 8 policies,
+  grants as designed (service role: three columns of the published
+  copies, nothing else), 3 trigger functions, the photo guard on
+  `project_photos`; the existing checks (inquiries, staff, BW001,
+  website) and the new checks with the real administrator and staff
+  member passed and were rolled back; both new tables empty
+  afterwards; every existing row count unchanged; the structure export
+  only gained lines (412), the roles export is unchanged. Shared
+  structure export after P2: `ea73a756…1fed07f2` (differs from the
+  local `e5bd1f88…413013` in the same two known lines). A second run
+  is refused by the readiness check and needs the owner's new approval
+  anyway.
 - **Rehearsals (throwaway containers, fake data; need Docker Desktop):**
   the chain of "Projects (P1)" up to `rehearse-p1.mjs`, then
   `node tools/projects-sql/rehearse-p2.mjs` (70 checks; leaves P2
@@ -1050,8 +1065,11 @@ Portfolio: decisions of 2026-12-15".
   227/227; browser checks incl. Portfolio 76/76; rehearsal 70/70; stack
   check 47/47; runner rehearsal every phase as expected (structure
   after: `e5bd1f88…413013`).
-- **Not verified:** anything on the live system (not applied, switched
-  off); real Supabase Auth and Storage with this feature.
+- **Not verified:** the feature in use on the live system (the tables
+  are there, the switch is off: checked 2026-12-15 on the running
+  backend, the public list answers `data: null`, a project address and
+  a photo address 404); real Supabase Auth and Storage with this
+  feature; what real Storage answers to a guessed file address.
 - **Content rule:** publishing a project changes the live public
   website. Never publish, unpublish or edit a real project's website
   details without the owner asking for that change; test content that
@@ -1195,9 +1213,11 @@ only for work that is implemented and verified.
     are not malware-scanned. See "Projects (P1)".
 14. **Project Website tab and Portfolio (P2), 2026-12-15:** built and
     tested locally (mocks, fake API in a browser, real backend code
-    against a throwaway PostgreSQL). Its SQL is **not on the shared
-    database** and the feature is switched off, so nothing of it is
-    verified on the live system. No version history and no manual order
+    against a throwaway PostgreSQL). Its SQL is **on the shared
+    database since 2026-12-15** (every phase as expected), but the
+    feature is still switched off (enabling it needs the owner's
+    separate review), so nothing of it is verified in use on the live
+    system. No version history and no manual order
     for the Portfolio; an unpublished photo can stay in a visitor's own
     browser for up to 5 minutes; a project's public address changes if
     it is unpublished and published again under a new title; public
