@@ -196,7 +196,7 @@ shared database since 2026-12-15** (approved by the owner); a controlled
 real-use test on the live system passed the same day (one test entry
 published and unpublished again; staff sign-ins deferred); the feature
 is switched on since 2026-12-15 (`PORTFOLIO_ENABLED`, owner's approval)
-with nothing published, so the public site keeps its "Portfolio coming soon" section until the first project is published. Not built: a manual display order (the
+with nothing published, so the public site keeps its "Portfolio coming soon" section until the first project is published. A first real draft ("Valle Verde Residence", from the company profile) is prepared since 2026-12-15, not published. Not built: a manual display order (the
 Portfolio shows the newest year first) and a separate Website → Portfolio
 page (not needed without a manual order).
 
@@ -445,7 +445,7 @@ per page.
 | --- | --- | --- |
 | 1 | Website Management: Contact & Footer, Page Content, Website Photos, Reviews, website QR code | W1 accepted and switched on (2026-12-12). Page Content, Reviews, Photos and the QR code: built, their database stage (W2) on the shared database since 2026-12-13, real-use test passed 2026-12-14 |
 | 2 | Projects (Phase 7, internal) | Built; on the shared database and switched on since 2026-12-14; real-use test passed that evening |
-| 3 | Project Website tab and public Portfolio (7 + 8.2) | Built; on the shared database since 2026-12-15; controlled real-use test passed 2026-12-15 (staff sign-ins deferred); switched on 2026-12-15 with nothing published; publishing a real project is the owner's decision |
+| 3 | Project Website tab and public Portfolio (7 + 8.2) | Built; on the shared database since 2026-12-15; controlled real-use test passed 2026-12-15 (staff sign-ins deferred); switched on 2026-12-15 with nothing published; first real draft prepared 2026-12-15 (not published); publishing it is the owner's decision |
 | 4 | Customers (Phase 6) | Not started |
 | 5 | Overview / Dashboard improvements (Phase 9) | Not started |
 | 6 | Staff Management, Settings and Audit review (Phases 3 and 10) | Not started |

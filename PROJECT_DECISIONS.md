@@ -657,6 +657,17 @@ G3-reviewed; the owner can change any of them.
   "Do not proceed with production deployment or publish any real
   project. Those will be separate decisions." Done 15:01 PHT
   (`PROJECT_STATUS.md`, "Switched on").
+- **First real Portfolio draft (owner, 2026-12-15, about 15:30 PHT):**
+  the company profile (2026) is the source of project content and
+  photos "for now"; missing details stay empty or are marked, never
+  invented; photos are cut-outs of its pages until better files exist.
+  The owner approved ("i approve") the proposed candidate (the
+  residence in Valle Verde, Pasig City), the seven photos, the text and
+  the public title "Valle Verde Residence" (Claude Code's
+  recommendation: no client family name in public text without the
+  client's agreement). Draft only; publishing stays the owner's
+  decision (`PROJECT_STATUS.md`, "First real Portfolio draft
+  prepared").
 - **Still the owner's decisions:** publishing any real project,
   production deployment, and whether to delete the empty test draft
   row. Until the owner asks, nothing is published.

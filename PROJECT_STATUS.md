@@ -1712,7 +1712,9 @@ is switched on for normal use since 2026-12-15, 15:01 PHT** (approved by
 the owner; see "Switched on" below): every project page has a Website
 tab now. **Nothing is published**, so the public site still shows its
 "Portfolio coming soon" section; publishing a real project and
-production deployment are the owner's separate decisions. Decisions:
+production deployment are the owner's separate decisions. **A first
+real draft is prepared since 2026-12-15, 15:38 PHT** ("First real
+Portfolio draft prepared" below), not published. Decisions:
 `PROJECT_DECISIONS.md`, "Project Website tab and Portfolio: decisions of
 2026-12-15".
 
@@ -2159,6 +2161,56 @@ are separate decisions.
 - **Not part of this step:** any staff sign-in (deferred, see above);
   a production build or hosting; anything published.
 
+### First real Portfolio draft prepared, 2026-12-15, 15:36–15:40 PHT (not published)
+
+The owner gave the company profile (2026, a 107-page PDF made of
+pictures; not in the repository) as the source "for now" and approved
+the proposed candidate, photos and text before anything was created.
+
+- **Candidate:** the residence in Valle Verde, Pasig City (profile
+  pages 26 to 29): the project with the most photos, no outside
+  designer credited on its pages, no people in the chosen photos.
+  Runner-up: the residence at Two Roxas Triangle, Makati City (pages 15
+  to 17). Many other projects in the profile are marked as
+  collaborations with a design studio and would need that studio's
+  agreement first.
+- **Internal record (Projects):** one new project, named as in the
+  profile, type Modular Cabinetry, status Completed, location "Valle
+  Verde, Pasig City", no dates (the profile gives none); the open
+  questions are written in its internal notes. Created through the
+  page's own signed-in client (HTTP 201).
+- **Photos:** nine cut-outs from the profile pages, uploaded through
+  the page's upload field (537 to 1,068 px on the long side; each
+  profile page is one flattened picture, so nothing larger exists
+  there). They are in the private bucket `project-photos`. Seven are
+  chosen for the website, the main kitchen view as cover; two stay
+  internal (one shows household items, one a person reflected in a
+  glass door). A security-camera screen at the edge of one photo was
+  cut off.
+- **Website draft (saved 15:38:56 PHT, "Draft · not published"):**
+  title "Valle Verde Residence" (the client's family name is not in the
+  public text), category Modular Cabinetry, location "Valle Verde,
+  Pasig City", year empty, a three-paragraph description of what the
+  photos show (no materials, brands, dates or scope claims).
+- **Preview (looked at, desktop and 390 px phone width):** title,
+  category, location, the three paragraphs, the cover and the six other
+  chosen photos, all loaded; the two held-back photos absent; nothing
+  internal; no sideways overflow.
+- **Checks (35, 34 passed):** the one failure was the check itself (it
+  looked for photo IDs in the preview's HTML, which shows the photos
+  from page memory); the screenshots show the right seven photos.
+  Without a login: public list `data: []`, the project address 404, all
+  nine photos 401 on the admin route and 404 on the public route. The
+  test project and its empty draft are unchanged; no publish request
+  was made. Signed out with the page's button, test window closed.
+- **Open before publishing (the owner's decision):** whether Braunwork
+  may show these photos publicly (who took them, the client's
+  agreement); the completion year; the exact scope and materials;
+  better photo files (the originals instead of cut-outs).
+- **Side finding:** page 4 of the profile spells the company
+  "Brownwork Builders Corporation" (the spelling corrected in the
+  website Footer on 2026-12-14).
+
 ### Not done, not verified
 
 - **Staff sign-ins on the live system (deferred by the owner on
@@ -2223,9 +2275,11 @@ are separate decisions.
   database script is on the shared database (2026-12-15, 10:48 PHT);
   the controlled real-use test with live publishing passed the same
   day (13:00–13:58 PHT), and the feature was switched on for normal
-  use at 15:01 PHT with nothing published; next: the owner's decisions
-  on publishing a first real project and on a working email sender for
-  staff invitations, then Customers. *(Before that, 2026-12-13:)* (1) done: W2 approved and
+  use at 15:01 PHT with nothing published; a first real Portfolio
+  draft ("Valle Verde Residence") was prepared at 15:38 PHT from the
+  company profile, not published; next: the owner's decisions on
+  publishing it (photo permission first) and on a working email sender
+  for staff invitations, then Customers. *(Before that, 2026-12-13:)* (1) done: W2 approved and
   applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
   photo), which is also the first real use of W1's write paths and of

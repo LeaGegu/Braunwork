@@ -1105,8 +1105,22 @@ Portfolio: decisions of 2026-12-15".
 - **Photo removal answers 200 even if the file could not be deleted**
   (it logs `PHOTO_STORAGE`), so "removed" from the application is not
   proof for the file. For the three test files of 2026-12-15 the owner
-  looked into the bucket (14:25 PHT, screenshot): `project-photos` is
-  empty, as it must be while no project has a photo.
+  looked into the bucket (14:25 PHT, screenshot): `project-photos` was
+  empty then, as it must be while no project has a photo (since 15:38
+  PHT it holds the nine photos of the first real project).
+- **First real Portfolio draft (2026-12-15, 15:36–15:40 PHT; not
+  published):** the owner gave the company profile (2026; a PDF, not
+  in the repository, never commit it or its cut-outs) as the source
+  "for now" and approved candidate, photos and text first. One real
+  project record now exists (the residence in Valle Verde, Pasig City;
+  Completed, no dates) with nine photos cut from the profile pages;
+  its Website draft is saved as "Valle Verde Residence" with seven
+  photos; preview looked at on desktop and phone width. The client's
+  family name is in the internal record only: keep it out of public
+  text and out of this public repository. Open before any publishing:
+  permission to show the photos, the year, the scope, better photo
+  files. Publish only when the owner asks. Details:
+  `PROJECT_STATUS.md`, "First real Portfolio draft prepared".
 - **The live staff sign-in check is deferred by the owner (2026-12-15),
   not failed** (`PROJECT_STATUS.md`, "Pre-activation review"): prepared,
   not run; the staff member signs in themselves; only looks and
@@ -1290,7 +1304,9 @@ only for work that is implemented and verified.
     controlled real-use test passed that day (one test entry published
     for four minutes, then unpublished); the feature is switched on
     since 2026-12-15, 15:01 PHT (owner's approval), with nothing
-    published. Not tested live:
+    published; a first real draft is saved (photo permission, year and
+    scope still to confirm; its photos are small cut-outs from the
+    company profile). Not tested live:
     any staff sign-in (the buckets were seen as private by the owner).
     One emptied draft row of the test project stays. No version history
     and no manual order
