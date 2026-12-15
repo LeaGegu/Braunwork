@@ -1095,9 +1095,11 @@ Portfolio: decisions of 2026-12-15".
   proof for the file. For the three test files of 2026-12-15 the owner
   looked into the bucket (14:25 PHT, screenshot): `project-photos` is
   empty, as it must be while no project has a photo.
-- **A staff sign-in check is prepared, not run** (`PROJECT_STATUS.md`,
-  "Pre-activation review"): the staff member signs in themselves; only
-  looks and requests that must be refused; nobody's rights change.
+- **The live staff sign-in check is deferred by the owner (2026-12-15),
+  not failed** (`PROJECT_STATUS.md`, "Pre-activation review"): prepared,
+  not run; the staff member signs in themselves; only looks and
+  requests that must be refused; nobody's rights change. Do it once
+  invitations work (risk 4a) and a test staff account exists.
 - **Not verified:** any staff sign-in on the live system (no staff
   member has project access; nobody's rights were changed for the
   test; no non-staff account exists); Storage reached directly

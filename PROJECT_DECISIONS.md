@@ -632,6 +632,19 @@ G3-reviewed; the owner can change any of them.
   last-administrator protection was not exercised live (both leave
   permanent records or touch administrator access); the test project's
   status was left as found (Planning).
+- **Live staff sign-in check deferred (owner, 2026-12-15):** "We are
+  skipping the live staff sign-in test for now. The existing
+  database-level checks and automated tests provide sufficient evidence
+  for this stage. Record live staff sign-in verification as deferred,
+  not failed." Before that the owner had asked for a test staff account
+  (`braunworktesting@gmail.com`); the invitation could not be sent
+  because the email sender set up in Supabase is Resend's test sender
+  (`PROJECT_STATUS.md`, "Pre-activation review"). The owner first chose
+  the testing Gmail account as an interim sender, then decided to leave
+  the email settings unchanged for now; nothing was changed in Supabase
+  or Google. Open launch item: a working sender for staff invitations
+  (a company domain verified in Resend, or a Gmail account with an app
+  password in the meantime).
 - **Still the owner's decision:** switching the feature on for normal
   use, and publishing any real project. Until the owner asks,
   `PORTFOLIO_ENABLED` is not set and nothing is published.

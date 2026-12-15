@@ -2078,8 +2078,14 @@ enabled, published, deleted or changed; no SQL was run.
   off (Projects view-only); part 2 (the Website tab read-only; save,
   publish, unpublish refused) needs the feature on. The staff member
   signs in themselves at this PC; nobody's rights are changed.
-- **Code and tests re-checked:** backend 375/375; frontend, shared and
-  tools 227/227; lint clean; build OK; no code changed since `b4a4993`.
+  **Deferred by the owner on 2026-12-15 (not failed):** "The existing
+  database-level checks and automated tests provide sufficient evidence
+  for this stage." The existing staff member was not available to sign
+  in, and a test staff account could not be created that day (next
+  point but one). To be done once invitations work.
+- **Code and tests re-checked:** backend 375/375 (376/376 after the
+  log improvement below); frontend, shared and tools 227/227; lint
+  clean; build OK; no code of this feature changed since `b4a4993`.
 - **Staff invitations do not work on the live system (found
   2026-12-15, 14:34–14:40 PHT).** The owner asked for a test staff
   account ("Test Staff (verification)", `braunworktesting@gmail.com`,
@@ -2114,7 +2120,8 @@ enabled, published, deleted or changed; no SQL was run.
 
 ### Not done, not verified
 
-- **Staff sign-ins on the live system:** a staff member with project
+- **Staff sign-ins on the live system (deferred by the owner on
+  2026-12-15, not failed):** a staff member with project
   access (none exists; nobody's rights were changed to make one), the
   staff member without project access (that login was not used) and a
   signed-in person who is not staff (no such account; none created).
