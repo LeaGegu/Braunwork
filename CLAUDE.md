@@ -95,7 +95,7 @@ one project record.
   `src/data/portfolio.js`), `/admin/customers/:customerId?`
   (`CustomerManagement.jsx` with `CustomerDetails.jsx`,
   `CustomerForm.jsx`, and the customer cards `InquiryCustomerCard.jsx`
-  and `ProjectCustomerCard.jsx`; switched off, see "Customers (C1)"),
+  and `ProjectCustomerCard.jsx`; switched on 2026-12-16, see "Customers (C1)"),
   and the planned placeholder `/admin/settings` (`PlannedModule.jsx` +
   `plannedModules.js`; no data, no API). API client logic in
   `inquiryList.js`, `staffManagementApi.js`, `websiteManagementApi.js`,
@@ -1092,8 +1092,8 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   staff only look. Administrators switch project access in Staff
   Management. No project deletion (status Cancelled). **No customer
   link in P1 itself:** the link is a separate table from Customers
-  (C1), which is applied on the shared database since 2026-12-16 but
-  switched off. Its public side (Website tab,
+  (C1), which is applied on the shared database and switched on since
+  2026-12-16. Its public side (Website tab,
   Portfolio) is the next section; it uses the same `public.projects`
   record; its script is on the shared database since 2026-12-15, and
   it is switched on in the owner's `backend/.env` since 2026-12-15
@@ -1367,7 +1367,7 @@ Portfolio: decisions of 2026-12-15".
   by script does not notice displaced buttons, so the driver has a
   position check and screenshots are looked at.
 
-## Customers (C1): Migration 1 — built and tested locally; committed on `arvin` 2026-12-16 (not pushed); SQL applied on the shared database (2026-12-16, 16:55 PHT); still SWITCHED OFF
+## Customers (C1): Migration 1 — built and tested locally; committed on `arvin` 2026-12-16 (not pushed); SQL applied on the shared database (2026-12-16, 16:55 PHT); SWITCHED ON (2026-12-16, 18:03 PHT); real-use test on the live system passed (18:03–18:10 PHT)
 
 Details: `PROJECT_STATUS.md`, "Customers (Migration 1)".
 
@@ -1381,11 +1381,25 @@ Details: `PROJECT_STATUS.md`, "Customers (Migration 1)".
 - **Safety switch:** `CUSTOMERS_ENABLED` (backend env) must be exactly
   `"true"`; anything else keeps Customers off (routes 503
   `CUSTOMERS_DISABLED`, no customer table or column touched, the
-  customer cards hidden). **It is OFF:** Claude Code never set it, and
-  the owner's running backend answers `CUSTOMERS_DISABLED` (checked
-  2026-12-16, about 16:57 PHT). Switching it on is the owner's separate decision
-  (the `.env` rule from W1 applies). For a backend run against the
-  local database (no C1) keep it off.
+  customer cards hidden). **It is ON since 2026-12-16 (about 18:03
+  PHT):** the owner approved ("approve, switch Customers on and run the
+  test") and Claude Code appended `CUSTOMERS_ENABLED=true` to the
+  owner's `backend/.env` in the no-display way (the `.env` rule from W1
+  applies). For a backend run against the local database (no C1) set
+  `CUSTOMERS_ENABLED=false` in the shell for that run, next to the
+  other three switches.
+- **Real-use test on the live system, 2026-12-16 (18:03–18:10 PHT):
+  PASS** (plan `docs/customers-activation-and-testing.md`; details in
+  `PROJECT_STATUS.md`, "Switched on and real-use test"). In a separate
+  Edge window the owner signed in to: create, search, contacts, a
+  refused duplicate, link and unlink on the inquiry "testing" and on
+  "Test project (rename me)" (their own details unchanged), history,
+  archive (linking then refused, also by the backend: 409
+  `CUSTOMER_ARCHIVED`), unarchive, archive again. **Left there for
+  good:** the archived "TEST Customer – activation check 2026-12-16"
+  with two fake contacts and four history rows; never remove it by
+  SQL without the owner asking. Not used live: "Create customer from
+  inquiry" and "Create project from inquiry".
 - **SQL:** `backend/sql/c1_customers.sql` (SHA-256
   `c969c57b28b56d33066e6e02f9b3dc3cde50c62a470e9242108f66b8c67cc2d4`,
   final `COMMIT` on line 745) and `c1_customers_rollback.sql`
@@ -1427,9 +1441,9 @@ Details: `PROJECT_STATUS.md`, "Customers (Migration 1)".
   backend right after: customers 503 `CUSTOMERS_DISABLED`, website
   and Portfolio 200, admin routes 401. A second run is refused by the
   readiness check.
-- **Not verified:** the Customers page through the real backend (it is
-  off); a staff member with inquiry rights on the shared database (none
-  exists); the code is committed on `arvin`, not pushed.
+- **Not verified:** a staff member with inquiry rights on the shared
+  database (none exists); the two "create from inquiry" actions live;
+  the code is committed on `arvin`, not pushed.
 
 ## Security requirements
 
@@ -1617,11 +1631,11 @@ only for work that is implemented and verified.
     fields (W3)".
 16. **Customers (C1), 2026-12-16:** built and tested locally
     (committed on `arvin`, not pushed). Its SQL is **on the shared database since 2026-12-16**
-    (every phase as expected, no recovery needed), but Customers is
-    **switched off** (`CUSTOMERS_ENABLED` is not `"true"`): the page has not
-    been used through the real backend, no real customer exists, and
-    no staff member with inquiry rights exists there to check that
-    path. See "Customers (C1)".
+    (every phase as expected, no recovery needed); switched on since
+    18:03 PHT that day and the real-use test passed (one archived test
+    customer stays). No real customer exists yet, and no staff member
+    with inquiry rights exists there to check that path. See
+    "Customers (C1)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

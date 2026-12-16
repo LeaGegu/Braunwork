@@ -7,7 +7,8 @@ codebase assessment and [PROJECT_DECISIONS.md](PROJECT_DECISIONS.md) for
 confirmed decisions and open questions.
 
 Last updated: 2026-12-16 (Customers built, its database stage applied
-on the shared database, switched off). Before that 2026-12-13 (new
+on the shared database, switched on with a passing real-use test).
+Before that 2026-12-13 (new
 execution order: one Admin page at a time, Website Management first).
 
 ## Current priorities
@@ -200,8 +201,8 @@ is on the shared database and switched on since 2026-12-14 (real-use
 test passed). **Customer link (2026-12-16):** built with Customers
 (Phase 6): a project's Customer card shows its customer and the inquiry
 it came from, and the customer's page lists their inquiries and
-projects; on the shared database, but **switched off** with Customers
-(`CUSTOMERS_ENABLED`). Not built: a customer filter in the project
+projects; on the shared database and switched on with Customers since
+2026-12-16 (real-use test passed). Not built: a customer filter in the project
 list. **Website tab and public Portfolio (2026-12-15):** built and
 tested on this PC (draft, preview, admin-only publish and unpublish,
 chosen photos only, public Portfolio section and project pages); its
@@ -471,7 +472,7 @@ per page.
 | 1 | Website Management: Contact & Footer, Page Content, Website Photos, Reviews, website QR code | W1 accepted and switched on (2026-12-12). Page Content, Reviews, Photos and the QR code: built, their database stage (W2) on the shared database since 2026-12-13, real-use test passed 2026-12-14 |
 | 2 | Projects (Phase 7, internal) | Built; on the shared database and switched on since 2026-12-14; real-use test passed that evening |
 | 3 | Project Website tab and public Portfolio (7 + 8.2) | Built; on the shared database since 2026-12-15; controlled real-use test passed 2026-12-15 (staff sign-ins deferred); switched on 2026-12-15; first real project published 2026-12-15 at the owner's request; further projects as the owner asks |
-| 4 | Customers (Phase 6) | Built and tested on this PC; its database stage (Migration 1) on the shared database since 2026-12-16; **switched off** (`CUSTOMERS_ENABLED`), not used with real data yet; activation and its real-use test are the owner's decision (`docs/customers-activation-and-testing.md`) |
+| 4 | Customers (Phase 6) | **Done** (2026-12-16): built and tested; database stage (Migration 1) on the shared database; switched on at 18:03 PHT; real-use test on the live system passed (18:03–18:10 PHT, one archived test customer left); no real customer entered yet |
 | 5 | Overview / Dashboard improvements (Phase 9) | Not started |
 | 6 | Staff Management, Settings and Audit review (Phases 3 and 10) | Not started |
 | 7 | Production readiness, security and deployment (Phase 11) | Not started |

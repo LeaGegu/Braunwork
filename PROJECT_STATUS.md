@@ -407,14 +407,14 @@ No implementation was found for the following roadmap areas:
 
 - *(Updated 2026-12-16:)* Customer Management, simple scope (roadmap
   Phase 6), is now built (committed, not pushed) and its database stage is on
-  the shared database, but it is switched off; see "Customers
-  (Migration 1)".
+  the shared database; switched on since 2026-12-16 (18:03 PHT, real-use
+  test passed); see "Customers (Migration 1)".
 - Projects (roadmap Phase 7): the internal part is built since
   2026-12-14 (see "Projects (internal project management)"; on the
   shared database and switched on since 2026-12-14). Each project's
   Website tab and the public Portfolio followed on 2026-12-15 (one
   shared project record), the customer link with Customers on
-  2026-12-16 (switched off). Still not built: a customer filter in the
+  2026-12-16 (switched on that evening). Still not built: a customer filter in the
   project list.
 - Website Management: the Portfolio was built on 2026-12-15 (see
   "Project Website tab and public Portfolio"). Page Content, Website Photos, Reviews and the website QR code
@@ -1691,7 +1691,7 @@ holds `P0_backup.dump`, real company data: never read, share or delete).
 
 - The points listed under "Not done" in the real-use test above.
 - Customer filter in the project list (not built). The customer link
-  came with Customers on 2026-12-16 (switched off; see "Customers
+  came with Customers on 2026-12-16 (switched on that evening; see "Customers
   (Migration 1)"). The Project Website tab and the Portfolio were built
   on 2026-12-15 (next section).
 
@@ -2750,17 +2750,16 @@ unpublished.**
 - Restore, discard and a non-admin staff member are still unused on the
   live system (as before).
 
-## Customers (Migration 1) — status (2026-12-16); database stage applied on the shared database; Customers still SWITCHED OFF
+## Customers (Migration 1) — status (2026-12-16); database stage applied on the shared database; SWITCHED ON (18:03 PHT); real-use test on the live system PASSED
 
-Customer Management (roadmap Phase 6) is built and tested on this PC
-only; the code is committed on `arvin` (not pushed). Its database stage, Migration 1,
+Customer Management (roadmap Phase 6) is built and tested; the code is
+committed on `arvin` (not pushed). Its database stage, Migration 1,
 was applied on the shared database on 2026-12-16 at the owner's
-approval. **Customers stays switched off:** `CUSTOMERS_ENABLED` is not
-`"true"` (Claude Code never set it; the owner's running backend
-answers `CUSTOMERS_DISABLED`), so the backend uses no customer table
-or column, the customer routes answer 503 `CUSTOMERS_DISABLED`,
-and the pages hide the customer cards. Switching it on is the owner's
-separate decision.
+approval. **Since 2026-12-16 (about 18:03 PHT) Customers is switched
+on:** the owner approved it ("approve, switch Customers on and run the
+test"), and Claude Code added `CUSTOMERS_ENABLED=true` to the owner's
+`backend/.env` in the no-display way. The real-use test passed the same
+evening (see "Switched on and real-use test" below).
 
 ### What was built
 
@@ -2951,10 +2950,68 @@ Remaining, documented, not fixed:
 Activation steps and the real-use test plan (with clearly labelled test
 records, no cleanup without approval): `docs/customers-activation-and-testing.md`.
 
+### Switched on and real-use test, 2026-12-16, 18:03–18:10 PHT: PASS
+
+Plan: `docs/customers-activation-and-testing.md`. Done by Claude Code
+in a separate Edge window the owner signed in to (Claude Code never saw
+the password or the session); every request went through the page's
+own sign-in.
+
+- **Switch (about 18:03 PHT):** `CUSTOMERS_ENABLED=true` added to the
+  owner's `backend/.env` by a small program that appended that one
+  line, read the file back and showed none of it (the other 16
+  settings unchanged); the backend's watch mode restarted. Right after:
+  `GET /api/admin/customers/access` answers 401 without a login (no
+  longer 503); the public website content and the Portfolio list are
+  byte-for-byte the same as before.
+- **Before:** projects 2 (Planning 1, Completed 1), inquiries 3 (New 2,
+  In progress 1), customers 0.
+- **Steps 1–4:** the menu shows Customer Management; the list opens
+  (Active 0 / Archived 0 / All 0). One clearly labelled test customer
+  was created, "TEST Customer – activation check 2026-12-16" (company
+  "Test record – not a customer", notes say it is not a real customer;
+  email `activation-test@example.com`, phone `+1 202 555 0100`, both
+  fake). Found by name and by email; a phone added; a contact label and
+  the company edited. The same email again was refused (409, "This
+  customer already has this contact."; the fake API used in the browser
+  checks says "that contact", a wording difference only).
+- **Steps 5–7, on the inquiry "testing" (chosen by the owner):** the
+  customer card showed and nothing was linked automatically; linked to
+  the test customer with no contact box ticked, then unlinked. The
+  inquiry's own name, email, phone, subject, category, status, message,
+  assignment and follow-up were identical before, during and after.
+- **Step 8, on "Test project (rename me)" (chosen by the owner):**
+  linked to the test customer through the project's Customer card, then
+  the link removed. The project's own details were identical before,
+  during and after.
+- **History:** the test customer's history shows the four actions
+  (inquiry linked, inquiry unlinked, project linked, project unlinked),
+  each with the administrator's name.
+- **Steps 9–10:** archived; the page then says it cannot be linked;
+  the search on the inquiry card and on the project card did not offer
+  it ("No active customer matches."); two direct requests to the
+  backend that went around the page were refused (409
+  `CUSTOMER_ARCHIVED`, nothing linked); unarchived and archived again.
+  **Final state: the test customer is archived**, with no inquiry or
+  project linked (list: Active 0, Archived 1, All 1).
+- **After:** the public website content and the Portfolio list
+  unchanged (same fingerprints as before the switch); projects and
+  inquiries summaries identical to before. No failed request or
+  browser console error except the expected refusals (the duplicate
+  email and the two archived-link attempts) and one 400 from a wrong
+  filter value in Claude Code's own read, not a page request.
+- Signed out with the page's "Log out", the test window closed, its
+  temporary browser profile deleted.
+- **Left on the live system (permanent; the app cannot delete
+  customers):** the archived test customer, its two fake contacts and
+  its four history rows. Nothing else changed.
+
 ### Not done, not verified
 
-- `CUSTOMERS_ENABLED` is off; the Customers page has not been used
-  through the real backend; no real customer exists.
+- No real customer exists yet.
+- Not used live: "Create customer from inquiry" and "Create project
+  from inquiry" (they create permanent records; left out of the test on
+  purpose).
 - No staff member with inquiry rights exists on the shared database,
   so that path was not checked with a real person there.
 - The Customers code and the runner phases are committed on `arvin`, not pushed.
@@ -2991,8 +3048,9 @@ records, no cleanup without approval): `docs/customers-activation-and-testing.md
   Customers. **2026-12-16:** Customer Management built and tested on
   this PC (committed, not pushed); its database stage, Migration 1, applied on
   the shared database (P17 `COMMIT` 16:55 PHT, every check passed, no
-  recovery needed); `CUSTOMERS_ENABLED` stays off. Next, each needing
-  the owner's decision: switching Customers on and a real-use test. *(Before that, 2026-12-13:)* (1) done: W2 approved and
+  recovery needed); switched on at 18:03 PHT at the owner's approval
+  and the real-use test passed (18:03–18:10 PHT). Next in the approved
+  order: Dashboard. *(Before that, 2026-12-13:)* (1) done: W2 approved and
   applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
   photo), which is also the first real use of W1's write paths and of
