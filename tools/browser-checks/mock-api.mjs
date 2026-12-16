@@ -199,6 +199,8 @@ async function api(req, res, url) {
   if (p === '/__test/customers-state') return send(res, 200, customersMock.state(url))
   if (p === '/__test/customers-touch') return send(res, 200, customersMock.touch(url))
   if (p === '/__test/customers-lose-next-answer') { customersMock.loseNextAnswer(); return send(res, 200, { ok: true }) }
+  if (p === '/__test/inquiry-follow-up') return send(res, 200, customersMock.followUp(url))
+  if (p === '/__test/inquiries-fail-next') { customersMock.failNextInquiry(url.searchParams.get('path') ?? ''); return send(res, 200, { ok: true }) }
   if (!me) return send(res, 401, { success: false })
   // Inquiries (enough for the inquiry page) and Customer Management.
   if (p === '/api/admin/gmail/connection') return send(res, 200, { connected: false })

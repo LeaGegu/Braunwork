@@ -111,8 +111,27 @@ export function createCustomersMock({ enabled, profiles, projects, addProject, p
   function inquiriesApi(req, res, url, me) {
     const p = url.pathname
     if (!accessOf(me).canManage) return fail(res, 403, 'Inquiry access is required.')
+    if (failNextInquiry && p === failNextInquiry) { failNextInquiry = ''; return fail(res, 503, 'Database unavailable.') }
     if (p === '/api/admin/inquiries/summary') {
-      return send(res, 200, { success: true, data: { total: inquiries.length, new: inquiries.length, in_progress: 0, waiting: 0, resolved: 0, archived: 0 } })
+      const count = (status) => inquiries.filter((row) => row.status === status).length
+      return send(res, 200, { success: true, data: { total: inquiries.length, new: count('new'), in_progress: count('in_progress'), waiting: count('waiting'), resolved: count('resolved'), archived: count('archived') } })
+    }
+    // Follow-ups for the dashboard, following backend/routes/inquiries.js:
+    // a local day window, open inquiries only, three groups of at most 5.
+    if (p === '/api/admin/inquiries/follow-ups') {
+      const keys = [...url.searchParams.keys()].sort()
+      const start = Date.parse(url.searchParams.get('day_start') ?? '')
+      const end = Date.parse(url.searchParams.get('day_end') ?? '')
+      const hours = (end - start) / 3600000
+      if (keys.join() !== 'day_end,day_start' || !Number.isFinite(hours) || hours < 22 || hours > 26) return fail(res, 400, 'Follow-up query parameters are invalid.')
+      const open = inquiries.filter((row) => ['new', 'in_progress', 'waiting'].includes(row.status) && row.follow_up_at)
+        .sort((a, b) => a.follow_up_at.localeCompare(b.follow_up_at) || a.id.localeCompare(b.id))
+      const group = (test) => {
+        const rows = open.filter((row) => test(Date.parse(row.follow_up_at)))
+        return { count: rows.length, items: rows.slice(0, 5).map(({ id, name, subject, status, follow_up_at, follow_up_note }) => ({ id, name, subject, status, follow_up_at, follow_up_note })) }
+      }
+      const upcomingEnd = end + 7 * 86400000
+      return send(res, 200, { success: true, data: { overdue: group((t) => t < start), today: group((t) => t >= start && t < end), upcoming: group((t) => t >= end && t < upcomingEnd), upcoming_days: 7 } })
     }
     if (p === '/api/admin/inquiries/assignees') {
       return send(res, 200, { success: true, data: Object.values(profiles).filter((pr) => pr.is_active && (pr.role === 'admin' || pr.can_manage_inquiries)).map((pr) => ({ id: pr.id, full_name: pr.full_name })) })
@@ -318,5 +337,23 @@ export function createCustomersMock({ enabled, profiles, projects, addProject, p
     return { ok: Boolean(row) }
   }
 
-  return { inquiriesApi, customersApi, state, touch, loseNextAnswer: () => { loseNext = true }, inquiries }
+  // For the dashboard checks: give an inquiry (found by subject, or a new
+  // sample one) a follow-up time and a status.
+  let failNextInquiry = ''
+  function followUp(url) {
+    const subject = url.searchParams.get('subject') ?? ''
+    let row = inquiries.find((item) => item.subject === subject)
+    if (!row && url.searchParams.get('add') === '1') {
+      const n = inquiries.length + 1
+      row = { id: `30000000-0000-4000-8000-${String(n).padStart(12, '0')}`, name: `Sample Person ${n}`, email: `person${n}@example.com`, phone: '', category: 'Others', subject, message: 'Sample message.', status: 'new', created_at: now(), updated_at: now(), assigned_to: null, assigned_to_name: null, follow_up_at: null, follow_up_note: null, customer_id: null }
+      inquiries.push(row)
+    }
+    if (!row) return { ok: false }
+    if (url.searchParams.has('at')) row.follow_up_at = url.searchParams.get('at') || null
+    if (url.searchParams.has('note')) row.follow_up_note = url.searchParams.get('note') || null
+    if (url.searchParams.has('status')) row.status = url.searchParams.get('status')
+    return { ok: true, id: row.id }
+  }
+
+  return { inquiriesApi, customersApi, state, touch, followUp, failNextInquiry: (path) => { failNextInquiry = path }, loseNextAnswer: () => { loseNext = true }, inquiries }
 }

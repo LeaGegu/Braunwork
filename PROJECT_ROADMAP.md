@@ -413,6 +413,9 @@ demonstrated need.
 **Expected completion:** Authorized users see accurate counts and recent
 items, without exposing information beyond their permissions.
 
+**Status (2026-12-16):** built and tested; see PROJECT_STATUS.md,
+"Dashboard (roadmap Phase 9)".
+
 ## 10. Settings, Audit Logs and System Administration
 
 **Purpose:** Controlled administration and accountability as the platform
@@ -473,7 +476,7 @@ per page.
 | 2 | Projects (Phase 7, internal) | Built; on the shared database and switched on since 2026-12-14; real-use test passed that evening |
 | 3 | Project Website tab and public Portfolio (7 + 8.2) | Built; on the shared database since 2026-12-15; controlled real-use test passed 2026-12-15 (staff sign-ins deferred); switched on 2026-12-15; first real project published 2026-12-15 at the owner's request; further projects as the owner asks |
 | 4 | Customers (Phase 6) | **Done** (2026-12-16): built and tested; database stage (Migration 1) on the shared database; switched on at 18:03 PHT; real-use test on the live system passed (18:03–18:10 PHT, one archived test customer left); no real customer entered yet |
-| 5 | Overview / Dashboard improvements (Phase 9) | Not started |
+| 5 | Overview / Dashboard improvements (Phase 9) | Built and tested (2026-12-16): follow-ups, project and customer counts, recent inquiries and projects; no database change; look-only check on the live system passed (18:29 PHT); committed on `arvin`, not pushed |
 | 6 | Staff Management, Settings and Audit review (Phases 3 and 10) | Not started |
 | 7 | Production readiness, security and deployment (Phase 11) | Not started |
 

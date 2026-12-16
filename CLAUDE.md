@@ -1445,6 +1445,27 @@ Details: `PROJECT_STATUS.md`, "Customers (Migration 1)".
   database (none exists); the two "create from inquiry" actions live;
   the code is committed on `arvin`, not pushed.
 
+## Dashboard (Phase 9) — built and tested (2026-12-16); look-only check on the live system passed (18:29 PHT); committed on `arvin`, not pushed
+
+Details: `PROJECT_STATUS.md`, "Dashboard (roadmap Phase 9)".
+
+- `/admin` (`src/admin/AdminDashboard.jsx`, logic in
+  `src/admin/dashboard.js`): follow-ups (overdue, due today, next 7
+  days; open inquiries only; 5 per group with "and N more"), inquiry
+  counts, active projects (Planning + Ongoing + On hold) and completed
+  projects, active customers (archived beside it), 5 recent inquiries
+  and 5 recent projects. Read only, no charts, no database change.
+- Inquiry and customer parts only for administrators and staff with
+  inquiry rights (the backend decides; the page does not ask
+  otherwise); projects for every active staff member; a switched-off
+  feature is not shown; each part fails on its own with "Try again".
+- Backend: `GET /api/admin/inquiries/follow-ups?day_start=&day_end=`
+  (inquiry managers, own token; the page sends its local day, the
+  backend checks it strictly). Browser checks:
+  `tools/browser-checks/drive-dashboard.mjs`.
+- `eslint.config.js` ignores `tools/browser-checks/.edge-profile-*/`
+  (Edge writes JavaScript files into those git-ignored folders).
+
 ## Security requirements
 
 Always validate input on the backend, enforce auth and permissions, keep

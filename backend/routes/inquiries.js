@@ -33,6 +33,15 @@ const inquirySorts = new Map([
   ['recently_updated', { field: 'updated_at', ascending: false }],
   ['oldest_updated', { field: 'updated_at', ascending: true }],
 ]);
+// Dashboard follow-ups: open inquiries only (a resolved or archived inquiry
+// needs no follow-up), grouped by the caller's own calendar day.
+const followUpOpenStatuses = ['new', 'in_progress', 'waiting'];
+const followUpFields = 'id, name, subject, status, follow_up_at, follow_up_note';
+const followUpItemsPerGroup = 5;
+const followUpUpcomingDays = 7;
+const hourMs = 60 * 60 * 1000;
+const timestampWithZonePattern =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/i;
 const attachmentMimeTypes = new Set([
   'image/jpeg',
   'image/png',
@@ -151,6 +160,46 @@ function parseInquiryQuery(query) {
     category: category?.trim(),
     assignedTo,
     sort,
+  };
+}
+
+// The caller's "today" as two instants (start and end of their local day).
+// Accepted only when it is a plausible day close to the server's clock, so
+// the grouping cannot be stretched into a broader query.
+function parseFollowUpWindow(query, now = Date.now()) {
+  const keys = Object.keys(query);
+  if (
+    keys.length !== 2 ||
+    !keys.includes('day_start') ||
+    !keys.includes('day_end')
+  ) {
+    return null;
+  }
+  const { day_start: dayStartText, day_end: dayEndText } = query;
+  if (
+    typeof dayStartText !== 'string' ||
+    typeof dayEndText !== 'string' ||
+    !timestampWithZonePattern.test(dayStartText) ||
+    !timestampWithZonePattern.test(dayEndText)
+  ) {
+    return null;
+  }
+  const dayStart = Date.parse(dayStartText);
+  const dayEnd = Date.parse(dayEndText);
+  const length = dayEnd - dayStart;
+  if (
+    !Number.isFinite(dayStart) ||
+    !Number.isFinite(dayEnd) ||
+    length < 22 * hourMs ||
+    length > 26 * hourMs ||
+    Math.abs(dayStart - now) > 48 * hourMs
+  ) {
+    return null;
+  }
+  return {
+    dayStart: new Date(dayStart).toISOString(),
+    dayEnd: new Date(dayEnd).toISOString(),
+    upcomingEnd: new Date(dayEnd + followUpUpcomingDays * 24 * hourMs).toISOString(),
   };
 }
 
@@ -386,6 +435,67 @@ export function createInquiriesRouter({
       return res.status(200).json({ success: true, data });
     } catch (error) {
       logDatabaseFailure(logger, 'assignee options lookup', error);
+      return databaseUnavailable(res);
+    }
+  });
+
+  // Follow-ups for the Dashboard: overdue (before the caller's today),
+  // due today, and the next seven days. Each group has its exact count and
+  // its first few inquiries, earliest first. Read-only, with the caller's
+  // own token, so the database decides which inquiries they may see.
+  router.get('/follow-ups', async (req, res) => {
+    const window = parseFollowUpWindow(req.query);
+    if (!window) {
+      return res.status(400).json({
+        success: false,
+        message: 'Follow-up query parameters are invalid.',
+      });
+    }
+
+    try {
+      const supabase = req.app.locals.createAuthenticatedSupabaseClient(
+        req.accessToken,
+      );
+      const group = (applyRange) => applyRange(
+        supabase
+          .from('inquiries')
+          .select(followUpFields, { count: 'exact' })
+          .in('status', followUpOpenStatuses),
+      )
+        .order('follow_up_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(0, followUpItemsPerGroup - 1);
+
+      const results = await Promise.all([
+        group((query) => query.lt('follow_up_at', window.dayStart)),
+        group((query) => query
+          .gte('follow_up_at', window.dayStart)
+          .lt('follow_up_at', window.dayEnd)),
+        group((query) => query
+          .gte('follow_up_at', window.dayEnd)
+          .lt('follow_up_at', window.upcomingEnd)),
+      ]);
+      const failed = results.find(({ data, count, error }) =>
+        error ||
+        !Array.isArray(data) ||
+        !Number.isSafeInteger(count) ||
+        count < 0
+      );
+      if (failed) {
+        logDatabaseFailure(logger, 'follow-up lookup', failed.error);
+        return databaseUnavailable(res);
+      }
+
+      const [overdue, today, upcoming] = results.map(({ data, count }) => ({
+        count,
+        items: data,
+      }));
+      return res.status(200).json({
+        success: true,
+        data: { overdue, today, upcoming, upcoming_days: followUpUpcomingDays },
+      });
+    } catch (error) {
+      logDatabaseFailure(logger, 'follow-up lookup', error);
       return databaseUnavailable(res);
     }
   });

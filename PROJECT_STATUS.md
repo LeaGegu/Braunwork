@@ -392,9 +392,9 @@ Earlier record (verified 2026-12-09, after the push):
   target environment, the production Secret Manager provider, the production
   Message-ID domain, a Pub/Sub subscription and automatic message sync, and a
   live test of the staff-reply delivery check.
-- **Dashboard:** Inquiry status counts exist. The other planned items
-  (follow-ups, customer and project counts, recent inquiries and projects;
-  roadmap Phase 9) do not.
+- **Dashboard:** *(Updated 2026-12-16:)* the planned items are built
+  (follow-ups, customer and project counts, recent inquiries and
+  projects; roadmap Phase 9); see "Dashboard (roadmap Phase 9)".
 - **Inquiry conversation:** The detail view shows inbound, outbound and
   internal-note messages. Internal notes use
   `POST /api/admin/inquiries/:inquiryId/messages`; customer replies use the
@@ -420,8 +420,8 @@ No implementation was found for the following roadmap areas:
   "Project Website tab and public Portfolio"). Page Content, Website Photos, Reviews and the website QR code
   are built since 2026-12-13 (see "Website Management beyond W1"); their
   database stage (W2) is on the shared database since 2026-12-13.
-- Dashboard improvements (roadmap Phase 9): follow-ups, customer and project
-  counts, recent inquiries and projects.
+- *(Updated 2026-12-16:)* Dashboard improvements (roadmap Phase 9) are
+  now built; see "Dashboard (roadmap Phase 9)".
 - Automatic Gmail synchronization through the intended Pub/Sub flow (manual
   import, replies, threading and delivery checks already exist).
 - Settings, audit logs, and broader system administration (roadmap Phase 10;
@@ -3016,6 +3016,63 @@ own sign-in.
   so that path was not checked with a real person there.
 - The Customers code and the runner phases are committed on `arvin`, not pushed.
 
+## Dashboard (roadmap Phase 9) — 2026-12-16; built and tested on this PC; look-only check on the live system PASSED (18:29 PHT); committed on `arvin` (not pushed)
+
+The owner approved the plan ("approve, start the Dashboard"). No
+database change, no new setting or switch.
+
+- **What it shows** (`/admin`, `src/admin/AdminDashboard.jsx`, page
+  logic in `src/admin/dashboard.js`):
+  - Follow-ups in three groups: overdue, due today, next 7 days (open
+    inquiries only: New, In progress, Waiting). Each group shows its
+    count and its first 5 items, oldest first, each linking to the
+    inquiry, with "and N more" pointing to Inquiry Management.
+  - The inquiry counts by status (as before).
+  - Active projects (Planning + Ongoing + On hold), completed projects
+    (Cancelled counts as neither), and active customers with the
+    archived number beside it; each links to its page.
+  - The 5 newest inquiries and the 5 most recently updated projects.
+  - A Refresh button. The old "Planned modules" box and workspace card
+    are removed.
+- **Who sees what:** follow-ups, inquiries and customers only for
+  administrators and staff with inquiry-management access (the existing
+  backend rules decide; the page does not even ask otherwise). Everyone
+  active sees the projects. Staff without inquiry rights see a short
+  note instead. A switched-off feature (Projects, Customers) is simply
+  not shown. Each part loads on its own: one that fails shows its own
+  message and "Try again"; the others stay.
+- **New backend route:** `GET /api/admin/inquiries/follow-ups?day_start=&day_end=`
+  (inquiry managers only, the person's own token, read only). The page
+  sends its own local day; the backend checks it strictly (exactly
+  those two values, times with a zone, 22–26 hours long, near the
+  server's time) and answers the three groups with exact counts and at
+  most 5 items each (name, subject, status, follow-up time and note).
+- **Tests (2026-12-16):** backend 419/419 (5 new for the route);
+  frontend, shared and tools 297/297 (8 new for the page logic); lint
+  and build passed; `git diff --check` clean; browser checks 488/488
+  (15 + 203 + 21 + 66 + 76 + 70 + **37 new Dashboard checks**: counts,
+  grouping, "and 2 more", links, a failing part with "Try again",
+  staff with and without inquiry rights, Projects and Customers
+  switched off, phone width; screenshots looked at). The fake API
+  gained a follow-ups route and two test helpers.
+- **Lint fix on the way:** Edge had put JavaScript files into the
+  git-ignored browser-check profile folders, and `npm run lint`
+  failed on them (6746 errors, none in project code).
+  `eslint.config.js` now ignores `tools/browser-checks/.edge-profile-*/`.
+- **Look-only check on the live system (2026-12-16, 18:29 PHT): PASS,
+  14/14.** In a separate Edge window the owner signed in to; Claude
+  Code only read the page and pressed Refresh, then signed out, closed
+  the window and deleted its profile. Every Dashboard request answered
+  200, including the new follow-ups route through the owner's running
+  backend; no page errors; the numbers equal the server's own counts
+  (inquiries 3: New 2, In progress 1; projects 2: active 1 (Planning),
+  completed 1; customers: 0 active, 1 archived; no follow-ups set);
+  3 recent inquiries and 2 recent projects; no sideways scrolling at the
+  window's width or at phone width. Nothing was created or changed.
+- **Not verified live:** follow-ups with real items (none are set on
+  the live system); a staff member without inquiry rights signed in
+  there (none exists to try).
+
 ## Next steps
 
 - **Execution order since 2026-12-12 (owner):** one Admin page at a time;
@@ -3049,8 +3106,10 @@ own sign-in.
   this PC (committed, not pushed); its database stage, Migration 1, applied on
   the shared database (P17 `COMMIT` 16:55 PHT, every check passed, no
   recovery needed); switched on at 18:03 PHT at the owner's approval
-  and the real-use test passed (18:03–18:10 PHT). Next in the approved
-  order: Dashboard. *(Before that, 2026-12-13:)* (1) done: W2 approved and
+  and the real-use test passed (18:03–18:10 PHT). Then the Dashboard
+  was built and tested on this PC, and a look-only check on the live
+  system passed (18:29 PHT; see "Dashboard (roadmap Phase 9)"). Next in
+  the approved order: Staff Management, Settings and Audit review. *(Before that, 2026-12-13:)* (1) done: W2 approved and
   applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
   photo), which is also the first real use of W1's write paths and of

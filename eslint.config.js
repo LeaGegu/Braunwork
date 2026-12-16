@@ -5,7 +5,9 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // Browser profiles made by the browser checks (git-ignored; Edge puts its
+  // own scripts there).
+  globalIgnores(['dist', 'tools/browser-checks/.edge-profile-*/']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
