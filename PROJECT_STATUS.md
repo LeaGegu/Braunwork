@@ -745,9 +745,9 @@ verification.
   - *Not done or unverified:* EX-2; the Supabase Backups page (the
     runner's own backup copy was saved instead); who applied Migration A
     on the shared database and when; the status of the one confirmation
-    job found there (if it is still `pending`, the worker sends it once a
-    backend with Gmail connected runs against the shared database; unsent
-    jobs expire 30 days after they were created). `WEBSITE_CMS_ENABLED`
+    job found there *(read on 2026-12-16: already sent on 2026-11-28; see
+    "Queued confirmation email checked" in the Settings section)*.
+    `WEBSITE_CMS_ENABLED`
     was not changed (the owner sets it) and no backend was run against
     the shared database.
   - *Evidence (git-ignored, on the owner's PC):*
@@ -3258,12 +3258,51 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
     deleted.
   - *Seen on the way (not changed):* the System tab says a Gmail mailbox
     is linked to the owner's backend and inquiry confirmations are
-    switched on there.
+    switched on there (checked the same night; next entry).
   - *Still not verified live:* the administrator's name on a staff
     change (the `x-braunwork-actor` header through Supabase's hosted
     gateway; no staff change was made); a staff member being refused
     (no staff login was used; covered by the checks of the stage and the
     automated tests).
+- **Queued confirmation email checked, 2026-12-16, 22:07 PHT: already
+  sent on 2026-11-28, nothing pending.** Asked for by the owner after
+  the note above; read-only (no send, resend, change or delete; no
+  Gmail, SMTP or environment setting touched; no SQL).
+  - *How:* a separate Edge window the owner signed in to; for 5 seconds
+    the page's own client made GET requests only (the inquiry list, each
+    inquiry's details with its "Customer confirmation email" status from
+    `get_inquiry_confirmation_status`, the Gmail link status, Settings →
+    System); 0 other requests. Names, addresses and messages were not
+    printed.
+  - *The job:* status `sent` at 2026-11-28 13:40:55 PHT, 1 send
+    attempt, 0 Sent-folder checks, no error, last changed at that
+    moment. It belongs to the inquiry "Email Test" (category Modular
+    Kitchen, received 2026-11-28 13:09:28 PHT, status New,
+    `fd30450b-e223-4167-8972-87aa59c377bd`); its address is neither the
+    testing mailbox nor a fake test address, so the email reached a
+    real inbox. Who ran the backend that sent it is unknown (most
+    likely the day Migration A was applied there; that is also
+    unverified). The other two inquiries have no confirmation job (they
+    are older than Migration A).
+  - *The rest of the queue:* the runs of 2026-12-16 (16:48 to 21:42 PHT)
+    recorded exactly 1 job there, with an identical fingerprint of the
+    whole row each time; still 3 inquiries at 22:07 PHT.
+  - *Risk:* none from this job. The database hands out only waiting,
+    failed, uncertain or stuck jobs, never a `sent` one, and a sent job's
+    recipient details are cleared; the worker's daily purge deletes the
+    record about 90 days after sending (sends nothing). **By design,
+    from now on:** the owner's backend runs the worker (System:
+    `worker_on: true`) with `braunworktesting@gmail.com` linked and
+    connected, so every new public inquiry gets one confirmation email
+    from that mailbox within about a minute, at the address typed into
+    the form, while that backend runs. Since this PC's website writes to
+    the shared database, never submit the form with a real person's
+    address unless they should get that email.
+  - *Afterwards:* the window was closed and its temporary profile
+    deleted. The "Log out" click of the script hit another element (the
+    page went to the inquiry list, which only reads), so the sign-out
+    itself was not confirmed; the session existed only in that deleted
+    profile.
 
 ## Next steps
 

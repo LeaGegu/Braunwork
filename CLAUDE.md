@@ -362,10 +362,8 @@ PASS, every phase.** Details: `PROJECT_STATUS.md` (W1 section) and
   `graphql_public`, the owner answered "yup"; Claude Code did not see the
   page, and the database holds no such setting to read).
 - **Open:** the Supabase Backups page was not looked at (the runner's own
-  backup copy was saved); the status of the one confirmation job was not
-  read (if it is still `pending`, the worker sends it once a backend with
-  Gmail connected runs there; unsent jobs expire 30 days after they were
-  created).
+  backup copy was saved). *(The one confirmation job was read on
+  2026-12-16: already `sent` on 2026-11-28, see "Known risks" 1.)*
 - The local baseline is unchanged: Migration A plus the fix, **no W1**
   (W1 is applied locally only inside test sessions).
 
@@ -1611,10 +1609,17 @@ only for work that is implemented and verified.
 1. **Duplicate inquiries on retry / confirmation retries:** fixed in code
    (Migration A + L7: idempotent submit, queued confirmations, background
    worker). Migration A is on the shared DB (found applied on 2026-12-12,
-   see "SQL migrations"), so the updated backend can run against it. One
-   confirmation job already exists there (status not read): if it is still
-   `pending`, the worker sends it once Gmail is connected, up to 30 days
-   after the job was created.
+   see "SQL migrations"), so the updated backend can run against it. The
+   one confirmation job there was read on 2026-12-16 (22:07 PHT, read-only,
+   through the signed-in inquiry page): status `sent` on 2026-11-28 at
+   13:40:55 PHT, 1 attempt, for the inquiry "Email Test" (`fd30450b-…`,
+   received 13:09 PHT that day) to a real address. Final: the database
+   never hands out a `sent` job again; the daily purge removes its record
+   about 90 days after sending. Who ran the backend that sent it is
+   unknown. Since 2026-12-16 the owner's backend runs the worker with the
+   testing mailbox linked, so every new public inquiry gets one automatic
+   confirmation email within about a minute (by design): never submit the
+   form with a real person's address unless they should get it.
 2. Confirmation emails passed a real Gmail test (one email, reference found
    in Sent). The staff-reply delivery check is tested with mocks only; staff
    replies that were already `uncertain` before the reference line existed
