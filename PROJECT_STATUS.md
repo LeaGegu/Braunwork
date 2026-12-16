@@ -3347,9 +3347,10 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
     invited themselves, with their own email, as a member of the
     Cloudflare account with the role "Super Administrator – All
     Privileges" (Manage Account → Members → Invite), so the domain no
-    longer depends on the company Gmail login alone. Reported by the
-    owner; Claude Code did not see the Members page, so whether the
-    invitation shows "Accepted" is not checked. A company owner (for
+    longer depends on the company Gmail login alone. The owner then
+    accepted the invitation and reported that the Members page shows
+    it as "Accepted" (2026-12-17; Claude Code did not see the page
+    itself). A company owner (for
     example the founder) may be added later the same way.
   - *Not done yet (on hold by the owner since 2026-12-17):* two-step
     login on the Cloudflare account (skipped during sign-up); the
