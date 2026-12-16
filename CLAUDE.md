@@ -1500,7 +1500,11 @@ decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   header `x-braunwork-actor`. The actor is ALWAYS `req.user.id` from
   the verified session; never take it from the body, query string or a
   browser header. The database trusts the header only with the server
-  key and only for an active administrator.
+  key and only for an active administrator. **Seen working on the live
+  system on 2026-12-17:** the test staff invitation (00:38 PHT) is in
+  Activity with the owner's administrator name, so Supabase's hosted
+  gateway passes the header on; the System tab showed that attempt as
+  accepted (owner's screenshots).
 - **Switch:** `ACTIVITY_ENABLED` must be exactly `"true"` to READ the
   history (503 `ACTIVITY_DISABLED` otherwise; no A1 function called;
   a database without A1 answers 503 `ACTIVITY_NOT_INSTALLED`). It
@@ -1642,7 +1646,8 @@ only for work that is implemented and verified.
    The owner entered the new Resend key in Supabase's SMTP settings
    themselves. A test invitation ("Test Staff (verification)", role
    Staff, no inquiry access, an address of the owner's choosing)
-   arrived, the account was set up and signed in. Details:
+   arrived, the account was set up and signed in; Activity names the
+   owner as the inviter and System shows the attempt accepted. Details:
    `PROJECT_STATUS.md`, "Staff invitations work again". Earlier
    record: `POST /api/admin/staff` answered 503 because Supabase Auth answered
    the invitation with HTTP 500 (it cannot send the email). No account

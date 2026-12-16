@@ -3130,8 +3130,10 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   Activity tab on the live system (done 2026-12-16 after the switch, see
   "Reading switched on" below); that Supabase's hosted API gateway passes the actor header on to the
   database (proven only through a bare PostgREST v16.6; if it does not,
-  staff changes would be recorded as "Server (unidentified)"); a real
-  staff invitation result in the System tab; the Settings page signed
+  staff changes would be recorded as "Server (unidentified)") *(both
+  seen working on the live system on 2026-12-17, see "Staff invitations
+  work again")*; a real staff invitation result in the System tab
+  *(seen 2026-12-17, same entry)*; the Settings page signed
   in on the live system.
 - **Runner phases P18/P19 written and rehearsed (2026-12-16, about
   20:25–20:40 PHT; throwaway containers only, the shared database not
@@ -3263,9 +3265,10 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
     switched on there (checked the same night; next entry).
   - *Still not verified live:* the administrator's name on a staff
     change (the `x-braunwork-actor` header through Supabase's hosted
-    gateway; no staff change was made); a staff member being refused
-    (no staff login was used; covered by the checks of the stage and the
-    automated tests).
+    gateway; no staff change was made) *(seen working on 2026-12-17,
+    see "Staff invitations work again" below)*; a staff member being
+    refused (no staff login was used; covered by the checks of the
+    stage and the automated tests).
 - **Queued confirmation email checked, 2026-12-16, 22:07 PHT: already
   sent on 2026-11-28, nothing pending.** Asked for by the owner after
   the note above; read-only (no send, resend, change or delete; no
@@ -3405,14 +3408,23 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
     for staff with inquiry access; Website Management shows "No
     website access." (00:39 PHT).
   - *Left on the live system:* the test staff account (permanent, as
-    with every staff account). The Activity history should hold the
-    invitation; not looked at.
-  - *Not verified:* the administrator's name on that staff change in
-    the Activity history (the `x-braunwork-actor` header through
-    Supabase's hosted gateway); the System tab's "last invitation"
-    line; the requests a staff member must be refused (the prepared
-    staff sign-in check of 2026-12-15 was not run; only the owner's
-    own look as the test staff member).
+    with every staff account) and its Activity record.
+  - *Activity and System, seen on the owner's screenshots (about
+    00:42–00:44 PHT):* Settings → Activity's newest entry is "Invited
+    Test Staff (verification) · Role: Staff · Cannot manage
+    inquiries", by the owner's administrator account, Dec 17, 12:38
+    AM, the first record of the A1 history on the live system; the
+    older website entries below it also name the owner and none reads
+    "Server (unidentified)". **So Supabase's hosted gateway passes the
+    `x-braunwork-actor` header on to the database, and A1 records the
+    administrator who acted.** Settings → System: "Staff invitation
+    emails · Last attempt accepted", Dec 17, 12:38 AM (the backend
+    last started 12:37 AM); the Gmail testing mailbox linked and
+    inquiry confirmations switched on (unchanged); the video tools
+    found (12:42 AM). Claude Code did not open these pages itself.
+  - *Not verified:* the requests a staff member must be refused (the
+    prepared staff sign-in check of 2026-12-15 was not run; only the
+    owner's own look as the test staff member).
 
 ## Next steps
 
