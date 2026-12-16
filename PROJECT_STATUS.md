@@ -2121,7 +2121,9 @@ enabled, published, deleted or changed; no SQL was run.
   account (for example a Gmail account with an app password); the
   secret is entered by the owner. **Until that is fixed no new staff
   member can be invited** (except at the Resend account's own address),
-  so it is a launch item. Small fix made on the way: the backend's log
+  so it is a launch item. *(Fixed on 2026-12-17 with a verified
+  company sender; see "Staff invitations work again" in the Settings
+  section.)* Small fix made on the way: the backend's log
   line for a failed staff action now also carries the HTTP status and
   the error's type (it said only `code: 'unknown'`), never the message;
   backend tests 376/376. The owner's backend had stopped during this
@@ -3365,8 +3367,52 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   - *Not touched:* no DNS record, no website connection, no Email
     Routing or "Deploy a site", no Resend or Supabase setting, no code
     or database change. Next uses of the domain (each the owner's
-    decision): the Resend sender for staff invitations (risk 4a), the
-    email plan, and the go-live (Step 7).
+    decision): the Resend sender for staff invitations (risk 4a; done
+    on 2026-12-17, next entry), the email plan, and the go-live
+    (Step 7).
+- **Staff invitations work again, 2026-12-17, 00:28–00:39 PHT (known
+  risk 4a fixed).** The owner set up a verified company sender, guided
+  step by step by Claude Code, who signed in to none of the accounts
+  and never saw a key; Claude Code saw the owner's screenshots and
+  looked up the public DNS records.
+  - *Resend:* a new account signed up with the company Gmail
+    `braunworkbuilderscorp@gmail.com` (the earlier account, signed in
+    with a GitHub login, is no longer used; nothing in it is needed).
+    Domain `mail.braunwork.com` added at 00:28 PHT, region Tokyo
+    (ap-northeast-1); its records were added with Resend's Cloudflare
+    "Auto configure", approved by the owner in their own Cloudflare
+    login; **verified at 00:30 PHT** (DKIM and sending verified,
+    "Enable Sending" on). Not added: the recommended DMARC record (it
+    would sit on `braunwork.com` itself; a later small step).
+    "Enable receiving" stays off.
+  - *DNS (read-only public look-up, about 00:32 PHT):* TXT
+    `resend._domainkey.mail.braunwork.com` (DKIM) and the sending
+    records under `send.mail.braunwork.com` (MX and SPF through
+    Resend's CNAME); Resend also lists a CNAME `rsend.mail`.
+    `braunwork.com` itself still has no MX, TXT, A or DMARC record.
+  - *Supabase Auth SMTP (entered by the owner):* sender
+    `noreply@mail.braunwork.com`, sender name "Braunwork Builders
+    Corporation", host `smtp.resend.com`, port 465, username `resend`,
+    password a new Resend key with sending access for
+    `mail.braunwork.com` only (named "Supabase staff invitations").
+  - *Test:* the owner invited "Test Staff (verification)" (role Staff,
+    no inquiry access) at an address of their own choosing (not
+    recorded here) from Settings → Team; the invitation arrived, the
+    account was set up and signed in (about 00:38 PHT). Seen on the
+    owner's screenshots: the sidebar shows only Dashboard, Project
+    Management and Website Management; the Dashboard shows projects
+    only, with the note that inquiries, follow-ups and customers are
+    for staff with inquiry access; Website Management shows "No
+    website access." (00:39 PHT).
+  - *Left on the live system:* the test staff account (permanent, as
+    with every staff account). The Activity history should hold the
+    invitation; not looked at.
+  - *Not verified:* the administrator's name on that staff change in
+    the Activity history (the `x-braunwork-actor` header through
+    Supabase's hosted gateway); the System tab's "last invitation"
+    line; the requests a staff member must be refused (the prepared
+    staff sign-in check of 2026-12-15 was not run; only the owner's
+    own look as the test staff member).
 
 ## Next steps
 

@@ -1630,8 +1630,21 @@ only for work that is implemented and verified.
 3. The worker logs `mailbox NOT_CONNECTED` on every run while no mailbox is
    connected (codes only; just noise).
 4. The company "new inquiry" notification email is not implemented.
-4a. **Staff invitations fail on the live system (found 2026-12-15):**
-   `POST /api/admin/staff` answers 503 because Supabase Auth answers
+4a. **Staff invitations failed on the live system (found 2026-12-15;
+   FIXED 2026-12-17, about 00:36 PHT):** Supabase Auth now sends
+   through a company Resend account (signed up with
+   `braunworkbuilderscorp@gmail.com`; the older GitHub-login Resend
+   account is no longer used) from `noreply@mail.braunwork.com`
+   ("Braunwork Builders Corporation"); the domain `mail.braunwork.com`
+   is verified in Resend, its DNS records added by Resend's Cloudflare
+   "Auto configure" and approved by the owner in their own login (only
+   under `mail.braunwork.com`; `braunwork.com` itself has no record).
+   The owner entered the new Resend key in Supabase's SMTP settings
+   themselves. A test invitation ("Test Staff (verification)", role
+   Staff, no inquiry access, an address of the owner's choosing)
+   arrived, the account was set up and signed in. Details:
+   `PROJECT_STATUS.md`, "Staff invitations work again". Earlier
+   record: `POST /api/admin/staff` answered 503 because Supabase Auth answered
    the invitation with HTTP 500 (it cannot send the email). No account
    is created. Cause (owner's dashboard screenshots, 2026-12-15):
    custom SMTP is on and uses Resend's shared test sender
@@ -1646,7 +1659,7 @@ only for work that is implemented and verified.
    (the owner's own login) invited 2026-12-17, auto-renew on, DNS at
    Cloudflare, expires 2027-12-16; `PROJECT_STATUS.md`, "Company
    domain `braunwork.com` registered"), so the domain for a verified
-   Resend sender exists; nothing is set up on it yet. Never change its
+   Resend sender exists (set up 2026-12-17, see above). Never change its
    DNS, Email Routing or registrant details yourself: the owner does
    that in their own Cloudflare login, guided step by step. The backend log line for a
    failed staff action carries `code`, and since 2026-12-15 also
