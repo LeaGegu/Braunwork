@@ -3343,15 +3343,24 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
     details redacted from public WHOIS, the organization not displayed.
     1 year, automatic renewal on; 11.17 US dollars, no tax added at
     checkout. WHOIS privacy, DNSSEC and email forwarding included.
-  - *Not done yet (the owner's list):* two-step login on the Cloudflare
-    account (skipped during sign-up); the registrant phone is a
-    personal number for now (to become the company phone; a phone or
-    address edit is not a change of registrant); the registrant address
-    holds only the city (the street and barangay to come from the SEC or
-    BIR papers); a second company administrator on the account; the
-    ICANN contact-verification email (the account email was verified at
-    sign-up; whether a separate verification is needed was to be checked
-    in the inbox).
+  - *Second administrator (2026-12-17, about 00:15 PHT):* the owner
+    invited themselves, with their own email, as a member of the
+    Cloudflare account with the role "Super Administrator – All
+    Privileges" (Manage Account → Members → Invite), so the domain no
+    longer depends on the company Gmail login alone. Reported by the
+    owner; Claude Code did not see the Members page, so whether the
+    invitation shows "Accepted" is not checked. A company owner (for
+    example the founder) may be added later the same way.
+  - *Not done yet (on hold by the owner since 2026-12-17):* two-step
+    login on the Cloudflare account (skipped during sign-up); the
+    registrant phone is a personal number for now (to become the
+    company phone; a phone or address edit is not a change of
+    registrant); the registrant address holds only the city (the
+    street and barangay to come from the SEC or BIR papers). Still
+    open as well: the ICANN contact-verification email (the account
+    email was verified at sign-up; whether a separate verification is
+    needed was to be checked in the inbox, within 15 days of
+    registration).
   - *Not touched:* no DNS record, no website connection, no Email
     Routing or "Deploy a site", no Resend or Supabase setting, no code
     or database change. Next uses of the domain (each the owner's

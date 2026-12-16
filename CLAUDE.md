@@ -1642,7 +1642,8 @@ only for work that is implemented and verified.
    and enters the secret. **Since 2026-12-16 (23:55 PHT) the company
    owns `braunwork.com`** (Cloudflare Registrar, registrant
    Organization Braunwork Builders Corporation, account on
-   `braunworkbuilderscorp@gmail.com`, auto-renew on, DNS at
+   `braunworkbuilderscorp@gmail.com`, a second Super Administrator
+   (the owner's own login) invited 2026-12-17, auto-renew on, DNS at
    Cloudflare, expires 2027-12-16; `PROJECT_STATUS.md`, "Company
    domain `braunwork.com` registered"), so the domain for a verified
    Resend sender exists; nothing is set up on it yet. Never change its
