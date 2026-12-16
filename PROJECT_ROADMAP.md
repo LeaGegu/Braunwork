@@ -6,9 +6,9 @@ already complete. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the current
 codebase assessment and [PROJECT_DECISIONS.md](PROJECT_DECISIONS.md) for
 confirmed decisions and open questions.
 
-Last updated: 2026-12-13 (new execution order: one Admin page at a time,
-Website Management first; Page Content, Reviews, Website Photos and the
-website QR code are built, their database stage is proposed).
+Last updated: 2026-12-16 (Customers built, its database stage applied
+on the shared database, switched off). Before that 2026-12-13 (new
+execution order: one Admin page at a time, Website Management first).
 
 ## Current priorities
 
@@ -36,8 +36,8 @@ expansion possible without building it now.
   tab** holds the project's public portfolio content and publishing. Website →
   Portfolio manages which published projects are visible and in what order.
   There are never duplicate project records.
-- Access rules for Customers and Projects still need confirmation (see "Open
-  questions").
+- Access rules: Projects decided 2026-12-14; Customers decided
+  2026-12-16 (administrators and staff who manage inquiries).
 
 ## 1. Public website
 
@@ -172,9 +172,19 @@ customer's inquiries and projects, without duplicate customer records.
 automated follow-ups, automatic merging of customers, and unnecessary
 customer fields.
 
-**Dependencies:** Phases 2 and 4. Existing decision: do not begin Customer
-Management until Phase 5 is sufficiently complete or its remaining work is
-explicitly deferred.
+**Dependencies:** Phases 2 and 4. *(Earlier decision: do not begin
+Customer Management until Phase 5 is sufficiently complete or its
+remaining work is explicitly deferred. Lifted by the owner on
+2026-12-16: "proceed with Customer Management first, independently of
+the email provider".)*
+
+**As built (2026-12-16):** a contacts list per customer (several emails
+and phones, each with an optional label; the same email or phone may
+belong to several customers); matching suggestions against all
+contacts, confirmed by staff; links from inquiries and from projects
+(with the project's originating inquiry) in a table of their own;
+access for administrators and staff who manage inquiries. See
+PROJECT_STATUS.md, "Customers (Migration 1)".
 
 **Expected completion:** Staff can find a customer and see the related
 inquiries and projects in one place, without disconnected duplicate records.
@@ -446,7 +456,7 @@ per page.
 | 1 | Website Management: Contact & Footer, Page Content, Website Photos, Reviews, website QR code | W1 accepted and switched on (2026-12-12). Page Content, Reviews, Photos and the QR code: built, their database stage (W2) on the shared database since 2026-12-13, real-use test passed 2026-12-14 |
 | 2 | Projects (Phase 7, internal) | Built; on the shared database and switched on since 2026-12-14; real-use test passed that evening |
 | 3 | Project Website tab and public Portfolio (7 + 8.2) | Built; on the shared database since 2026-12-15; controlled real-use test passed 2026-12-15 (staff sign-ins deferred); switched on 2026-12-15; first real project published 2026-12-15 at the owner's request; further projects as the owner asks |
-| 4 | Customers (Phase 6) | Not started |
+| 4 | Customers (Phase 6) | Built and tested on this PC; its database stage (Migration 1) on the shared database since 2026-12-16; **switched off** (`CUSTOMERS_ENABLED`), not used with real data yet; activation and its real-use test are the owner's decision (`docs/customers-activation-and-testing.md`) |
 | 5 | Overview / Dashboard improvements (Phase 9) | Not started |
 | 6 | Staff Management, Settings and Audit review (Phases 3 and 10) | Not started |
 | 7 | Production readiness, security and deployment (Phase 11) | Not started |
@@ -468,9 +478,14 @@ before W1.
 
 ## Open questions (confirm before implementation)
 
-- Detailed access rules for Customers and Projects.
-- Whether Projects needs a manual progress percentage or document uploads.
-- How a project's related inquiries are linked.
+- Answered 2026-12-14/16: access rules for Projects (2026-12-14) and
+  Customers (2026-12-16, administrators and staff who manage
+  inquiries).
+- Answered 2026-12-14: no manual progress percentage or document
+  uploads in Projects.
+- Answered 2026-12-16: a project records its customer and its
+  originating inquiry (both optional), visible only to staff with
+  customer access.
 - Answered 2026-12-13: published photos are handed out by the backend
   while storage stays private (8.4, "Rules for all Website Management
   modules").

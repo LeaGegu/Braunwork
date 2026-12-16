@@ -8,6 +8,7 @@ import InquiryManagement from './admin/InquiryManagement.jsx'
 import AdminLogin from './admin/AdminLogin.jsx'
 import CompleteInvitation from './admin/CompleteInvitation.jsx'
 import StaffManagement from './admin/StaffManagement.jsx'
+import CustomerManagement from './admin/CustomerManagement.jsx'
 import PlannedModule from './admin/PlannedModule.jsx'
 import ProjectManagement from './admin/ProjectManagement.jsx'
 import WebsiteManagement from './admin/WebsiteManagement.jsx'
@@ -29,7 +30,7 @@ createRoot(document.getElementById('root')).render(
             <Route index element={<AdminDashboard />} />
             <Route path="inquiries/:inquiryId?" element={<InquiryManagement />} />
             <Route path="staff" element={<StaffManagement />} />
-            <Route path="customers" element={<PlannedModule moduleKey="customers" />} />
+            <Route path="customers/:customerId?" element={<CustomerManagement />} />
             <Route path="projects/:projectId?" element={<ProjectManagement />} />
             <Route path="website" element={<WebsiteManagement />} />
             <Route path="settings" element={<PlannedModule moduleKey="settings" />} />

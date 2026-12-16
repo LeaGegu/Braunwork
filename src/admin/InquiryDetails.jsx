@@ -3,6 +3,7 @@ import DOMPurify from 'dompurify'
 import ConfirmationDialog from '../components/ConfirmationDialog.jsx'
 import Icon from '../components/Icon.jsx'
 import { Avatar, StatusBadge } from './AdminUi.jsx'
+import InquiryCustomerCard from './InquiryCustomerCard.jsx'
 import {
   describeConfirmation,
   downloadInquiryAttachment,
@@ -1442,6 +1443,8 @@ function InquiryDetails({
               </div>
             </dl>
           </div>
+
+          <InquiryCustomerCard inquiryId={inquiry.id} key={inquiry.id} request={request} />
         </aside>
       </div>
       <ConfirmationDialog

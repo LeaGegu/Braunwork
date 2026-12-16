@@ -54,9 +54,13 @@ test('only unfinished modules are marked as planned', () => {
     .filter((item) => item.planned)
     .map((item) => [item.label, item.to])
   assert.deepEqual(planned, [
-    ['Customer Management', '/admin/customers'],
     ['Settings', '/admin/settings'],
   ])
+  // Customers is a working page; it stays highlighted on a customer's page.
+  const customers = getDashboardNavigation('admin', '/admin/customers/10000000-0000-4000-8000-000000000001')
+    .find((item) => item.label === 'Customer Management')
+  assert.equal(customers.planned, false)
+  assert.equal(customers.active, true)
   // Projects is a working page for admins and staff (the page asks the
   // server who may edit); it stays highlighted on a project's own page.
   for (const role of ['admin', 'staff']) {
@@ -83,10 +87,10 @@ test('only unfinished modules are marked as planned', () => {
 })
 
 test('staff navigation does not include staff management', () => {
+  // Without inquiry permission there is no customer access either.
   const labels = getDashboardNavigation('staff').map((item) => item.label)
   assert.deepEqual(labels, [
     'Dashboard',
-    'Customer Management',
     'Project Management',
     'Website Management',
     'Settings',

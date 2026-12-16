@@ -12,11 +12,14 @@ const navigationItems = [
     inquiryPermission: true,
   },
   {
+    // Customers are shown to administrators and to staff who manage
+    // inquiries (the same rule as the database's); the page asks the
+    // server whether Customers is switched on.
     label: 'Customer Management',
     icon: 'users',
     to: '/admin/customers',
     group: 'Business',
-    planned: true,
+    inquiryPermission: true,
   },
   {
     label: 'Project Management',
@@ -68,7 +71,7 @@ export function getDashboardNavigation(
       ...item,
       planned: item.planned === true,
       active: item.to === currentPath ||
-        ['/admin/inquiries', '/admin/projects'].includes(item.to) &&
+        ['/admin/inquiries', '/admin/customers', '/admin/projects'].includes(item.to) &&
         currentPath.startsWith(`${item.to}/`),
     }))
 }

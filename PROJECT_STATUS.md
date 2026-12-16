@@ -88,7 +88,9 @@ or API changes.
   (checked in `src/main.jsx` on 2026-12-09):** only `/admin/customers`,
   `/admin/projects` and `/admin/settings` are still placeholders;
   `/admin/website` is the W1 Website page (`WebsiteManagement.jsx`, since
-  2026-12-02; see the W1 section).
+  2026-12-02; see the W1 section). *(Since 2026-12-14 `/admin/projects`
+  and since 2026-12-16 `/admin/customers` are
+  real pages; only `/admin/settings` is still a placeholder.)*
 - **Verification (2026-11-27):** frontend/shared tests 82/82 (the navigation
   tests were updated for the seven grouped tabs), backend tests 234/234
   (unchanged), lint, build and `git diff --check` passed. The production build
@@ -403,14 +405,19 @@ Earlier record (verified 2026-12-09, after the push):
 
 No implementation was found for the following roadmap areas:
 
-- Customer Management, simple scope (roadmap Phase 6).
+- *(Updated 2026-12-16:)* Customer Management, simple scope (roadmap
+  Phase 6), is now built (committed, not pushed) and its database stage is on
+  the shared database, but it is switched off; see "Customers
+  (Migration 1)".
 - Projects (roadmap Phase 7): the internal part is built since
   2026-12-14 (see "Projects (internal project management)"; on the
-  shared database and switched on since 2026-12-14). Still not built: the customer link and each
-  project's Website tab; one shared project record for internal tracking
-  and the portfolio.
-- Website Management: the Portfolio (roadmap 8.2; it needs Projects
-  first). Page Content, Website Photos, Reviews and the website QR code
+  shared database and switched on since 2026-12-14). Each project's
+  Website tab and the public Portfolio followed on 2026-12-15 (one
+  shared project record), the customer link with Customers on
+  2026-12-16 (switched off). Still not built: a customer filter in the
+  project list.
+- Website Management: the Portfolio was built on 2026-12-15 (see
+  "Project Website tab and public Portfolio"). Page Content, Website Photos, Reviews and the website QR code
   are built since 2026-12-13 (see "Website Management beyond W1"); their
   database stage (W2) is on the shared database since 2026-12-13.
 - Dashboard improvements (roadmap Phase 9): follow-ups, customer and project
@@ -1683,9 +1690,10 @@ holds `P0_backup.dump`, real company data: never read, share or delete).
 ### Not done, not verified
 
 - The points listed under "Not done" in the real-use test above.
-- Customer link and customer filter (no Customers system yet). The
-  Project Website tab and the Portfolio were built on 2026-12-15 (next
-  section).
+- Customer filter in the project list (not built). The customer link
+  came with Customers on 2026-12-16 (switched off; see "Customers
+  (Migration 1)"). The Project Website tab and the Portfolio were built
+  on 2026-12-15 (next section).
 
 ### Limits to know
 
@@ -2659,12 +2667,12 @@ place in the stored content.
 - On a phone the live picture is small; it draws the public section at
   desktop width.
 
-## Website Management made visual first — 2026-12-15 (about 20:50–22:10 PHT); NOT COMMITTED
+## Website Management made visual first — 2026-12-15 (about 20:50–22:10 PHT); committed as `f1b5d91`
 
 The owner approved the visual-first proposal ("Overview → Section → One
 item") on top of Step 1, which was first committed locally as
-`88135e9` as a restore point (not pushed). This work is uncommitted on
-`arvin`. **No backend, database, SQL, stored content, permission,
+`88135e9` as a restore point (not pushed). This work was committed
+afterwards as `f1b5d91` on `arvin` (not pushed). **No backend, database, SQL, stored content, permission,
 publishing rule or public page changed; nothing was published or
 unpublished.**
 
@@ -2734,13 +2742,222 @@ unpublished.**
 
 ### Not done, not verified
 
-- Not looked at on the live system, and not committed.
+- Not looked at on the live system. Committed as `f1b5d91`, not pushed.
 - The live picture follows the window's width: on a tablet or phone it
   shows that width's layout of the public site, small. A separate
   "phone preview" was left out because the public styles react to the
   window, not to the frame.
 - Restore, discard and a non-admin staff member are still unused on the
   live system (as before).
+
+## Customers (Migration 1) — status (2026-12-16); database stage applied on the shared database; Customers still SWITCHED OFF
+
+Customer Management (roadmap Phase 6) is built and tested on this PC
+only; the code is committed on `arvin` (not pushed). Its database stage, Migration 1,
+was applied on the shared database on 2026-12-16 at the owner's
+approval. **Customers stays switched off:** `CUSTOMERS_ENABLED` is not
+`"true"` (Claude Code never set it; the owner's running backend
+answers `CUSTOMERS_DISABLED`), so the backend uses no customer table
+or column, the customer routes answer 503 `CUSTOMERS_DISABLED`,
+and the pages hide the customer cards. Switching it on is the owner's
+separate decision.
+
+### What was built
+
+- **SQL:** `backend/sql/c1_customers.sql` (SHA-256
+  `c969c57b28b56d33066e6e02f9b3dc3cde50c62a470e9242108f66b8c67cc2d4`,
+  final `COMMIT` on line 745) and `c1_customers_rollback.sql`
+  (`22e8e0a58f65926a28c7e200bd7d4464c4c7f6728eb8b24fa4b6667c88fb3d1c`).
+  It adds the tables `public.customers`, `public.customer_contacts`,
+  `public.project_customer_links` and `public.customer_activity` (the
+  history, written only by triggers), seven trigger functions in
+  `braunwork_private` (exactly the two history writers are SECURITY
+  DEFINER, with an empty search path and no EXECUTE right for anyone),
+  two functions for `authenticated`
+  (`customers_create`, `customers_create_project_from_inquiry`; not
+  SECURITY DEFINER), seven triggers, 12 policies, and one optional
+  column `public.inquiries.customer_id` (empty for every existing
+  inquiry). RLS is enabled on all four tables and forced on three; the
+  history table is enabled but not forced on purpose (its trigger
+  writers must insert; every other role is bound by the policy and has
+  no write right). Nothing for `anon`, `service_role` or
+  `braunwork_function_owner`. The header of both files still reads
+  "PROPOSED / NOT APPROVED"; the files are pinned, so that text stays
+  (see `backend/sql/c1_customers_NOTES.md`; this section is the record
+  of the approval and the application).
+- **Backend:** `backend/routes/customers.js`,
+  `backend/services/customerStore.js` (every call with the signed-in
+  person's own token), the switch in `backend/server.js`.
+- **Frontend:** `/admin/customers/:customerId?`
+  (`CustomerManagement.jsx`, `CustomerDetails.jsx`, `CustomerForm.jsx`)
+  and customer cards on an inquiry and a project
+  (`InquiryCustomerCard.jsx`, `ProjectCustomerCard.jsx`); rules in
+  `shared/customerSpec.js`.
+- **Runner phases P16/P17** in `tools/shared-db/apply.mjs`
+  (`--from=P16`). The runner sends the pinned file unchanged with two
+  read-only blocks added in the same transaction: one after `BEGIN`
+  reads the values that must not change, one before `COMMIT`
+  (`tools/shared-db/sql/customers_gate.sql`) compares every table,
+  column, constraint, RLS and forced RLS, policy, right, function,
+  EXECUTE right and trigger with the designed values and raises an
+  error on any difference, so `COMMIT` is never reached. The two sent
+  scripts are pinned (dry
+  `208c25aacc0fcd8955001d4e7a7fd1a3eae3068171bb7d91ada9a5700d6b0371`,
+  apply `b428f084ff8f5d18b11824c72ac1d3643a2935dcd67835be3c77b14c5d5a8f21`).
+  After the `COMMIT` the checks from outside run as a second layer; if
+  one fails, P17 stops and writes `P17_RECOVERY.txt` (nothing is undone
+  automatically). P16 runs the existing level-5 checks before its dry
+  run, so a fault unrelated to Customers stops before any change.
+
+### Tests performed before the stage (this PC only; throwaway containers with fake data)
+
+- Backend 414/414; frontend, shared and tools 287/287; runner unit
+  tests 36/36; browser checks 443/443 (15 + 203 + 21 + 66 + 76 + 62);
+  lint, build and `git diff --check` clean. After the final review
+  (about 17:30 PHT): 414/414; 289/289; runner 37/37; browser checks 451/451
+  (15 + 203 + 21 + 66 + 76 + 70); lint, build, `git diff --check`
+  clean; both C1 files still match their pins.
+- Rehearsal `rehearse-c1` 87/87; stack check `stack-check-c1` 38/38;
+  pre-commit check rehearsal `gate-check-c1` 38/38 (37 deliberate
+  mismatches, each refused before `COMMIT` with nothing kept, plus a
+  control and a final-state check).
+- Runner rehearsals: P1→P17 on fresh containers (every stage equals the
+  locally tested state); a second run refused; a mismatch stopped
+  before `COMMIT` ("NOT committed"); a fault after the `COMMIT` stopped
+  the run with the recovery report ("IS COMMITTED", nothing undone).
+
+### Shared stage for Customers, 2026-12-16, 16:48:43–16:56:11 PHT: PASS
+
+The owner approved the run ("approve, start P16/P17") and, after a
+pause before P17, approved P17 separately, accepting that inquiries
+and admin requests could wait about 4–5 seconds during the change.
+Run: `node tools/shared-db/apply.mjs --from=P16` in a console window
+Claude Code opened and only the owner typed into (Claude Code never
+read that window).
+
+- **P0 (16:48:43–16:49:09 PHT), read-only:** the same database as
+  after W3 (structure export
+  `c0643c05a91ad7a0119656caf8a3eda4acb075ac98ee8893f4ed289ae20c6e34`
+  and roles export `2616c78e…dc31c558`, both identical to the exports
+  after W3 on 2026-12-15); backup copy saved (21 tables, 397,290
+  bytes).
+- **P16 (to 16:50:07 PHT):** readiness without a problem; the existing
+  checks at level 5 passed and were rolled back (the two "permission
+  denied" refusals are the designed ones, as on 2026-12-15); dry run
+  exit 0, the check inside the transaction passed ("C1 pre-commit
+  check passed"), ended in `ROLLBACK` (6.5 s); every stored row and
+  both exports identical afterwards.
+- **Pause:** the dry run took 6.5 s on the shared database (0.8 s on
+  the throwaway databases; each statement is a round trip over the
+  pooler), so `inquiries` could be locked about 4–5 s during P17
+  instead of the estimated second. Claude Code stopped before P17 and
+  asked; the owner approved.
+- **P17 (16:54:56–16:56:11 PHT):**
+  - **Commit:** the script ran with 0 errors and ended in `COMMIT`
+    (exit 0, 6.5 s); the check inside the transaction passed just
+    before it. Recorded: `committed: yes`. No inquiry arrived during
+    the change (3 inquiries before and after).
+  - **Checks from outside, after the `COMMIT`:** the Customers
+    structure as designed (4 tables with RLS, forced on 3; 12
+    policies; the rights; 9 functions with their EXECUTE rights; 7
+    triggers; the new inquiry column, optional and empty); the
+    existing checks at level 5 (an inquiry and its duplicate, a staff
+    update, BW001 on demoting and on deactivating the last
+    administrator, the published website documents), rolled back; the
+    Customers checks with the real administrator and staff member,
+    rolled back: an administrator created a customer with two contacts,
+    linked it to an inquiry and to a project, archived and restored it;
+    a staff member without inquiry rights and a signed-in account that
+    is not staff saw nothing and could not create; without a sign-in
+    (`anon`) and with the service role the customer tables and
+    functions were refused; the service role still reads only the
+    public fields of the published project. The error messages in this step are the
+    designed refusals (a duplicate contact, linking an archived
+    customer, writes and reads without the right). Problems found:
+    none.
+  - **Existing data:** all 21 existing tables have the same row counts
+    and the same content fingerprints before the change, after it and
+    after the checks (inquiries, staff, projects and their photos, the
+    published project, website documents and versions, Gmail tables,
+    the confirmation job). Every Customers table has 0 rows afterwards.
+  - **Structure:** the export only gained lines (952 added, 0 changed
+    or removed); every added statement belongs to Customers, including
+    the new `customer_id` column, index, foreign key and two triggers
+    on `inquiries`. The roles export is unchanged.
+  - **Recovery status:** none needed. The run ended "all phases done";
+    no `P17_RECOVERY.txt` was written and nothing was undone.
+- Shared structure export after Customers:
+  `ceb51c2414264f31348bd58bc6301a3100a5be5f88342d47364b93874b94b6ab`
+  (differs from the rehearsed local `3cc420b9…05b2d139`; expected to be
+  the same two known lines as at every earlier stage, not compared
+  line by line because no local export was kept).
+- **Through the owner's running backend right after (about 16:57
+  PHT):** `GET /api/admin/customers` 503 `CUSTOMERS_DISABLED`; the
+  website content and the Portfolio list 200; the admin projects route
+  401 without a login.
+- Both C1 files are final now (applied exactly as pinned): never edit
+  them; a later change needs a new, separately approved migration. A
+  second run is refused by the readiness check. The rollback has never
+  run there. Results folder
+  `tools/shared-db/.out/2026-12-16T08-48-43-252Z-shared` (git-ignored;
+  it holds a backup copy of real data: never read, share, commit or
+  delete it).
+
+### Final review before commit (2026-12-16, about 17:30 PHT; this PC only, no database)
+
+An independent read of the Customers code (routes, store, SQL rights,
+pages) found no high-severity problem: own token only, no rights for
+`anon`, `service_role` or the function owner, project-only staff get
+nothing, nothing is linked automatically, the inquiry's own details are
+never changed, H2 kept. Fixed in the app (no SQL, no backend change):
+
+- **No blind second create after an unknown result.** When "Create
+  customer", "Create and link" or "Create project from inquiry" gets no
+  readable answer (network, 5xx other than "switched off"), the form says
+  the record may have been saved and keeps its button off; Cancel shows
+  the current state (`isUnknownOutcome` in `src/admin/customers.js`).
+- **Edit after a conflict:** on "Someone else changed this customer" the
+  edit form closes and the stored details are shown again, so this
+  form's older values are never sent over the other person's; Cancel
+  reloads too.
+- **Contact errors on the right row** (empty rows are not sent, so the
+  numbering differed) and the server's contact errors are now shown.
+- Tests: 1 unit test and 8 browser checks added (fake API with a "saved
+  but answer lost" switch and a "changed by someone else" switch).
+
+Remaining, documented, not fixed:
+
+- Needs a new migration (owner's approval): a customer archived at the
+  same moment as someone links it can end up archived and linked (the
+  checks do not lock the row); "Create project from inquiry" links the
+  inquiry's customer as stored at that moment, not necessarily the one
+  on screen if someone changed it in between.
+- App, small: search treats `*` like other text; lists stop at 200
+  matches without saying so; a phone searched without its leading 0
+  may not match; contact edits are last-writer-wins and do not change
+  the customer's "updated" time; an archived customer's contacts can
+  still be edited on its page.
+- The same unknown-result gap exists in the older Projects form
+  (`ProjectForm.jsx`, "New project"): not changed in this round.
+- `npm audit`: DOMPurify below 3.5.0 has a high advisory for
+  `SAFE_FOR_TEMPLATES`, which this project does not use; an upgrade is
+  recommended as its own small change. Backend: 0 advisories.
+- The Gmail "Check inbox" list shows the whole connected inbox (any
+  sender); it conflicts with the owner's email principle of 2026-12-16
+  and should not be used on the live system. Whether a mailbox is
+  connected to the backend that serves the live system was not checked
+  in this review; do not connect one there.
+
+Activation steps and the real-use test plan (with clearly labelled test
+records, no cleanup without approval): `docs/customers-activation-and-testing.md`.
+
+### Not done, not verified
+
+- `CUSTOMERS_ENABLED` is off; the Customers page has not been used
+  through the real backend; no real customer exists.
+- No staff member with inquiry rights exists on the shared database,
+  so that path was not checked with a real person there.
+- The Customers code and the runner phases are committed on `arvin`, not pushed.
 
 ## Next steps
 
@@ -2771,7 +2988,11 @@ unpublished.**
   request (18:43 and 18:45 PHT; the clip built into the code is
   removed); next: the owner's decision on a working email sender for
   staff invitations, more Portfolio projects as the owner asks, then
-  Customers. *(Before that, 2026-12-13:)* (1) done: W2 approved and
+  Customers. **2026-12-16:** Customer Management built and tested on
+  this PC (committed, not pushed); its database stage, Migration 1, applied on
+  the shared database (P17 `COMMIT` 16:55 PHT, every check passed, no
+  recovery needed); `CUSTOMERS_ENABLED` stays off. Next, each needing
+  the owner's decision: switching Customers on and a real-use test. *(Before that, 2026-12-13:)* (1) done: W2 approved and
   applied on the shared database; (2) done 2026-12-14: the first real edit on
   `/admin/website` (change a text, save, preview, publish; upload one
   photo), which is also the first real use of W1's write paths and of
@@ -2893,9 +3114,9 @@ unpublished.**
   2026-12-12; see the Migration A section).
 - Remaining Gmail work: automatic synchronization (Pub/Sub), the production
   Secret Manager token provider, the production Message-ID domain, and a live
-  test of the staff-reply delivery check. Do not begin Customer Management
-  until Phase 5 is sufficiently complete or its remaining work is explicitly
-  deferred.
+  test of the staff-reply delivery check. (Customer Management was started
+  on 2026-12-16 at the owner's decision, independently of this email work;
+  see `PROJECT_DECISIONS.md`, "Customers: decisions of 2026-12-16".)
 
 ## Verification limits
 

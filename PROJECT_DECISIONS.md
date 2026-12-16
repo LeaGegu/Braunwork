@@ -750,6 +750,52 @@ any of it.
 - **Still the owner's decisions:** any further video or change of the
   published one; production deployment.
 
+## Customers: decisions of 2026-12-16
+
+The owner's decisions are quoted or named; the rest are Claude Code's
+implementation choices under the owner's briefs, not G3-reviewed, and
+the owner can change any of them.
+
+- **Architecture (owner, approved in principle, 2026-12-16):** a
+  separate Customer Management section; a contacts list per customer
+  (several emails and phones); the same email may belong to several
+  customers; **no automatic merging or linking**, staff confirm every
+  inquiry link; customer access follows the existing "manage
+  inquiries" permission; optional customer links on inquiries and
+  projects and an optional originating inquiry on projects; creating a
+  project from an inquiry; all existing records and functionality
+  preserved. The inquiry's own contact details are never overwritten
+  by a link. "Proceed with Customer Management first, independently of
+  the email provider" (this lifts the earlier Phase 5 gate).
+- **Project links in a table of their own** (`project_customer_links`),
+  not columns on `projects` (Claude Code): every active staff member
+  can read every column of `projects` (P1), so a customer ID there
+  would be visible to staff without customer access.
+- **No new column on `staff_profiles`** (owner's brief; same reason as
+  for Projects: W1's identity guard lists every column).
+- **H2 accepted (owner):** "Keep the block on deleting an inquiry that
+  has an associated project. Archiving should remain the appropriate
+  way to remove it from the active workflow."
+- **Wiring stays in place, switched off (owner):** "Leave the Customer
+  Management wiring in place on the running development site, with
+  `CUSTOMERS_ENABLED` remaining disabled."
+- **Checks inside the transaction (owner):** every critical structure,
+  permission and RLS expectation is checked before `COMMIT`, a mismatch
+  aborts; the checks from outside after `COMMIT` stay as a second
+  layer; if one fails, the runner stops, leaves Customers off and
+  writes a recovery report, with no automatic destructive rollback.
+  The person-by-person checks stay outside the transaction to keep it
+  short ("I prefer keeping the transaction shorter").
+- **Migration 1 approved for the shared database (owner, 2026-12-16):**
+  "approve, start P16/P17"; after P16 showed that inquiries could wait
+  about 4–5 seconds during the change, P17 was approved separately
+  ("I accept the estimated 4–5 second temporary wait"). Applied at
+  16:55 PHT, every check passed (`PROJECT_STATUS.md`, "Customers
+  (Migration 1)"). Both SQL files are final.
+- **Still the owner's decisions:** switching Customers on and its
+  real-use test (`docs/customers-activation-and-testing.md`), any
+  staff member's rights for a live staff check, and the commits.
+
 ## Implementation observations (not new product decisions)
 
 These statements describe the inspected code and do not replace the confirmed

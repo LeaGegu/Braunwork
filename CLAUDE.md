@@ -92,11 +92,14 @@ one project record.
   tab and Portfolio (P2)"), the public project page `/portfolio/:slug`
   (`src/pages/PortfolioProject.jsx` with
   `src/components/PortfolioProjectView.jsx`, `usePortfolio.js` and
-  `src/data/portfolio.js`), and the planned
-  placeholders `/admin/customers`, `/admin/settings` (`PlannedModule.jsx` +
+  `src/data/portfolio.js`), `/admin/customers/:customerId?`
+  (`CustomerManagement.jsx` with `CustomerDetails.jsx`,
+  `CustomerForm.jsx`, and the customer cards `InquiryCustomerCard.jsx`
+  and `ProjectCustomerCard.jsx`; switched off, see "Customers (C1)"),
+  and the planned placeholder `/admin/settings` (`PlannedModule.jsx` +
   `plannedModules.js`; no data, no API). API client logic in
   `inquiryList.js`, `staffManagementApi.js`, `websiteManagementApi.js`,
-  `projectsApi.js`;
+  `projectsApi.js`, `customersApi.js`;
   page logic in `websiteManagement.js`, `websiteSections.js` (the
   Website page's parts per section, where they sit, their photos; names
   only, since 2026-12-15), `staffWebsiteAccess.js`,
@@ -148,7 +151,8 @@ one project record.
   see the `offline-db-session` skill), `shared-db/` (the shared-database
   stage runner; it ran on 2026-12-12, for W2 on 2026-12-13, for
   Projects on 2026-12-14, for the project website side on
-  2026-12-15 and for W3 that evening; a further run needs the owner's
+  2026-12-15, for W3 that evening and for Customers on 2026-12-16; a
+  further run needs the owner's
   new approval,
   see "Commands"),
   `browser-checks/` (headless checks against a fake API),
@@ -223,7 +227,8 @@ one project record.
   database; P0 always runs. P8/P9 are W2 (done 2026-12-13); P10/P11 are
   Projects (`--from=P10`; done 2026-12-14); P12/P13 are the project
   website side (`--from=P12`; done 2026-12-15); P14/P15 are W3
-  (`--from=P14`; done 2026-12-15, 18:35 PHT).
+  (`--from=P14`; done 2026-12-15, 18:35 PHT); P16/P17 are Customers
+  Migration 1 (`--from=P16`; done 2026-12-16, `COMMIT` 16:55 PHT).
   Between phases it waits until Claude Code has
   read `tools/shared-db/.out/<run>/phase-P*.json` (git-ignored) and
   created `GO-<next phase>` there (a file named `STOP` ends it). Each
@@ -368,7 +373,8 @@ Known state (verified from a structure-only export of the shared DB,
   Since 2026-12-12 at the latest the shared DB also has Migration A, the
   last-admin fix and W1, since 2026-12-13 W2, since 2026-12-14 the
   Projects tables (P1) and since 2026-12-15 the two project website
-  tables (P2) and the W3 rule change, none of which this
+  tables (P2) and the W3 rule change, since 2026-12-16 the Customers
+  tables and the `inquiries.customer_id` column (C1), none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -1044,7 +1050,7 @@ editing by section, Home video and core values: decisions of
   approval. Details: `PROJECT_STATUS.md`, "Website Management
   reorganised for easier finding".
 - **Visual first (2026-12-15, evening, admin page only; Step 1 is
-  committed locally as `88135e9`, this work is NOT committed):**
+  commit `88135e9`, this work commit `f1b5d91`):**
   Overview cards are pictures of the real sections; a section shows
   its parts as picture cards beside the live picture; one item opens
   at a time (`WebsiteManagement.jsx`, `WebsiteVisual.jsx`,
@@ -1085,7 +1091,9 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   everything; staff with project access create and edit; other active
   staff only look. Administrators switch project access in Staff
   Management. No project deletion (status Cancelled). **No customer
-  link** (no Customers system yet). Its public side (Website tab,
+  link in P1 itself:** the link is a separate table from Customers
+  (C1), which is applied on the shared database since 2026-12-16 but
+  switched off. Its public side (Website tab,
   Portfolio) is the next section; it uses the same `public.projects`
   record; its script is on the shared database since 2026-12-15, and
   it is switched on in the owner's `backend/.env` since 2026-12-15
@@ -1359,6 +1367,70 @@ Portfolio: decisions of 2026-12-15".
   by script does not notice displaced buttons, so the driver has a
   position check and screenshots are looked at.
 
+## Customers (C1): Migration 1 — built and tested locally; committed on `arvin` 2026-12-16 (not pushed); SQL applied on the shared database (2026-12-16, 16:55 PHT); still SWITCHED OFF
+
+Details: `PROJECT_STATUS.md`, "Customers (Migration 1)".
+
+- **What exists:** `/admin/customers/:customerId?`
+  (`CustomerManagement.jsx`, `CustomerDetails.jsx`, `CustomerForm.jsx`),
+  customer cards on an inquiry and a project (`InquiryCustomerCard.jsx`,
+  `ProjectCustomerCard.jsx`), `backend/routes/customers.js`,
+  `backend/services/customerStore.js` (every call with the signed-in
+  person's own token, like Projects), `shared/customerSpec.js`, runner
+  phases P16/P17 and `tools/customers-sql/` (rehearsals).
+- **Safety switch:** `CUSTOMERS_ENABLED` (backend env) must be exactly
+  `"true"`; anything else keeps Customers off (routes 503
+  `CUSTOMERS_DISABLED`, no customer table or column touched, the
+  customer cards hidden). **It is OFF:** Claude Code never set it, and
+  the owner's running backend answers `CUSTOMERS_DISABLED` (checked
+  2026-12-16, about 16:57 PHT). Switching it on is the owner's separate decision
+  (the `.env` rule from W1 applies). For a backend run against the
+  local database (no C1) keep it off.
+- **SQL:** `backend/sql/c1_customers.sql` (SHA-256
+  `c969c57b28b56d33066e6e02f9b3dc3cde50c62a470e9242108f66b8c67cc2d4`,
+  final `COMMIT` on line 745) and `c1_customers_rollback.sql`
+  (`22e8e0a5…c88fb3d1c`).
+  **Approved by the owner and applied on the shared database on
+  2026-12-16, so both files are final now, like the W1, W2, W3, P1 and
+  P2 files:** never edit them; a later change needs a new, separately
+  approved migration. Never run either file on the shared DB again
+  without the owner's approval; the rollback has never run there. The
+  header still reads "PROPOSED / NOT APPROVED" (pinned, so the text
+  stays; `backend/sql/c1_customers_NOTES.md` explains it and predates
+  the stage). It adds 4 tables (`customers`, `customer_contacts`,
+  `project_customer_links`, `customer_activity`; RLS forced on the
+  first three, enabled but not forced on the trigger-written history),
+  12 policies, 9 functions (7 trigger functions in `braunwork_private`,
+  of which exactly the two history writers are SECURITY DEFINER, with
+  an empty search path and no EXECUTE right for anyone; 2 functions for
+  `authenticated`, not SECURITY DEFINER), 7 triggers, and one
+  optional column `inquiries.customer_id` (empty for every existing
+  inquiry). Nothing for `anon`, `service_role` or
+  `braunwork_function_owner`. The runner adds a read-only check inside
+  the transaction before `COMMIT` (`tools/shared-db/sql/customers_gate.sql`);
+  the composed scripts are pinned (`CUSTOMERS_COMPOSED`).
+- **Shared stage, 2026-12-16, 16:48:43–16:56:11 PHT: PASS**
+  (`node tools/shared-db/apply.mjs --from=P16` in a console window the
+  owner typed into; P17 approved separately after a pause, because the
+  dry run showed `inquiries` could wait about 4–5 s). P0: same database
+  as after W3 (`c0643c05…ae20c6e34`), backup saved (21 tables). P16:
+  readiness and level-5 checks as expected; dry run passed the
+  pre-commit check, `ROLLBACK`, nothing changed. P17: `COMMIT` (0
+  errors, 6.5 s; `committed: yes`), the pre-commit check passed; the
+  checks from outside (structure, existing level-5 checks, Customers
+  checks with the real administrator and staff member, all rolled
+  back) found no problem; all 21 existing tables identical in row
+  count and content fingerprint before and after; every Customers table
+  empty; the structure export only gained lines (952); roles export
+  unchanged; **no recovery report, nothing undone**. Shared structure
+  export after Customers: `ceb51c24…4b94b6ab`. Through the owner's
+  backend right after: customers 503 `CUSTOMERS_DISABLED`, website
+  and Portfolio 200, admin routes 401. A second run is refused by the
+  readiness check.
+- **Not verified:** the Customers page through the real backend (it is
+  off); a staff member with inquiry rights on the shared database (none
+  exists); the code is committed on `arvin`, not pushed.
+
 ## Security requirements
 
 Always validate input on the backend, enforce auth and permissions, keep
@@ -1543,6 +1615,13 @@ only for work that is implemented and verified.
     carries the photos of every section (a publish from one tab covers
     the others' photo changes; the page says so). See "Website later
     fields (W3)".
+16. **Customers (C1), 2026-12-16:** built and tested locally
+    (committed on `arvin`, not pushed). Its SQL is **on the shared database since 2026-12-16**
+    (every phase as expected, no recovery needed), but Customers is
+    **switched off** (`CUSTOMERS_ENABLED` is not `"true"`): the page has not
+    been used through the real backend, no real customer exists, and
+    no staff member with inquiry rights exists there to check that
+    path. See "Customers (C1)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

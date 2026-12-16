@@ -15,6 +15,7 @@ import { validateWebsitePageContent, websiteOptionalFields, websitePageFields, w
 import { projectLimits, projectSorts, projectStatuses, projectTypeKeys, validateProject } from '../../shared/projectSpec.js'
 import { projectSlug, projectWebsitePublishProblems, publicProject, validateProjectWebsite } from '../../shared/projectWebsiteSpec.js'
 import { LOCAL_HOST, PORTS, REPO_ROOT } from './config.mjs'
+import { createCustomersMock } from './mock-customers.mjs'
 
 const repo = path.resolve(process.argv[2] ?? REPO_ROOT)
 const port = Number(process.argv[3] ?? PORTS.apiOn)
@@ -41,8 +42,10 @@ const profiles = {
   [ids.viewer]: { id: ids.viewer, full_name: 'Sample Viewer', role: 'staff', is_active: true, can_manage_inquiries: false, can_manage_website: false },
   [ids.other]: { id: ids.other, full_name: 'Other Admin Person', role: 'admin', is_active: true },
   'a0000000-0000-4000-8000-000000000006': { id: 'a0000000-0000-4000-8000-000000000006', full_name: 'Inactive Person', role: 'staff', is_active: false, can_manage_inquiries: false, can_manage_website: false },
+  // Customers: inquiry access (so customer access) but no project access.
+  'a0000000-0000-4000-8000-000000000007': { id: 'a0000000-0000-4000-8000-000000000007', full_name: 'Sample Inquiry Staff', role: 'staff', is_active: true, can_manage_inquiries: true, can_manage_website: false, can_manage_projects: false },
 }
-const logins = { 'admin@example.com': ids.admin, 'staff@example.com': ids.staff, 'viewer@example.com': ids.viewer }
+const logins = { 'admin@example.com': ids.admin, 'staff@example.com': ids.staff, 'viewer@example.com': ids.viewer, 'inquiries@example.com': 'a0000000-0000-4000-8000-000000000007' }
 const tokens = new Map()
 
 const seed = {
@@ -193,7 +196,14 @@ async function api(req, res, url) {
   if (p === '/__test/project-state') { const row = projects.find((item) => item.name === url.searchParams.get('name')); return send(res, 200, row ? { id: row.id, photo_ids: projectView(row).photos.map((ph) => ph.id), website: websiteOf(row.id) } : {}) }
   // Someone else saves the website draft of a project meanwhile.
   if (p === '/__test/project-website-touch') { const row = projects.find((item) => item.name === url.searchParams.get('name')); const site = row && projectWebsites.get(row.id); if (site?.draft) site.draft.updated_at = projectTime(); return send(res, 200, { ok: Boolean(site?.draft) }) }
+  if (p === '/__test/customers-state') return send(res, 200, customersMock.state(url))
+  if (p === '/__test/customers-touch') return send(res, 200, customersMock.touch(url))
+  if (p === '/__test/customers-lose-next-answer') { customersMock.loseNextAnswer(); return send(res, 200, { ok: true }) }
   if (!me) return send(res, 401, { success: false })
+  // Inquiries (enough for the inquiry page) and Customer Management.
+  if (p === '/api/admin/gmail/connection') return send(res, 200, { connected: false })
+  if (p.startsWith('/api/admin/inquiries')) return customersMock.inquiriesApi(req, res, url, me)
+  if (p.startsWith('/api/admin/customers')) return customersMock.customersApi(req, res, url, me)
   // Staff Management (admin only), following backend/routes/staff.js.
   if (p.startsWith('/api/admin/staff')) {
     if (me.role !== 'admin') return fail(res, 403, 'Admin access is required.')
@@ -359,6 +369,7 @@ for (const sample of [
   { name: 'Sample office fit-out', project_type: 'interior_fit_out', location: '', status: 'planning', start_date: null, expected_completion_date: null, actual_completion_date: null, description: '', internal_notes: '' },
   { name: 'Sample closet build', project_type: 'modular_cabinetry', location: 'Sample Town', status: 'completed', start_date: '2026-06-01', expected_completion_date: '2026-07-15', actual_completion_date: '2026-07-10', description: 'Sample closet.', internal_notes: '' },
 ]) addProject(sample)
+const customersMock = createCustomersMock({ enabled, profiles, projects, addProject, projectTime, send, fail, readBody })
 // The public side of a project: project id -> { draft, published }.
 const projectWebsites = new Map()
 const websiteOf = (id) => projectWebsites.get(id) ?? { draft: null, published: null }

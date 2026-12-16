@@ -8,6 +8,7 @@ import {
   projectTypeLabel,
 } from '../../shared/projectSpec.js'
 import { projectWebsiteState } from '../../shared/projectWebsiteSpec.js'
+import ProjectCustomerCard from './ProjectCustomerCard.jsx'
 import ProjectForm from './ProjectForm.jsx'
 import ProjectStatusBadge from './ProjectStatusBadge.jsx'
 import ProjectWebsite from './ProjectWebsite.jsx'
@@ -569,6 +570,8 @@ function ProjectDetails({ projectId, access, request, onBack, initialNotice = ''
               </form>
             </div>
           )}
+
+          <ProjectCustomerCard projectId={project.id} request={request} />
         </aside>
       </div>
       )}

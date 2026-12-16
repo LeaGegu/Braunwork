@@ -3,32 +3,6 @@
 import { sitePhotos } from '../data/sitePhotos.js'
 
 export const plannedModules = {
-  customers: {
-    path: '/admin/customers',
-    icon: 'users',
-    phase: 6,
-    title: 'Customer Management',
-    heading: 'Customers',
-    summary:
-      'Intended to keep customer context in one place across multiple inquiries and projects, so staff can understand a customer’s history without keeping duplicate records.',
-    purpose: [
-      'A customer record linked to that customer’s inquiries and projects',
-      'Relationship history, so staff can see past conversations and work',
-      'No disconnected duplicate customer records',
-    ],
-    questions: [
-      'Which customer details to keep',
-      'The customer lifecycle',
-      'How duplicate customers are merged',
-      'The staff workflow',
-    ],
-    today: {
-      text: 'Customer name, email, phone and inquiry category are shown on each inquiry in Inquiry Management.',
-      link: { to: '/admin/inquiries', label: 'Open Inquiry Management', requires: 'inquiries' },
-    },
-    photo: sitePhotos.livingStone,
-    sketch: 'list-detail',
-  },
   settings: {
     path: '/admin/settings',
     icon: 'settings',

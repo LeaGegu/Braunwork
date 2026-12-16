@@ -14,6 +14,7 @@ import {
 import { createAuthRouter } from './routes/auth.js';
 import { createGmailOAuthRouter } from './routes/gmailOAuth.js';
 import { createInquiriesRouter } from './routes/inquiries.js';
+import { createCustomersRouter } from './routes/customers.js';
 import { createPortfolioPublicRouter } from './routes/portfolioPublic.js';
 import { createProjectsRouter } from './routes/projects.js';
 import { createPublicInquiriesRouter } from './routes/publicInquiries.js';
@@ -21,6 +22,7 @@ import { createStaffRouter } from './routes/staff.js';
 import { createWebsiteAdminRouter } from './routes/websiteAdmin.js';
 import { createWebsitePublicRouter } from './routes/websitePublic.js';
 import { isWebsiteCmsEnabled } from './services/websiteCms.js';
+import { isCustomersEnabled } from './services/customerStore.js';
 import { createPortfolioStore } from './services/portfolioStore.js';
 import { isPortfolioEnabled, isProjectsEnabled } from './services/projectStore.js';
 import { createWebsiteContentStore } from './services/websiteContentStore.js';
@@ -130,6 +132,13 @@ const projectPhotoStore = projectsEnabled
 const portfolioEnabled = projectsEnabled && isPortfolioEnabled(process.env.PORTFOLIO_ENABLED);
 const portfolioStore = portfolioEnabled ? createPortfolioStore(supabaseAdmin) : undefined;
 
+// Customer Management: off unless CUSTOMERS_ENABLED is exactly "true".
+// While off, no customer table or column is used (the routes answer 503
+// CUSTOMERS_DISABLED and the pages hide the customer cards), so the backend
+// stays safe on a database where backend/sql/c1_customers.sql has not been
+// applied. Every customer call uses the signed-in person's own token.
+const customersEnabled = isCustomersEnabled(process.env.CUSTOMERS_ENABLED);
+
 function createGoogleTokenStore() {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('A production Google Secret Manager provider is required.');
@@ -214,6 +223,13 @@ app.use(
     photoStore: projectPhotoStore,
     portfolioEnabled,
     onPublishedChange: () => portfolioStore?.clear(),
+  }),
+);
+app.use(
+  '/api/admin/customers',
+  createCustomersRouter({
+    enabled: customersEnabled,
+    projectsEnabled,
   }),
 );
 app.use(
@@ -330,6 +346,9 @@ app.listen(PORT, () => {
   console.log(portfolioEnabled
     ? 'Project website side (Portfolio) is on.'
     : 'Project website side (Portfolio) is off: PORTFOLIO_ENABLED is not "true" (or Projects is off).');
+  console.log(customersEnabled
+    ? 'Customer Management is on.'
+    : 'Customer Management is off: CUSTOMERS_ENABLED is not "true".');
   if (inquiryConfirmationWorker) {
     inquiryConfirmationWorker.start({ intervalMs: confirmationWorkerIntervalMs });
     console.log('Inquiry confirmation worker started.');
