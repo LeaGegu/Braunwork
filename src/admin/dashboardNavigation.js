@@ -30,13 +30,6 @@ const navigationItems = [
     group: 'Business',
   },
   {
-    label: 'Staff Management',
-    icon: 'staff',
-    to: '/admin/staff',
-    group: 'Administration',
-    adminOnly: true,
-  },
-  {
     // W1: shown to every signed-in user; the page itself checks website
     // access with the server and explains when the user has none.
     label: 'Website Management',
@@ -45,11 +38,13 @@ const navigationItems = [
     group: 'Administration',
   },
   {
+    // Team (the former Staff Management), Activity and System. Old links
+    // to /admin/staff open the Team tab.
     label: 'Settings',
     icon: 'settings',
     to: '/admin/settings',
     group: 'Administration',
-    planned: true,
+    adminOnly: true,
   },
 ]
 
@@ -71,8 +66,9 @@ export function getDashboardNavigation(
       ...item,
       planned: item.planned === true,
       active: item.to === currentPath ||
-        ['/admin/inquiries', '/admin/customers', '/admin/projects'].includes(item.to) &&
-        currentPath.startsWith(`${item.to}/`),
+        ['/admin/inquiries', '/admin/customers', '/admin/projects', '/admin/settings'].includes(item.to) &&
+        currentPath.startsWith(`${item.to}/`) ||
+        item.to === '/admin/settings' && currentPath === '/admin/staff',
     }))
 }
 

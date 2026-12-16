@@ -343,8 +343,8 @@ try {
   await desktop()
   await sleep(300)
 
-  // ---- Staff Management: who may create and edit projects ----
-  await js(`[...document.querySelectorAll('a')].find((a) => a.textContent.includes('Staff Management')).click()`)
+  // ---- Settings → Team (the staff list): who may create and edit projects ----
+  await js(`[...document.querySelectorAll('a.adm-nav-link')].find((a) => a.textContent.trim().endsWith('Settings')).click()`)
   await waitFor(`document.querySelectorAll('.adm-srow').length > 0`)
   const row = (name) => `[...document.querySelectorAll('.adm-srow')].find((li) => li.textContent.includes(${q(name)}))`
   const rowText = (name) => js(`${row(name)}?.textContent ?? ''`)

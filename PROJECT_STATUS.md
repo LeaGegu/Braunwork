@@ -3073,6 +3073,67 @@ database change, no new setting or switch.
   the live system); a staff member without inquiry rights signed in
   there (none exists to try).
 
+## Settings: Team, Activity, System (roadmap Step 6) — 2026-12-16; built and tested on this PC; the A1 SQL is NOT on the shared database; committed on `arvin` (not pushed)
+
+The owner approved the design and the local work (Option B for customer
+names, 2026-12-16), then confirmed that internal project names are kept
+out of the history too (IDs only, the current name shown) and approved
+the local commit on `arvin` (not pushed). **Not approved:** applying A1 or its rollback on the
+shared database, Supabase settings, server or production settings,
+`ACTIVITY_ENABLED=true` on the live server, deployment, pushing.
+Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
+
+- **Page** `/admin/settings/:tab?` (administrators only): **Team** is
+  the former Staff Management, moved in unchanged (`/admin/staff` opens
+  it; the sidebar shows Settings instead of Staff Management);
+  **Activity** lists who did what, newest first, 50 at a time with
+  "Load more" and a search; **System** shows, read only, the last staff
+  invitation attempt since the backend started (or "No attempt yet"),
+  the Gmail mailbox and the inquiry confirmations as a separate
+  "Customer email" section, whether the video tools can be started, and
+  the switches. Nothing there says "Working" or "Connected".
+- **Backend:** `backend/routes/settings.js` (`/api/admin/settings/activity`
+  with the admin's own token, `/system` from memory),
+  `backend/services/systemStatus.js`; staff writes now go through
+  `createSupabaseAdminClient({ actorId: req.user.id })`, which names the
+  signed-in administrator in the header `x-braunwork-actor`; the
+  switch `ACTIVITY_ENABLED` (exactly `"true"`) only decides whether
+  the history can be read.
+- **SQL (throwaway containers only):** `backend/sql/a1_activity_log.sql`
+  (Option B; SHA-256 `4eac60d6…0352012e3`, 682 lines) and its rollback
+  (`3a0c8ac2…2dbf9035`, 73 lines, unchanged by Option B). Customers
+  and internal project names are stored as IDs only; the list shows the
+  current names; three CHECK rules refuse names.
+- **The owner's running backend picked up the new code** (it runs in
+  watch mode): checked read only at about 20:00 PHT, the public content
+  route answers 200 and the new Settings routes 401 without a login. It
+  now sends the actor header on staff changes; the shared database
+  ignores it while A1 is not installed. Reading the history there would
+  answer `ACTIVITY_DISABLED` (the switch is not set).
+- **Tests (2026-12-16, this PC only):** backend 442/442 (23 new:
+  actor from the verified session only, fake administrator IDs in the
+  body, query string and browser headers ignored or refused, the
+  invitation status, the Settings routes and the switch); frontend,
+  shared and tools 314/314 (17 new); `npm run lint` and the build
+  passed; `git diff --check` clean; browser checks 517/517 (15 + 203
+  + 21 + 66 + 76 + 70 + 37 + **29 new Settings checks**; screenshots
+  looked at). Rehearsal chain on a fresh throwaway container:
+  W2 63/63, P1 59/59, P2 70/70, W3 65/65, C1 87/87, **A1 84/84**
+  (Option B: no customer, company or internal project name stored; the
+  list and search use the current name; the database refuses names), and
+  the **API stack check 19/19** (real PostgREST; its last 5 checks run
+  the backend's real staff route: a browser naming another real
+  administrator is ignored). Containers removed afterwards.
+- **Not verified:** anything on the shared database (A1 is not there);
+  that Supabase's hosted API gateway passes the actor header on to the
+  database (proven only through a bare PostgREST v16.6; if it does not,
+  staff changes would be recorded as "Server (unidentified)"); a real
+  staff invitation result in the System tab; the Settings page signed
+  in on the live system.
+- **Needed before A1 can go on the shared database:** runner phases
+  P18/P19 in `tools/shared-db/apply.mjs` (not written), their
+  rehearsal, and the owner's approval of that stage.
+
 ## Next steps
 
 - **Execution order since 2026-12-12 (owner):** one Admin page at a time;

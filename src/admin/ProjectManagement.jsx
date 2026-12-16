@@ -183,7 +183,7 @@ function ProjectManagement() {
             <PageHeader crumb="Project Management" title="New project" />
             <p className="adm-notice">
               <Icon name="lock" />
-              <span><b>No project access.</b> Ask an administrator for project access in Staff Management to create projects.</span>
+              <span><b>No project access.</b> Ask an administrator for project access (Settings → Team) to create projects.</span>
             </p>
             <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={backToList} style={{ marginTop: '16px' }} type="button">
               Back to projects

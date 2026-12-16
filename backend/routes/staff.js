@@ -155,6 +155,12 @@ export function createStaffRouter({
   websiteStore,
   projectsEnabled = false,
   projectStore = createProjectStore(),
+  // Activity history (A1): makes a server-key client that names the acting
+  // administrator in a header (config/supabaseAdmin.js). Used only for the
+  // two staff writes. Without it, the plain server client is used and the
+  // history (once A1 is installed) says "Server (unidentified)".
+  supabaseAdminFor = null,
+  systemStatus = null,
 } = {}) {
   if (!supabaseAdmin) {
     throw new Error('A server-side Supabase admin client is required.');
@@ -168,6 +174,18 @@ export function createStaffRouter({
   // Project access is read and changed with the administrator's own token:
   // the database decides (row-level security), not the service role.
   const ownClient = (req) => req.app.locals.createAuthenticatedSupabaseClient(req.accessToken);
+  // The acting administrator is ALWAYS req.user.id: the user that Supabase
+  // Auth verified from the access token (requireAuth), with an active admin
+  // profile (requireAdmin). Nothing from the body, the query string or the
+  // browser's own headers is used for it.
+  const writeClient = (req) => (supabaseAdminFor ? supabaseAdminFor(req.user.id) : supabaseAdmin);
+  const noteInvitation = (outcome) => {
+    try {
+      systemStatus?.recordInvitation(outcome);
+    } catch {
+      // The status note must never change the answer.
+    }
+  };
 
   router.get('/', async (req, res) => {
     try {
@@ -247,6 +265,7 @@ export function createStaffRouter({
         const duplicate = error.code === 'email_exists' ||
           error.code === 'user_already_exists' ||
           error.status === 422;
+        noteInvitation(duplicate ? 'already_exists' : 'failed');
         return res.status(duplicate ? 409 : 503).json({
           success: false,
           message: duplicate
@@ -255,8 +274,10 @@ export function createStaffRouter({
         });
       }
       invitedUser = data?.user;
+      noteInvitation(invitedUser?.id ? 'sent' : 'failed');
     } catch (error) {
       logFailure(logger, 'invitation', error);
+      noteInvitation('failed');
       return res.status(503).json({
         success: false,
         message: 'Unable to send the staff invitation right now.',
@@ -273,7 +294,7 @@ export function createStaffRouter({
 
     let profile;
     try {
-      const { data, error } = await supabaseAdmin
+      const { data, error } = await writeClient(req)
         .from('staff_profiles')
         .upsert({
           id: invitedUser.id,
@@ -372,7 +393,7 @@ export function createStaffRouter({
     };
 
     try {
-      const { data, error } = await supabaseAdmin.rpc(
+      const { data, error } = await writeClient(req).rpc(
         'admin_update_staff_profile',
         rpcArguments,
       );

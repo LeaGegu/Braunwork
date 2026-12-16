@@ -2,7 +2,7 @@
 // the admin Website page, the Staff Management website-access switch, the
 // admin Projects page, a project's Website tab with the public
 // Portfolio, Customer Management with the customer cards on an inquiry
-// and a project, and the admin Dashboard.
+// and a project, the admin Dashboard and Settings (Team, Activity, System).
 // Usage: npm run check:browser   (builds dist first, then runs this file)
 // Local only: servers bind to 127.0.0.1; no real backend, database or .env.
 import { spawn } from 'node:child_process'
@@ -70,7 +70,7 @@ console.log('\n=== Public Contact and Footer ===')
 outcomes.push(['public', await runScript('check-public.mjs', [])])
 console.log('\n=== Admin Website page ===')
 outcomes.push(['website', await withMocks((on, offUrl, w1Only, w2Only) => runScript('drive-website.mjs', [on, offUrl, path.join(HERE, '.out', 'website'), w1Only, w2Only]))])
-console.log('\n=== Staff Management website access ===')
+console.log('\n=== Staff list (Settings → Team) website access ===')
 outcomes.push(['staff', await withMocks((on, offUrl) => runScript('drive-staff.mjs', [on, offUrl]))])
 console.log('\n=== Admin Projects page ===')
 outcomes.push(['projects', await withMocks((on, offUrl) => runScript('drive-projects.mjs', [on, offUrl]))])
@@ -82,6 +82,9 @@ outcomes.push(['customers', await withMocks((on, offUrl) => runScript('drive-cus
 
 console.log('\n=== Admin Dashboard ===')
 outcomes.push(['dashboard', await withMocks((on, offUrl) => runScript('drive-dashboard.mjs', [on, offUrl]))])
+
+console.log('\n=== Settings: Team, Activity, System ===')
+outcomes.push(['settings', await withMocks((on, offUrl) => runScript('drive-settings.mjs', [on, offUrl]))])
 
 console.log('\n=== Summary ===')
 for (const [name, code] of outcomes) console.log(`${code === 0 ? 'PASS' : 'FAIL'} ${name}`)

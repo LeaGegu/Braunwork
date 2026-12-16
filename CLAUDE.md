@@ -84,7 +84,8 @@ one project record.
 - `src/admin/` admin UI. Shared shell `AdminLayout.jsx` with the grouped
   sidebar from `dashboardNavigation.js`. Routes in `src/main.jsx`:
   `/admin/login`, `/admin/invite`, `/admin` (dashboard),
-  `/admin/inquiries/:inquiryId?`, `/admin/staff`, `/admin/website` (W1
+  `/admin/inquiries/:inquiryId?`, `/admin/staff` (since 2026-12-16 it
+  opens Settings → Team), `/admin/website` (W1
   `WebsiteManagement.jsx`), `/admin/projects/:projectId?`
   (`ProjectManagement.jsx` with `ProjectDetails.jsx`, `ProjectForm.jsx`,
   `ProjectStatusBadge.jsx`; see "Projects (P1)"; the project's Website
@@ -96,10 +97,12 @@ one project record.
   (`CustomerManagement.jsx` with `CustomerDetails.jsx`,
   `CustomerForm.jsx`, and the customer cards `InquiryCustomerCard.jsx`
   and `ProjectCustomerCard.jsx`; switched on 2026-12-16, see "Customers (C1)"),
-  and the planned placeholder `/admin/settings` (`PlannedModule.jsx` +
-  `plannedModules.js`; no data, no API). API client logic in
+  and `/admin/settings/:tab?` (`SettingsPage.jsx`: Team =
+  `StaffManagement.jsx` embedded, Activity, System; see "Settings
+  (Step 6)"; `PlannedModule.jsx` + `plannedModules.js` stay for future
+  planned modules and list none). API client logic in
   `inquiryList.js`, `staffManagementApi.js`, `websiteManagementApi.js`,
-  `projectsApi.js`, `customersApi.js`;
+  `projectsApi.js`, `customersApi.js`, `settingsApi.js`;
   page logic in `websiteManagement.js`, `websiteSections.js` (the
   Website page's parts per section, where they sit, their photos; names
   only, since 2026-12-15), `staffWebsiteAccess.js`,
@@ -1465,6 +1468,58 @@ Details: `PROJECT_STATUS.md`, "Dashboard (roadmap Phase 9)".
   `tools/browser-checks/drive-dashboard.mjs`.
 - `eslint.config.js` ignores `tools/browser-checks/.edge-profile-*/`
   (Edge writes JavaScript files into those git-ignored folders).
+
+## Settings (Step 6): Team, Activity, System — built and tested on this PC (2026-12-16); the A1 SQL is NOT on the shared database; committed on `arvin` (not pushed)
+
+Details: `PROJECT_STATUS.md`, "Settings: Team, Activity, System";
+decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
+
+- **Page:** `/admin/settings/:tab?` (administrators only;
+  `SettingsPage.jsx`). Team is the former Staff Management, unchanged
+  (`StaffManagement.jsx` with `embedded`); `/admin/staff` redirects
+  to it; the sidebar has Settings instead of Staff Management. Activity
+  (`activityText.js`) and System (`systemText.js`) are read only.
+- **Backend:** `backend/routes/settings.js` at `/api/admin/settings`
+  (`requireAuth` + `requireAdmin`): `GET /activity?q=&offset=` calls
+  `public.activity_list` with the admin's OWN token (50 per page);
+  `GET /system` answers from memory (`services/systemStatus.js`: the
+  last staff invitation attempt since start, the video tools check, the
+  switches; a restart clears it). Gmail status stays the existing
+  `/api/admin/gmail/connection`, shown as its own section.
+- **Who acted:** staff writes (invitation profile upsert,
+  `admin_update_staff_profile`) use
+  `createSupabaseAdminClient({ actorId: req.user.id })`, which adds the
+  header `x-braunwork-actor`. The actor is ALWAYS `req.user.id` from
+  the verified session; never take it from the body, query string or a
+  browser header. The database trusts the header only with the server
+  key and only for an active administrator.
+- **Switch:** `ACTIVITY_ENABLED` must be exactly `"true"` to READ the
+  history (503 `ACTIVITY_DISABLED` otherwise; no A1 function called;
+  a database without A1 answers 503 `ACTIVITY_NOT_INSTALLED`). It
+  never stops the recording: once A1 is installed, its triggers record
+  every action. Not set in the owner's `.env`; for a backend run
+  against the local database leave it off.
+- **SQL (NOT APPROVED, NOT APPLIED anywhere except throwaway
+  containers):** `backend/sql/a1_activity_log.sql` (Option B, SHA-256
+  `4eac60d6f10840c1b6ef01fa44482e04191188cbfd6f14b7fcae31c0352012e3`,
+  682 lines, final `COMMIT` on line 682) and
+  `a1_activity_log_rollback.sql` (`3a0c8ac2…2dbf9035`, 73 lines;
+  refuses once any record exists). Adds `public.activity_log`
+  (append-only, no rights for anyone, RLS on, no policies), six AFTER
+  triggers (staff_profiles, project_editors, projects,
+  project_published, customers, customer_contacts) and
+  `public.activity_list` (EXECUTE for `authenticated`; admins only
+  inside). Reads W1's `website_security_events` and
+  `inquiry_activity` instead of copying them. Customers and internal
+  project names are stored as IDs only (Option B; CHECK rules refuse
+  names). Its rollback must run BEFORE any W1, P1, P2 or C1 rollback.
+  Runner phases for it (P18/P19) are NOT written: applying it needs
+  those, a rehearsal, and the owner's approval.
+- **Rehearsals (throwaway containers, fake data):** the chain of
+  "Customers (C1)" up to `rehearse-c1.mjs`, then
+  `node tools/activity-sql/rehearse-a1.mjs` and
+  `node tools/activity-sql/stack-check-a1.mjs` (real PostgREST v16.6,
+  cached image; its last part runs the backend's real staff route).
 
 ## Security requirements
 

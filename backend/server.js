@@ -18,6 +18,7 @@ import { createCustomersRouter } from './routes/customers.js';
 import { createPortfolioPublicRouter } from './routes/portfolioPublic.js';
 import { createProjectsRouter } from './routes/projects.js';
 import { createPublicInquiriesRouter } from './routes/publicInquiries.js';
+import { createSettingsRouter, isActivityEnabled } from './routes/settings.js';
 import { createStaffRouter } from './routes/staff.js';
 import { createWebsiteAdminRouter } from './routes/websiteAdmin.js';
 import { createWebsitePublicRouter } from './routes/websitePublic.js';
@@ -28,6 +29,7 @@ import { isPortfolioEnabled, isProjectsEnabled } from './services/projectStore.j
 import { createWebsiteContentStore } from './services/websiteContentStore.js';
 import { createWebsitePhotoStore } from './services/websitePhotos.js';
 import { createWebsiteVideoStore } from './services/websiteVideos.js';
+import { createSystemStatus, createVideoToolCheck } from './services/systemStatus.js';
 import { createGoogleOAuthStateStore } from './services/googleOAuthStateStore.js';
 import { createGoogleMailboxConnectionStore } from './services/googleMailboxConnectionStore.js';
 import { createGmailInboundImportService } from './services/gmailInboundImportService.js';
@@ -139,6 +141,15 @@ const portfolioStore = portfolioEnabled ? createPortfolioStore(supabaseAdmin) : 
 // applied. Every customer call uses the signed-in person's own token.
 const customersEnabled = isCustomersEnabled(process.env.CUSTOMERS_ENABLED);
 
+// Activity history (Settings → Activity): ACTIVITY_ENABLED must be exactly
+// "true" for the history to be READ through /api/admin/settings/activity.
+// It never switches the recording off: once backend/sql/a1_activity_log.sql
+// is installed, the database records every action itself. While off, no A1
+// function is called, so the backend stays safe on a database without A1.
+const activityEnabled = isActivityEnabled(process.env.ACTIVITY_ENABLED);
+// Settings → System: kept in memory only; a restart starts it afresh.
+const systemStatus = createSystemStatus();
+
 function createGoogleTokenStore() {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('A production Google Secret Manager provider is required.');
@@ -214,6 +225,25 @@ app.use(
     websiteCmsEnabled,
     websiteStore: websiteContentStore,
     projectsEnabled,
+    // Staff writes name the acting administrator (always req.user.id, the
+    // verified session) for the activity history.
+    supabaseAdminFor: (actorId) => createSupabaseAdminClient({ actorId }),
+    systemStatus,
+  }),
+);
+app.use(
+  '/api/admin/settings',
+  createSettingsRouter({
+    activityEnabled,
+    features: {
+      website: websiteCmsEnabled,
+      projects: projectsEnabled,
+      portfolio: portfolioEnabled,
+      customers: customersEnabled,
+      confirmationWorker: Boolean(inquiryConfirmationWorker),
+    },
+    systemStatus,
+    checkVideoTools: createVideoToolCheck(),
   }),
 );
 app.use(
@@ -349,6 +379,9 @@ app.listen(PORT, () => {
   console.log(customersEnabled
     ? 'Customer Management is on.'
     : 'Customer Management is off: CUSTOMERS_ENABLED is not "true".');
+  console.log(activityEnabled
+    ? 'Activity history (reading) is on.'
+    : 'Activity history (reading) is off: ACTIVITY_ENABLED is not "true".');
   if (inquiryConfirmationWorker) {
     inquiryConfirmationWorker.start({ intervalMs: confirmationWorkerIntervalMs });
     console.log('Inquiry confirmation worker started.');

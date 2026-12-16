@@ -828,3 +828,66 @@ decisions:
   and the W1 migration are applied there.)*
 - The current checked-out branch is `arvin`; the latest verified Git checkpoint
   is recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+## Settings, Activity history (A1): decisions of 2026-12-16
+
+- **Settings page (owner):** one admin page, `/admin/settings`, with
+  three tabs: **Team** (the former Staff Management, moved in unchanged:
+  invitations, activate/deactivate, Admin/Staff, inquiry, website and
+  project access, the self and last-administrator protections),
+  **Activity** (read only) and **System** (read only). `/admin/staff`
+  keeps working and opens the Team tab. Not included: export, advanced
+  filters, changeable settings.
+- **Activity scope (owner):** staff invitations and changes (name, role,
+  active, inquiry, project and website access), projects (created,
+  edited, status, published, website changes, unpublished), customers
+  (created, edited, contacts, archived, restored), website publishing,
+  inquiry status changes. Projects keep their statuses (Cancelled is
+  enough; no archive). Website pages keep the existing publishing (no
+  unpublish feature).
+- **Customer names, Option B (owner, 2026-12-16):** the history stores
+  only the customer's permanent ID and shows the customer's CURRENT name
+  when it is read. Old or new customer names and company names are
+  never stored (not in the changes, the label or any other field); a
+  change of name or company is recorded only as "changed". Contacts:
+  only the kind (email or phone) and added/changed/removed, never the
+  address or number. The database refuses anything else (three CHECK
+  rules in `backend/sql/a1_activity_log.sql`).
+- **Project names (owner, confirmed 2026-12-16):** the owner
+  said to keep project names as snapshots "unless there is a specific
+  privacy or security reason not to". There is one: an internal project
+  name can carry a client's family name, and the first real project is
+  named that way ("named as in the profile", `PROJECT_STATUS.md`). So
+  internal project names are handled like customer names (ID stored,
+  current name shown, a rename recorded as "changed"). The public title
+  and public address of a published project are public and are kept as
+  before/after values. Proposed by Claude Code for that reason; the
+  owner then approved it: "I approve keeping internal project names out
+  of Activity History. Store project IDs only, and use the current
+  project name when displaying activity where available."
+- **Staff names (owner):** kept as they were at that moment.
+- **Who acted (owner):** always from the verified Supabase session on
+  the backend (`req.user.id`), never from the browser (body, query
+  string or headers). For staff changes, which use the server key, the
+  backend names the administrator in its own header; the database
+  believes it only for a server-key request and only for an active
+  administrator, otherwise "Server (unidentified)". Work done straight in
+  the database is "Database (direct)".
+- **`ACTIVITY_ENABLED` (owner):** must be exactly `"true"` for the
+  history to be read; off hides the Activity tab's content and calls no
+  A1 function. Team and System keep working. The switch never stops the
+  recording: once A1 is on a database, its triggers record every action
+  whatever the switch says. The backend stays compatible with a database
+  without A1.
+- **System tab (owner):** read only. Staff invitation emails: the last
+  attempt since the backend started, its result and time, or an honest
+  "no attempt yet"; kept in memory only (a restart clears it; no new
+  table). Nothing says "Working" or "Connected" because of an older
+  success. Customer email (Gmail) is a separate section and is not shown
+  as working because a mailbox is linked.
+- **Not approved (owner, 2026-12-16):** applying A1 or its rollback on
+  the shared database, Supabase settings, server or production settings,
+  `ACTIVITY_ENABLED=true` on the live server, deployment, pushing.
+  Each needs the owner's separate approval. Status:
+  [PROJECT_STATUS.md](PROJECT_STATUS.md), "Settings: Team, Activity,
+  System".

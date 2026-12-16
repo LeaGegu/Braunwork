@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import ConfirmationDialog from '../components/ConfirmationDialog.jsx'
@@ -19,7 +19,8 @@ import {
   websiteAccessControl,
 } from './staffWebsiteAccess.js'
 
-function StaffManagement() {
+// embedded: shown as the Team tab of Settings (no page frame of its own).
+function StaffManagement({ embedded = false }) {
   const { user, staffProfile, request } = useAuth()
   const [staff, setStaff] = useState([])
   const [isLoading, setIsLoading] = useState(true)
@@ -185,9 +186,11 @@ function StaffManagement() {
     }
   }
 
+  const Frame = embedded ? Fragment : AdminLayout
+
   return (
-    <AdminLayout>
-      <PageHeader
+    <Frame>
+      {!embedded && <PageHeader
         actions={(
           <span className="adm-badge is-admin">
             <Icon name="shield" />
@@ -197,7 +200,7 @@ function StaffManagement() {
         crumb="Administration"
         description="Invite staff, maintain account access, and manage inquiry permissions."
         title="Staff Management"
-      />
+      />}
 
       {notice && (
         <p className="adm-alert is-success" role="status">
@@ -529,8 +532,8 @@ function StaffManagement() {
         title="Remove project access?"
         warning="They can still view every project. You can give access again later."
       />
-      <p className="adm-foot">Braunwork Builders Corporation · Admin workspace</p>
-    </AdminLayout>
+      {!embedded && <p className="adm-foot">Braunwork Builders Corporation · Admin workspace</p>}
+    </Frame>
   )
 }
 

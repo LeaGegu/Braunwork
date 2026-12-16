@@ -1,4 +1,5 @@
-// Drives the W1 Staff Management website-access switch in headless Edge against mock-api.mjs.
+// Drives the W1 website-access switch of the staff list (Settings → Team since
+// 2026-12-16, formerly Staff Management) in headless Edge against mock-api.mjs.
 // Usage: node tools/browser-checks/drive-staff.mjs <baseUrlOn> <baseUrlOff> [outDir]
 // (normally started by run.mjs). Both base URLs must be http://127.0.0.1:<port>.
 import { spawn } from 'node:child_process'
@@ -77,10 +78,10 @@ try {
     // about 1 run in 6 then went on with an empty page).
     const signedIn = await waitFor(`location.pathname === '/admin' && document.querySelector('a.adm-nav-link')`)
     if (!signedIn) { problems.push(`sign-in as ${email}: the admin menu did not appear`); return false }
-    const hasLink = await js(`[...document.querySelectorAll('a')].some((a) => a.textContent.includes('Staff Management'))`)
+    const hasLink = await js(`[...document.querySelectorAll('a.adm-nav-link')].some((a) => a.textContent.trim().endsWith('Settings'))`)
     if (!hasLink) return false
-    await js(`[...document.querySelectorAll('a')].find((a) => a.textContent.includes('Staff Management')).click()`)
-    await waitFor(`location.pathname === '/admin/staff'`)
+    await js(`[...document.querySelectorAll('a.adm-nav-link')].find((a) => a.textContent.trim().endsWith('Settings')).click()`)
+    await waitFor(`location.pathname.startsWith('/admin/settings')`)
     if (!(await waitFor(`document.querySelectorAll('.adm-srow').length > 0`))) { problems.push(`as ${email}: the staff list did not appear`); return false }
     await sleep(300)
     return true
@@ -149,15 +150,15 @@ try {
   await shot('staff-390')
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
 
-  // ---- Staff user: Staff Management is admin-only ----
+  // ---- Staff user: Settings (with the staff list) is admin-only ----
   // An ACTIVE staff member (Sample Editor was deactivated above). openStaff
   // returns false here only after the signed-in menu has appeared; a failed
   // sign-in is reported as a problem instead. (Until 2026-12-16 this used
   // staff@example.com, deactivated by then, so the menu never appeared and
   // the check passed without seeing a signed-in page.)
   const staffSees = await openStaff(ON, 'viewer@example.com')
-  check('staff user: signed in, menu shown, no Staff Management item', staffSees === false &&
-    await js(`document.querySelectorAll('a.adm-nav-link').length > 0 && ![...document.querySelectorAll('a')].some((a) => a.textContent.includes('Staff Management'))`))
+  check('staff user: signed in, menu shown, no Settings item', staffSees === false &&
+    await js(`document.querySelectorAll('a.adm-nav-link').length > 0 && ![...document.querySelectorAll('a.adm-nav-link')].some((a) => /Settings|Staff Management/.test(a.textContent))`))
   const direct = await js(`fetch('/api/admin/staff/a0000000-0000-4000-8000-000000000003/website-access', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"enabled":true}' }).then((r) => r.status)`)
   check('server: unauthenticated change refused', direct === 401)
 

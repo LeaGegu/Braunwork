@@ -5,7 +5,7 @@ import {
   getDashboardNavigationGroups,
 } from './dashboardNavigation.js'
 
-test('admin navigation includes all seven tabs in order', () => {
+test('admin navigation includes all six tabs in order', () => {
   const navigation = getDashboardNavigation('admin')
   const labels = navigation.map((item) => item.label)
   assert.deepEqual(labels, [
@@ -13,13 +13,13 @@ test('admin navigation includes all seven tabs in order', () => {
     'Inquiry Management',
     'Customer Management',
     'Project Management',
-    'Staff Management',
     'Website Management',
     'Settings',
   ])
+  // Staff Management is the Team tab of Settings since 2026-12-16.
   assert.equal(
-    navigation.find((item) => item.label === 'Staff Management').to,
-    '/admin/staff',
+    navigation.find((item) => item.label === 'Settings').to,
+    '/admin/settings',
   )
   assert.equal(
     navigation.find((item) => item.label === 'Inquiry Management').to,
@@ -30,11 +30,13 @@ test('admin navigation includes all seven tabs in order', () => {
       .find((item) => item.label === 'Inquiry Management').active,
     true,
   )
-  assert.equal(
-    getDashboardNavigation('admin', '/admin/staff')
-      .find((item) => item.label === 'Staff Management').active,
-    true,
-  )
+  for (const path of ['/admin/staff', '/admin/settings/team', '/admin/settings/activity', '/admin/settings/system']) {
+    assert.equal(
+      getDashboardNavigation('admin', path).find((item) => item.label === 'Settings').active,
+      true,
+      path,
+    )
+  }
 })
 
 test('admin navigation is grouped into Overview, Business and Administration', () => {
@@ -44,18 +46,16 @@ test('admin navigation is grouped into Overview, Business and Administration', (
     [
       ['Overview', ['Dashboard', 'Inquiry Management']],
       ['Business', ['Customer Management', 'Project Management']],
-      ['Administration', ['Staff Management', 'Website Management', 'Settings']],
+      ['Administration', ['Website Management', 'Settings']],
     ],
   )
 })
 
-test('only unfinished modules are marked as planned', () => {
+test('no module is marked as planned any more', () => {
   const planned = getDashboardNavigation('admin')
     .filter((item) => item.planned)
     .map((item) => [item.label, item.to])
-  assert.deepEqual(planned, [
-    ['Settings', '/admin/settings'],
-  ])
+  assert.deepEqual(planned, [])
   // Customers is a working page; it stays highlighted on a customer's page.
   const customers = getDashboardNavigation('admin', '/admin/customers/10000000-0000-4000-8000-000000000001')
     .find((item) => item.label === 'Customer Management')
@@ -86,14 +86,13 @@ test('only unfinished modules are marked as planned', () => {
   )
 })
 
-test('staff navigation does not include staff management', () => {
+test('staff navigation does not include Settings (administrators only)', () => {
   // Without inquiry permission there is no customer access either.
   const labels = getDashboardNavigation('staff').map((item) => item.label)
   assert.deepEqual(labels, [
     'Dashboard',
     'Project Management',
     'Website Management',
-    'Settings',
   ])
 })
 
@@ -106,6 +105,5 @@ test('staff with inquiry permission can access the inquiry workspace', () => {
     'Customer Management',
     'Project Management',
     'Website Management',
-    'Settings',
   ])
 })

@@ -4,7 +4,22 @@ import { fileURLToPath } from 'node:url';
 
 dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)) });
 
-export function createSupabaseAdminClient() {
+const actorIdPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// The header that names, for the activity history (A1), the administrator
+// on whose behalf the server key acts. The database believes it only for a
+// request that carries the server key AND only when the ID belongs to an
+// active administrator (backend/sql/a1_activity_log.sql).
+export const ACTOR_HEADER = 'x-braunwork-actor';
+
+// actorId: ONLY ever the verified session's user ID (req.user.id, set by
+// requireAuth from Supabase Auth). Never a value from the request body,
+// query string or a header the browser sent.
+export function createSupabaseAdminClient({ actorId } = {}) {
+  if (actorId !== undefined && (typeof actorId !== 'string' || !actorIdPattern.test(actorId))) {
+    throw new Error('The actor must be a verified user ID.');
+  }
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const missingVariables = [
@@ -24,6 +39,7 @@ export function createSupabaseAdminClient() {
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
+    ...(actorId ? { global: { headers: { [ACTOR_HEADER]: actorId.toLowerCase() } } } : {}),
   });
 }
 

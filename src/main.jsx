@@ -1,17 +1,16 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import './index.css'
 import App from './App.jsx'
 import AdminDashboard from './admin/AdminDashboard.jsx'
 import InquiryManagement from './admin/InquiryManagement.jsx'
 import AdminLogin from './admin/AdminLogin.jsx'
 import CompleteInvitation from './admin/CompleteInvitation.jsx'
-import StaffManagement from './admin/StaffManagement.jsx'
 import CustomerManagement from './admin/CustomerManagement.jsx'
-import PlannedModule from './admin/PlannedModule.jsx'
 import ProjectManagement from './admin/ProjectManagement.jsx'
 import WebsiteManagement from './admin/WebsiteManagement.jsx'
+import SettingsPage from './admin/SettingsPage.jsx'
 import ProtectedRoute from './admin/ProtectedRoute.jsx'
 import NotFound from './pages/NotFound.jsx'
 import PortfolioProject from './pages/PortfolioProject.jsx'
@@ -29,11 +28,12 @@ createRoot(document.getElementById('root')).render(
           <Route path="/admin" element={<ProtectedRoute />}>
             <Route index element={<AdminDashboard />} />
             <Route path="inquiries/:inquiryId?" element={<InquiryManagement />} />
-            <Route path="staff" element={<StaffManagement />} />
+            {/* The former Staff Management page is the Team tab of Settings. */}
+            <Route path="staff" element={<Navigate replace to="/admin/settings/team" />} />
             <Route path="customers/:customerId?" element={<CustomerManagement />} />
             <Route path="projects/:projectId?" element={<ProjectManagement />} />
             <Route path="website" element={<WebsiteManagement />} />
-            <Route path="settings" element={<PlannedModule moduleKey="settings" />} />
+            <Route path="settings/:tab?" element={<SettingsPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
           <Route path="*" element={<NotFound />} />

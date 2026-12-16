@@ -624,7 +624,7 @@ function WebsiteManagement() {
           <span>
             {!access.enabled
               ? <><b>Website management is not switched on yet.</b> The public website shows its built-in content.</>
-              : <><b>No website access.</b> Ask an administrator to give you website access in Staff Management.</>}
+              : <><b>No website access.</b> Ask an administrator to give you website access (Settings → Team).</>}
           </span>
         </p>
         <p className="adm-foot">Braunwork Builders Corporation · Admin workspace</p>

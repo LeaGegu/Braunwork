@@ -45,6 +45,27 @@ const profiles = {
   // Customers: inquiry access (so customer access) but no project access.
   'a0000000-0000-4000-8000-000000000007': { id: 'a0000000-0000-4000-8000-000000000007', full_name: 'Sample Inquiry Staff', role: 'staff', is_active: true, can_manage_inquiries: true, can_manage_website: false, can_manage_projects: false },
 }
+// Settings → Activity: a fake history (newest first). The customer is shown
+// by its CURRENT name, as the database does (Option B).
+const activityEntries = (() => {
+  const customer = 'c0000000-0000-4000-8000-0000000000c1'
+  const project = 'p0000000-0000-4000-8000-0000000000p1'.replaceAll('p', 'b')
+  const list = [
+    { action: 'customer_updated', target_type: 'customer', target_id: customer, target_label: 'Zeta Client Holdings', changes: { name: 'changed' } },
+    { action: 'customer_updated', target_type: 'customer', target_id: customer, target_label: 'Zeta Client Holdings', changes: { contact: { kind: 'phone', change: 'added' } } },
+    { action: 'customer_archived', target_type: 'customer', target_id: customer, target_label: 'Zeta Client Holdings', changes: {} },
+    { action: 'customer_restored', target_type: 'customer', target_id: customer, target_label: 'Zeta Client Holdings', changes: {} },
+    { action: 'customer_created', target_type: 'customer', target_id: customer, target_label: 'Zeta Client Holdings', changes: {} },
+    { action: 'project_status_changed', target_type: 'project', target_id: project, target_label: 'Sample townhouse build', changes: { status: { old: 'planning', new: 'ongoing' } } },
+    { action: 'staff_role_changed', target_type: 'staff', target_id: 'a0000000-0000-4000-8000-000000000003', target_label: 'Sample Viewer', changes: { role: { old: 'staff', new: 'admin' } } },
+    { action: 'website_published', target_type: 'website_page', target_id: 'home', target_label: 'home', changes: {} },
+  ]
+  for (let i = 0; list.length < 61; i += 1) {
+    list.push({ action: 'inquiry_status_changed', target_type: 'inquiry', target_id: `d0000000-0000-4000-8000-${String(i).padStart(12, '0')}`, target_label: `Sample inquiry ${i + 1}`, changes: { status: { old: 'new', new: 'in_progress' } } })
+  }
+  return list.map((e, i) => ({ entry_key: `a${1000 - i}`, occurred_at: new Date(Date.parse('2026-12-16T10:00:00Z') - i * 3_600_000).toISOString(), actor_name: i === 6 ? 'Server (unidentified)' : 'Sample Admin', ...e }))
+})()
+
 const logins = { 'admin@example.com': ids.admin, 'staff@example.com': ids.staff, 'viewer@example.com': ids.viewer, 'inquiries@example.com': 'a0000000-0000-4000-8000-000000000007' }
 const tokens = new Map()
 
@@ -206,6 +227,30 @@ async function api(req, res, url) {
   if (p === '/api/admin/gmail/connection') return send(res, 200, { connected: false })
   if (p.startsWith('/api/admin/inquiries')) return customersMock.inquiriesApi(req, res, url, me)
   if (p.startsWith('/api/admin/customers')) return customersMock.customersApi(req, res, url, me)
+  // Settings: Activity and System (admin only), following
+  // backend/routes/settings.js. Activity reading is on only in the "on"
+  // mode; "off" answers ACTIVITY_DISABLED like a switched-off backend.
+  if (p.startsWith('/api/admin/settings')) {
+    if (me.role !== 'admin') return fail(res, 403, 'Admin access is required.')
+    if (p === '/api/admin/settings/activity' && m === 'GET') {
+      if (!enabled) return fail(res, 503, 'The activity history is not switched on.', 'ACTIVITY_DISABLED')
+      const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+      const offset = Number(url.searchParams.get('offset') ?? '0')
+      if (q.length > 100 || !Number.isInteger(offset) || offset < 0) return fail(res, 400, 'The search text or page is invalid.')
+      const found = activityEntries.filter((e) => !q || e.actor_name.toLowerCase().includes(q) || e.target_label.toLowerCase().includes(q) || e.action.replaceAll('_', ' ').includes(q))
+      return send(res, 200, { success: true, data: { entries: found.slice(offset, offset + 50), has_more: found.length > offset + 50, page_size: 50 } })
+    }
+    if (p === '/api/admin/settings/system' && m === 'GET') {
+      return send(res, 200, { success: true, data: {
+        backend_started_at: '2026-12-16T09:00:00.000Z',
+        features: { website: enabled, projects: enabled, portfolio: portfolioOn, customers: enabled, activity: enabled },
+        staff_invitations: { last_attempt: null },
+        video_tools: { available: false, checked_at: '2026-12-16T09:00:05.000Z' },
+        inquiry_confirmations: { worker_on: false },
+      } })
+    }
+    return fail(res, 404, 'Not found.')
+  }
   // Staff Management (admin only), following backend/routes/staff.js.
   if (p.startsWith('/api/admin/staff')) {
     if (me.role !== 'admin') return fail(res, 403, 'Admin access is required.')
