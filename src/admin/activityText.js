@@ -115,6 +115,14 @@ export function formatActivityTime(value, locale = 'en-PH') {
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date)
 }
 
+// "Load more" pages by position. If something is recorded while the list is
+// open, every older entry moves down one place, so the next page can repeat
+// entries already shown: keep each entry once (by its key).
+export function appendActivityPage(current, next) {
+  const seen = new Set(current.map((entry) => entry.entry_key))
+  return [...current, ...next.filter((entry) => !seen.has(entry.entry_key))]
+}
+
 // Where the entry's record can be opened, if anywhere.
 export function activityLink(entry) {
   const id = text(entry?.target_id)

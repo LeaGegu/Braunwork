@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { activityLink, describeActivity, formatActivityTime } from './activityText.js'
+import { activityLink, appendActivityPage, describeActivity, formatActivityTime } from './activityText.js'
 
 const id = '10000000-0000-4000-8000-000000000001'
 const entry = (action, target_type, target_label, changes = {}) => ({
@@ -62,4 +62,11 @@ test('links open the record', () => {
 test('times are shown readably, and nothing for a broken time', () => {
   assert.match(formatActivityTime('2026-12-16T10:03:00Z', 'en-PH'), /2026/)
   assert.equal(formatActivityTime('not a time'), '')
+})
+
+test('"Load more" keeps each entry once when the list moved down while it was open', () => {
+  const page1 = [{ entry_key: 'a3' }, { entry_key: 'a2' }]
+  const page2 = [{ entry_key: 'a2' }, { entry_key: 'a1' }]
+  assert.deepEqual(appendActivityPage(page1, page2).map((e) => e.entry_key), ['a3', 'a2', 'a1'])
+  assert.deepEqual(appendActivityPage([], page2).map((e) => e.entry_key), ['a2', 'a1'])
 })

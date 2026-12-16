@@ -1476,7 +1476,7 @@ Details: `PROJECT_STATUS.md`, "Dashboard (roadmap Phase 9)".
 - `eslint.config.js` ignores `tools/browser-checks/.edge-profile-*/`
   (Edge writes JavaScript files into those git-ignored folders).
 
-## Settings (Step 6): Team, Activity, System — built and tested on this PC (2026-12-16); the A1 SQL applied on the shared database (2026-12-16, 21:42 PHT; recording runs, reading switched OFF); committed on `arvin` (not pushed)
+## Settings (Step 6): Team, Activity, System — built and tested on this PC (2026-12-16); the A1 SQL applied on the shared database (2026-12-16, 21:42 PHT); reading SWITCHED ON (2026-12-16, 21:59 PHT); committed on `arvin` (not pushed)
 
 Details: `PROJECT_STATUS.md`, "Settings: Team, Activity, System";
 decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
@@ -1504,9 +1504,12 @@ decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   history (503 `ACTIVITY_DISABLED` otherwise; no A1 function called;
   a database without A1 answers 503 `ACTIVITY_NOT_INSTALLED`). It
   never stops the recording: once A1 is installed, its triggers record
-  every action. Not set in the owner's `.env` (turning it on is the
-  owner's separate decision); for a backend run against the local
-  database leave it off.
+  every action. **ON since 2026-12-16 (21:59 PHT):** the owner approved
+  it and Claude Code appended `ACTIVITY_ENABLED=true` to the owner's
+  `backend/.env` in the no-display way (the `.env` rule from W1
+  applies); look-only check through the real backend passed (15/15).
+  For a backend run against the local database set
+  `ACTIVITY_ENABLED=false` in the shell, next to the other switches.
 - **SQL (approved by the owner and applied on the shared database on
   2026-12-16, so both files are final now, like the C1 files: never
   edit them; the rollback has never run there and needs its own

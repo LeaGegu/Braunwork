@@ -3073,7 +3073,7 @@ database change, no new setting or switch.
   the live system); a staff member without inquiry rights signed in
   there (none exists to try).
 
-## Settings: Team, Activity, System (roadmap Step 6) — 2026-12-16; built and tested on this PC; the A1 SQL applied on the shared database (21:42 PHT; reading still switched off); committed on `arvin` (not pushed)
+## Settings: Team, Activity, System (roadmap Step 6) — 2026-12-16; built and tested on this PC; the A1 SQL applied on the shared database (21:42 PHT); reading switched on (21:59 PHT); committed on `arvin` (not pushed)
 
 The owner approved the design and the local work (Option B for customer
 names, 2026-12-16), then confirmed that internal project names are kept
@@ -3125,8 +3125,8 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   the backend's real staff route: a browser naming another real
   administrator is ignored). Containers removed afterwards.
 - **Not verified:** the history read through the real backend and the
-  Activity tab on the live system (`ACTIVITY_ENABLED` is not set);
-  that Supabase's hosted API gateway passes the actor header on to the
+  Activity tab on the live system (done 2026-12-16 after the switch, see
+  "Reading switched on" below); that Supabase's hosted API gateway passes the actor header on to the
   database (proven only through a bare PostgREST v16.6; if it does not,
   staff changes would be recorded as "Server (unidentified)"); a real
   staff invitation result in the System tab; the Settings page signed
@@ -3230,6 +3230,40 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
     `tools/shared-db/.out/2026-12-16T13-25-13-224Z-shared` (git-ignored;
     it holds a backup copy of real data: never read, share, commit or
     delete it).
+- **Reading switched on, 2026-12-16, 21:59 PHT.** Approved by the
+  owner after a review (code, rights, page; backend 442/442, frontend
+  and shared 262/262, browser checks 517/517) and on condition that the
+  browser checks passed with one small page fix first: "Load more" now
+  keeps each entry once when the list moved down while it was open
+  (`appendActivityPage` in `src/admin/activityText.js`, one unit test;
+  not committed yet). `ACTIVITY_ENABLED=true` appended to the owner's
+  `backend/.env` by a no-display program (17 settings before, 18 after,
+  every earlier byte unchanged); the backend's watch mode was restarted
+  by touching `server.js` (content unchanged). No SQL, no other setting.
+  - *Without a login, before and after:* the public content, the
+    Portfolio list and the published project page answer 200 with
+    byte-identical bodies; the Settings, Customers and Projects routes
+    answer 401 without a login and with a made-up token.
+  - *Signed in (separate Edge window the owner signed in to; reads
+    only):* Settings → Activity loads (200) with 15 entries, newest
+    first, no "Load more" (fewer than 50): 14 website publishes and 1
+    inquiry status change, all from before A1 (W1's and the inquiries'
+    own records); 0 A1 records yet; no "(record not found)", no
+    "Server (unidentified)"; every "Open" link points to an admin page; a
+    search without a match says so, a search finds entries, "Clear"
+    restores the list; System shows "Activity history (reading) =
+    Switched on"; every request 200, no page errors; 15/15 checks. The
+    final "Log out" click did not reach the login page within 2.5 s
+    (not confirmed); the window was closed and its temporary profile
+    deleted.
+  - *Seen on the way (not changed):* the System tab says a Gmail mailbox
+    is linked to the owner's backend and inquiry confirmations are
+    switched on there.
+  - *Still not verified live:* the administrator's name on a staff
+    change (the `x-braunwork-actor` header through Supabase's hosted
+    gateway; no staff change was made); a staff member being refused
+    (no staff login was used; covered by the checks of the stage and the
+    automated tests).
 
 ## Next steps
 

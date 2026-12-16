@@ -4,7 +4,7 @@ import { useAuth } from '../auth/useAuth.js'
 import AdminLayout from './AdminLayout.jsx'
 import { PageHeader } from './AdminUi.jsx'
 import StaffManagement from './StaffManagement.jsx'
-import { activityLink, describeActivity, formatActivityTime } from './activityText.js'
+import { activityLink, appendActivityPage, describeActivity, formatActivityTime } from './activityText.js'
 import { loadGmailConnection } from './inquiryList.js'
 import { loadActivity, loadSystemStatus } from './settingsApi.js'
 import { customerEmailRows, featureRows, invitationRow, videoRow } from './systemText.js'
@@ -35,7 +35,7 @@ function ActivityTab() {
     try {
       const page = await loadActivity(request, { search, offset })
       if (mine !== generation.current) return
-      setEntries((current) => (offset === 0 ? page.entries : [...current, ...page.entries]))
+      setEntries((current) => (offset === 0 ? page.entries : appendActivityPage(current, page.entries)))
       setHasMore(page.has_more === true)
     } catch (failure) {
       if (mine !== generation.current) return
