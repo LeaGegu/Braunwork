@@ -108,7 +108,7 @@ console.log(JSON.stringify({ results, problems }, null, 2))
 
 // Verdict: the same expectations that were checked by eye on 2026-11-30.
 const builtIn = {
-  contact: 'EMAIL braunwork.hcorp@gmail.com PHONE +63 905 452 8100 INSTAGRAM @braunwork.h LOCATION Dasmariñas City, Cavite, Philippines',
+  contact: 'EMAIL braunworkbuilderscorp@gmail.com PHONE +63 905 452 8100 INSTAGRAM @braunwork.h LOCATION Dasmariñas City, Cavite, Philippines',
   base: '© 2026 BRAUNWORK BUILDERS CORPORATION DASMARIÑAS CITY · CAVITE · PHILIPPINES BACK TO TOP',
 }
 const verdicts = []
@@ -119,7 +119,7 @@ for (const key of ['none-1440', 'off-1440', 'none-390']) {
   expect(`${key}: footer bottom line from the Contact location`,
     r?.footerBase?.replace(/© \d{4}/, '© 2026') === builtIn.base)
   expect(`${key}: links built from plain values`, JSON.stringify(r?.contactLinks) ===
-    JSON.stringify(['mailto:braunwork.hcorp@gmail.com', 'tel:+639054528100', 'https://www.instagram.com/braunwork.h/']))
+    JSON.stringify(['mailto:braunworkbuilderscorp@gmail.com', 'tel:+639054528100', 'https://www.instagram.com/braunwork.h/']))
   expect(`${key}: no horizontal overflow`, r && !r.overflowX)
 }
 const pub = results['published-1440']

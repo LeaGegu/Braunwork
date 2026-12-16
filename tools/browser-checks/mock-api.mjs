@@ -70,7 +70,7 @@ const logins = { 'admin@example.com': ids.admin, 'staff@example.com': ids.staff,
 const tokens = new Map()
 
 const seed = {
-  contact: { email: 'braunwork.hcorp@gmail.com', phone_e164: '+639054528100', instagram_handle: 'braunwork.h', location: 'Dasmariñas City, Cavite, Philippines' },
+  contact: { email: 'braunworkbuilderscorp@gmail.com', phone_e164: '+639054528100', instagram_handle: 'braunwork.h', location: 'Dasmariñas City, Cavite, Philippines' },
   footer: { company_name: 'Braunwork Builders Corporation', service_labels: ['Modular Kitchen', 'Closet', 'Vanity', 'Entertainment Cabinet', 'Countertops', 'Official / Store Installations'] },
 }
 const fields = { contact: ['email', 'instagram_handle', 'location', 'phone_e164'], footer: ['company_name', 'service_labels'] }

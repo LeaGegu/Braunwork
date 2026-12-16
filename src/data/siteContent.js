@@ -15,7 +15,7 @@ export const siteContentPath = '/api/website/content'
 
 export const builtInSiteContent = Object.freeze({
   contact: Object.freeze({
-    email: 'braunwork.hcorp@gmail.com',
+    email: 'braunworkbuilderscorp@gmail.com',
     phone_e164: '+639054528100',
     instagram_handle: 'braunwork.h',
     location: 'Dasmariñas City, Cavite, Philippines',

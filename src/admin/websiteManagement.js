@@ -327,7 +327,7 @@ export const websiteDocuments = Object.freeze({
     title: 'Contact',
     description: 'Shown in the Contact section and reused in the Footer.',
     fields: Object.freeze([
-      { key: 'email', label: 'Email address', help: 'For example braunwork.hcorp@gmail.com', input: 'email' },
+      { key: 'email', label: 'Email address', help: 'For example braunworkbuilderscorp@gmail.com', input: 'email' },
       {
         key: 'phone_e164',
         label: 'Phone number',

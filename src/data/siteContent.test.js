@@ -37,7 +37,7 @@ test('built-in content equals the values the site shipped with (the W1 seed)', (
   assert.deepEqual(pages, builtInPageContent)
   assert.deepEqual({ contact, footer }, {
     contact: {
-      email: 'braunwork.hcorp@gmail.com',
+      email: 'braunworkbuilderscorp@gmail.com',
       phone_e164: '+639054528100',
       instagram_handle: 'braunwork.h',
       location: 'Dasmariñas City, Cavite, Philippines',
@@ -79,7 +79,7 @@ test('one shared phone format: +63 905 452 8100', () => {
 })
 
 test('links are built from plain values', () => {
-  assert.equal(emailHref('braunwork.hcorp@gmail.com'), 'mailto:braunwork.hcorp@gmail.com')
+  assert.equal(emailHref('braunworkbuilderscorp@gmail.com'), 'mailto:braunworkbuilderscorp@gmail.com')
   assert.equal(phoneHref('+639054528100'), 'tel:+639054528100')
   assert.equal(instagramUrl('braunwork.h'), 'https://www.instagram.com/braunwork.h/')
 })

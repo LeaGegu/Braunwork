@@ -3303,6 +3303,28 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
     page went to the inquiry list, which only reads), so the sign-out
     itself was not confirmed; the session existed only in that deleted
     profile.
+- **New company email on the public website, 2026-12-16, 23:03 PHT.**
+  The company created a new Gmail, `braunworkbuilderscorp@gmail.com`,
+  to replace `braunwork.hcorp@gmail.com`; the owner asked for it on the
+  public website.
+  - *Live:* in a separate Edge window the owner signed in to, the
+    Contact document was saved (revision 0 → 1, email only), previewed
+    and **published at 23:03:42 PHT** through the page's own API client.
+    Phone, Instagram and location unchanged; no other document touched.
+    The public content route and the public page (both email links)
+    show the new address; for up to 60 s a browser may still show its
+    old copy (`Cache-Control: max-age=60`). Signed out with the page's
+    "Log out" button, window closed, profile deleted.
+  - *Code:* the built-in Contact email (`src/data/siteContent.js`), its
+    test, the example on the Website page and the browser-check data
+    use the new address. Backend test fixtures, the applied W1 SQL seed
+    and the design concepts keep the old one (history, not shown).
+  - *Not changed:* the Gmail mailbox the system is linked to (still
+    the testing mailbox), any setting, the database structure. The
+    decision "Shared mailbox" in `PROJECT_DECISIONS.md` still names the
+    old address until the email plan settles the company mailbox.
+  - *Domain:* `braunwork.com` was unregistered at 22:46 PHT (registry
+    look-up); the owner chose Cloudflare as registrar. Not bought yet.
 
 ## Next steps
 

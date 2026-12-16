@@ -277,7 +277,10 @@ one project record.
 ## Gmail rules
 
 - Testing mailbox: `braunworktesting@gmail.com`. Intended company mailbox:
-  `braunwork.hcorp@gmail.com` (no access yet). **Never hardcode a mailbox**;
+  `braunwork.hcorp@gmail.com` (no access yet; since 2026-12-16 the
+  company uses the new `braunworkbuilderscorp@gmail.com`, published on
+  the public Contact section that night; which mailbox the system links
+  to is decided with the email plan). **Never hardcode a mailbox**;
   it comes from `GOOGLE_ALLOWED_MAILBOX`. The Gmail account is separate from
   admin logins.
 - Refresh tokens: local AES-256-GCM encrypted provider for development only.
