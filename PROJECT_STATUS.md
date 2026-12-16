@@ -3324,7 +3324,39 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
     decision "Shared mailbox" in `PROJECT_DECISIONS.md` still names the
     old address until the email plan settles the company mailbox.
   - *Domain:* `braunwork.com` was unregistered at 22:46 PHT (registry
-    look-up); the owner chose Cloudflare as registrar. Not bought yet.
+    look-up); the owner chose Cloudflare as registrar (bought the same
+    night; next entry).
+- **Company domain `braunwork.com` registered, 2026-12-16, 23:55 PHT.**
+  Bought by the owner at Cloudflare Registrar, guided step by step by
+  Claude Code (who created no account, entered nothing and paid
+  nothing).
+  - *Registry (read-only RDAP look-up at Verisign, 23:56 PHT):*
+    registrar Cloudflare, Inc.; registered 2026-12-16 15:55:42 UTC;
+    expires 2027-12-16 15:55:42 UTC; status "client transfer
+    prohibited"; name servers Cloudflare's own (DNS hosted at
+    Cloudflare).
+  - *Owner and account (seen on the owner's screenshots):* the
+    Cloudflare account is signed up with the company Gmail
+    `braunworkbuilderscorp@gmail.com`; the registrant Organization is
+    **Braunwork Builders Corporation**, the contact name an authorized
+    officer (the founder), the email the company Gmail; registrant
+    details redacted from public WHOIS, the organization not displayed.
+    1 year, automatic renewal on; 11.17 US dollars, no tax added at
+    checkout. WHOIS privacy, DNSSEC and email forwarding included.
+  - *Not done yet (the owner's list):* two-step login on the Cloudflare
+    account (skipped during sign-up); the registrant phone is a
+    personal number for now (to become the company phone; a phone or
+    address edit is not a change of registrant); the registrant address
+    holds only the city (the street and barangay to come from the SEC or
+    BIR papers); a second company administrator on the account; the
+    ICANN contact-verification email (the account email was verified at
+    sign-up; whether a separate verification is needed was to be checked
+    in the inbox).
+  - *Not touched:* no DNS record, no website connection, no Email
+    Routing or "Deploy a site", no Resend or Supabase setting, no code
+    or database change. Next uses of the domain (each the owner's
+    decision): the Resend sender for staff invitations (risk 4a), the
+    email plan, and the go-live (Step 7).
 
 ## Next steps
 

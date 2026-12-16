@@ -1639,7 +1639,15 @@ only for work that is implemented and verified.
    owner's own address. No new staff member can be invited at any
    other address until the sender is changed (a verified company
    domain in Resend, or another sending account); the owner decides
-   and enters the secret. The backend log line for a
+   and enters the secret. **Since 2026-12-16 (23:55 PHT) the company
+   owns `braunwork.com`** (Cloudflare Registrar, registrant
+   Organization Braunwork Builders Corporation, account on
+   `braunworkbuilderscorp@gmail.com`, auto-renew on, DNS at
+   Cloudflare, expires 2027-12-16; `PROJECT_STATUS.md`, "Company
+   domain `braunwork.com` registered"), so the domain for a verified
+   Resend sender exists; nothing is set up on it yet. Never change its
+   DNS, Email Routing or registrant details yourself: the owner does
+   that in their own Cloudflare login, guided step by step. The backend log line for a
    failed staff action carries `code`, and since 2026-12-15 also
    `status` and `type` (never the message). Do not copy from the
    backend's terminal with Ctrl+C: it stops the backend.
