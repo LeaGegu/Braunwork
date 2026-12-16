@@ -796,6 +796,21 @@ the owner can change any of them.
   real-use test (`docs/customers-activation-and-testing.md`), any
   staff member's rights for a live staff check, and the commits.
 
+## Inquiry email: direction of 2026-12-16
+
+- **Principle (owner):** "Braunwork owns the complete communication
+  history of inquiries that originate through the Braunwork public
+  website. External inquiries and unrelated company emails remain
+  outside the system." The system must not become a general company
+  inbox: no import or sync of unrelated Gmail messages, no tracking of
+  conversations that began outside Braunwork.
+- **Not decided yet (owner):** the provider (Resend recommended in the
+  architecture validation of 2026-12-16, Postmark as fallback), its
+  plan, the domain and DNS, the sender, retention and privacy. No
+  account, DNS or email setting may be changed, no real customer email
+  sent, and Gmail not disabled before the replacement is built and
+  verified. Plan: `docs/email-communication-plan.md`.
+
 ## Implementation observations (not new product decisions)
 
 These statements describe the inspected code and do not replace the confirmed

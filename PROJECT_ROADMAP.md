@@ -7,8 +7,9 @@ codebase assessment and [PROJECT_DECISIONS.md](PROJECT_DECISIONS.md) for
 confirmed decisions and open questions.
 
 Last updated: 2026-12-16 (Customers built, its database stage applied
-on the shared database, switched on with a passing real-use test).
-Before that 2026-12-13 (new
+on the shared database, switched on with a passing real-use test; the
+email direction for website
+inquiries recorded in Phase 5). Before that 2026-12-13 (new
 execution order: one Admin page at a time, Website Management first).
 
 ## Current priorities
@@ -144,6 +145,16 @@ refresh-token storage must use Google Secret Manager.
 **Dependencies:** Phases 2 and 4; approved Google OAuth setup and mailbox
 access; production Secret Manager integration; and a confirmed synchronization
 and retry design.
+
+**Direction since 2026-12-16 (owner's principle):** Braunwork owns the
+complete communication history of inquiries that originate through the
+public website; external inquiries and unrelated company email stay
+outside the system. No general inbox, no import or sync of unrelated
+mail. The Gmail-based design above is to be replaced by a transactional
+email provider with automatic reply handling; the provider (Resend
+recommended, Postmark as fallback), the domain, DNS and sender are not
+decided yet. Plan: `docs/email-communication-plan.md`. Gmail stays until
+the replacement is built and verified.
 
 **Expected completion:** Customer email is associated with the right inquiry
 and thread, sent/replied messages are reflected in Gmail Sent, retries do not
