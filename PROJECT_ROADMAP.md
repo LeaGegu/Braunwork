@@ -195,10 +195,14 @@ inquiries and projects in one place, without disconnected duplicate records.
 use the same record for the public portfolio.
 
 **Status (2026-12-14):** the internal part below is built (page,
-backend, database script; see `PROJECT_STATUS.md`), without the customer
-link and without the related-inquiries view; its database script is on
-the shared database and switched on since 2026-12-14 (real-use test
-passed). **Website tab and public Portfolio (2026-12-15):** built and
+backend, database script; see `PROJECT_STATUS.md`); its database script
+is on the shared database and switched on since 2026-12-14 (real-use
+test passed). **Customer link (2026-12-16):** built with Customers
+(Phase 6): a project's Customer card shows its customer and the inquiry
+it came from, and the customer's page lists their inquiries and
+projects; on the shared database, but **switched off** with Customers
+(`CUSTOMERS_ENABLED`). Not built: a customer filter in the project
+list. **Website tab and public Portfolio (2026-12-15):** built and
 tested on this PC (draft, preview, admin-only publish and unpublish,
 chosen photos only, public Portfolio section and project pages); its
 database script (`backend/sql/p2_project_website.sql`) is **on the
@@ -274,9 +278,10 @@ history.
 - The owner approved the residual-risk register and confirmed the EX-2
   dashboard check on 2026-12-12; W1 is recorded as accepted. It was
   switched on in the owner's backend settings the same day
-  (`WEBSITE_CMS_ENABLED=true`): the public content route was checked
-  through the real backend; the signed-in admin pages have not been used
-  there yet. The company's confirmation of the Contact and Footer values
+  (`WEBSITE_CMS_ENABLED=true`). The signed-in admin pages were used on
+  the live system on 2026-12-14 (save, preview and publish of a Footer
+  correction and a text edit; restore, discard and staff website access
+  still unused there). The company's confirmation of the Contact and Footer values
   is still open. At the owner's request (2026-12-12) the Website page no
   longer shows "not yet confirmed" markers or "Confirm" tick boxes.
 - The 187 design checks are classified (40 essential, 4 before the shared
@@ -292,14 +297,16 @@ history.
   separate portfolio record.
 - When nothing is published, the site keeps its "Portfolio coming soon"
   state.
-- **Prepared, not built (2026-12-13).** Nothing in Website Management holds
-  project data: the Projects section of the public site keeps its
-  "coming soon" state and its labelled sample layout, and the Photos tab
-  has no project photo spots. What the Portfolio will reuse once Projects
-  exists: the photo service (clean, re-encode, private storage, delivery
-  only of published photos), the draft → preview → publish pattern and the
-  permission rules. The plan is in PROJECT_DECISIONS.md, "Portfolio:
-  prepared architecture".
+- **Built (2026-12-15) through each project's Website tab (Phase 7).**
+  The public Projects section and the project pages show the published
+  projects; on the shared database and switched on since 2026-12-15
+  (`PORTFOLIO_ENABLED`); one real project ("Valle Verde Residence") is
+  published since 2026-12-15. Website Management has a Projects tab that
+  explains this and leads to Project Management. **Not built:** a
+  separate Website → Portfolio page and a manual display order (the
+  Portfolio shows the newest year first). *(Until 2026-12-15 this was
+  "prepared, not built"; the plan is in PROJECT_DECISIONS.md,
+  "Portfolio: prepared architecture".)*
 
 ### 8.3 Page Content
 
@@ -315,10 +322,13 @@ Form-based editing of the text in the existing sections:
 Each form edits the fields the existing layout already has. Adding new
 sections or changing the layout stays developer-managed.
 
-**Built (2026-12-12/13); database stage proposed, not applied on the shared
-database.** Tabs Home, About, Services, Materials and Process on the Website
-page, each with draft, preview through the real public section, publish and
-history. The text rules live in one file (`shared/websiteContentSpec.js`)
+**Built (2026-12-12/13); its database stage (W2) is on the shared
+database since 2026-12-13; real-use test passed 2026-12-14.** Tabs Home,
+About, Services, Materials and Process on the Website page, each with
+draft, preview through the real public section, publish and history.
+Since 2026-12-15 (W3, also on the shared database) About also holds the
+C.A.R.E. core values with two texts each, and the page opens on an
+Overview with each section's parts shown as pictures. The text rules live in one file (`shared/websiteContentSpec.js`)
 that the forms, the backend and the generated database rules all use.
 
 ### 8.4 Website Photos
@@ -328,9 +338,14 @@ that the forms, the backend and the generated database rules all use.
 - Sample stock photos keep their "Sample photo" label until replaced with
   approved Braunwork photos.
 
-**Built (2026-12-13); database stage proposed, not applied on the shared
-database.** A Photos tab with the 26 fixed photo spots of the site (Home,
-About, Services, Materials, Process, Reviews, Contact). A spot keeps its
+**Built (2026-12-13); its database stage (W2) is on the shared database
+since 2026-12-13; real-use test with real Storage passed 2026-12-14.**
+The 26 fixed photo spots of the site (Home, About, Services, Materials,
+Process, Reviews, Contact); since 2026-12-15 they are edited inside each
+section's own tab (there is no separate Photos tab any more), but they
+are still one Photos document and are published together. Since
+2026-12-15 (W3) the Home hero also takes an uploaded video, published
+that day at the owner's request. A spot keeps its
 labelled sample photo until an uploaded photo is published for it; an
 uploaded photo needs a description (background spots may leave it empty)
 and can say which part must stay in view. Uploads are JPEG, PNG or WebP up
@@ -344,8 +359,8 @@ part of it (see 8.2).
   notable mentions (reviewer name and quote).
 - Only real, approved reviews are shown; nothing is invented.
 
-**Built (2026-12-12); database stage proposed, not applied on the shared
-database.** A Reviews tab: add, edit, hide, reorder and remove reviews
+**Built (2026-12-12); its database stage (W2) is on the shared database
+since 2026-12-13.** A Reviews tab: add, edit, hide, reorder and remove reviews
 (name and quote), with the section heading and introduction. "Mentions"
 have no place in the current layout, so there is nothing to edit for them
 yet.
