@@ -81,7 +81,8 @@ async function login(base, email) {
   await set('#admin-email', email)
   await set('#admin-password', 'not-a-real-password')
   await js(`document.querySelector('button[type=submit]').click()`)
-  await waitFor(`location.pathname === '/admin'`)
+  // The menu comes a moment after the address changes ("Checking your session…" first).
+  await waitFor(`location.pathname === '/admin' && document.querySelector('a.adm-nav-link')`)
 }
 const openProjects = async () => {
   await js(`[...document.querySelectorAll('a')].find((a) => a.textContent.includes('Project Management')).click()`)

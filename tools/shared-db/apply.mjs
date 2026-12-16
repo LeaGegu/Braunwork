@@ -1042,6 +1042,11 @@ export const PHASES = Object.freeze([
   { id: 'P15', title: 'W3 (COMMIT), then the checks: inquiries, staff, website (rolled back)' },
 ]);
 
+// The record of a stopped phase: its data, then ok: false and the problems
+// (in this order, so the phase's own "ok: true" cannot overwrite them; until
+// 2026-12-16 a stopped phase's file said ok: true next to its problems).
+export const stoppedRecord = (problems, data) => ({ ...data, ok: false, problems });
+
 class Stop extends Error {}
 
 async function main() {
@@ -1103,7 +1108,7 @@ async function main() {
     writeStatus();
   };
   const stopIf = (id, problems, data) => {
-    if (problems.length) { phaseResult(id, { ok: false, problems, ...data }); throw new Stop(`${id} stopped: ${problems.join('; ')}`); }
+    if (problems.length) { phaseResult(id, stoppedRecord(problems, data)); throw new Stop(`${id} stopped: ${problems.join('; ')}`); }
   };
   const state = (label) => run.readOnly(label, sql('state.sql'));
   // The functional checks after a committed change (everything they do is

@@ -119,7 +119,8 @@ async function login(base, email) {
   await setValue('#admin-email', email)
   await setValue('#admin-password', 'not-a-real-password')
   await js(`document.querySelector('button[type=submit]').click()`)
-  await waitFor(`location.pathname === '/admin'`)
+  // The menu comes a moment after the address changes ("Checking your session…" first).
+  await waitFor(`location.pathname === '/admin' && document.querySelector('a.adm-nav-link')`)
   await js(`[...document.querySelectorAll('a')].find((a) => a.textContent.includes('Website Management')).click()`)
   await waitFor(`location.pathname === '/admin/website'`)
   await sleep(600)

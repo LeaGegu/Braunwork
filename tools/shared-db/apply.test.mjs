@@ -14,6 +14,7 @@ import {
   PROJECT_FUNCTIONS, PROJECT_GRANTS, PROJECT_POLICIES, PROJECT_TABLES, PROJECT_TRIGGERS, PROJECTS_VERIFY_ERRORS, judgeProjects, judgeProjectsVerify, onlyAdditions, projectsReadiness,
   W3_FIELD_NAMES, W3_FUNCTION_MD5, W3_SCHEMA_DIFF, judgeW3, lineDiff, w3Readiness,
   PORTFOLIO_FUNCTIONS, PORTFOLIO_GRANTS, PORTFOLIO_PHOTO_TRIGGER, PORTFOLIO_POLICIES, PORTFOLIO_TABLES, PORTFOLIO_TRIGGERS, PORTFOLIO_VERIFY_ERRORS, judgePortfolio, judgePortfolioVerify, portfolioReadiness,
+  stoppedRecord,
 } from './apply.mjs';
 import { projectFields } from '../../shared/projectSpec.js';
 import { W2_INPUTS, build as buildW2 } from '../website-sql/build-w2.mjs';
@@ -1075,4 +1076,8 @@ test('project website SQL: one transaction that only adds; one new trigger on th
   // It works only on the two projects it makes itself.
   assert.equal([...vcode.matchAll(/INSERT INTO public\.projects /g)].length, 1);
   assert.ok(!/UPDATE public\.projects\b/.test(vcode));
+});
+
+test('a stopped phase is recorded as not ok, with its problems', () => {
+  assert.deepEqual(stoppedRecord(['p'], { ok: true, steps: {}, x: 1 }), { ok: false, steps: {}, x: 1, problems: ['p'] });
 });
