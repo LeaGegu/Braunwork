@@ -18,8 +18,22 @@ import {
   CUSTOMER_TABLES, CUSTOMER_TRIGGERS, CUSTOMERS_VERIFY_ERRORS, customersDataChanges, customersReadiness, judgeCustomers, judgeCustomersVerify,
   CUSTOMER_ACL, CUSTOMER_COMPOSE_MARKS, CUSTOMER_GATE_ERROR, CUSTOMER_GATE_EXACT, CUSTOMER_GATE_NOTICE, CUSTOMER_GATE_UNCHANGED, CUSTOMERS_COMPOSED,
   composeCustomers, customersCommitted, customersComposeProblems, customersExpected, customersRecoveryReport, snapshotStatements,
-  stoppedRecord,
+  ACTIVITY_ACL, ACTIVITY_CHECKS, ACTIVITY_COMPOSED, ACTIVITY_FUNCTIONS, ACTIVITY_GATE_ERROR, ACTIVITY_GATE_EXACT, ACTIVITY_GATE_NOTICE, ACTIVITY_GATE_UNCHANGED, ACTIVITY_GRANTS,
+  ACTIVITY_RECORDERS, ACTIVITY_TABLE_SECURITY, ACTIVITY_TRIGGERS, ACTIVITY_VERIFY_ERRORS, activityCommitted, activityComposeProblems, activityDataChanges, activityExpected,
+  activityReadiness, activityRecoveryReport, activityTableTriggerProblems, composeActivity, judgeActivity, judgeActivityVerify,
+  stoppedRecord, lookupAddress, toolErrorLine,
 } from './apply.mjs';
+
+test('the database address is looked up once, with retries; only IPv4 is accepted', async () => {
+  let calls = 0;
+  const flaky = async () => { calls += 1; if (calls < 3) throw new Error('EAI_AGAIN'); return ['::1', '13.228.1.2']; };
+  assert.equal(await lookupAddress('pooler.example', { resolve: flaky, pause: 0 }), '13.228.1.2');
+  assert.equal(calls, 3);
+  await assert.rejects(lookupAddress('pooler.example', { tries: 3, pause: 0, resolve: async () => { throw new Error('EAI_AGAIN'); } }), /could not be looked up \(3 tries\)\. Nothing was done/);
+  await assert.rejects(lookupAddress('pooler.example', { tries: 2, pause: 0, resolve: async () => ['::1', 'not-an-address'] }), /could not be looked up/);
+  assert.equal(toolErrorLine('pg_dump: error: connection to server failed: timeout\n'), 'pg_dump: error: connection to server failed: timeout');
+  assert.equal(toolErrorLine(''), '');
+});
 import { createHash } from 'node:crypto';
 import { projectFields } from '../../shared/projectSpec.js';
 import { W2_INPUTS, build as buildW2 } from '../website-sql/build-w2.mjs';
@@ -30,9 +44,13 @@ const builtInPageContent = W2_INPUTS.seed;
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
 
-test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, then Customers)', () => {
+test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, then A1)', () => {
   assert.deepEqual(pinProblems(), []);
-  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers']);
+  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity']);
+  // A1 (activity history): the hand-written file that was reviewed and rehearsed (not approved for the shared database).
+  assert.equal(CHANGES.activity.file, 'backend/sql/a1_activity_log.sql');
+  assert.equal(CHANGES.activity.sha256, '4eac60d6f10840c1b6ef01fa44482e04191188cbfd6f14b7fcae31c0352012e3');
+  assert.equal(CHANGES.activity.commitLine, 682);
   // Customers (Migration 1): the hand-written file that was rehearsed.
   assert.equal(CHANGES.customers.file, 'backend/sql/c1_customers.sql');
   assert.equal(CHANGES.customers.sha256, 'c969c57b28b56d33066e6e02f9b3dc3cde50c62a470e9242108f66b8c67cc2d4');
@@ -67,9 +85,10 @@ test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, P
     afterProjectWebsite: 'e5bd1f889159ebdcc1f0ca010f8e3cfa9933ef3bab0cd039fe1a915bbf413013',
     afterW3: 'b1269d0bb7a380fade7179099d1b6b33563b824decf90d3dfff2479368a69895',
     afterCustomers: '3cc420b952b319a16a56f7655909a7c7e57b0f47450770761215192f05b2d139',
+    afterActivity: '6cd2dc2c7573bc0cf65b621da6b6cc1f3865fce5101f084a68670eed2b98da20',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
-  assert.equal(pinProblems(REPO, changed).length, 8);
+  assert.equal(pinProblems(REPO, changed).length, 9);
 });
 
 test('dry runs: exact copies with only the final COMMIT line changed to ROLLBACK (line endings kept), no COMMIT left', () => {
@@ -289,7 +308,7 @@ test('verify.sql: the staff check runs as service_role inside a savepoint that i
 });
 
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
-  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17']);
+  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19']);
   // Customers: P16 runs the existing checks (rolled back) after its readiness
   // check and before its dry run, so a fault unrelated to Customers stops
   // there, before any change; P17 marks the change as started (for the
@@ -302,8 +321,17 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(p17.indexOf("stopIf('P17', data.readinessProblems, data);") < p17.indexOf('p17.started = true;'));
   assert.ok(p17.indexOf('p17.started = true;') < p17.indexOf("change('P17', 'customers', 'apply')"));
   assert.ok(p17.lastIndexOf('p17.done = true;') > p17.lastIndexOf("stopIf('P17'"));
+  // A1 the same way: P18 runs the existing checks before its dry run; P19 marks the change as started right before it.
+  const p18 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P18') {"), runnerSource.indexOf("} else if (ph.id === 'P19') {"));
+  const order18 = ["stopIf('P18', data.readinessProblems, data);", "verify('P18', 5, data);", "stopIf('P18', data.verifyProblems, data);", "change('P18', 'activity', 'dry')"].map((s) => p18.indexOf(s));
+  assert.ok(order18.every((i, k) => i > 0 && (k === 0 || i > order18[k - 1])), JSON.stringify(order18));
+  const p19 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P19') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  assert.ok(p19.indexOf("stopIf('P19', data.readinessProblems, data);") > 0);
+  assert.ok(p19.indexOf("stopIf('P19', data.readinessProblems, data);") < p19.indexOf('p19.started = true;'));
+  assert.ok(p19.indexOf('p19.started = true;') < p19.indexOf("change('P19', 'activity', 'apply')"));
+  assert.ok(p19.lastIndexOf('p19.done = true;') > p19.lastIndexOf("stopIf('P19'"));
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
-  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql']) {
+  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql']) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
     assert.match(code, /^BEGIN READ ONLY;$/m, f);
@@ -318,7 +346,7 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(!/\b(TRUNCATE|DROP|ALTER|GRANT|REVOKE|DELETE)\b/i.test(vcode.replace(/'[^']*'/g, "''")));
   // The checks of Projects and of its website side: one transaction that
   // is always rolled back; they work only on rows they make themselves.
-  for (const f of ['verify_projects.sql', 'verify_portfolio.sql', 'verify_customers.sql']) {
+  for (const f of ['verify_projects.sql', 'verify_portfolio.sql', 'verify_customers.sql', 'verify_activity.sql']) {
     const text = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = text.split('\n').filter((l) => !/^\s*--/.test(l)).map((l) => l.replace(/\s+-- EXPECTED error.*$/, '')).join('\n');
     assert.match(code, /^BEGIN;$/m, f);
@@ -668,7 +696,8 @@ test('start note: stage names and fixed messages only; a failed write never stop
   assert.match(src, /readline\.createInterface\(\{ input: process\.stdin, output: process\.stdout, historySize: 0 \}\)/);
   assert.equal(ask.match(/\brefused = /g).length, 2); // the initial null and that one assignment
   // Outside the questions: the results folder's name, or this program's own message.
-  assert.deepEqual(src.match(/\bnoteStart\('[^']+'[^;]*\)(?=;)/g), ["noteStart('running', { folder: path.basename(out) })",
+  assert.deepEqual(src.match(/\bnoteStart\('[^']+'[^;]*\)(?=;)/g), ["noteStart('looking up the database address')",
+    "noteStart('running', { folder: path.basename(out) })",
     "noteStart('not started', { message: e.message })"]);
 });
 
@@ -1459,7 +1488,7 @@ test('the runner never touches backend settings and never runs a rollback by its
   const prose = (l) => /^\s*\/\//.test(l) || /^\s*L\.push\(/.test(l);
   // backend/.env and any rollback file are named only in comments and in the recovery report's text.
   for (const [i, l] of lines.entries()) {
-    if (/\.env\b|_rollback\b|CUSTOMERS_ENABLED/.test(l.replace(/process\.env/g, ''))) assert.ok(prose(l), `line ${i + 1}: ${l.trim().slice(0, 120)}`);
+    if (/\.env\b|_rollback\b|CUSTOMERS_ENABLED|ACTIVITY_ENABLED/.test(l.replace(/process\.env/g, ''))) assert.ok(prose(l), `line ${i + 1}: ${l.trim().slice(0, 120)}`);
   }
   assert.ok(Object.values(CHANGES).every((c) => !/rollback/i.test(c.file)));
   // Every file it writes goes into its own results folder (or its start note under tools/shared-db/.out).
@@ -1616,6 +1645,370 @@ test('Customers SQL: one transaction; on existing tables only the column, its in
   assert.equal(updates.length, [...vcode.matchAll(/UPDATE public\./g)].length);
   for (const m of updates) assert.ok(['vc_customer', 'vc_inq1', 'vc_inq2', 'vc_project'].includes(m[1]), m[0]);
   assert.ok(!/INSERT INTO public\.(inquiries|projects|staff_profiles)\b/.test(vcode));
+});
+
+// ---- Activity history (A1): P18/P19 ----
+
+// sql/activity_snapshot.sql before A1, as read in the rehearsal of 2026-12-16 (hashes shortened).
+const activityBefore = () => ({
+  a_order: { w1: true, projects: 3, customers: 4, migration_a: true, w2_documents: W2_ALL_KEYS.length, project_website: 2, inquiry_customer_column: true },
+  a_prereqs: { bypassrls: true, can_act_as: true, named_admin: true, owns_the_six: true, reads_sources: true, staff_readable: true, auth_uid_reads_claims: true },
+  a_tables: {}, a_rows: { activity_log: null }, a_policies: [], a_grants: {}, a_public_grants: { count: 0 }, a_functions: {}, a_triggers: [],
+  a_table_triggers: { customer_contacts: ['customer_contacts_stamp:O'], customers: ['customers_stamp:O'], project_editors: ['project_editors_stamp:O'],
+    project_published: ['project_website_published_stamp:O'], projects: ['projects_stamp:O'],
+    staff_profiles: ['g5a_staff_website_guard:A', 'r4_staff_website_record:A', 'sync_inquiry_assignee_directory:O'] },
+  a_checks: [], a_realtime: [],
+  a_structure: { table: 'd41d8cd98f00b204e9800998ecf8427e', triggers: 'd41d8cd98f00b204e9800998ecf8427e', functions: 'd41d8cd98f00b204e9800998ecf8427e' },
+  a_acl: { tables: {}, columns: {}, functions: {} },
+  a_other_tables: { md5: '3db4b633', count: 25 }, a_other_functions: { md5: 'd1235e2b', count: 66 }, a_other_relations: { md5: '9d878d24', count: 2 },
+  a_roles: { roles: '4fde618b', memberships: 'ec1017e0' },
+  a_schemas: { schemas: '2bd428f3', publications: '6034bd9d', default_rights: '36d3f6cd' },
+  a_data: { 'public.customers': { md5: 'c', rows: 1 }, 'public.projects': { md5: 'b', rows: 2 } },
+});
+const activityAfter = () => {
+  const b = activityBefore();
+  const tt = Object.fromEntries(Object.entries(b.a_table_triggers).map(([t, l]) => [t, [...l, `${ACTIVITY_RECORDERS[t]}:O`].sort()]));
+  return { ...b, ...activityExpected(), a_table_triggers: tt };
+};
+const activityOthers = (after) => ({
+  w1: customersOthers(false).w1,
+  w2: { ...customersOthers(false).w2, w2_triggers: { 'public.staff_profiles:A': 5, 'public.staff_profiles:O': after ? 2 : 1, 'braunwork_private.website_requests:A': 3 } },
+  w3: w3Exact(),
+  customers: customersAfter(),
+});
+const activityPre = () => ({ ...activityOthers(false), activity: activityBefore() });
+const activityPost = () => ({ ...activityOthers(true), activity: activityAfter() });
+
+test('A1 readiness: every earlier stage there (W3 and Customers exactly), nothing of A1 yet, what its own preflight needs in place; a second run stops here', () => {
+  assert.deepEqual(activityReadiness(activityBefore(), customersAfter(), w3Exact()), []);
+  const bad = (change, match, changeCust = () => {}, changeW3 = () => {}) => {
+    const s = activityBefore();
+    const c = customersAfter();
+    const w3 = w3Exact();
+    change(s);
+    changeCust(c);
+    changeW3(w3);
+    const problems = activityReadiness(s, c, w3);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((s) => { s.a_order.migration_a = false; }, /Migration A is not applied/);
+  bad((s) => { s.a_order.w1 = false; }, /W1 is not applied/);
+  bad((s) => { s.a_order.w2_documents = 2; }, /W2 is not applied/);
+  bad((s) => { s.a_order.projects = 2; }, /Projects is not applied/);
+  bad((s) => { s.a_order.project_website = 0; }, /project website side is not applied/);
+  bad((s) => { s.a_order.customers = 3; }, /Customers is not applied/);
+  bad((s) => { s.a_order.inquiry_customer_column = false; }, /Customers is not applied/);
+  bad(() => {}, /W3 is not applied here exactly/, () => {}, (w3) => { w3.w3_fields_rule.count = 2; });
+  bad(() => {}, /Customers is not exactly as designed here: c_policies/, (c) => { c.c_policies.pop(); });
+  bad(() => {}, /Customers is not exactly as designed here: c_acl/, (c) => { c.c_acl.tables.customers = '{postgres=arwdDxtm/postgres,anon=r/postgres}'; });
+  assert.ok(activityReadiness(activityBefore(), undefined, w3Exact()).some((p) => /Customers is not exactly as designed/.test(p)));
+  // Anything of A1 already there.
+  bad((s) => { s.a_tables.activity_log = { owner: 'postgres', rls: true, forced: false }; }, /activity_log already exists/);
+  bad((s) => { s.a_rows.activity_log = 0; }, /can already be counted/);
+  bad((s) => { s.a_functions['braunwork_private.activity_stray()'] = {}; }, /an activity_\* function already exists: braunwork_private\.activity_stray\(\)/);
+  bad((s) => { s.a_triggers = ['customers:activity_customers_record:O']; }, /an activity_\* trigger already exists/);
+  bad((s) => { s.a_checks = ['activity_log_target_check:true']; }, /a rule, policy or right of the activity table already exists/);
+  bad((s) => { s.a_grants = { 'anon on activity_log': {} }; }, /a rule, policy or right/);
+  bad((s) => { s.a_acl.functions['public.activity_list(text, integer, integer)'] = ''; }, /a right on an A1 object already exists/);
+  bad((s) => { delete s.a_acl; }, /a right on an A1 object already exists \(or could not be read\)/);
+  bad((s) => { delete s.a_table_triggers.customers; }, /trigger lists of the six tables could not be read/);
+  bad((s) => { s.a_table_triggers.projects = null; }, /trigger lists of the six tables could not be read/);
+  // What A1's own preflight and the checks after it rely on.
+  bad((s) => { s.a_prereqs.owns_the_six = false; }, /does not own all six tables/);
+  bad((s) => { s.a_prereqs.bypassrls = false; }, /may not bypass row-level security/);
+  bad((s) => { s.a_prereqs.reads_sources = false; }, /cannot read the website events/);
+  bad((s) => { s.a_prereqs.staff_readable = false; }, /cannot read their own staff profile/);
+  bad((s) => { s.a_prereqs.named_admin = false; }, /no active administrator with a name/);
+  bad((s) => { delete s.a_prereqs.named_admin; }, /no active administrator with a name/);
+  bad((s) => { s.a_prereqs.auth_uid_reads_claims = false; }, /recognise nobody/);
+  bad((s) => { s.a_prereqs.can_act_as = false; }, /cannot act as the API roles/);
+  bad((s) => { s.a_data = {}; }, /stored rows could not be read/);
+  bad((s) => { delete s.a_other_relations; }, /a_other_relations could not be read/);
+  bad((s) => { delete s.a_roles; }, /a_roles could not be read/);
+  bad((s) => { s.a_schemas.default_rights = null; }, /a_schemas could not be read/);
+  assert.deepEqual(activityReadiness(undefined, customersAfter(), w3Exact()), ['the activity snapshot could not be read']);
+  assert.deepEqual(activityReadiness({}, customersAfter(), w3Exact()), ['the activity snapshot could not be read']);
+  // The state after the change is itself "not ready": a second run stops here (as the rehearsal showed).
+  const second = activityReadiness(activityAfter(), customersAfter(), w3Exact());
+  for (const match of [/activity_log already exists/, /can already be counted/, /activity_\* function already exists/, /activity_\* trigger already exists/, /A1 object already exists/]) {
+    assert.ok(second.some((p) => match.test(p)), String(match));
+  }
+});
+
+test('A1: stored rows compared table by table (counts and hashes only); trigger lists of the six tables: the ones before plus the recorder', () => {
+  assert.deepEqual(activityDataChanges(activityPre(), activityPre()), []);
+  const post = activityPre();
+  post.activity.a_data['public.projects'].md5 = 'changed';
+  assert.deepEqual(activityDataChanges(activityPre(), post), ['public.projects: {"md5":"b","rows":2} → {"md5":"changed","rows":2}']);
+  assert.deepEqual(activityDataChanges(undefined, activityPre()), ['the stored rows could not be read']);
+  const before = activityBefore().a_table_triggers;
+  assert.deepEqual(activityTableTriggerProblems(before, activityAfter().a_table_triggers), []);
+  assert.match(activityTableTriggerProblems(before, before).join(), /customer_contacts are not the ones before plus activity_customer_contacts_record/);
+  const disabled = activityAfter().a_table_triggers;
+  disabled.projects = disabled.projects.map((t) => t.replace('activity_projects_record:O', 'activity_projects_record:D'));
+  assert.match(activityTableTriggerProblems(before, disabled).join(), /the triggers of projects/);
+  const extra = activityAfter().a_table_triggers;
+  extra.staff_profiles.push('gate_extra:O');
+  assert.match(activityTableTriggerProblems(before, extra).join(), /the triggers of staff_profiles/);
+  assert.ok(activityTableTriggerProblems(before, undefined).some((p) => /could not be read afterwards/.test(p)));
+});
+
+test('judging A1 from outside: one table without rights, ten functions, eight triggers, one more trigger on each of six tables, all as designed; everything else as before', () => {
+  // As designed: nobody has any right on the table or its sequence; only signed-in people may run the read function.
+  assert.deepEqual(Object.keys(ACTIVITY_GRANTS).sort(), ['anon on activity_log', 'authenticated on activity_log', 'braunwork_function_owner on activity_log', 'service_role on activity_log']);
+  for (const g of Object.values(ACTIVITY_GRANTS)) assert.deepEqual(g, { table: [], columns: [], sequence: [] });
+  assert.deepEqual({ ...ACTIVITY_TABLE_SECURITY.activity_log }, { owner: 'postgres', rls: true, forced: false });
+  assert.equal(Object.keys(ACTIVITY_FUNCTIONS).length, 10);
+  assert.deepEqual(Object.entries(ACTIVITY_FUNCTIONS).filter(([, f]) => !f.security_definer).map(([sig]) => sig), ['braunwork_private.activity_log_guard()']);
+  assert.deepEqual(Object.entries(ACTIVITY_FUNCTIONS).filter(([, f]) => f.authenticated).map(([sig]) => sig), ['public.activity_list(text, integer, integer)']);
+  for (const f of Object.values(ACTIVITY_FUNCTIONS)) assert.ok(!f.anon && !f.service_role && !f.braunwork_function_owner && !f.public && f.search_path_empty && f.owner === 'postgres');
+  assert.equal(ACTIVITY_TRIGGERS.length, 8);
+  assert.equal(ACTIVITY_CHECKS.length, 9);
+  assert.deepEqual(Object.keys(ACTIVITY_RECORDERS).sort(), ['customer_contacts', 'customers', 'project_editors', 'project_published', 'projects', 'staff_profiles']);
+  assert.deepEqual({ ...ACTIVITY_ACL.tables }, { activity_log: '{postgres=arwdDxtm/postgres}', activity_log_id_seq: '{postgres=rwU/postgres}' });
+  assert.equal(ACTIVITY_ACL.functions['public.activity_list(text, integer, integer)'], '{postgres=X/postgres,authenticated=X/postgres}');
+
+  assert.deepEqual(judgeActivity(activityPre(), activityPost()), []);
+  // A real staff action right after the COMMIT writes a record: evidence, not a problem.
+  const busy = activityPost();
+  busy.activity.a_rows.activity_log = 2;
+  assert.deepEqual(judgeActivity(activityPre(), busy), []);
+  const bad = (change, match) => {
+    const a = activityPre();
+    const b = activityPost();
+    change(b, a);
+    const problems = judgeActivity(a, b);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  // Everything else as before.
+  for (const k of ACTIVITY_GATE_UNCHANGED) bad((b) => { b.activity[k] = { changed: true }; }, new RegExp(`${k} differs`));
+  bad((b) => { delete b.activity.a_other_tables; }, /a_other_tables differs/);
+  bad((b) => { b.w1.V5 = { bypassrls: false }; }, /V5 differs/);
+  bad((b) => { b.w2.w2_functions.f.md5 = 'x'; }, /w2_functions differs/);
+  bad((b) => { b.w3.w3_two_functions = {}; }, /w3_two_functions differs/);
+  bad((b) => { b.w2.w2_triggers['public.staff_profiles:O'] = 1; }, /w2_triggers: .*one more on staff_profiles/);
+  bad((b) => { b.w2.w2_triggers['public.staff_profiles:A'] = 6; }, /w2_triggers: /);
+  bad((b) => { b.activity.a_table_triggers.customers = ['customers_stamp:O']; }, /the triggers of customers are not the ones before plus activity_customers_record/);
+  // What A1 adds.
+  bad((b) => { b.activity.a_tables.activity_log.forced = true; }, /a_tables is not as designed/);
+  bad((b) => { b.activity.a_policies = ['p']; }, /a_policies is not as designed/);
+  bad((b) => { b.activity.a_grants['anon on activity_log'].table = ['SELECT']; }, /a_grants is not as designed/);
+  bad((b) => { b.activity.a_grants['service_role on activity_log'].sequence = ['USAGE']; }, /a_grants is not as designed/);
+  bad((b) => { b.activity.a_public_grants.count = 1; }, /a_public_grants is not as designed/);
+  bad((b) => { b.activity.a_functions['public.activity_list(text, integer, integer)'].anon = true; }, /a_functions is not as designed/);
+  bad((b) => { b.activity.a_functions['braunwork_private.activity_log_guard()'].security_definer = true; }, /a_functions is not as designed/);
+  bad((b) => { b.activity.a_triggers.pop(); }, /a_triggers is not as designed/);
+  bad((b) => { b.activity.a_checks.pop(); }, /a_checks is not as designed/);
+  bad((b) => { b.activity.a_realtime = ['supabase_realtime']; }, /a_realtime is not as designed/);
+  bad((b) => { b.activity.a_structure.functions = 'different'; }, /a_structure is not as designed/);
+  bad((b) => { b.activity.a_acl.tables.activity_log = '{postgres=arwdDxtm/postgres,authenticator=r/postgres}'; }, /a_acl is not as designed/);
+  bad((b) => { b.activity.a_rows = { activity_log: null }; }, /activity records could not be counted/);
+  bad((b, a) => { a.activity.a_tables.activity_log = {}; }, /before the change: public\.activity_log already exists/);
+  assert.ok(judgeActivity(undefined, undefined).length >= 2);
+});
+
+test('A1 check inside the transaction: the pinned file unchanged, read-only blocks added after BEGIN and right before the COMMIT, pinned', () => {
+  const M = CUSTOMER_COMPOSE_MARKS;
+  const file = bytes('activity').toString('utf8');
+  const snap = fs.readFileSync(path.join(REPO, 'tools/shared-db/sql/activity_snapshot.sql'), 'utf8');
+  const gate = fs.readFileSync(path.join(REPO, 'tools/shared-db/sql/activity_gate.sql'), 'utf8');
+  const sha = (b) => createHash('sha256').update(b).digest('hex');
+  assert.deepEqual(activityComposeProblems(), []);
+  const apply = composeActivity('apply').toString('utf8');
+  const dry = composeActivity('dry').toString('utf8');
+  assert.equal(sha(Buffer.from(apply)), ACTIVITY_COMPOSED.apply);
+  assert.equal(sha(Buffer.from(dry)), ACTIVITY_COMPOSED.dry);
+  const count = (t, s) => t.split('\n').filter((l) => l === s).length;
+  assert.deepEqual([count(apply, M.before), count(apply, M.gate), count(apply, M.end)], [1, 1, 2]);
+  const strip = (t) => {
+    const out = [];
+    let skip = false;
+    for (const l of t.split('\n')) {
+      if (l === M.before || l === M.gate) { skip = true; continue; }
+      if (skip) { if (l === M.end) skip = false; continue; }
+      out.push(l);
+    }
+    return out.join('\n');
+  };
+  assert.equal(strip(apply), file);
+  assert.equal(sha(Buffer.from(strip(apply))), CHANGES.activity.sha256);
+  const A = apply.split('\n');
+  const D = dry.split('\n');
+  assert.equal(A[A.indexOf('BEGIN;') + 3], M.before);
+  const commitAt = A.indexOf(CHANGES.activity.commitText);
+  assert.equal(A[commitAt - 1], M.end);
+  assert.ok(A.indexOf(M.gate) > A.indexOf("NOTIFY pgrst, 'reload schema';"));
+  assert.equal(A.length, D.length);
+  assert.deepEqual(A.map((l, i) => (l === D[i] ? null : i)).filter((i) => i !== null), [commitAt]);
+  assert.equal(D[commitAt], 'ROLLBACK;');
+  assert.ok(!D.some((l) => /^\s*COMMIT\b/i.test(l)));
+  // The added blocks only read.
+  const added = [];
+  let inBlock = false;
+  for (const l of A) {
+    if (l === M.before || l === M.gate) { inBlock = true; continue; }
+    if (l === M.end) { inBlock = false; continue; }
+    if (inBlock) added.push(l);
+  }
+  const addedText = added.join('\n');
+  const gateBody = gate.replace(/\r\n/g, '\n').trimEnd();
+  assert.ok(addedText.includes(gateBody));
+  const statements = addedText.replace(gateBody, 'DO $a1gate$ (the check)').split(/(?<=\\gset a1gate_quiet_|;)\n/).map((s) => s.trim()).filter(Boolean);
+  for (const s of statements) assert.match(s, /^(SELECT set_config\(|SET LOCAL search_path = pg_catalog;|DO \$a1gate\$ \(the check\))/, s.slice(0, 120));
+  assert.equal((addedText.match(/set_config\(/g) ?? []).length, (addedText.match(/, true\) AS a1gate( FROM \(| \\gset a1gate_quiet_)/g) ?? []).length);
+  const gateCode = gate.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.doesNotMatch(gateCode.replace(/'[^']*'/g, "''"), /\b(INSERT|UPDATE|DELETE|ALTER|GRANT|REVOKE|CREATE|DROP|TRUNCATE|COMMIT|ROLLBACK|set_config|EXECUTE|PERFORM)\b/i);
+  assert.match(gateCode, new RegExp(`RAISE EXCEPTION '${ACTIVITY_GATE_ERROR} %'`));
+  assert.match(gateCode, new RegExp(`RAISE NOTICE '${ACTIVITY_GATE_NOTICE}'`));
+  // The check's key lists are the runner's; the expected values in the script are the ones the look from outside uses.
+  const lists = [...gate.matchAll(/FOREACH v_key IN ARRAY ARRAY\[([^\]]+)\]/g)].map((m) => [...m[1].matchAll(/'(a_\w+)'/g)].map((x) => x[1]));
+  assert.deepEqual(lists, [[...ACTIVITY_GATE_EXACT], [...ACTIVITY_GATE_UNCHANGED]]);
+  const expected = { ...activityExpected(), a_table_triggers: Object.fromEntries(Object.entries(ACTIVITY_RECORDERS).map(([t, f]) => [t, `${f}:O`])) };
+  assert.deepEqual(Object.keys(activityExpected()).sort(), [...ACTIVITY_GATE_EXACT].sort());
+  for (const k of [...ACTIVITY_GATE_EXACT, 'a_table_triggers']) {
+    const re = new RegExp(`^SELECT set_config\\('a1gate_expect\\.${k}', '(.*)', true\\) AS a1gate`);
+    const line = A.find((l) => re.test(l));
+    assert.ok(line, k);
+    assert.deepEqual(JSON.parse(re.exec(line)[1].replaceAll("''", "'")), expected[k], k);
+  }
+  const stmts = snapshotStatements(snap, 'a');
+  for (const k of [...ACTIVITY_GATE_EXACT, ...ACTIVITY_GATE_UNCHANGED, 'a_table_triggers']) {
+    assert.ok(stmts[k], k);
+    assert.ok(apply.includes(`FROM (\n${stmts[k]}\n) AS s(k, v)`), k);
+  }
+  assert.equal(apply.split(`FROM (\n${stmts.a_acl}\n)`).length - 1, 1, 'a_acl only after the change');
+  assert.equal(apply.split(`FROM (\n${stmts.a_roles}\n)`).length - 1, 2, 'a_roles before and after');
+  assert.equal(apply.split(`FROM (\n${stmts.a_table_triggers}\n)`).length - 1, 2, 'a_table_triggers before and after');
+  assert.ok(!apply.includes(stmts.a_data), 'the row hashes of every table are not part of the transaction');
+  assert.throws(() => composeActivity('apply', { fileBytes: Buffer.from(`${file}\n`) }), /not the pinned file/);
+  assert.throws(() => composeActivity('other'), /unknown kind/);
+  assert.throws(() => composeActivity('apply', { snapshotText: snap.replace(/^SELECT 'a_acl',/m, "SELECT 'a_aclx',") }), /has no a_acl/);
+  assert.equal(activityComposeProblems((k) => composeActivity(k, { gateText: gate.replace('check passed', 'check ok') })).length, 2);
+  // The Customers scripts did not change with the shared code.
+  assert.deepEqual(customersComposeProblems(), []);
+  // judging: the check's NOTICE is required, and its error stops the run before the COMMIT.
+  const ok = (stdout, stderr = '', status = 0) => ({ stdout, stderr, status });
+  const passed = `psql:<stdin>:900: NOTICE:  ${ACTIVITY_GATE_NOTICE}\n`;
+  assert.deepEqual(judgeChange('apply', CHANGES.activity, ok('BEGIN\nDO\nCOMMIT\n', passed)), []);
+  assert.deepEqual(judgeChange('dry', CHANGES.activity, ok('BEGIN\nDO\nROLLBACK\n', passed)), []);
+  assert.match(judgeChange('apply', CHANGES.activity, ok('BEGIN\nDO\nCOMMIT\n')).join(), /NOTICE missing: A1 pre-commit check passed/);
+  const refused = judgeChange('apply', CHANGES.activity, ok('BEGIN\nDO\n', `psql:<stdin>:901: ERROR:  ${ACTIVITY_GATE_ERROR} a_acl is not as designed: {}\n`, 3));
+  assert.ok(refused.some((p) => p.includes(ACTIVITY_GATE_ERROR)), JSON.stringify(refused));
+});
+
+test('A1 after the COMMIT: whether the change is there, and the recovery report (nothing undone, the switch stays off)', () => {
+  assert.equal(activityCommitted(activityAfter(), null), 'yes');
+  assert.equal(activityCommitted(activityBefore(), { exit: 0, lastTag: 'COMMIT' }), 'no');
+  assert.equal(activityCommitted(undefined, { exit: 0, lastTag: 'COMMIT' }), 'yes');
+  assert.equal(activityCommitted(undefined, { exit: 3, lastTag: null }), 'unknown');
+  const half = activityAfter();
+  half.a_triggers = half.a_triggers.slice(1);
+  assert.equal(activityCommitted(half, null), 'unknown');
+
+  const yes = activityRecoveryReport({ when: 'T', committed: 'yes', records: 0, problems: ['va_stored: x'] });
+  assert.match(yes, /IS COMMITTED/);
+  assert.match(yes, /va_stored: x/);
+  assert.match(yes, /Activity records stored: 0\./);
+  assert.match(yes, /stays switched OFF/);
+  assert.match(yes, /ACTIVITY_ENABLED/);
+  assert.match(yes, /Nothing was undone automatically/);
+  assert.match(yes, /a1_activity_log_rollback\.sql/);
+  assert.match(yes, /BEFORE any W1, P1, P2 or C1 rollback/);
+  assert.match(yes, /separate approval/);
+  const no = activityRecoveryReport({ when: 'T', committed: 'no', problems: [`${ACTIVITY_GATE_ERROR} a_acl is not as designed`] });
+  assert.match(no, /NOT committed/);
+  assert.match(no, /Nothing needs undoing/);
+  assert.doesNotMatch(no, /a1_activity_log_rollback/);
+  const unknown = activityRecoveryReport({ when: 'T', committed: 'unknown' });
+  assert.match(unknown, /NOT KNOWN/);
+  assert.match(unknown, /--from=P18/);
+  assert.match(unknown, /\(no details recorded\)/);
+  for (const r of [yes, no, unknown]) assert.doesNotMatch(r, /=\s*true|set it to true/i);
+});
+
+test('judging the A1 checks: exact answers and exactly the expected refusals, with and without a staff member; nothing kept', () => {
+  const E = ACTIVITY_VERIFY_ERRORS;
+  // As in the rehearsal of 2026-12-16 (one administrator and one staff member).
+  const withStaff = () => ({ status: 0, values: {
+    va_people: { admin: true, staff: true }, va_admin_project: { made: true, edited: 1 }, va_admin_customer: { made: true, edited: 1 },
+    va_admin_list: { current_names: true, actor_is_admin: true, project_status: 1, project_created: 1, project_renamed: 1, customer_created: 1, customer_renamed: 1, customer_archived: 1 },
+    va_admin_search: { project: 3, customer: 0 }, va_server_rename: { rows: 1 }, va_server_restore: { rows: 1 }, va_direct: { rows: 1 },
+    va_stored: { staff: 2, project: 4, customer: 3, no_names: true, no_labels: true, contacts_recorded: 0 },
+    va_actors: { direct: true, own_sign_in: true, header_admin: true, header_nobody: true, staff_label_kept: true }, va_name_back: { same: true } },
+  errors: [E.paging, E.deniedTable, E.deniedList, E.deniedTable, E.triggersOnly, E.noChange, E.noChange, E.adminsOnly, E.adminsOnly, E.deniedList] });
+  const adminOnly = () => {
+    const v = withStaff();
+    v.values.va_people.staff = false;
+    v.errors.splice(7, 1);
+    return v;
+  };
+  assert.equal(withStaff().errors.length, 10);
+  assert.deepEqual(judgeActivityVerify(withStaff(), 5, 5), []);
+  assert.deepEqual(judgeActivityVerify(adminOnly(), 0, 0), []);
+  assert.ok(judgeActivityVerify({ ...adminOnly(), errors: withStaff().errors }, 0, 0).some((p) => /refusals: /.test(p)));
+  const bad = (make, change, match, before = 0, after = 0) => {
+    const v = make();
+    change(v);
+    const problems = judgeActivityVerify(v, before, after);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad(withStaff, (v) => { v.status = 3; }, /psql exit 3/);
+  bad(withStaff, (v) => { v.values.va_people.admin = false; }, /no active administrator/);
+  bad(withStaff, (v) => { delete v.values.va_people; }, /no active administrator/);
+  bad(withStaff, (v) => { delete v.values.va_people.staff; }, /no active administrator/);
+  // A name in a project or customer record (Option B), a label, a contact detail: refused.
+  bad(withStaff, (v) => { v.values.va_stored.no_names = false; }, /va_stored/);
+  bad(withStaff, (v) => { v.values.va_stored.no_labels = false; }, /va_stored/);
+  bad(withStaff, (v) => { v.values.va_stored.contacts_recorded = 1; }, /va_stored/);
+  bad(withStaff, (v) => { v.values.va_admin_list.current_names = false; }, /va_admin_list/);
+  bad(withStaff, (v) => { v.values.va_admin_list.actor_is_admin = false; }, /va_admin_list/);
+  bad(withStaff, (v) => { v.values.va_admin_search.customer = 1; }, /va_admin_search/);
+  // Who acted: the own sign-in, the server header only for an active administrator, a direct change.
+  bad(withStaff, (v) => { v.values.va_actors.header_nobody = false; }, /va_actors/);
+  bad(withStaff, (v) => { v.values.va_actors.header_admin = false; }, /va_actors/);
+  bad(withStaff, (v) => { v.values.va_actors.direct = false; }, /va_actors/);
+  bad(withStaff, (v) => { v.values.va_name_back.same = false; }, /va_name_back/);
+  bad(withStaff, (v) => { v.values.va_server_rename.rows = 0; }, /va_server_rename/);
+  bad(withStaff, (v) => { v.errors.pop(); }, /refusals: /);
+  bad(withStaff, (v) => { v.errors[4] = E.noChange; }, /refusals: /);
+  bad(withStaff, (v) => { v.errors = []; }, /refusals: /);
+  bad(withStaff, () => {}, /activity records before the checks: 0, after them: 1/, 0, 1);
+  bad(withStaff, () => {}, /activity records before the checks: null/, null, null);
+  assert.ok(judgeActivityVerify(undefined, undefined, undefined).length >= 2);
+});
+
+test('A1 SQL and its checks: one transaction; no right for anyone except running the read function; the rollback refuses once a record exists; the checks file names nobody', () => {
+  const sqlText = bytes('activity').toString('utf8');
+  assert.ok(!sqlText.includes('\r'));
+  const lines = sqlText.split('\n');
+  assert.equal(lines.filter((l) => l === 'BEGIN;').length, 1);
+  assert.equal(lines[CHANGES.activity.commitLine - 1], CHANGES.activity.commitText);
+  assert.equal(lines.filter((l) => /^COMMIT\b/.test(l)).length, 1);
+  // The only GRANT: signed-in people may run the read function.
+  assert.deepEqual(lines.filter((l) => /^GRANT\b/.test(l)), ['GRANT EXECUTE ON FUNCTION public.activity_list(text, integer, integer) TO authenticated;']);
+  assert.match(sqlText, /^REVOKE ALL ON TABLE public\.activity_log FROM PUBLIC, anon, authenticated, service_role, braunwork_function_owner;$/m);
+  assert.match(sqlText, /^REVOKE ALL ON SEQUENCE public\.activity_log_id_seq FROM PUBLIC, anon, authenticated, service_role, braunwork_function_owner;$/m);
+  // On the six existing tables: exactly one new trigger each, nothing else.
+  assert.deepEqual(lines.filter((l) => /^CREATE TRIGGER activity_\w+_record$/.test(l)).map((l) => l.replace('CREATE TRIGGER ', '')).sort(), Object.values(ACTIVITY_RECORDERS).sort());
+  assert.ok(!/^ALTER TABLE public\.(staff_profiles|project_editors|projects|project_published|customers|customer_contacts)\b/m.test(sqlText));
+  const rollback = fs.readFileSync(path.join(REPO, 'backend/sql/a1_activity_log_rollback.sql'), 'utf8');
+  assert.match(rollback, /RAISE EXCEPTION 'A1 rollback refused: % activity record\(s\) are stored\. This script never deletes them\.'/);
+  assert.ok(!/\bDELETE FROM\b|\bTRUNCATE\b/i.test(rollback.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n')));
+
+  const v = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', 'verify_activity.sql'), 'utf8').replace(/\r\n/g, '\n');
+  const vcode = v.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.equal(vcode.split('SET LOCAL ROLE ').length - 1, vcode.split('RESET ROLE;').length - 1);
+  assert.deepEqual([...v.matchAll(/-- EXPECTED error (\d+):/g)].map((m) => Number(m[1])), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  // IDs and the administrator's name stay in psql variables; printed lines carry counts and yes/no only.
+  for (const line of vcode.split('\n').filter((l) => l.includes('set_config('))) assert.match(line, / \\gset va_quiet_$/, line);
+  for (const line of vcode.split('\n').filter((l) => /\bfull_name AS va_admin_name\b/.test(l))) assert.match(line, / \\gset$/, line);
+  for (const line of vcode.split('\n').filter((l) => /^SELECT 'va_\w+'/.test(l))) assert.match(line, /^SELECT 'va_\w+', jsonb_build_object\(/, line);
+  // It changes only rows it made itself, and the administrator's name, which it puts back.
+  const updates = [...vcode.matchAll(/UPDATE public\.\w+ SET [^;]*? WHERE \w+ = :'(\w+)'/g)];
+  assert.equal(updates.length, [...vcode.matchAll(/UPDATE public\./g)].length);
+  for (const m of updates) assert.ok(['va_project', 'va_customer'].includes(m[1]), m[0]);
+  assert.ok(!/INSERT INTO public\.(inquiries|staff_profiles|customers)\b/.test(vcode));
+  assert.equal(Object.keys(ACTIVITY_VERIFY_ERRORS).length, 6);
 });
 
 test('a stopped phase is recorded as not ok, with its problems', () => {

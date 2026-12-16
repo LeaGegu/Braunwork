@@ -56,8 +56,9 @@
 // checks (inquiries, staff, website), rolled back. Start there with
 // --from=P14.
 //
-// Customers, Migration 1 (added 2026-12-16; PREPARED ONLY: pending the
-// owner's formal approval, never run on the shared database): phases P16
+// Customers, Migration 1 (added 2026-12-16; approved by the owner and run
+// on the shared database the same day, every phase as expected; a further
+// run needs the owner's new approval and the readiness check refuses it): phases P16
 // and P17 apply backend/sql/c1_customers.sql (four new tables for the
 // admin's Customers page, one new optional column and two triggers on
 // inquiries, nine functions; no existing row, column, function, policy or
@@ -82,6 +83,26 @@
 // P17_RECOVERY.txt. Nothing is ever undone automatically and no backend
 // setting is changed (CUSTOMERS_ENABLED stays as it is: off).
 //
+// Activity history, A1 (added 2026-12-16; PREPARED ONLY: written and
+// rehearsed on throwaway databases, NOT approved, never run on the shared
+// database): phases P18 and P19 apply backend/sql/a1_activity_log.sql (one
+// new table that only its own triggers write, ten functions, and ONE new
+// AFTER trigger on each of six existing tables: staff_profiles,
+// project_editors, projects, project_published, customers,
+// customer_contacts; no existing row, column, function, policy or grant is
+// changed) the same way as Customers: read-only readiness check (every
+// earlier stage there, Customers exactly, nothing of A1 yet, and what A1's
+// own preflight needs), the existing checks (rolled back) and a dry run
+// with a check inside the transaction (composeActivity: sql/activity_gate.sql
+// with the queries of sql/activity_snapshot.sql), then a second readiness
+// check, COMMIT, a look from outside, the existing checks and the A1 checks
+// (sql/verify_activity.sql), all rolled back. Start there with --from=P18.
+// Recording starts at the COMMIT: from then on every staff, project and
+// customer change writes a record, and the reviewed rollback refuses once
+// one record exists. If a check after the COMMIT fails, P19 stops and writes
+// P19_RECOVERY.txt; nothing is undone automatically and no backend setting
+// is changed (ACTIVITY_ENABLED stays as it is: off).
+//
 // psql, pg_dump and pg_dumpall run in the pinned local image
 // (docker run --rm, no published ports, --pull never). One phase at a time;
 // after each phase the runner writes its results to
@@ -100,6 +121,7 @@
 // unexpected result stops the runner before the next phase.
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { Resolver } from 'node:dns/promises';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -141,7 +163,90 @@ export const CHANGES = Object.freeze({
   // NOTICE every dry run and the apply must show.
   customers: Object.freeze({ file: 'backend/sql/c1_customers.sql', sha256: 'c969c57b28b56d33066e6e02f9b3dc3cde50c62a470e9242108f66b8c67cc2d4', commitLine: 745, commitText: 'COMMIT;   -- ROLLBACK; for a dry run',
     notices: Object.freeze(['C1 pre-commit check passed']) }),
+  // Activity history, A1 (written by hand, 2026-12-16; committed in a9bdf27
+  // and rehearsed on throwaway databases). PROPOSED: not approved; never
+  // run on the shared database. It never runs alone either: the runner adds
+  // its check inside the transaction (composeActivity).
+  activity: Object.freeze({ file: 'backend/sql/a1_activity_log.sql', sha256: '4eac60d6f10840c1b6ef01fa44482e04191188cbfd6f14b7fcae31c0352012e3', commitLine: 682, commitText: 'COMMIT;   -- ROLLBACK; for a dry run',
+    notices: Object.freeze(['A1 pre-commit check passed']) }),
 });
+
+// Activity history (A1): what the change adds, and nothing else. Expected
+// values from the SQL file and, where the database words them (the rights
+// lists, the structure hashes), from the throwaway rehearsals of 2026-12-16.
+// Row-level security on, not forced, no policy: nobody reads or writes the
+// table through the API; its writers and its one reader run as its owner.
+export const ACTIVITY_TABLE_SECURITY = Object.freeze({ activity_log: Object.freeze({ owner: 'postgres', rls: true, forced: false }) });
+const NO_ACCESS_A = Object.freeze({ table: [], columns: [], sequence: [] });
+export const ACTIVITY_GRANTS = Object.freeze(Object.fromEntries(['anon', 'authenticated', 'braunwork_function_owner', 'service_role']
+  .map((role) => [`${role} on activity_log`, NO_ACCESS_A])));
+// The ten functions: the guard (the caller's rights), the actor lookup, the
+// one writer, the six recorders and the read function run with their
+// owner's rights; all with an empty search path; only signed-in people may
+// call one of them, the read function (administrators only, checked inside).
+const activityFunction = (definer, callable) => Object.freeze({ owner: 'postgres', security_definer: definer, search_path_empty: true,
+  anon: false, authenticated: callable, service_role: false, braunwork_function_owner: false, public: false });
+export const ACTIVITY_RECORDERS = Object.freeze({
+  customer_contacts: 'activity_customer_contacts_record', customers: 'activity_customers_record', project_editors: 'activity_project_editors_record',
+  project_published: 'activity_project_published_record', projects: 'activity_projects_record', staff_profiles: 'activity_staff_record',
+});
+export const ACTIVITY_FUNCTIONS = Object.freeze({
+  'braunwork_private.activity_actor()': activityFunction(true, false),
+  'braunwork_private.activity_add(text, text, text, text, jsonb)': activityFunction(true, false),
+  'braunwork_private.activity_log_guard()': activityFunction(false, false),
+  ...Object.fromEntries(Object.values(ACTIVITY_RECORDERS).map((f) => [`braunwork_private.${f}()`, activityFunction(true, false)])),
+  'public.activity_list(text, integer, integer)': activityFunction(true, true),
+});
+// Every activity_* trigger: the two guards on the new table and one recorder per existing table.
+export const ACTIVITY_TRIGGERS = Object.freeze(['activity_log:activity_log_guard_rows:O', 'activity_log:activity_log_guard_truncate:O',
+  ...Object.entries(ACTIVITY_RECORDERS).map(([table, f]) => `${table}:${f}:O`)].sort());
+// The rules of the new table (three of them keep customer and project names out, Option B).
+export const ACTIVITY_CHECKS = Object.freeze(['activity_log_action_check', 'activity_log_actor_name_check', 'activity_log_changes_check',
+  'activity_log_customer_changes_check', 'activity_log_label_names_check', 'activity_log_project_name_check', 'activity_log_target_check',
+  'activity_log_target_id_check', 'activity_log_target_label_check'].map((c) => `${c}:true`));
+// The built structure of the table (columns, defaults, rules, indexes,
+// triggers), the text of the ten functions and the definitions of the eight
+// triggers, as hashes from the rehearsal of 2026-12-16 (read with
+// search_path = pg_catalog, like the Customers hashes).
+export const ACTIVITY_STRUCTURE = Object.freeze({ table: '5244ea9c3f428aa3949698379078fa61', functions: 'dee7a008001046146e709d39a3d93287',
+  triggers: '8125d89f3073d8dfb310e04351244dd9' });
+// The exact rights lists, for EVERY role (the database's own wording, from
+// the rehearsal): the owner only, plus signed-in people on the read function.
+export const ACTIVITY_ACL = Object.freeze({
+  tables: Object.freeze({ activity_log: '{postgres=arwdDxtm/postgres}', activity_log_id_seq: '{postgres=rwU/postgres}' }),
+  columns: Object.freeze({}),
+  functions: Object.freeze(Object.fromEntries(Object.entries(ACTIVITY_FUNCTIONS).map(([sig, f]) => [sig,
+    f.authenticated ? '{postgres=X/postgres,authenticated=X/postgres}' : '{postgres=X/postgres}']))),
+});
+
+// Everything the change must ADD, exactly (the history still empty): the
+// same expected values for the check inside the transaction and for the
+// look from outside after the COMMIT (there, the number of records is
+// evidence only: recording starts at the COMMIT).
+export function activityExpected() {
+  return JSON.parse(JSON.stringify({
+    a_tables: ACTIVITY_TABLE_SECURITY,
+    a_rows: { activity_log: 0 },
+    a_policies: [],
+    a_grants: ACTIVITY_GRANTS,
+    a_public_grants: { count: 0 },
+    a_functions: ACTIVITY_FUNCTIONS,
+    a_triggers: ACTIVITY_TRIGGERS,
+    a_checks: ACTIVITY_CHECKS,
+    a_realtime: [],
+    a_structure: ACTIVITY_STRUCTURE,
+    a_acl: ACTIVITY_ACL,
+  }));
+}
+// The check inside the transaction (sql/activity_gate.sql): which values
+// must be exactly as designed, which must be the same as at the start of
+// the transaction, and the six tables whose trigger lists must be the ones
+// before plus exactly their recorder (a_table_triggers).
+export const ACTIVITY_GATE_EXACT = Object.freeze(['a_tables', 'a_rows', 'a_policies', 'a_grants', 'a_public_grants', 'a_functions', 'a_triggers',
+  'a_checks', 'a_realtime', 'a_structure', 'a_acl']);
+export const ACTIVITY_GATE_UNCHANGED = Object.freeze(['a_order', 'a_prereqs', 'a_other_tables', 'a_other_functions', 'a_other_relations', 'a_roles', 'a_schemas']);
+export const ACTIVITY_GATE_NOTICE = CHANGES.activity.notices[0];
+export const ACTIVITY_GATE_ERROR = 'A1 pre-commit check failed:';
 
 // Customers: what the change adds, and nothing else. Expected values from
 // the SQL file and, where the database words them (the column's rights,
@@ -386,6 +491,10 @@ export const LOCAL_EXPECTED = Object.freeze({
   // baseline, one run from P16 on a database in use; both exported the
   // value above before the change).
   afterCustomers: '3cc420b952b319a16a56f7655909a7c7e57b0f47450770761215192f05b2d139',
+  // After the activity history (A1) on top of that: the runner rehearsals
+  // of 2026-12-16 (throwaway containers; one run from P1 on a bare
+  // baseline, one run from P18 on a database in use; both gave this value).
+  afterActivity: '6cd2dc2c7573bc0cf65b621da6b6cc1f3865fce5101f084a68670eed2b98da20',
 });
 
 const exportArgs = Object.freeze({
@@ -476,11 +585,13 @@ export const CUSTOMER_COMPOSE_MARKS = Object.freeze({
 });
 // The statements of sql/customers_snapshot.sql, by key: each one starts with
 // "SELECT 'c_…'" and ends with the first line that ends with ";".
-export function snapshotStatements(text) {
+// (A1's snapshot uses "a_…" keys: prefix 'a'.)
+export function snapshotStatements(text, prefix = 'c') {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const out = {};
+  const start = new RegExp(`^SELECT '(${prefix}_\\w+)',`);
   for (let i = 0; i < lines.length; i += 1) {
-    const m = /^SELECT '(c_\w+)',/.exec(lines[i]);
+    const m = start.exec(lines[i]);
     if (!m) continue;
     const body = [];
     for (; i < lines.length; i += 1) {
@@ -493,13 +604,11 @@ export function snapshotStatements(text) {
   return out;
 }
 const sqlLiteral = (text) => `'${String(text).replaceAll("'", "''")}'`;
-export function composeCustomers(kind, {
-  fileBytes = fs.readFileSync(path.join(REPO, CHANGES.customers.file)),
-  snapshotText = fs.readFileSync(path.join(HERE, 'sql', 'customers_snapshot.sql'), 'utf8'),
-  gateText = fs.readFileSync(path.join(HERE, 'sql', 'customers_gate.sql'), 'utf8'),
-} = {}) {
+// The pinned file with the two read-only blocks (one way for Customers and
+// for A1; tag names the transaction-local settings, e.g. c1gate / a1gate).
+function composeGated(kind, { change, fileBytes, snapshotText, snapshotName, keyPrefix, gateText, tag, exact, unchanged, extra, expectKeys, expected }) {
   if (kind !== 'dry' && kind !== 'apply') throw new Error(`unknown kind ${kind}`);
-  const c = CHANGES.customers;
+  const c = change;
   if (sha256(fileBytes) !== c.sha256) throw new Error(`${c.file} is not the pinned file`);
   const lines = fileBytes.toString('utf8').split('\n');
   if (lines.some((l) => l.endsWith('\r'))) throw new Error(`${c.file} must have plain LF line endings`);
@@ -508,29 +617,48 @@ export function composeCustomers(kind, {
   if (at < 0 || lines.indexOf(head[0], at + 1) >= 0 || lines[at + 1] !== head[1] || lines[at + 2] !== head[2]) throw new Error(`${c.file}: BEGIN and its two SET LOCAL lines not found once`);
   const commit = c.commitLine - 1;
   if (lines[commit] !== c.commitText || lines.slice(commit + 1).join('\n').trim() !== '') throw new Error(`${c.file}: line ${c.commitLine} is not the last statement`);
-  const stmts = snapshotStatements(snapshotText);
+  const stmts = snapshotStatements(snapshotText, keyPrefix);
   const read = (prefix, keys) => keys.map((k) => {
-    if (!stmts[k]) throw new Error(`customers_snapshot.sql has no ${k}`);
-    return `SELECT set_config('${prefix}.' || s.k, s.v::text, true) AS c1gate FROM (\n${stmts[k]}\n) AS s(k, v) \\gset c1gate_quiet_`;
+    if (!stmts[k]) throw new Error(`${snapshotName} has no ${k}`);
+    return `SELECT set_config('${prefix}.' || s.k, s.v::text, true) AS ${tag} FROM (\n${stmts[k]}\n) AS s(k, v) \\gset ${tag}_quiet_`;
   });
-  const beforeKeys = [...CUSTOMER_GATE_UNCHANGED, 'c_inquiry_triggers'];
-  const afterKeys = [...CUSTOMER_GATE_EXACT, ...CUSTOMER_GATE_UNCHANGED, 'c_inquiry_triggers'];
-  const expected = customersExpected();
+  const beforeKeys = [...unchanged, ...extra];
+  const afterKeys = [...exact, ...unchanged, ...extra];
   const M = CUSTOMER_COMPOSE_MARKS;
   const before = [M.before,
-    "SELECT set_config('c1gate.search_path', current_setting('search_path'), true) AS c1gate \\gset c1gate_quiet_",
+    `SELECT set_config('${tag}.search_path', current_setting('search_path'), true) AS ${tag} \\gset ${tag}_quiet_`,
     'SET LOCAL search_path = pg_catalog;',
-    ...read('c1gate_before', beforeKeys),
-    "SELECT set_config('search_path', current_setting('c1gate.search_path'), true) AS c1gate \\gset c1gate_quiet_",
+    ...read(`${tag}_before`, beforeKeys),
+    `SELECT set_config('search_path', current_setting('${tag}.search_path'), true) AS ${tag} \\gset ${tag}_quiet_`,
     M.end];
   const gate = [M.gate,
     'SET LOCAL search_path = pg_catalog;',
-    ...read('c1gate_after', afterKeys),
-    ...CUSTOMER_GATE_EXACT.map((k) => `SELECT set_config('c1gate_expect.${k}', ${sqlLiteral(JSON.stringify(expected[k]))}, true) AS c1gate \\gset c1gate_quiet_`),
+    ...read(`${tag}_after`, afterKeys),
+    ...expectKeys.map((k) => `SELECT set_config('${tag}_expect.${k}', ${sqlLiteral(JSON.stringify(expected[k]))}, true) AS ${tag} \\gset ${tag}_quiet_`),
     gateText.replace(/\r\n/g, '\n').trimEnd(),
     M.end];
   const out = [...lines.slice(0, at + 3), ...before, ...lines.slice(at + 3, commit), ...gate, kind === 'dry' ? 'ROLLBACK;' : lines[commit], ...lines.slice(commit + 1)];
   return Buffer.from(out.join('\n'), 'utf8');
+}
+export function composeCustomers(kind, {
+  fileBytes = fs.readFileSync(path.join(REPO, CHANGES.customers.file)),
+  snapshotText = fs.readFileSync(path.join(HERE, 'sql', 'customers_snapshot.sql'), 'utf8'),
+  gateText = fs.readFileSync(path.join(HERE, 'sql', 'customers_gate.sql'), 'utf8'),
+} = {}) {
+  return composeGated(kind, { change: CHANGES.customers, fileBytes, snapshotText, snapshotName: 'customers_snapshot.sql', keyPrefix: 'c', gateText, tag: 'c1gate',
+    exact: CUSTOMER_GATE_EXACT, unchanged: CUSTOMER_GATE_UNCHANGED, extra: ['c_inquiry_triggers'], expectKeys: CUSTOMER_GATE_EXACT, expected: customersExpected() });
+}
+// A1 the same way: its snapshot's "a_…" statements, its check, and as
+// expected values everything it adds plus the recorder of each of the six
+// tables (the check compares their trigger lists with the ones before).
+export function composeActivity(kind, {
+  fileBytes = fs.readFileSync(path.join(REPO, CHANGES.activity.file)),
+  snapshotText = fs.readFileSync(path.join(HERE, 'sql', 'activity_snapshot.sql'), 'utf8'),
+  gateText = fs.readFileSync(path.join(HERE, 'sql', 'activity_gate.sql'), 'utf8'),
+} = {}) {
+  const expected = { ...activityExpected(), a_table_triggers: Object.fromEntries(Object.entries(ACTIVITY_RECORDERS).map(([t, f]) => [t, `${f}:O`])) };
+  return composeGated(kind, { change: CHANGES.activity, fileBytes, snapshotText, snapshotName: 'activity_snapshot.sql', keyPrefix: 'a', gateText, tag: 'a1gate',
+    exact: ACTIVITY_GATE_EXACT, unchanged: ACTIVITY_GATE_UNCHANGED, extra: ['a_table_triggers'], expectKeys: [...ACTIVITY_GATE_EXACT, 'a_table_triggers'], expected });
 }
 // The two scripts psql gets for Customers, pinned: any change to the file,
 // the snapshot, the check or the expected values needs a new pin here (and
@@ -539,19 +667,28 @@ export const CUSTOMERS_COMPOSED = Object.freeze({
   dry: '208c25aacc0fcd8955001d4e7a7fd1a3eae3068171bb7d91ada9a5700d6b0371',
   apply: 'b428f084ff8f5d18b11824c72ac1d3643a2935dcd67835be3c77b14c5d5a8f21',
 });
-export function customersComposeProblems(compose = composeCustomers) {
+export function customersComposeProblems(compose = composeCustomers, pins = CUSTOMERS_COMPOSED, name = 'customers') {
   const problems = [];
   for (const kind of ['dry', 'apply']) {
     try {
       const sha = sha256(compose(kind));
-      if (sha !== CUSTOMERS_COMPOSED[kind]) problems.push(`customers ${kind}: the script with its check is not the pinned one (${sha.slice(0, 12)}…)`);
-    } catch (e) { problems.push(`customers ${kind}: ${e.message}`); }
+      if (sha !== pins[kind]) problems.push(`${name} ${kind}: the script with its check is not the pinned one (${sha.slice(0, 12)}…)`);
+    } catch (e) { problems.push(`${name} ${kind}: ${e.message}`); }
   }
   return problems;
 }
+// The two scripts psql gets for A1, pinned the same way.
+export const ACTIVITY_COMPOSED = Object.freeze({
+  dry: '4b9391421e95433a615c9a09c6dfbc03dc52a8040917dc7d512091384b9a951e',
+  apply: 'a130b78ae2ca55e17cad1882365e7b7b2a2730972b1776104009fad8586bd1ab',
+});
+export const activityComposeProblems = (compose = composeActivity) => customersComposeProblems(compose, ACTIVITY_COMPOSED, 'activity');
 
 export const lastTag = (stdout) => stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).at(-1) ?? null;
 export const noticesOf = (stderr) => stderr.split(/\r?\n/).map((l) => l.match(/NOTICE:\s+(.*)$/)?.[1]).filter(Boolean);
+// pg_dump and psql report a failed connection as "pg_dump: error: …" (no
+// ERROR: prefix): the last such line, shortened.
+export const toolErrorLine = (stderr) => String(stderr).split(/\r?\n/).filter((l) => /\berror:/i.test(l)).at(-1)?.trim().slice(0, 300) ?? '';
 export const errorsOf = (stderr) => stderr.split(/\r?\n/).map((l) => l.match(/(?:ERROR|FATAL):\s+(.*)$/)?.[1]).filter(Boolean);
 
 // "key|json" lines from the read-only files.
@@ -1269,6 +1406,219 @@ export function customersRecoveryReport({ when, committed, problems = [], rows =
   return `${L.join('\n')}\n`;
 }
 
+// ---- Activity history (A1): P18/P19 ----
+
+// W3 exactly: the rule about field names lists the later fields and the
+// two functions have the generated W3 text.
+const w3Exact = (w3) => {
+  const rule = w3?.w3_fields_rule;
+  return isRecord(rule) && rule.count === 1 && rule.validated === true && W3_FIELD_NAMES.every((n) => rule[n] === true)
+    && Object.entries(W3_FUNCTION_MD5).every(([sig, md5]) => w3?.w3_two_functions?.[sig]?.md5 === md5.w3);
+};
+// Customers exactly as designed (the structure; its rows may be in use).
+const CUSTOMER_EXACT_KEYS = Object.freeze(['c_tables', 'c_inquiry_column', 'c_inquiry_column_rights', 'c_policies', 'c_grants', 'c_public_grants',
+  'c_functions', 'c_triggers', 'c_realtime', 'c_structure', 'c_acl']);
+
+// Before A1 is even tried as a dry run: s is the result of
+// sql/activity_snapshot.sql, cust of sql/customers_snapshot.sql, w3 of
+// sql/w3_snapshot.sql. Every earlier stage must be there (W3 and Customers
+// exactly), nothing of A1 yet, and what A1's own preflight requires must
+// be in place. The state after the change is "not ready" (a second run
+// stops here).
+export function activityReadiness(s, cust, w3) {
+  const problems = [];
+  if (!isRecord(s) || !isRecord(s.a_order) || !isRecord(s.a_prereqs) || !isRecord(s.a_tables) || !isRecord(s.a_functions)) return ['the activity snapshot could not be read'];
+  const o = s.a_order;
+  if (o.migration_a !== true) problems.push('migration order: Migration A is not applied here');
+  if (o.w1 !== true) problems.push('migration order: W1 is not applied here');
+  if (o.w2_documents !== W2_ALL_KEYS.length) problems.push(`migration order: W2 is not applied here (${JSON.stringify(o.w2_documents ?? null)} website documents, expected ${W2_ALL_KEYS.length})`);
+  if (o.projects !== 3) problems.push('migration order: Projects is not applied here (its three protected tables were not found)');
+  if (o.project_website !== 2) problems.push('migration order: the project website side is not applied here (its two protected tables were not found)');
+  if (o.customers !== CUSTOMER_TABLES.length || o.inquiry_customer_column !== true) problems.push('migration order: Customers is not applied here (its four tables or the inquiry column were not found)');
+  if (!w3Exact(w3)) problems.push('migration order: W3 is not applied here exactly (the rule about field names or the two functions it replaces differ)');
+  const want = customersExpected();
+  const off = CUSTOMER_EXACT_KEYS.filter((k) => !isRecord(cust) || !isDeepStrictEqual(cust[k], want[k]));
+  if (off.length) problems.push(`Customers is not exactly as designed here: ${off.join(', ')}`);
+  if (Object.keys(s.a_tables).length) problems.push('public.activity_log already exists (A1 is applied, or partly)');
+  if (s.a_rows?.activity_log !== null) problems.push(`activity records can already be counted: ${JSON.stringify(s.a_rows ?? null)}`);
+  if (Object.keys(s.a_functions).length) problems.push(`an activity_* function already exists: ${Object.keys(s.a_functions).sort().join(', ')}`);
+  if (!isDeepStrictEqual(s.a_triggers, [])) problems.push(`an activity_* trigger already exists: ${JSON.stringify(s.a_triggers ?? null)}`);
+  if (!isDeepStrictEqual(s.a_checks, []) || !isDeepStrictEqual(s.a_policies, []) || !isDeepStrictEqual(s.a_grants, {})) problems.push('a rule, policy or right of the activity table already exists (or could not be read)');
+  if (!isDeepStrictEqual(s.a_acl, { tables: {}, columns: {}, functions: {} })) problems.push(`a right on an A1 object already exists (or could not be read): ${JSON.stringify(s.a_acl ?? null).slice(0, 300)}`);
+  const tt = s.a_table_triggers;
+  if (!isRecord(tt) || !isDeepStrictEqual(Object.keys(tt).sort(), Object.keys(ACTIVITY_RECORDERS).sort()) || Object.values(tt).some((l) => !Array.isArray(l))) {
+    problems.push('the trigger lists of the six tables could not be read');
+  }
+  const p = s.a_prereqs;
+  if (p.owns_the_six !== true) problems.push('this session does not own all six tables that get a trigger: the change would be refused by its own preflight');
+  if (p.bypassrls !== true) problems.push('this session may not bypass row-level security: the change would be refused by its own preflight');
+  if (p.reads_sources !== true) problems.push('this session cannot read the website events, the inquiry history, customers or projects: the change would be refused by its own preflight');
+  if (p.staff_readable !== true) problems.push('signed-in people cannot read their own staff profile');
+  if (p.named_admin !== true) problems.push('there is no active administrator with a name: the A1 checks after the COMMIT need one');
+  if (p.auth_uid_reads_claims !== true) problems.push('auth.uid() does not read request.jwt.claims: the history would recognise nobody');
+  if (p.can_act_as !== true) problems.push('this session cannot act as the API roles, so the checks after the change could not run');
+  if (!isRecord(s.a_data) || Object.keys(s.a_data).length === 0) problems.push('the stored rows could not be read');
+  for (const k of ['a_other_tables', 'a_other_functions', 'a_other_relations']) if (typeof s[k]?.md5 !== 'string') problems.push(`${k} could not be read`);
+  for (const [k, field] of [['a_roles', 'memberships'], ['a_schemas', 'default_rights']]) if (typeof s[k]?.[field] !== 'string') problems.push(`${k} could not be read`);
+  return problems;
+}
+
+// The tables whose stored rows differ between two activity snapshots
+// (counts and hashes only). An empty list: every stored row as before.
+export function activityDataChanges(pre, post) {
+  const changes = [];
+  const a = pre?.activity?.a_data;
+  const b = post?.activity?.a_data;
+  if (!isRecord(a) || !isRecord(b)) return ['the stored rows could not be read'];
+  for (const t of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    if (!isDeepStrictEqual(a[t], b[t])) changes.push(`${t}: ${JSON.stringify(a[t] ?? null)} → ${JSON.stringify(b[t] ?? null)}`);
+  }
+  return changes;
+}
+
+// The trigger lists of the six tables afterwards: the ones before plus exactly their recorder.
+export function activityTableTriggerProblems(before, after) {
+  const problems = [];
+  for (const [table, f] of Object.entries(ACTIVITY_RECORDERS)) {
+    const a = before?.[table];
+    const want = Array.isArray(a) ? [...a, `${f}:O`].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0)) : null;
+    if (!want || !isDeepStrictEqual(after?.[table], want)) problems.push(`the triggers of ${table} are not the ones before plus ${f}: ${JSON.stringify(after?.[table] ?? null)}`);
+  }
+  if (!isRecord(after) || Object.keys(after).length !== Object.keys(ACTIVITY_RECORDERS).length) problems.push('the trigger lists of the six tables could not be read afterwards');
+  return problems;
+}
+
+// What the read-only snapshots around A1 must show. pre, post: { w1, w2,
+// w3, customers, activity } taken right before and right after it. A
+// second look from outside: the table, the ten functions and the eight
+// triggers exactly as designed, one more trigger on each of the six
+// tables, everything else as it was. The number of records afterwards is
+// evidence only (recording starts at the COMMIT: a real staff action may
+// already have written one).
+export function judgeActivity(pre, post) {
+  const problems = [...activityReadiness(pre?.activity, pre?.customers, pre?.w3).map((p) => `before the change: ${p}`)];
+  const a = pre?.activity;
+  const b = post?.activity;
+  if (!isRecord(a) || !isRecord(b)) return [...problems, 'the activity snapshot after the change could not be read'];
+  const unchanged = (before, after, keys) => {
+    for (const k of keys) if (after?.[k] === undefined || !isDeepStrictEqual(before?.[k], after[k])) problems.push(`${k} differs from the state before A1 (or could not be read)`);
+  };
+  unchanged(a, b, ACTIVITY_GATE_UNCHANGED);
+  unchanged(pre?.w1, post?.w1, ['V1', 'V2', 'V5', 'w1_execute', 'migration_a_execute', 'private_schema_access', 'w1_tables_rls']);
+  unchanged(pre?.w2, post?.w2, ['w2_functions', 'w2_helper', 'w2_schema_create', 'w2_doc_lists']);
+  unchanged(pre?.w3, post?.w3, ['w3_fields_rule', 'w3_two_functions', 'w3_memberships', 'w3_schema_rights']);
+  // W2 counts the triggers of staff_profiles: exactly one more (the recorder).
+  const t0 = pre?.w2?.w2_triggers;
+  const t1 = post?.w2?.w2_triggers;
+  const k = 'public.staff_profiles:O';
+  if (!isRecord(t0) || !isRecord(t1) || !Number.isInteger(t0[k]) || !isDeepStrictEqual(t1, { ...t0, [k]: t0[k] + 1 })) problems.push(`w2_triggers: ${JSON.stringify(t1 ?? null)}, expected the ones before with one more on staff_profiles`);
+  problems.push(...activityTableTriggerProblems(a.a_table_triggers, b.a_table_triggers));
+  const want = activityExpected();
+  for (const key of ACTIVITY_GATE_EXACT) {
+    if (key === 'a_rows') continue;
+    if (!isDeepStrictEqual(b[key], want[key])) problems.push(`${key} is not as designed: ${JSON.stringify(b[key] ?? null)}`.slice(0, 900));
+  }
+  if (!Number.isInteger(b.a_rows?.activity_log) || b.a_rows.activity_log < 0) problems.push(`the activity records could not be counted: ${JSON.stringify(b.a_rows ?? null)}`);
+  return problems;
+}
+
+// What the A1 functional checks (sql/verify_activity.sql) must show. v:
+// the result of that run; rowsBefore, rowsAfter: a_rows.activity_log right
+// before and right after it (the checks keep nothing).
+export const ACTIVITY_VERIFY_ERRORS = Object.freeze({
+  paging: 'Invalid search or paging.',
+  deniedTable: 'permission denied for table activity_log',
+  deniedList: 'permission denied for function activity_list',
+  triggersOnly: 'The activity history is written only by its triggers.',
+  noChange: 'The activity history cannot be changed or deleted.',
+  adminsOnly: 'Only active administrators can read the activity history.',
+});
+export function judgeActivityVerify(v, rowsBefore, rowsAfter) {
+  const problems = [];
+  const val = v?.values ?? {};
+  const is = (key, want) => { if (!isDeepStrictEqual(val[key], want)) problems.push(`${key}: ${JSON.stringify(val[key] ?? null)}, expected ${JSON.stringify(want)}`); };
+  if (v?.status !== 0) problems.push(`psql exit ${v?.status}`);
+  const people = val.va_people;
+  if (!isRecord(people) || people.admin !== true || typeof people.staff !== 'boolean') return [...problems, `no active administrator to check with: ${JSON.stringify(people ?? null)}`];
+  is('va_admin_project', { made: true, edited: 1 });
+  is('va_admin_customer', { made: true, edited: 1 });
+  is('va_admin_list', { project_created: 1, project_renamed: 1, project_status: 1, customer_created: 1, customer_renamed: 1, customer_archived: 1,
+    current_names: true, actor_is_admin: true });
+  is('va_admin_search', { project: 3, customer: 0 });
+  is('va_server_rename', { rows: 1 });
+  is('va_server_restore', { rows: 1 });
+  is('va_direct', { rows: 1 });
+  is('va_stored', { project: 4, customer: 3, staff: 2, no_labels: true, no_names: true, contacts_recorded: 0 });
+  is('va_actors', { own_sign_in: true, header_admin: true, header_nobody: true, direct: true, staff_label_kept: true });
+  is('va_name_back', { same: true });
+  // Exactly the expected refusals, nothing else.
+  const E = ACTIVITY_VERIFY_ERRORS;
+  const wantErrors = [E.paging, E.deniedTable, E.deniedList, E.deniedTable, E.triggersOnly, E.noChange, E.noChange,
+    ...(people.staff ? [E.adminsOnly] : []), E.adminsOnly, E.deniedList];
+  if (!isDeepStrictEqual(v?.errors ?? [], wantErrors)) problems.push(`refusals: ${JSON.stringify(v?.errors ?? [])}, expected ${JSON.stringify(wantErrors)}`.slice(0, 900));
+  if (!Number.isInteger(rowsBefore) || rowsAfter !== rowsBefore) {
+    problems.push(`activity records before the checks: ${JSON.stringify(rowsBefore ?? null)}, after them: ${JSON.stringify(rowsAfter ?? null)} (the checks keep nothing; if staff were working at that moment, the difference can be theirs: compare by hand)`);
+  }
+  return problems;
+}
+
+// Whether A1 is on the database, from an activity snapshot read after the
+// change was tried (and, if that cannot be read, from what psql printed):
+// 'yes', 'no' or 'unknown'.
+export function activityCommitted(snapshot, applyStep) {
+  const table = isRecord(snapshot?.a_tables) ? Object.keys(snapshot.a_tables).length : null;
+  const triggers = Array.isArray(snapshot?.a_triggers) ? snapshot.a_triggers.length : null;
+  if (table === 1 && triggers === ACTIVITY_TRIGGERS.length) return 'yes';
+  if (table === 0 && triggers === 0) return 'no';
+  if (table === null && applyStep?.exit === 0 && applyStep?.lastTag === 'COMMIT') return 'yes';
+  return 'unknown';
+}
+
+// The report P19 writes (P19_RECOVERY.txt) whenever it stops after the
+// change was started. It undoes nothing and changes no setting.
+export function activityRecoveryReport({ when, committed, problems = [], records = null }) {
+  const L = [];
+  L.push('ACTIVITY HISTORY (A1): RECOVERY REPORT');
+  L.push(`Written ${when} by tools/shared-db/apply.mjs. Nothing was undone automatically, no setting was changed, and nothing else will run.`);
+  L.push('');
+  L.push('What happened');
+  if (committed === 'yes') L.push('- The A1 change IS COMMITTED on this database. A check that runs after the COMMIT did not pass.');
+  else if (committed === 'no') L.push('- The A1 change was NOT committed: the database undid the whole transaction, so the database is as it was before.');
+  else L.push('- It is NOT KNOWN whether the A1 change was committed (the connection or this program failed at that moment).');
+  L.push('- What did not pass:');
+  for (const p of problems.length ? problems : ['(no details recorded)']) L.push(`    ${String(p).slice(0, 600)}`);
+  L.push('');
+  L.push('Current state');
+  if (committed === 'yes') {
+    L.push(Number.isInteger(records) ? `- Activity records stored: ${records}.` : '- Activity records stored: could not be read.');
+    L.push('- Recording has started: from the COMMIT on, every staff, project and customer change writes a record (in the same');
+    L.push('  transaction as the change; if the record cannot be written, the change itself is refused).');
+  }
+  L.push('- The Activity tab stays switched OFF. This program never changes backend settings; ACTIVITY_ENABLED is off unless someone');
+  L.push('  sets it in backend/.env. Do not change it.');
+  L.push('');
+  L.push('What to do now');
+  L.push('- Do not run this program again and do not change the database by hand. Send this report and this results folder to Claude Code.');
+  if (committed === 'yes') {
+    L.push('- The owner decides between these (none of them runs on its own):');
+    L.push('  1. Leave the change in place while the cause is found. The history can be read only by active administrators, through');
+    L.push('     their own login, and only once ACTIVITY_ENABLED is switched on; nobody can write, change or delete it directly.');
+    L.push('  2. Undo it with the reviewed rollback, backend/sql/a1_activity_log_rollback.sql. It refuses on its own as soon as ONE');
+    L.push('     record exists, and records start with the first staff, project or customer change after the COMMIT, so this is');
+    L.push('     possible only very soon. It must run BEFORE any W1, P1, P2 or C1 rollback. Only with the owner\'s separate approval,');
+    L.push('     as a dry run first.');
+    L.push('  3. A separately reviewed and approved correction, if the cause is in the change itself.');
+  } else if (committed === 'no') {
+    L.push('- Nothing needs undoing. Look at the cause with Claude Code before any new attempt (it needs the owner\'s approval again).');
+  } else {
+    L.push('- First find out, without changing anything: Claude Code reads this folder; a new start with --from=P18 only reads in its');
+    L.push('  readiness check and stops there if A1 is on the database. Then decide as for a committed change.');
+  }
+  L.push('');
+  L.push('Evidence in this folder: phase-P19.json, P19_activity_apply.log, the P19_*.out.txt and *.err.txt files and the exports.');
+  return `${L.join('\n')}\n`;
+}
+
 // The first connection decides whether anything else is tried: a failed
 // sign-in is never repeated by this program (Supabase blocks an address for
 // a while after repeated wrong passwords). The text comes from psql and
@@ -1287,7 +1637,14 @@ export function makeRunner({ conn, out, spawn = spawnSync, log = console.log }) 
   const env = { ...process.env, PGHOST: conn.host, PGPORT: String(conn.port), PGUSER: conn.user, PGDATABASE: conn.database,
     PGSSLMODE: conn.sslmode, PGAPPNAME: APP_NAME, PGCONNECT_TIMEOUT: '20', PGPASSWORD: conn.password };
   const docker = (tool, args, input, timeout) => {
-    const r = spawn('docker', ['run', '--rm', '-i', '--pull', 'never', ...(conn.network ? ['--network', conn.network] : []),
+    // Real runs: the pooler address is looked up ONCE at the start (with
+    // retries) and handed to every container, so a lost lookup in the middle
+    // of a run cannot stop a step (2026-12-16: this PC's lookups failed on
+    // and off, also through public resolvers). The host name itself stays
+    // in PGHOST. Rehearsals keep Docker's own network names.
+    const r = spawn('docker', ['run', '--rm', '-i', '--pull', 'never',
+      ...(conn.network ? ['--network', conn.network] : ['--dns', '1.1.1.1', '--dns', '8.8.8.8']),
+      ...(conn.address ? ['--add-host', `${conn.host}:${conn.address}`] : []),
       ...['PGHOST', 'PGPORT', 'PGUSER', 'PGDATABASE', 'PGSSLMODE', 'PGAPPNAME', 'PGCONNECT_TIMEOUT', 'PGPASSWORD'].flatMap((n) => ['-e', n]),
       '--entrypoint', tool, IMAGE, ...args], { input, env, timeout, windowsHide: true, maxBuffer: 512 * 1024 * 1024 });
     return { status: r.status, stdout: (r.stdout ?? Buffer.alloc(0)), stderr: (r.stderr ?? Buffer.alloc(0)).toString('utf8'), error: r.error?.message };
@@ -1321,9 +1678,11 @@ export function makeRunner({ conn, out, spawn = spawnSync, log = console.log }) 
       for (const [kind, args] of Object.entries(exportArgs)) {
         const [tool, ...rest] = args;
         const r = docker(tool, rest, undefined, 300000);
+        // The tool's own messages (never the password) for a failed export.
+        save(`${label}_${kind}.err.txt`, r.stderr);
         if (r.status !== 0 || r.stdout.length === 0) {
           result[kind] = null;
-          result[`${kind}Error`] = errorsOf(r.stderr).join(' | ').slice(0, 300) || `exit ${r.status} ${r.error ?? ''}`;
+          result[`${kind}Error`] = errorsOf(r.stderr).join(' | ').slice(0, 300) || toolErrorLine(r.stderr) || `exit ${r.status} ${r.error ?? ''}`;
           continue;
         }
         save(`${label}_${kind}.sql`, r.stdout);
@@ -1339,8 +1698,9 @@ export function makeRunner({ conn, out, spawn = spawnSync, log = console.log }) 
     // names, no rows), which also proves the file is a readable archive.
     backup(label) {
       const r = docker('pg_dump', ['-Fc', ...BACKUP_SCHEMAS.flatMap((s) => ['-n', s])], undefined, 600000);
+      save(`${label}.err.txt`, r.stderr);
       if (r.status !== 0 || r.stdout.length === 0) {
-        return { ok: false, error: errorsOf(r.stderr).join(' | ').slice(0, 300) || `pg_dump exit ${r.status} ${r.error ?? ''}`.trim() };
+        return { ok: false, error: errorsOf(r.stderr).join(' | ').slice(0, 300) || toolErrorLine(r.stderr) || `pg_dump exit ${r.status} ${r.error ?? ''}`.trim() };
       }
       const file = `${label}.dump`;
       save(file, r.stdout);
@@ -1511,6 +1871,24 @@ export async function askConnection(say = console.log, note = () => {}, write = 
   return { conn: { ...parsed, password }, wantBackup };
 }
 
+// The pooler's IPv4 address, looked up once for the whole run: public
+// resolvers and the PC's own in turn, retried on failure. Only a plain
+// IPv4 answer is accepted. Throws when nothing answers (nothing was done).
+export async function lookupAddress(host, {
+  tries = 20, pause = 1500,
+  resolvers = [['1.1.1.1', '8.8.8.8'], ['8.8.8.8', '1.1.1.1'], null],
+  resolve = async (h, servers) => { const r = new Resolver({ timeout: 3000, tries: 1 }); if (servers) r.setServers(servers); return r.resolve4(h); },
+} = {}) {
+  for (let i = 0; i < tries; i += 1) {
+    try {
+      const found = (await resolve(host, resolvers[i % resolvers.length])).filter((a) => /^\d{1,3}(\.\d{1,3}){3}$/.test(a));
+      if (found.length) return found[0];
+    } catch { /* lost lookup: try again */ }
+    if (i < tries - 1) await new Promise((r) => setTimeout(r, pause));
+  }
+  throw new Error(`the address of ${host} could not be looked up (${tries} tries). Nothing was done; check the internet connection and start again.`);
+}
+
 // ---- Phases ----
 
 export const PHASES = Object.freeze([
@@ -1532,6 +1910,8 @@ export const PHASES = Object.freeze([
   { id: 'P15', title: 'W3 (COMMIT), then the checks: inquiries, staff, website (rolled back)' },
   { id: 'P16', title: 'Customers (Migration 1): readiness check, the existing checks (rolled back), and dry run with the check inside the transaction (ends in ROLLBACK; nothing kept)' },
   { id: 'P17', title: 'Customers: the check inside the transaction, then COMMIT; then the checks from outside: inquiries, staff, website, customers (rolled back); a recovery report if any of them fails' },
+  { id: 'P18', title: 'Activity history (A1): readiness check, the existing checks (rolled back), and dry run with the check inside the transaction (ends in ROLLBACK; nothing kept)' },
+  { id: 'P19', title: 'Activity history: the check inside the transaction, then COMMIT (recording starts); then the checks from outside: inquiries, staff, website, activity history (rolled back); a recovery report if any of them fails' },
 ]);
 
 // The record of a stopped phase: its data, then ok: false and the problems
@@ -1549,7 +1929,7 @@ async function main() {
   if (autoGo && !rehearsal) throw new Error('--auto-go is only allowed with --rehearsal');
   if (!PHASES.some((p) => p.id === from) || from === 'P0') throw new Error(`--from must be one of P1..${PHASES.at(-1).id} (P0 always runs first)`);
 
-  const pins = [...pinProblems(), ...customersComposeProblems()];
+  const pins = [...pinProblems(), ...customersComposeProblems(), ...activityComposeProblems()];
   if (pins.length) throw new Error(`pinned files differ: ${pins.join('; ')}`);
   const img = spawnSync('docker', ['image', 'inspect', IMAGE, '--format', '{{.Id}}'], { windowsHide: true });
   if (img.status !== 0) throw new Error(`the pinned image ${IMAGE} is not available locally (no download is allowed)`);
@@ -1565,6 +1945,9 @@ async function main() {
     wantBackup = argv.includes('--backup');
   } else {
     ({ conn, wantBackup } = await askConnection(console.log, noteStart));
+    noteStart('looking up the database address');
+    conn = { ...conn, address: await lookupAddress(conn.host) };
+    console.log('Database address looked up; it is used for the whole run.');
   }
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -1620,8 +2003,8 @@ async function main() {
   };
   const change = (id, key, kind) => {
     const c = CHANGES[key];
-    // Customers never runs alone: always with its check inside the transaction.
-    const input = key === 'customers' ? composeCustomers(kind)
+    // Customers and A1 never run alone: always with their check inside the transaction.
+    const input = key === 'customers' ? composeCustomers(kind) : key === 'activity' ? composeActivity(kind)
       : kind === 'apply' ? bytesOf(key) : kind === 'dry' ? dryRunCopy(bytesOf(key), c) : mg1Copy(bytesOf(key));
     say(`  ${key} ${kind}: running…`);
     // Wall time of the whole psql run (evidence: a W1 dry run holds the
@@ -1640,6 +2023,7 @@ async function main() {
   // P17's own record, so a stop after the change was started always ends
   // with a recovery report (read only; nothing is undone automatically).
   const p17 = { started: false, done: false, data: null };
+  const p19 = { started: false, done: false, data: null };
   try {
     // P0 always: read-only only.
     say(`\n${PHASES[0].id}: ${PHASES[0].title}`);
@@ -1653,6 +2037,10 @@ async function main() {
     const p0 = [];
     if (pre.values.identity.current_user !== 'postgres') p0.push(`connected as ${pre.values.identity.current_user}, not postgres`);
     if (!exports.E0.schema) p0.push(`the schema export failed: ${exports.E0.schemaError}`);
+    // Every later "nothing changed" judgement compares with this snapshot:
+    // a failed read (e.g. the address could not be looked up) stops here.
+    // (Not every error line: a rehearsal container has no auth.sessions.)
+    if (st0.status !== 0 || Object.keys(st0.values).length === 0) p0.push('the state snapshot could not be read (connection or name lookup failed); nothing was changed');
     // The backup copy, if asked for, must exist before any change: a failed
     // backup stops here (only when nothing else has failed already).
     let backup = { requested: wantBackup === true };
@@ -1967,6 +2355,86 @@ async function main() {
         stopIf('P17', [...data.steps.apply.problems, ...(data.customersProblems ?? []), ...(data.verifyProblems ?? []), ...(data.customersVerifyProblems ?? []),
           ...(data.steps.apply.problems.length === 0 && data.schemaOnlyGained !== true ? ['the schema export after Customers is not the export before it plus new lines'] : [])], data);
         p17.done = true;
+        exportLabels.beforeActivity = 'E8_after_customers';
+      } else if (ph.id === 'P18') {
+        // The export to compare with: the one after Customers from this
+        // run, or, when the run starts here, the one P0 has just taken.
+        const base = exports.E8 ?? (from === 'P18' ? exports.E0 : null);
+        const ready = run.readOnly('P18_activity_snapshot', sql('activity_snapshot.sql'));
+        const cust = run.readOnly('P18_customers_snapshot', sql('customers_snapshot.sql'));
+        const w3 = run.readOnly('P18_w3_snapshot', sql('w3_snapshot.sql'));
+        data.activity = ready.values;
+        data.activityErrors = ready.errors;
+        data.readinessProblems = activityReadiness(ready.values, cust.values, w3.values);
+        say(`  readiness: ${data.readinessProblems.length ? `PROBLEM: ${data.readinessProblems.join('; ')}` : 'as expected (every earlier stage is there, W3 and Customers exactly, nothing of A1 yet)'}`);
+        stopIf('P18', data.readinessProblems, data);
+        // The existing checks first (inquiries, staff, website; everything
+        // rolled back): a fault that has nothing to do with A1 stops here,
+        // before anything is changed, and not only after the COMMIT.
+        verify('P18', 5, data);
+        stopIf('P18', data.verifyProblems, data);
+        data.steps.dry = change('P18', 'activity', 'dry');
+        stopIf('P18', data.steps.dry.problems, data);
+        data.state = state('P18_state').values;
+        data.activityAfter = run.readOnly('P18_activity_snapshot_after', sql('activity_snapshot.sql')).values;
+        data.export = exports.E8b = run.exportE('E8_after_activity_dry_run');
+        // The dry run must leave everything as it was: structure, every
+        // fingerprint and every stored row (per table, counts and hashes).
+        data.dataChanges = activityDataChanges({ activity: data.activity }, { activity: data.activityAfter });
+        say(`  stored rows after the dry run: ${data.dataChanges.length ? `PROBLEM: ${data.dataChanges.join('; ')}` : 'every table as before'}`);
+        stopIf('P18', isDeepStrictEqual(data.activityAfter, data.activity) ? [] : ['the activity snapshot after the dry run differs from the one before it (if people were working at that moment, start again later)'], data);
+        if (base) stopIf('P18', sameAs(exports.E8b, base) ? [] : ['the export after the A1 dry run differs from the export before it'], data);
+        else data.exportNotCompared = 'no export from before the dry run in this run';
+      } else if (ph.id === 'P19') {
+        const snapshot = (label) => ({ w1: run.readOnly(`P19_${label}_w1`, sql('after_w1.sql')).values, w2: run.readOnly(`P19_${label}_w2`, sql('after_w2.sql')).values,
+          w3: run.readOnly(`P19_${label}_w3`, sql('w3_snapshot.sql')).values, customers: run.readOnly(`P19_${label}_customers`, sql('customers_snapshot.sql')).values,
+          activity: run.readOnly(`P19_${label}_activity`, sql('activity_snapshot.sql')).values });
+        data.before = snapshot('before');
+        // Readiness again, right before the COMMIT: nothing is applied a
+        // second time or onto a database in an unexpected state.
+        data.readinessProblems = activityReadiness(data.before.activity, data.before.customers, data.before.w3);
+        say(`  readiness right before the change: ${data.readinessProblems.length ? `PROBLEM: ${data.readinessProblems.join('; ')}` : 'as expected'}`);
+        stopIf('P19', data.readinessProblems, data);
+        // From here on, any stop or failure ends with a recovery report.
+        p19.started = true;
+        p19.data = data;
+        data.steps.apply = change('P19', 'activity', 'apply');
+        data.after = snapshot('after');
+        data.committed = activityCommitted(data.after.activity, data.steps.apply);
+        say(`  committed: ${data.committed}${data.steps.apply.problems.some((p) => p.includes(ACTIVITY_GATE_ERROR)) ? ' (the check inside the transaction refused it)' : ''}`);
+        if (data.steps.apply.problems.length === 0) {
+          data.activityProblems = judgeActivity(data.before, data.after);
+          say(`  A1 seen from outside: ${data.activityProblems.length ? `PROBLEM: ${data.activityProblems.join('; ')}` : 'as expected'}`);
+          say(`  activity records right after the COMMIT: ${data.after.activity?.a_rows?.activity_log ?? 'unreadable'} (evidence: recording has started)`);
+          // Evidence (people may be working while this runs): the stored
+          // rows of every existing table, per table, before and after.
+          data.dataChanges = activityDataChanges(data.before, data.after);
+          say(`  stored rows of the existing tables: ${data.dataChanges.length ? `CHANGED, compare by hand (people may have been working): ${data.dataChanges.join('; ')}` : 'every table as before'}`);
+          // The existing checks (inquiries, staff, website read paths).
+          verify('P19', 5, data);
+          say('  A1 checks: running…');
+          const rowsBefore = run.readOnly('P19_before_checks_activity', sql('activity_snapshot.sql')).values?.a_rows?.activity_log;
+          const v = run.readOnly('P19_verify_activity', sql('verify_activity.sql'));
+          data.verifyActivity = v.values;
+          data.verifyActivityErrors = v.errors;
+          data.afterChecks = run.readOnly('P19_after_checks_activity', sql('activity_snapshot.sql')).values;
+          data.activityVerifyProblems = judgeActivityVerify(v, rowsBefore, data.afterChecks?.a_rows?.activity_log);
+          say(`  A1 checks: ${data.activityVerifyProblems.length ? `PROBLEM: ${data.activityVerifyProblems.join('; ')}` : 'as expected, nothing kept'}`);
+        } else data.state = state('P19_state').values;
+        data.export = exports.E9 = run.exportE('E9_after_activity');
+        // Line by line: the export after is the export before plus new lines.
+        const beforeText = run.savedSchema(exportLabels.beforeActivity ?? (from === 'P18' || from === 'P19' ? 'E0' : ''));
+        const afterText = run.savedSchema('E9_after_activity');
+        data.schemaOnlyGained = beforeText && afterText ? beforeText !== afterText && onlyAdditions(beforeText, afterText) : null;
+        if (beforeText && afterText) data.schemaDiff = lineDiff(beforeText, afterText);
+        if (data.steps.apply.problems.length === 0) {
+          say(`  schema export: ${data.schemaOnlyGained === true ? `only new lines were added (${data.schemaDiff.added}); no existing line changed` : data.schemaOnlyGained === false ? 'PROBLEM: an existing line changed or was removed' : 'could not be compared line by line'}`);
+        }
+        data.localComparison = { expectedSchema: LOCAL_EXPECTED.afterActivity, matches: exports.E9.schema === LOCAL_EXPECTED.afterActivity };
+        say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (… + Customers + A1)`);
+        stopIf('P19', [...data.steps.apply.problems, ...(data.activityProblems ?? []), ...(data.verifyProblems ?? []), ...(data.activityVerifyProblems ?? []),
+          ...(data.steps.apply.problems.length === 0 && data.schemaOnlyGained !== true ? ['the schema export after A1 is not the export before it plus new lines'] : [])], data);
+        p19.done = true;
       }
       phaseResult(ph.id, data);
       say(`  ${ph.id} done.`);
@@ -1993,6 +2461,22 @@ async function main() {
         problems: status.phases.P17?.ok === false && Array.isArray(status.phases.P17.problems) && status.phases.P17.problems.length ? status.phases.P17.problems : [status.result] });
       fs.writeFileSync(path.join(out, 'P17_RECOVERY.txt'), report);
       status.recovery = { file: 'P17_RECOVERY.txt', committed };
+      say(`\n${report}`);
+    }
+    // The same for P19 (A1).
+    if (p19.started && !p19.done) {
+      let committed = p19.data?.committed ?? 'unknown';
+      let records = p19.data?.afterChecks?.a_rows?.activity_log ?? p19.data?.after?.activity?.a_rows?.activity_log ?? null;
+      try {
+        const now = run.readOnly('P19_recovery_activity', sql('activity_snapshot.sql')).values;
+        const seen = activityCommitted(now, null);
+        if (seen !== 'unknown') committed = seen;
+        if (Number.isInteger(now?.a_rows?.activity_log)) records = now.a_rows.activity_log;
+      } catch { /* the report says what is known */ }
+      const report = activityRecoveryReport({ when: new Date().toISOString(), committed, records,
+        problems: status.phases.P19?.ok === false && Array.isArray(status.phases.P19.problems) && status.phases.P19.problems.length ? status.phases.P19.problems : [status.result] });
+      fs.writeFileSync(path.join(out, 'P19_RECOVERY.txt'), report);
+      status.recovery = { file: 'P19_RECOVERY.txt', committed };
       say(`\n${report}`);
     }
     writeStatus();

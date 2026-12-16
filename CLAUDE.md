@@ -154,7 +154,8 @@ one project record.
   see the `offline-db-session` skill), `shared-db/` (the shared-database
   stage runner; it ran on 2026-12-12, for W2 on 2026-12-13, for
   Projects on 2026-12-14, for the project website side on
-  2026-12-15, for W3 that evening and for Customers on 2026-12-16; a
+  2026-12-15, for W3 that evening, for Customers on 2026-12-16 and
+  for the Activity history (A1) that night; a
   further run needs the owner's
   new approval,
   see "Commands"),
@@ -231,7 +232,12 @@ one project record.
   Projects (`--from=P10`; done 2026-12-14); P12/P13 are the project
   website side (`--from=P12`; done 2026-12-15); P14/P15 are W3
   (`--from=P14`; done 2026-12-15, 18:35 PHT); P16/P17 are Customers
-  Migration 1 (`--from=P16`; done 2026-12-16, `COMMIT` 16:55 PHT).
+  Migration 1 (`--from=P16`; done 2026-12-16, `COMMIT` 16:55 PHT);
+  P18/P19 are the Activity history A1 (`--from=P18`; done 2026-12-16,
+  `COMMIT` 21:42 PHT). On a real run the runner looks the pooler
+  address up once at the start (public resolvers, retried) and hands it
+  to every container (`--add-host`): this PC's name lookups failed on
+  and off that night.
   Between phases it waits until Claude Code has
   read `tools/shared-db/.out/<run>/phase-P*.json` (git-ignored) and
   created `GO-<next phase>` there (a file named `STOP` ends it). Each
@@ -377,7 +383,8 @@ Known state (verified from a structure-only export of the shared DB,
   last-admin fix and W1, since 2026-12-13 W2, since 2026-12-14 the
   Projects tables (P1) and since 2026-12-15 the two project website
   tables (P2) and the W3 rule change, since 2026-12-16 the Customers
-  tables and the `inquiries.customer_id` column (C1), none of which this
+  tables and the `inquiries.customer_id` column (C1) and that night the
+  Activity history (A1), none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -1469,7 +1476,7 @@ Details: `PROJECT_STATUS.md`, "Dashboard (roadmap Phase 9)".
 - `eslint.config.js` ignores `tools/browser-checks/.edge-profile-*/`
   (Edge writes JavaScript files into those git-ignored folders).
 
-## Settings (Step 6): Team, Activity, System — built and tested on this PC (2026-12-16); the A1 SQL is NOT on the shared database; committed on `arvin` (not pushed)
+## Settings (Step 6): Team, Activity, System — built and tested on this PC (2026-12-16); the A1 SQL applied on the shared database (2026-12-16, 21:42 PHT; recording runs, reading switched OFF); committed on `arvin` (not pushed)
 
 Details: `PROJECT_STATUS.md`, "Settings: Team, Activity, System";
 decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
@@ -1497,10 +1504,13 @@ decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   history (503 `ACTIVITY_DISABLED` otherwise; no A1 function called;
   a database without A1 answers 503 `ACTIVITY_NOT_INSTALLED`). It
   never stops the recording: once A1 is installed, its triggers record
-  every action. Not set in the owner's `.env`; for a backend run
-  against the local database leave it off.
-- **SQL (NOT APPROVED, NOT APPLIED anywhere except throwaway
-  containers):** `backend/sql/a1_activity_log.sql` (Option B, SHA-256
+  every action. Not set in the owner's `.env` (turning it on is the
+  owner's separate decision); for a backend run against the local
+  database leave it off.
+- **SQL (approved by the owner and applied on the shared database on
+  2026-12-16, so both files are final now, like the C1 files: never
+  edit them; the rollback has never run there and needs its own
+  approval):** `backend/sql/a1_activity_log.sql` (Option B, SHA-256
   `4eac60d6f10840c1b6ef01fa44482e04191188cbfd6f14b7fcae31c0352012e3`,
   682 lines, final `COMMIT` on line 682) and
   `a1_activity_log_rollback.sql` (`3a0c8ac2…2dbf9035`, 73 lines;
@@ -1513,13 +1523,39 @@ decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   `inquiry_activity` instead of copying them. Customers and internal
   project names are stored as IDs only (Option B; CHECK rules refuse
   names). Its rollback must run BEFORE any W1, P1, P2 or C1 rollback.
-  Runner phases for it (P18/P19) are NOT written: applying it needs
-  those, a rehearsal, and the owner's approval.
+  Runner phases P18/P19 (`--from=P18`), rehearsed on throwaway
+  containers first: readiness, the existing checks, a dry run with a check
+  inside the transaction (`sql/activity_gate.sql` with the queries of
+  `sql/activity_snapshot.sql`; composed scripts pinned in
+  `ACTIVITY_COMPOSED`), COMMIT, a look from outside, the A1 checks
+  (`sql/verify_activity.sql`, rolled back), a recovery report on any
+  failure. Structure after A1: `6cd2dc2c…2b98da20`
+  (`LOCAL_EXPECTED.afterActivity`, two runs).
+- **Shared stage, 2026-12-16, P0 21:25, P18 21:26, P19 21:41–21:43
+  PHT: PASS** (`--from=P18` in a console window the owner typed into;
+  three earlier starts stopped in P0 or at P18's readiness on failed
+  name lookups, nothing changed). P0: same database as after Customers
+  (`ceb51c24…4b94b6ab`), backup saved (25 tables). P18: readiness, the
+  level-5 checks and the dry run as expected (gate passed, `ROLLBACK`,
+  4.7 s, every export and row unchanged). P19: gate passed, `COMMIT`
+  (4.7 s); judged from outside without a problem; all 25 tables'
+  rows and contents unchanged; the level-5 checks and the A1 checks
+  (exactly the 10 expected refusals) passed and were rolled back; 0
+  activity records afterwards; the structure only gained 602 lines;
+  roles unchanged; no recovery report. Shared structure after A1:
+  `67304a56…4571ffb962` (differs from the rehearsed `6cd2dc2c…` in the
+  same two known lines). From that moment the triggers record every
+  covered action. A second run is refused by the readiness check.
 - **Rehearsals (throwaway containers, fake data):** the chain of
   "Customers (C1)" up to `rehearse-c1.mjs`, then
   `node tools/activity-sql/rehearse-a1.mjs` and
   `node tools/activity-sql/stack-check-a1.mjs` (real PostgREST v16.6,
   cached image; its last part runs the backend's real staff route).
+  The pre-commit check: `node tools/activity-sql/gate-check-a1.mjs`
+  (36 cases on a container at the Customers state; every mismatch
+  refused before the COMMIT, nothing kept). The runner:
+  `--rehearsal --auto-go --from=P18 [--backup]` on a container at the
+  Customers state.
 
 ## Security requirements
 

@@ -3073,7 +3073,7 @@ database change, no new setting or switch.
   the live system); a staff member without inquiry rights signed in
   there (none exists to try).
 
-## Settings: Team, Activity, System (roadmap Step 6) — 2026-12-16; built and tested on this PC; the A1 SQL is NOT on the shared database; committed on `arvin` (not pushed)
+## Settings: Team, Activity, System (roadmap Step 6) — 2026-12-16; built and tested on this PC; the A1 SQL applied on the shared database (21:42 PHT; reading still switched off); committed on `arvin` (not pushed)
 
 The owner approved the design and the local work (Option B for customer
 names, 2026-12-16), then confirmed that internal project names are kept
@@ -3124,15 +3124,112 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   the **API stack check 19/19** (real PostgREST; its last 5 checks run
   the backend's real staff route: a browser naming another real
   administrator is ignored). Containers removed afterwards.
-- **Not verified:** anything on the shared database (A1 is not there);
+- **Not verified:** the history read through the real backend and the
+  Activity tab on the live system (`ACTIVITY_ENABLED` is not set);
   that Supabase's hosted API gateway passes the actor header on to the
   database (proven only through a bare PostgREST v16.6; if it does not,
   staff changes would be recorded as "Server (unidentified)"); a real
   staff invitation result in the System tab; the Settings page signed
   in on the live system.
-- **Needed before A1 can go on the shared database:** runner phases
-  P18/P19 in `tools/shared-db/apply.mjs` (not written), their
-  rehearsal, and the owner's approval of that stage.
+- **Runner phases P18/P19 written and rehearsed (2026-12-16, about
+  20:25–20:40 PHT; throwaway containers only, the shared database not
+  touched):** `tools/shared-db/apply.mjs` now applies A1 like
+  Customers: readiness (every earlier stage there, Customers exactly,
+  nothing of A1, what A1's own preflight needs), the existing checks
+  (rolled back), a dry run with a check inside the transaction
+  (`sql/activity_gate.sql`, `sql/activity_snapshot.sql`), then
+  COMMIT, a look from outside, the existing checks and the new A1
+  checks (`sql/verify_activity.sql`, rolled back); on any failure a
+  recovery report that undoes nothing. Results:
+  - the check inside the transaction (`tools/activity-sql/gate-check-a1.mjs`):
+    36 of 36 as expected (35 different mismatches each refused before
+    the COMMIT with exactly the expected keys named, plus the
+    unchanged script passing; exports identical afterwards);
+  - runner from P18 on a container in use (prior website use, one
+    archived fake customer): first run found one fault in the new
+    checks file itself (it looked for names in the staff records too,
+    which keep staff names on purpose); fixed, A1 undone in that
+    container with its rollback (structure back exactly to the
+    Customers state), second run: **every phase as expected**; dry run
+    0.8 s, change 0.7 s; 0 records right after the COMMIT; every
+    existing table's rows unchanged; the structure export only gained
+    lines (602);
+  - a third start was refused by the readiness check (A1 already there);
+  - a fresh container from the bare baseline through all 19 phases:
+    every stage equal to its tested state, A1 included
+    (`6cd2dc2c…2b98da20`, the same as the run from P18);
+  - found afterwards by review: `staff_profiles.full_name` may be
+    empty, and the A1 checks renamed (and put back) the oldest active
+    administrator; with an empty name they would have failed AFTER the
+    COMMIT. Now the checks use an active administrator with a name, and
+    the readiness check (before any change) stops if there is none. A
+    third fresh container with an OLDER active administrator without a
+    name, an archived fake customer with two contacts and two fake
+    projects: all 19 phases equal to the tested states; A1 undone there
+    with its rollback (structure back to the Customers state exactly);
+    the check inside the transaction again 36 of 36; the runner from
+    P18 again every phase as expected (dry run 0.9 s, change 0.9 s);
+  - on the live system the change needs short locks on six busy tables
+    (5-second limit): at a busy moment the dry run or the change fails
+    and nothing is kept; start it at a quiet time;
+  - unit tests `node --test tools/shared-db/` 44/44; frontend, shared
+    and tools 321/321; `npm run lint` and `git diff --check` clean.
+  Containers removed afterwards. Not rehearsed: a database with no
+  staff member (the checks then expect one refusal fewer; unit-tested
+  only).
+- **Shared stage for A1, 2026-12-16, 20:55–21:43 PHT: PASS.** The
+  owner approved the stage ("I approve installing Activity History (A1)
+  on the shared database using P18/P19") and, after reading the P18
+  results, P19 separately ("I approve P19, go ahead"). Run:
+  `node tools/shared-db/apply.mjs --from=P18` in console windows
+  Claude Code opened and only the owner typed into (connection text,
+  password, backup answer; Claude Code never read them).
+  - **Three starts stopped before any change** because this PC's
+    internet name lookups failed on and off (the router's and, less
+    often, the public resolvers'): attempt 1 (20:55) the backup copy;
+    attempt 2 (21:17) the structure export; attempt 3 (21:20) P18's
+    first readiness read. Each stopped by itself; nothing was changed.
+    Runner changes on the way (unit tests 45/45, lint clean): P0 stops
+    if the "before" snapshot cannot be read; the export and backup
+    tools' messages are kept in the results folder; on a real run the
+    pooler address is looked up once at the start (public resolvers
+    and the PC's own, retried) and handed to every container
+    (`--add-host`), so a lost lookup cannot stop a later step.
+  - **Attempt 4.** P0 (21:25): same database as after Customers
+    (structure `ceb51c24…4b94b6ab`, roles `2616c78e…dc31c558`), quiet
+    (no waiting locks, no long transactions, last sign-in activity
+    18:38 PHT), backup copy saved (25 tables, 443,283 bytes).
+    P18 (21:26): readiness without a problem; the level-5 checks as
+    expected and rolled back (the two "permission denied" are the
+    designed refusals); dry run: the check inside the transaction
+    passed, `ROLLBACK`, 4.7 s; exports, all 25 tables' rows and
+    contents identical afterwards. P19 (21:41–21:43): the check inside
+    the transaction passed, `COMMIT` (exit 0, 4.7 s; `committed: yes`);
+    judged from outside without a problem; all 25 existing tables
+    identical in rows and content; the level-5 checks and the A1
+    checks passed and were rolled back (exactly the 10 expected
+    refusals); 0 activity records afterwards; the structure export
+    only gained lines (602 added, 0 removed); roles unchanged; **no
+    recovery report, nothing undone**.
+  - Shared structure after A1:
+    `67304a56c8463f19cf916a8db64986b24d7ef71788c8793e9d0cb64571ffb962`;
+    compared line by line with the rehearsed `6cd2dc2c…2b98da20`: only
+    the two known lines about how two older CHECK constraints are
+    printed differ.
+  - Through the owner's running backend right after (21:44 PHT): the
+    public content and Portfolio routes 200 (one published project;
+    the very first request failed on the connection, the next ones
+    passed), the Settings activity route and the customers route 401
+    without a login.
+  - From that moment the database records every covered staff,
+    project-access, project, Portfolio, customer and contact change.
+    Reading it stays off: `ACTIVITY_ENABLED` is not set (the owner's
+    separate decision). Both A1 files are final now (never edit them);
+    the rollback has never run there. A second run is refused by the
+    readiness check. Results folder
+    `tools/shared-db/.out/2026-12-16T13-25-13-224Z-shared` (git-ignored;
+    it holds a backup copy of real data: never read, share, commit or
+    delete it).
 
 ## Next steps
 
