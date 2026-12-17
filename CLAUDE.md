@@ -320,7 +320,14 @@ one project record.
   import (list and import routes) answers 409 `GMAIL_IMPORT_RETIRED`
   in Resend mode and the inquiry page hides it; the Gmail connection
   stays until step 10 (owner's approval). Short live test passed
-  (plan, "Step 9 record"). For a backend run against the local
+  (plan, "Step 9 record"). **Step 10 (2026-12-17, 23:32 PHT): Gmail
+  disconnected** through the existing admin route (no Disconnect button
+  exists); Google's revocation not confirmed; the two older key files from
+  2026-11-26 were deleted too (plan, "Step 10 record"). Lesson: the owner's
+  `node --watch` backend restarts on ANY file activity in `backend/`
+  (even a file read that updates its last-opened time, or deleting a
+  folder), so never create, delete or touch files there while a live
+  action is running. For a backend run against the local
   database set `EMAIL_PROVIDER=gmail` in the shell, next to the other
   switches. Never set
   `EMAIL_PROVIDER=resend` on a database without M2 (the local baseline

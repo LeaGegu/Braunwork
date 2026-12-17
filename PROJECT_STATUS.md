@@ -3594,6 +3594,16 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   Gmail (owner's approval). Details: `docs/email-communication-plan.md`,
   "Step 9 record". Both test emails arrived (owner); afterwards the
   company notice got the Braunwork design too (plain text unchanged).
+- **Inquiry email step 10: Gmail disconnected (2026-12-17, 23:32 PHT,
+  approved by the owner).** Through the existing administrator-only
+  route from the owner's signed-in test window: the connection reads
+  "not linked" and the current encrypted key file is gone; Google's
+  revocation was not confirmed (a first attempt at 23:16 was cut off by
+  the backend's watch-mode restart and may already have revoked it).
+  Imported Gmail messages stay readable. The two older key files from
+  2026-11-26 were deleted at the owner's request. Open: a look at the
+  testing mailbox's Google Account (owner).
+  Details: `docs/email-communication-plan.md`, "Step 10 record".
 
 ## Next steps
 

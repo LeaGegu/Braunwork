@@ -112,7 +112,7 @@ Rollback refuses once any new message exists, as for Customers.
 | 7 | Shared database stage for Migration 2 | **Done 2026-12-17** (approved by the owner; P0 17:45, P20 17:46, P21 finished 17:48 PHT; every phase as expected; see "Step 7 record") |
 | 8 | Live test with test addresses only, through the real backend | **Passed 2026-12-17** (approved by the owner; 18:26–20:40 PHT; all 9 tests passed, findings below; Gmail is the provider again; see "Step 8 record") |
 | 9 | Switch confirmations and replies to Resend; retire the Gmail inbox listing and import (hidden, data kept) | **Done 2026-12-17** (approved by the owner; Resend is the provider since 22:55 PHT; replies come back on `mail.braunwork.com`; short live test passed; see "Step 9 record") |
-| 10 | Disconnect Gmail only after step 9 is verified; Gmail tables and messages stay readable | Owner's approval |
+| 10 | Disconnect Gmail only after step 9 is verified; Gmail tables and messages stay readable | **Done 2026-12-17** (approved by the owner; disconnected 23:32 PHT; Google's side not confirmed; see "Step 10 record") |
 
 Step 2 tool (written 2026-12-17, run that day): `tools/resend-test/`
 (`node tools/resend-test/run.mjs` in a console window only the owner
@@ -478,6 +478,50 @@ the sending subdomain).
   this change and is repeated after it would be refused by Resend as a
   changed request (the only notice since the switch had already
   arrived).
+
+## Step 10 record (2026-12-17, live system)
+
+Approved by the owner ("yup go ahead"). The application has no
+Disconnect button, so the backend's existing administrator-only route
+(`DELETE /api/admin/gmail/connection`) was called from the test
+window the owner signed in to, with the owner's own session. It asks
+Google to revoke the stored key, deletes the encrypted key file on this
+PC, then removes the "mailbox linked" record.
+
+- **First attempt, 23:16:04 PHT: cut off, nothing changed locally.**
+  The backend's watch mode (`node --watch`) restarted it in the same
+  second, so the request ended with a connection reset. Gmail stayed
+  linked and the key file stayed. Whether Google received the
+  revocation is unknown. The owner's terminal showed only
+  "Restarting 'server.js'" (no crash). Most likely cause: on this PC
+  the watch mode restarts on any file activity in `backend/` (deleting
+  a stray folder there at 23:25 restarted it too), and reading the key
+  file, unread since Dec 7, updated its "last opened" time. Windows
+  updates that time at most about once an hour, so the retry got past
+  it.
+- **Between the attempts (about 23:25–23:31):** a stop meant for the
+  backend stopped the website's dev server instead, and a second
+  backend copy was started; it could not take port 5000 and did
+  nothing. The owner stopped the extra copy and restarted the website;
+  one backend and the website were running again at 23:31.
+- **Second attempt, 23:32:04 PHT: disconnected.** The backend did not
+  restart during it. Answer: 502 "The connection was removed locally,
+  but Google revocation could not be confirmed." (the documented answer
+  when Google refuses the revocation, which is expected if the first
+  attempt already revoked the key). Afterwards: the connection reads
+  `connected: false`; the Dec 7 key file is gone; Settings → System
+  still "Sent through Resend", ready, notice on.
+- **Kept:** every Gmail message imported earlier stays on its inquiry;
+  the Gmail tables are unchanged; the Gmail code stays (switching
+  `EMAIL_PROVIDER` back to `gmail` would need a new connection).
+- **Older key files:** two encrypted key files from 2026-11-26
+  (earlier connections; the route deletes only the current one) were
+  deleted at the owner's request the same night; the folder
+  `backend/.google-oauth-secrets/` is empty.
+- **Open (owner's choice):** Google's side is confirmed only by a look
+  at the testing mailbox's Google Account (Security → third-party
+  connections), where Braunwork's access can be removed for every key
+  at once.
 
 ## What this plan does not do
 
