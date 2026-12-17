@@ -65,7 +65,7 @@ their conversation), Customers (profiles, contacts, links) and Projects
   the owner). The root domain `braunwork.com` sends and receives no
   mail.
 
-## Recommended design (provider: Resend, not yet approved)
+## Recommended design (provider: Resend, accepted by the owner 2026-12-17)
 
 Resend because it has **send-only-once keys** (`Idempotency-Key`,
 24 h) and **signed webhooks** (Svix), both essential here; Postmark
@@ -81,7 +81,7 @@ keys and unsigned webhooks). Free plan for building, Pro for real use
 | Receiving | Two ways in: the signed webhook (fast path) and a check every few minutes that lists Resend's received emails (catches anything missed; works before hosting exists). Full content and attachments are fetched by API (the webhook holds only basics). |
 | No duplicates | Each provider email ID can be stored once (unique in the database); a repeated webhook or an overlap with the regular check changes nothing. Messages are ordered by their own date. |
 | Sending | Same reservation as today: the request ID is reserved in the database first and doubles as Resend's `Idempotency-Key`; a timeout is retried with the same key (Resend returns the original result, or 409 while still running); never a second email. |
-| Threading | `Message-ID` set by Braunwork, `In-Reply-To` and `References` from the message being answered, subject "Re: …"; checked in Gmail and Outlook in step 2. |
+| Threading | `In-Reply-To` and `References` from the message being answered, subject "Re: …" (worked in Gmail in step 2). **Do not rely on our own `Message-ID`:** in step 2 it was not seen on the arriving copy nor in the Gmail reply (Resend replaces it, or its API does not show it; not settled). A reply is matched by its reply code, never by Message-ID; the Message-ID to answer is taken from the received email itself. |
 | Attachments | Today's limits and allowlist, checked on content; stored in the private bucket; Resend's download links expire after 1 hour, so a failed download is retried with a fresh link and the message shows "attachment pending" meanwhile. No malware scanning yet (known risk 6). |
 | Delivery failures | Resend's delivery, bounce and complaint events (signed) update a small delivery status per outgoing message; a hard bounce is shown on the inquiry. |
 | Webhook recovery | Resend retries a webhook 8 times over about 27.5 hours, then disables the endpoint; the regular check covers that (Resend keeps received email 30 days). |
@@ -102,9 +102,9 @@ Rollback refuses once any new message exists, as for Customers.
 
 | # | Step | Needs |
 |---|---|---|
-| 0 | Owner decisions: the domain and who can add DNS records; Resend account and plan; sender name and address; who gets the "new inquiry" notice; privacy and retention; a look at Supabase's backups page | Owner |
+| 0 | Owner decisions: the domain and who can add DNS records; Resend account and plan; sender name and address; who gets the "new inquiry" notice; privacy and retention; a look at Supabase's backups page | **Decided 2026-12-17** (`PROJECT_DECISIONS.md`, "Inquiry email: step 0 decisions"); backups looked at: none on the Free plan (go-live risk) |
 | 1 | Staff-invitation sender: Supabase Auth SMTP with the verified domain (a dashboard setting, no code); then the deferred live staff sign-in checks | **Done 2026-12-17** (sender verified, test invitation received, staff sign-in seen; the refusal requests are optional) |
-| 2 | Capability test with the owner's Resend account and test data only (Resend's own `…resend.app` receiving address, no company DNS): email kept while the webhook is off, large attachments, threading in Gmail and Outlook, spam on the reply address | Owner's approval and key |
+| 2 | Capability test with the owner's Resend account and test data only (Resend's own `…resend.app` receiving address, no company DNS): email kept while the webhook is off, large attachments, threading in Gmail and Outlook, spam on the reply address | **Done 2026-12-17** (11 passed, 3 failed with one cause, Outlook not tested; see below) |
 | 3 | Migration 2 written and rehearsed on throwaway databases; runner phases with checks inside the transaction | Code only |
 | 4 | Sending behind a switch (provider choice in settings; Gmail stays the default): confirmations, staff replies, the new-inquiry notice | Code only |
 | 5 | Receiving: webhook, regular check, reply codes, held review page, delivery status | Code only |
@@ -113,6 +113,36 @@ Rollback refuses once any new message exists, as for Customers.
 | 8 | Live test with test addresses only, through the real backend | Owner's approval |
 | 9 | Switch confirmations and replies to Resend; retire the Gmail inbox listing and import (hidden, data kept) | Owner's approval |
 | 10 | Disconnect Gmail only after step 9 is verified; Gmail tables and messages stay readable | Owner's approval |
+
+Step 2 tool (written 2026-12-17, run that day): `tools/resend-test/`
+(`node tools/resend-test/run.mjs` in a console window only the owner
+types into; fake-API unit tests with `node --test tools/resend-test/`).
+It needs a temporary **full-access** Resend key (a sending-only key
+cannot read received mail), created by the owner for this test only and
+deleted right after; the key is typed at a hidden prompt and kept in
+memory only. At most 8 emails are sent, only to the Resend receiving
+address and the test addresses typed in; received emails also count
+against the Free plan (100 a day, 3,000 a month, shared with staff
+invitations). Results in `tools/resend-test/.out/` (git-ignored): IDs,
+status codes, sizes and yes/no answers only.
+
+**Step 2 result (2026-12-17, 11:25–11:27 PHT, run by the owner in a
+console window Claude Code never read; 3 emails sent; temporary
+full-access key deleted by the owner afterwards):** passed: a repeated
+send with the same Idempotency-Key gave the same email and exactly one
+copy arrived; received email is kept and listable with no webhook; the
+first email reached the Gmail Inbox, not Spam; SPF, DKIM and DMARC
+passed on the sent email and on the Gmail reply; the reply reached the
+full `reply+<code>` address; its attachment (JPEG, 1.26 MB) downloaded
+complete; a follow-up with In-Reply-To/References showed in the same
+Gmail conversation (owner's look). Failed, one cause: our own
+Message-ID was not seen on the arriving copy, so the Gmail reply's
+In-Reply-To and References did not contain it (either Resend replaces
+it or the API does not show it; the run kept no values, and the
+re-run with the added diagnostics was skipped because the key was
+already deleted). Not tested: Outlook (no address), large attachments
+near the 20 MB limit, spam filtering of incoming junk. Results:
+`tools/resend-test/.out/2026-12-17T03-05-36-139Z/` (git-ignored).
 
 Hosting: a public HTTPS address is needed for the webhook; until then
 the regular check works from this PC.

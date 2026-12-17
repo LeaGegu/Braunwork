@@ -41,3 +41,6 @@ tools/offline-db-session/.out/
 
 # Shared database stage runner output (results of the shared-database phases)
 tools/shared-db/.out/
+
+# Resend capability test results (plan step 2)
+tools/resend-test/.out/

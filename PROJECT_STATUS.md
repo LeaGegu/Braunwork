@@ -3454,7 +3454,20 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
     Emails → Templates → Invite user, subject "You're invited to
     Braunwork"); not seen in a real mail app yet.
   - `docs/email-communication-plan.md` marks step 1 (staff-invitation
-    sender) done; step 0 (the owner's decisions) is open.
+    sender) done.
+- **Inquiry email: step 0 decided and step 2 (Resend capability test)
+  done, 2026-12-17.** The owner accepted the step 0 suggestions
+  (`PROJECT_DECISIONS.md`, "Inquiry email: step 0 decisions"). The
+  owner's look at Supabase backups: the Free plan includes **no
+  scheduled backups** (go-live risk, CLAUDE.md "Known risks" 17). Step 2 tool `tools/resend-test/`
+  (fake-API unit tests 9/9, lint clean); run by the owner at
+  11:25–11:27 PHT with a temporary full-access key typed at a hidden
+  prompt and deleted by the owner afterwards: **11 passed, 3 failed
+  (one cause: our own Message-ID was not seen after sending), Outlook
+  not tested.** Details and the design consequence (match replies by
+  reply code, answer the received email's own Message-ID):
+  `docs/email-communication-plan.md`, "Step 2 result". Next: step 3
+  (Migration 2, code and throwaway databases only).
 
 ## Next steps
 

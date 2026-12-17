@@ -1791,6 +1791,12 @@ only for work that is implemented and verified.
     customer stays). No real customer exists yet, and no staff member
     with inquiry rights exists there to check that path. See
     "Customers (C1)".
+17. **No scheduled database backups (found 2026-12-17):** the shared
+    Supabase project is on the Free plan, whose Backups page says it
+    includes no project backups (Pro: up to 7 days of daily backups).
+    The only copies are the shared-stage runner's `P0_backup.dump`
+    files (never read or share them). Decide before go-live (owner):
+    upgrade, or another backup routine. Nothing changed.
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

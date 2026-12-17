@@ -811,6 +811,39 @@ the owner can change any of them.
   sent, and Gmail not disabled before the replacement is built and
   verified. Plan: `docs/email-communication-plan.md`.
 
+## Inquiry email: step 0 decisions of 2026-12-17
+
+Accepted by the owner ("yes, accept suggestions 1 to 4"), as proposed
+by Claude Code that day:
+
+- **Provider and domain:** Resend, on the company's own Resend account
+  (signed up with the company Gmail) and the company domain
+  `braunwork.com` (registered 2026-12-16; sending subdomain
+  `mail.braunwork.com` verified 2026-12-17).
+- **1. Sender:** "Braunwork Builders Corporation"
+  `<inquiries@mail.braunwork.com>`. Customer replies go to a separate
+  reply address on its own subdomain (`reply.braunwork.com`, planned;
+  its DNS records are a later step the owner adds), so the company's
+  normal mail is untouched.
+- **2. New-inquiry notice:** sent to `braunworkbuilderscorp@gmail.com`.
+- **3. Resend plan:** Free while building and testing; the paid plan
+  (about USD 20 a month) only before go-live, decided by the owner then.
+- **4. Privacy and retention:** customer emails pass through Resend (a
+  US company): accepted. Messages that staff hold and then reject are
+  deleted after 30 days. (The plan's default, not part of the four
+  suggestions: a conversation is kept as long as its inquiry.)
+- **Supabase backups (owner's look, 2026-12-17, screenshot):** Database
+  → Backups says "Free Plan does not include project backups. Upgrade
+  to the Pro Plan for up to 7 days of scheduled backups." So the
+  shared database has **no scheduled backups** today; the only copies
+  are the shared-stage runner's own backups. Recorded as a go-live risk
+  (CLAUDE.md, "Known risks" 17); upgrading is the owner's decision,
+  nothing was changed.
+- Unchanged: no real customer email is sent, Gmail is not disconnected
+  and no further DNS or account setting is changed before the
+  replacement is built and verified (plan steps 2–10, each approval
+  boundary as listed there).
+
 ## Implementation observations (not new product decisions)
 
 These statements describe the inspected code and do not replace the confirmed
