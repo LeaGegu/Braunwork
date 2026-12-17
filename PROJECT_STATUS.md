@@ -3468,6 +3468,29 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   reply code, answer the received email's own Message-ID):
   `docs/email-communication-plan.md`, "Step 2 result". Next: step 3
   (Migration 2, code and throwaway databases only).
+- **Inquiry email step 3: Migration 2 written and rehearsed, 2026-12-17
+  (not on any real database).** `backend/sql/m2_inquiry_email.sql`
+  (1304 lines, final `COMMIT` on line 1304, SHA-256 `de601d17…4f37b5`,
+  not pinned yet) and `m2_inquiry_email_rollback.sql` (`c62a68e8…57171`).
+  Additive: no existing function is changed; existing rows untouched.
+  Three existing tables get optional columns (`inquiry_messages`,
+  `inquiry_attachments`, Migration A's confirmation queue; the queue's
+  "sent" rule also accepts a Resend ID, and
+  `inquiry_attachments.gmail_attachment_id` becomes optional under a
+  one-of check). New: reply-code hashes, Resend staff replies, received
+  emails (attached or held for administrators), delivery events,
+  new-inquiry notices, 13 functions. **Rule change for Resend (named
+  for the step 7 approval):** instead of Gmail's Sent-folder check, an
+  unsure send is repeated with the same send-only-once key within 23
+  hours and then becomes "unconfirmed" (never sent again); the Resend
+  worker never touches a Gmail job that may have been sent. Rehearsal
+  `tools/email-sql/rehearse-m2.mjs` on throwaway containers at the A1
+  state: **80/80, twice** (dry run changes nothing; every existing row,
+  function, grant, policy and role unchanged; rollback gives the schema
+  before byte for byte; the functional checks). Side note: one build of
+  the copy showed the A1 rehearsal at 83/84; the next fresh build showed
+  no failure (not reproduced; the failing check was not captured).
+  Runner phases (P20/P21) come just before step 7.
 
 ## Next steps
 
