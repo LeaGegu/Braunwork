@@ -13,9 +13,11 @@ import {
   buildNoticeEmail,
   buildReferences,
   buildReplyEmail,
+  confirmationText,
   idempotencyKeys,
   replySubject,
 } from './resendMessages.js';
+import { EMAIL_LOGO_URL, escapeHtml, textToParagraphs } from './emailLayout.js';
 
 const SECRET = 'x'.repeat(40);
 const KEY = 're_testkey_0123456789';
@@ -216,4 +218,45 @@ test('messages: reply subject, references and threading headers', () => {
   assert.deepEqual(reply.headers, { 'In-Reply-To': '<c@x>', References: '<a@x> <c@x>' });
   const plain = buildReplyEmail({ settings, recipientEmail: 'c@d.test', subject: 'Re: x', body: 'Hi', inReplyTo: null, referencesHeader: null, replyCode: code });
   assert.equal(plain.headers, undefined);
+});
+
+test('designed emails: the confirmation and replies carry the Braunwork look next to the unchanged text', () => {
+  const settings = readEmailSettings(resendEnv());
+  const code = replyCodeFor(SECRET, INQUIRY);
+  const confirmation = buildConfirmationEmail({ settings, recipientName: 'Ana', recipientEmail: 'a@b.test', replyCode: code });
+  assert.equal(confirmation.text, confirmationText('Ana'));
+  assert.ok(confirmation.html.startsWith('<!DOCTYPE html>'));
+  assert.ok(confirmation.html.includes(`src="${EMAIL_LOGO_URL}"`));
+  assert.ok(confirmation.html.includes('alt="Braunwork"'));
+  assert.ok(confirmation.html.includes('Hello Ana,'));
+  assert.ok(confirmation.html.includes('We have successfully received your inquiry.'));
+  assert.ok(confirmation.html.includes('Braunwork Builders Corporation'));
+  assert.ok(!/<script|<link|https?:\/\/(?!raw\.githubusercontent\.com\/LeaGegu\/Braunwork\/)/i.test(confirmation.html));
+  assert.ok(Buffer.byteLength(confirmation.html) < 20_000);
+
+  const body = 'Hello Ana,\n\nThe quote is attached.\nSee you Monday.';
+  const reply = buildReplyEmail({ settings, recipientEmail: 'a@b.test', subject: 'Re: Kitchen', body, inReplyTo: null, referencesHeader: null, replyCode: code });
+  assert.equal(reply.text, body);
+  assert.ok(reply.html.includes(`src="${EMAIL_LOGO_URL}"`));
+  assert.ok(reply.html.includes('The quote is attached.<br>See you Monday.'));
+  assert.ok(reply.html.includes('<title>Re: Kitchen</title>'));
+  assert.deepEqual(reply, buildReplyEmail({ settings, recipientEmail: 'a@b.test', subject: 'Re: Kitchen', body, inReplyTo: null, referencesHeader: null, replyCode: code }));
+});
+
+test('designed emails: nothing a person typed becomes HTML', () => {
+  const settings = readEmailSettings(resendEnv());
+  const code = replyCodeFor(SECRET, INQUIRY);
+  const evil = `<script>alert(1)</script><img src=x onerror="y"> & 'q' "d"`;
+  const confirmation = buildConfirmationEmail({ settings, recipientName: evil, recipientEmail: 'a@b.test', replyCode: code });
+  const reply = buildReplyEmail({ settings, recipientEmail: 'a@b.test', subject: `Re: ${evil}`, body: evil, inReplyTo: null, referencesHeader: null, replyCode: code });
+  for (const html of [confirmation.html, reply.html]) {
+    assert.ok(!html.includes('<script'));
+    assert.ok(!html.includes('<img src=x'));
+    assert.ok(!html.includes('onerror="'));
+    assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+    assert.ok(html.includes('&amp; &#39;q&#39; &quot;d&quot;'));
+  }
+  assert.equal(escapeHtml(null), '');
+  assert.equal(textToParagraphs('   '), '');
+  assert.equal((textToParagraphs('a\r\n\r\nb\nc').match(/<p /g) ?? []).length, 2);
 });

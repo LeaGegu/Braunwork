@@ -321,21 +321,23 @@ drove the admin pages in a separate Edge window the owner signed in to.
 | 2 | Public form (18:33 PHT) → exactly one confirmation in the test inbox; the inquiry shows "Sent" | Pass |
 | 3 | New-inquiry notice in the company Gmail | Pass |
 | 4 | Staff reply from the inquiry page (18:36) → 200, "Reply sent.", one copy received | Pass |
-| 5 | Customer reply with a photo (18:52) → added to the inquiry with its attachment | Pass, but only at 18:53:41, see findings |
+| 5 | Customer reply with a photo (18:52) → added to the inquiry with its attachment | Pass (recorded 18:53:41, within the 60 s check; it only looked late because the test window was paused, see findings) |
 | 6 | Email from a second, unknown address to the same reply address (20:06) → held, "sender is not the inquiry's email"; SPF, DKIM, DMARC pass | Pass |
 | 7 | Decisions: the held email attached to its inquiry; the two step 2 capability-test emails (held as "belongs to no inquiry", picked up by the 3-day look-back) rejected | Pass. "Deciding twice refused" was not tried live (unit and rehearsal tests cover it) |
 | 8 | Second staff reply, answering the customer's reply → same Gmail conversation | Pass |
 | 9 | Gmail "Show original" on that reply: SPF, DKIM, DMARC | Pass (all PASS) |
 
 **Findings:**
-- **The received-email check can stay quiet during an outage.** Test 5
-  waited until the backend restarted. The terminal showed this PC's
-  connection failing for a while (`CLAIM_FAILED` again and again for
-  the database, one `RESEND_NETWORK` for Resend); the check logs a
-  list failure only once per code and never says when it works again.
-  To fix: also log when it recovers (and a repeated failure now and
-  then). Connections tested fine afterwards (12 of 12 to Resend and to
-  supabase.com).
+- **The received-email check can stay quiet during an outage.** Later
+  that evening the terminal showed this PC's connection failing for a
+  while (`CLAIM_FAILED` again and again for the database, one
+  `RESEND_NETWORK` for Resend); the check logs a list failure only once
+  per code and never says when it works again. (Test 5 itself was not
+  affected: recorded within a minute of arriving.) To fix: also log
+  when it recovers, and a failure that goes on once an hour.
+  Connections tested fine afterwards (12 of 12 to Resend and to
+  supabase.com). The first email for test 6 never reached Resend (not
+  in its received list); the second one arrived and was held at once.
 - **Settings → System** does not show the inquiry email status the
   backend sends (and still shows only the Gmail sections). To fix.
 - On a sent reply, "Sent" and ": No delivery report yet." break onto two
@@ -363,6 +365,44 @@ and restarted the backend (20:40). Without the settings the provider is
 Gmail again (the switch defaults to `gmail`); the System page was not
 looked at afterwards (the test window had signed out). Step 9 (switch
 for real) stays the owner's decision.
+
+## After step 8: designed emails and fixes (2026-12-17, code only)
+
+At the owner's request, with no database or settings change:
+- **Designed emails (Resend only):** the confirmation and every staff
+  reply now carry an HTML part in the Braunwork look (logo, ivory and
+  bronze, dark name band), built by `backend/services/emailLayout.js`
+  next to the unchanged plain text. Everything a person typed is
+  escaped; the output has no dates or random parts (a repeated send
+  stays byte-identical). The logo is the commit-pinned file in the
+  public repository, as in the invitation template (if the repository
+  is made private, the word "Braunwork" shows instead). The Gmail path
+  stays plain text: its delivery check relies on the plain body, and it
+  is retired at step 9, so the new look appears once Resend is the
+  provider. The company notice stays plain (optional later). Note: an
+  email that is still "unsure" from before this change and is repeated
+  after it would be refused by Resend as a changed request; with
+  Resend not in use nothing is affected.
+- **Received-email check:** says "Received email check is working
+  again." after a failure, and repeats a failure that goes on once an
+  hour.
+- **Settings → System:** a new "Inquiry email" section (Gmail, Resend,
+  or setup incomplete in plain words, the new-inquiry notice, delivery
+  reports); the Gmail section says "not in use" while Resend handles
+  inquiry email.
+- **"Sent / : No delivery report yet."** The screen-reader-only style
+  was never defined, so that text (and two hidden labels) showed on
+  screen. Defined in `src/styles/admin.css`.
+- **Contact form:** after a successful submit an "Inquiry sent" window
+  opens over the page, thanks the visitor by first name and names the
+  address the team will answer; "Done" closes it. It promises no
+  confirmation email (saving never depends on email).
+
+Tests: backend 485/485 (with the new email and poller tests); frontend,
+shared and tools 338/338 (System 8/8); browser checks all suites
+passed (public 25/25 with the new contact-form checks, Settings 30/30).
+Not seen yet: the designed emails in a real mailbox (needs Resend
+switched on again, the owner's approval).
 
 ## What this plan does not do
 

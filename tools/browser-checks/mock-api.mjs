@@ -247,6 +247,7 @@ async function api(req, res, url) {
         staff_invitations: { last_attempt: null },
         video_tools: { available: false, checked_at: '2026-12-16T09:00:05.000Z' },
         inquiry_confirmations: { worker_on: false },
+        inquiry_email: { provider: 'gmail', ready: true, problems: [], notice_on: false, webhook_on: false },
       } })
     }
     return fail(res, 404, 'Not found.')

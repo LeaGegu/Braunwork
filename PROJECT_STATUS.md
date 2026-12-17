@@ -3551,8 +3551,9 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   reply with a photo attached to the inquiry, an unknown sender held
   for review, attach and reject decisions, a second reply threading in
   Gmail, SPF/DKIM/DMARC all PASS. Findings: the received-email check
-  logs a repeated failure only once and never says it recovered (test
-  5 waited for a restart during a connection outage on this PC);
+  logs a repeated failure only once and never says it recovered (seen
+  during a later connection outage on this PC; test 5 itself was
+  recorded within a minute);
   Settings → System does not show the email status; "Sent / No
   delivery report yet" breaks onto two lines. Test data stays on the
   live system (the inquiry "TEST step 8 – please ignore"); the M2
@@ -3563,6 +3564,17 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   owner's requests (branded confirmation and reply emails with the
   logo, a clearer "inquiry sent" message on the form), the three
   fixes, then step 9 when the owner decides.
+- **After step 8 (2026-12-17, code only): designed emails and fixes.**
+  Confirmation and staff replies through Resend get an HTML part in the
+  Braunwork look with the logo (plain text unchanged; Gmail path
+  unchanged, so it shows once Resend is the provider); the
+  received-email check logs recovery and repeats a long failure hourly;
+  Settings → System has an "Inquiry email" section; the missing
+  screen-reader-only style is defined (fixes "Sent / : No delivery
+  report yet."); the contact form opens an "Inquiry sent" window after
+  a successful submit. Backend 485/485, frontend/shared/tools 338/338,
+  browser checks all passed (public 25/25). Not yet seen in a real
+  mailbox. Details: `docs/email-communication-plan.md`, "After step 8".
 
 ## Next steps
 

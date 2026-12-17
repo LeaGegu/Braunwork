@@ -14,6 +14,9 @@ export const REJECTED_RETENTION_DAYS = 30;
 const PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const MAX_PER_RUN = 20;
 const MAX_REMEMBERED = 5000;
+// A list failure that goes on is logged again this often (the first one
+// is logged at once; a different code is logged at once too).
+export const REPEAT_LOG_MS = 60 * 60 * 1000;
 const ERROR_CODE_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
 const PROVIDER_ID_PATTERN = /^[A-Za-z0-9_-]{1,255}$/;
 
@@ -49,6 +52,7 @@ export function createResendInboundPoller({
   let running = false;
   let lastPurgeAt = null;
   let lastListProblem = null;
+  let lastListProblemLoggedAt = null;
   let timer = null;
   let stopped = true;
 
@@ -101,13 +105,22 @@ export function createResendInboundPoller({
       let items;
       try {
         ({ items } = await resend.listReceivedEmails({ limit: 100 }));
-        lastListProblem = null;
+        if (lastListProblem !== null) {
+          // Say so, or a long outage looks the same as a quiet mailbox.
+          if (typeof logger.info === 'function') {
+            logger.info('Received email check is working again.', { after: lastListProblem });
+          }
+          lastListProblem = null;
+          lastListProblemLoggedAt = null;
+        }
       } catch (error) {
         const code = safeCode(error, 'LIST_FAILED');
-        // A sending-only key answers 401 every time: say it once, not every run.
-        if (code !== lastListProblem) {
+        // A sending-only key answers 401 every time: say it at once, then
+        // only once an hour while it goes on, not every run.
+        if (code !== lastListProblem || now() - lastListProblemLoggedAt >= REPEAT_LOG_MS) {
           logProblem('list', code);
           lastListProblem = code;
+          lastListProblemLoggedAt = now();
         }
         return { status: 'unavailable', processed: 0 };
       }

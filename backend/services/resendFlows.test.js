@@ -438,3 +438,42 @@ test('poller: a list failure is logged once per kind, by code only', async () =>
   assert.equal(logs.length, 1);
   assert.deepEqual(logs[0][1], { stage: 'list', code: 'RESEND_401' });
 });
+
+test('poller: a failure that goes on is logged again hourly, and recovery is logged', async () => {
+  const { store } = fakeStore();
+  const errors = [];
+  const infos = [];
+  let clock = Date.parse('2026-12-17T10:00:00Z');
+  let failing = true;
+  const poller = createResendInboundPoller({
+    settings: settings(),
+    store,
+    now: () => clock,
+    logger: { error: (...args) => errors.push(args), info: (...args) => infos.push(args) },
+    resend: {
+      listReceivedEmails: async () => {
+        if (failing) throw new ResendRequestError({ status: 0, timedOut: false });
+        return { items: [] };
+      },
+    },
+    inbound: { processReceivedEmail: async () => ({}) },
+  });
+  await poller.runOnce();
+  clock += 30 * 60 * 1000;
+  await poller.runOnce();
+  assert.equal(errors.length, 1);
+  clock += 31 * 60 * 1000;
+  await poller.runOnce();
+  assert.equal(errors.length, 2);
+  assert.deepEqual(errors[1][1], errors[0][1]);
+  assert.equal(infos.length, 0);
+  failing = false;
+  await poller.runOnce();
+  await poller.runOnce();
+  assert.equal(infos.length, 1);
+  assert.equal(infos[0][0], 'Received email check is working again.');
+  assert.deepEqual(infos[0][1], { after: errors[0][1].code });
+  failing = true;
+  await poller.runOnce();
+  assert.equal(errors.length, 3);
+});

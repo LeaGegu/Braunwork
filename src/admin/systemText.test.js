@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { customerEmailRows, featureRows, invitationRow, videoRow } from './systemText.js'
+import { customerEmailRows, emailProblemText, featureRows, inquiryEmailRows, invitationRow, isResendEmail, videoRow } from './systemText.js'
 
 const allText = (row) => `${row.status} ${row.text ?? ''}`
 
@@ -44,4 +44,38 @@ test('customer email is separate, and a linked mailbox is not shown as working e
   assert.equal(customerEmailRows({ connected: false }, true).mailbox.state, 'off')
   assert.equal(customerEmailRows({ error: true }, false).mailbox.state, 'unknown')
   assert.equal(customerEmailRows({ connected: false }, false).worker.state, 'off')
+})
+
+test('inquiry email: Gmail, Resend and an incomplete setup are told apart', () => {
+  const gmail = inquiryEmailRows({ provider: 'gmail', ready: true, problems: [] })
+  assert.equal(gmail.service.status, 'Gmail')
+  assert.equal(gmail.notice, undefined)
+  assert.equal(inquiryEmailRows(undefined).service.status, 'Gmail')
+
+  const resend = inquiryEmailRows({ provider: 'resend', ready: true, problems: [], notice_on: true, webhook_on: false })
+  assert.equal(resend.service.status, 'Resend')
+  assert.match(resend.service.text, /does not prove that each email arrived/)
+  assert.equal(resend.notice.state, 'on')
+  assert.equal(resend.reports.status, 'Not set up')
+  assert.match(resend.reports.text, /No delivery report yet/)
+  assert.equal(inquiryEmailRows({ provider: 'resend', ready: true, notice_on: false, webhook_on: true }).reports.state, 'on')
+  assert.equal(isResendEmail({ provider: 'resend', ready: true }), true)
+  assert.equal(isResendEmail({ provider: 'resend', ready: false }), false)
+  assert.equal(isResendEmail({ provider: 'gmail', ready: true }), false)
+
+  const broken = inquiryEmailRows({ provider: 'resend', ready: false, problems: ['RESEND_API_KEY_MISSING', 'SOMETHING_NEW'] })
+  assert.equal(broken.service.state, 'problem')
+  assert.match(broken.service.text, /the Resend key is missing/)
+  assert.match(broken.service.text, /a setting is not valid/)
+  assert.doesNotMatch(broken.service.text, /RESEND_API_KEY/)
+  assert.equal(inquiryEmailRows({ provider: 'none', ready: false, problems: ['EMAIL_PROVIDER_INVALID'] }).service.state, 'problem')
+  for (const words of Object.values(emailProblemText)) assert.doesNotMatch(words, /[A-Z_]{6,}/)
+})
+
+test('Gmail section while Resend handles inquiry email: not in use, not "incomplete"', () => {
+  const rows = customerEmailRows({ connected: true, mailboxEmail: 'mailbox@example.test' }, false, true)
+  assert.equal(rows.worker.status, 'Not in use')
+  assert.doesNotMatch(rows.worker.text, /incomplete/)
+  assert.match(rows.mailbox.text, /Not used for inquiry email/)
+  assert.equal(customerEmailRows({ connected: false }, false).worker.status, 'Switched off')
 })

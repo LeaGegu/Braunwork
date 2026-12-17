@@ -7,7 +7,7 @@ import StaffManagement from './StaffManagement.jsx'
 import { activityLink, appendActivityPage, describeActivity, formatActivityTime } from './activityText.js'
 import { loadGmailConnection } from './inquiryList.js'
 import { loadActivity, loadSystemStatus } from './settingsApi.js'
-import { customerEmailRows, featureRows, invitationRow, videoRow } from './systemText.js'
+import { customerEmailRows, featureRows, inquiryEmailRows, invitationRow, isResendEmail, videoRow } from './systemText.js'
 
 // Settings (administrators only): Team (the staff accounts, unchanged from
 // the former Staff Management page), Activity (who did what; read only)
@@ -152,7 +152,9 @@ function SystemTab() {
     return () => clearTimeout(timer)
   }, [load])
 
-  const email = status ? customerEmailRows(gmail, status.inquiry_confirmations?.worker_on) : null
+  const resendInUse = isResendEmail(status?.inquiry_email)
+  const email = status ? customerEmailRows(gmail, status.inquiry_confirmations?.worker_on, resendInUse) : null
+  const inquiryEmail = status ? inquiryEmailRows(status.inquiry_email) : null
   return (
     <>
       {error && (
@@ -175,8 +177,17 @@ function SystemTab() {
               <StatusLine name="Last invitation" row={invitationRow(status.staff_invitations?.last_attempt, status.backend_started_at)} />
             </ul>
           </section>
+          <section aria-labelledby="system-inquiry-email" className="adm-card adm-set-card">
+            <h2 id="system-inquiry-email">Inquiry email</h2>
+            <p className="adm-help">Which service sends inquiry confirmations and staff replies. Set on the server; it cannot be changed here.</p>
+            <ul className="adm-set-rows">
+              <StatusLine name="Sent through" row={inquiryEmail.service} />
+              {inquiryEmail.notice && <StatusLine name="New-inquiry notice" row={inquiryEmail.notice} />}
+              {inquiryEmail.reports && <StatusLine name="Delivery reports" row={inquiryEmail.reports} />}
+            </ul>
+          </section>
           <section aria-labelledby="system-customer-email" className="adm-card adm-set-card">
-            <h2 id="system-customer-email">Customer email (Gmail)</h2>
+            <h2 id="system-customer-email">Customer email (Gmail){resendInUse ? ': not in use' : ''}</h2>
             <p className="adm-help">Separate from staff invitations. A linked mailbox does not prove that customer emails are delivered.</p>
             <ul className="adm-set-rows">
               <StatusLine name="Gmail mailbox" row={email.mailbox} />

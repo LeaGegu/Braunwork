@@ -117,6 +117,7 @@ try {
   const system = await bodyText()
   check('System: no invitation since the start is said honestly', system.includes('No attempt yet') && system.includes('No staff invitation has been sent since the backend last started'))
   check('System: customer email (Gmail) is a separate section', system.includes('Customer email (Gmail)') && system.includes('No mailbox linked'))
+  check('System: inquiry email says which service sends it (Gmail)', system.includes('Inquiry email') && system.includes('Sent through') && system.includes('The company email service (Resend) is not in use'))
   check('System: never says "Working" or "Connected"', !/\bWorking\b|\bConnected\b/.test(await js(`document.querySelector('main')?.innerText ?? document.body.innerText`)))
   check('System: missing video tools shown as a problem', system.includes('Tools missing'))
   check('System: switches listed, read only', system.includes('Activity history (reading)') && system.includes('they cannot be changed here') && (await js(`document.querySelectorAll('.adm-set-rows input, .adm-set-rows select').length`)) === 0)

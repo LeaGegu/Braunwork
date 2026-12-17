@@ -314,6 +314,20 @@ select.bw-input { appearance: none; padding-right: 44px; background-image: url("
 .bw-alert { margin-top: 22px; padding: 14px 18px; border-radius: 14px; font-size: 14px; line-height: 1.6; }
 .bw-alert-error { border: 1px solid rgba(179, 65, 45, 0.45); background: #fbeee9; color: #8c2f20; }
 .bw-alert-success { border: 1px solid rgba(79, 112, 73, 0.45); background: #edf3ea; color: #34502f; }
+/* "Inquiry sent" window after the contact form */
+.bw-sent { width: min(92vw, 470px); max-width: none; margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 26px; background: var(--panel); color: var(--charcoal); text-align: center; box-shadow: 0 40px 90px rgba(23, 19, 15, 0.35); overflow: hidden; }
+.bw-sent[open] { display: block; padding: 46px 40px 38px; border-top: 4px solid var(--bronze); animation: bw-sent-in 0.35s ease-out; }
+.bw-sent::backdrop { background: rgba(21, 19, 17, 0.6); backdrop-filter: blur(3px); }
+.bw-sent-mark { display: grid; place-items: center; width: 68px; height: 68px; margin: 0 auto 20px; border-radius: 50%; background: var(--bronze-grad); color: #17130f; box-shadow: 0 14px 30px rgba(162, 122, 71, 0.35); }
+.bw-sent-mark .bw-icon { width: 30px; height: 30px; stroke-width: 2.2; }
+.bw-sent-eyebrow { margin: 0; font: 700 11px/1.4 var(--bw-sans); letter-spacing: 0.24em; text-transform: uppercase; color: var(--bronze-d); }
+.bw-sent h3 { margin: 10px 0 14px; font: 400 32px/1.2 var(--bw-serif); color: var(--charcoal); }
+.bw-sent p:not(.bw-sent-eyebrow) { margin: 0 auto; max-width: 34ch; font-size: 15px; line-height: 1.7; color: var(--muted); }
+.bw-sent strong { color: var(--charcoal); font-weight: 600; overflow-wrap: anywhere; }
+.bw-sent .bw-btn { margin-top: 28px; min-width: 180px; }
+@keyframes bw-sent-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bw-sent[open] { animation: none; } }
+@media (max-width: 520px) { .bw-sent[open] { padding: 38px 24px 30px; } .bw-sent h3 { font-size: 27px; } }
 
 /* ---------- footer ---------- */
 .bw-footer { padding: 96px 0 34px; background: var(--ink); color: var(--on-dark-2); }

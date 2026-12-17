@@ -25,11 +25,25 @@ const published = {
   },
   footer: { company_name: 'Example Company', service_labels: ['Kitchens', 'Closets', 'Vanities'] },
 }
+const submitted = []
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
 
 function startServer(mode) {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x')
+    // The contact form's submit (fake: accepted, nothing stored or sent).
+    if (url.pathname === '/api/inquiries' && req.method === 'POST') {
+      let body = ''
+      req.on('data', (chunk) => { body += chunk })
+      req.on('end', () => {
+        let ok
+        try { const b = JSON.parse(body); ok = Boolean(typeof b.submission_id === 'string' && b.name && b.email && b.message) } catch { ok = false }
+        submitted.push(ok)
+        res.writeHead(ok ? 201 : 400, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify(ok ? { success: true } : { success: false, message: 'Invalid.' }))
+      })
+      return undefined
+    }
     if (url.pathname === '/api/website/content') {
       if (mode === 'none') { res.writeHead(404); return res.end() }
       res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -95,6 +109,36 @@ try {
     }
     server.close()
   }
+
+  // The contact form: after a successful submit an "Inquiry sent" window
+  // opens over the page, names the visitor and their address, takes the
+  // focus, and closes with "Done" (focus back on the status line).
+  for (const width of [1440, 390]) {
+    const server = await startServer('none')
+    const { port } = server.address()
+    await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 })
+    await send('Page.navigate', { url: `http://127.0.0.1:${port}/` })
+    await sleep(2500)
+    await evaluate(`(() => {
+      const set = (sel, value) => { const el = document.querySelector(sel); const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })) }
+      set('input[name=name]', 'Maria Santos')
+      set('input[name=email]', 'maria.santos@example.test')
+      set('input[name=phone]', '09171234567')
+      set('select[name=category]', 'Modular Kitchen')
+      set('input[name=subject]', 'Kitchen renovation')
+      set('textarea[name=message]', 'We would like a new kitchen.')
+      document.querySelector('.bw-sent') && document.querySelector('input[name=name]').closest('form').querySelector('button[type=submit]').click()
+    })()`)
+    await sleep(1500)
+    const opened = await evaluate(`(() => { const d = document.querySelector('.bw-sent'); return { open: Boolean(d?.open), modal: Boolean(d?.matches(':modal')), text: d?.innerText.replace(/\\s+/g, ' ').trim() ?? '', focus: document.activeElement?.textContent?.trim() ?? '', overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth, box: (() => { const r = d.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } })(), vw: innerWidth, vh: innerHeight } })()`)
+    const shot = await send('Page.captureScreenshot', { format: 'png' })
+    fs.writeFileSync(path.join(OUT, `contact-sent-${width}.png`), Buffer.from(shot.data, 'base64'))
+    await evaluate(`[...document.querySelectorAll('.bw-sent button')].find((b) => b.textContent.trim() === 'Done')?.click()`)
+    await sleep(600)
+    const closed = await evaluate(`({ open: Boolean(document.querySelector('.bw-sent')?.open), focusIsStatus: document.activeElement?.classList.contains('bw-alert-success') ?? false, status: document.querySelector('.bw-alert-success')?.innerText.trim() ?? '', name: document.querySelector('input[name=name]').value })`)
+    results[`sent-${width}`] = { opened, closed }
+    server.close()
+  }
 } catch (error) {
   problems.push(`check: ${error.message}`)
 } finally {
@@ -127,6 +171,14 @@ expect('published: Contact shows published values', pub?.contactList?.includes('
   pub.contactList.includes('+63 917 123 4567') && pub.contactList.includes('Makati City, Metro Manila, Philippines'))
 expect('published: Footer services and company name', pub?.footerGrid?.includes('Kitchens') &&
   pub.footerBase?.includes('EXAMPLE COMPANY') && pub.footerBase.includes('MAKATI CITY · METRO MANILA · PHILIPPINES'))
+for (const width of [1440, 390]) {
+  const r = results[`sent-${width}`]
+  expect(`${width}: contact form sent once`, submitted.filter(Boolean).length >= (width === 1440 ? 1 : 2))
+  expect(`${width}: "Inquiry sent" window opens over the page`, r?.opened.open && r.opened.modal)
+  expect(`${width}: it thanks the visitor and names their address`, /inquiry sent/i.test(r?.opened.text) && /thank you, maria\./i.test(r.opened.text) && r.opened.text.includes('maria.santos@example.test'))
+  expect(`${width}: the window fits the screen and takes the focus`, r && r.opened.box.left >= 0 && r.opened.box.right <= r.opened.vw && r.opened.box.top >= 0 && r.opened.box.bottom <= r.opened.vh && r.opened.focus === 'Done' && !r.opened.overflowX)
+  expect(`${width}: "Done" closes it, focus on the status line, form emptied`, r && !r.closed.open && r.closed.focusIsStatus && r.closed.status.startsWith('Thank you. Your inquiry has been sent.') && r.closed.name === '')
+}
 expect('no page errors', problems.length === 0)
 const failed = verdicts.filter((v) => !v.ok)
 console.log(verdicts.map((v) => `${v.ok ? 'PASS' : 'FAIL'} ${v.name}`).join('\n'))

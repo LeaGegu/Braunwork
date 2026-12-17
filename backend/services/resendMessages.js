@@ -4,6 +4,7 @@
 // the first attempt, otherwise Resend refuses the reused Idempotency-Key
 // (409) instead of returning the first result. So: no dates, no random IDs,
 // no "now" anywhere in a payload.
+import { emailColors, renderEmail, textToParagraphs } from './emailLayout.js';
 import { formatFromHeader } from './emailSettings.js';
 import { replyAddress } from './replyCodes.js';
 
@@ -58,12 +59,35 @@ export function confirmationText(name) {
   ].join('\n');
 }
 
+// The designed version of the same words (the plain text stays the
+// other part of the email).
+export function confirmationHtml(name) {
+  const greeting = `Hello ${cleanHeaderText(name, 'there')},`;
+  return renderEmail({
+    title: CONFIRMATION_SUBJECT,
+    preheader: 'We have received your inquiry. Our team will review your message and follow up.',
+    eyebrow: 'Inquiry received',
+    heading: 'Thank you for reaching out',
+    bodyHtml: textToParagraphs([
+      greeting,
+      'Thank you for contacting Braunwork Builders Corporation. We have successfully received your inquiry.',
+      'Our team will review your message and follow up.',
+    ].join('\n\n')),
+    closingHtml: textToParagraphs(
+      'If you would like to add something, simply reply to this email.\n\nThank you,\nBraunwork Builders Corporation',
+      { color: emailColors.muted, size: 14, lineHeight: 23 },
+    ),
+    belowCard: 'You received this email because an inquiry was sent with this address through the Braunwork Builders Corporation website.',
+  });
+}
+
 export function buildConfirmationEmail({ settings, recipientName, recipientEmail, replyCode }) {
   return {
     from: formatFromHeader(settings),
     to: [recipientEmail.toLowerCase()],
     subject: CONFIRMATION_SUBJECT,
     text: confirmationText(recipientName),
+    html: confirmationHtml(recipientName),
     reply_to: replyAddress(replyCode, settings.replyDomain),
   };
 }
@@ -101,6 +125,21 @@ export function buildNoticeEmail({ settings, notice }) {
   };
 }
 
+// A staff reply in the Braunwork design: the staff member's text exactly
+// as written (escaped, line breaks kept), under the logo.
+export function replyHtml(subject, body) {
+  return renderEmail({
+    title: cleanHeaderText(subject, 'Braunwork Builders Corporation'),
+    preheader: '',
+    logoWidth: 170,
+    bodyHtml: textToParagraphs(body),
+    closingHtml: textToParagraphs(
+      'To continue the conversation, simply reply to this email.',
+      { color: emailColors.muted, size: 13, lineHeight: 21 },
+    ),
+  });
+}
+
 // A staff reply. The stored reservation decides every field.
 export function buildReplyEmail({
   settings,
@@ -116,6 +155,7 @@ export function buildReplyEmail({
     to: [recipientEmail.toLowerCase()],
     subject,
     text: body,
+    html: replyHtml(subject, body),
     reply_to: replyAddress(replyCode, settings.replyDomain),
   };
   if (inReplyTo) {

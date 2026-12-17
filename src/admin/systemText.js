@@ -66,8 +66,53 @@ export function videoRow(videoTools) {
   return { state: 'unknown', status: 'Not checked', text: 'Whether the video tools are on this server could not be checked.' }
 }
 
-// gmail: { connected, mailboxEmail } or { error }; workerOn: boolean.
-export function customerEmailRows(gmail, workerOn) {
+// Which service sends inquiry email (from the backend's inquiry_email:
+// { provider, ready, problems, notice_on, webhook_on }; settings are
+// named by code only, never with a value).
+export const emailProblemText = Object.freeze({
+  EMAIL_PROVIDER_INVALID: 'the email provider setting has an unknown value',
+  RESEND_API_KEY_MISSING: 'the Resend key is missing',
+  EMAIL_FROM_ADDRESS_INVALID: 'the sender address is missing or not valid',
+  EMAIL_FROM_NAME_INVALID: 'the sender name is not valid',
+  EMAIL_REPLY_DOMAIN_INVALID: 'the reply domain is missing or not valid',
+  EMAIL_REPLY_CODE_SECRET_MISSING: 'the reply-code secret is missing or too short',
+  EMAIL_NOTICE_ADDRESS_INVALID: 'the new-inquiry notice address is not valid',
+  RESEND_WEBHOOK_SECRET_INVALID: 'the webhook secret is not valid',
+})
+
+export function isResendEmail(inquiryEmail) {
+  return inquiryEmail?.provider === 'resend' && inquiryEmail.ready === true
+}
+
+export function inquiryEmailRows(inquiryEmail) {
+  const provider = inquiryEmail?.provider
+  if (!inquiryEmail || provider === 'gmail') {
+    return {
+      service: { state: 'on', status: 'Gmail', text: 'Inquiry confirmations and staff replies go through the linked Gmail mailbox (see "Customer email (Gmail)" below). The company email service (Resend) is not in use.' },
+    }
+  }
+  if (!isResendEmail(inquiryEmail)) {
+    const problems = (Array.isArray(inquiryEmail.problems) ? inquiryEmail.problems : [])
+      .map((code) => emailProblemText[code] ?? 'a setting is not valid')
+    const list = problems.length > 0 ? ` Missing or wrong: ${[...new Set(problems)].join('; ')}.` : ''
+    return {
+      service: { state: 'problem', status: 'Off: setup incomplete', text: `No inquiry email is sent or received: the email settings on the server are incomplete.${list} Inquiries are still saved; confirmations wait in the queue.` },
+    }
+  }
+  return {
+    service: { state: 'on', status: 'Resend', text: 'Confirmations and staff replies are sent from the Braunwork company address, and customers\' answers come back to their inquiry. This does not prove that each email arrived; check the inquiry pages.' },
+    notice: inquiryEmail.notice_on === true
+      ? { state: 'on', status: 'Switched on', text: 'The company receives a short email for each new inquiry (name, category and subject only).' }
+      : { state: 'off', status: 'Switched off', text: 'No email is sent to the company for new inquiries; check the Inquiries page.' },
+    reports: inquiryEmail.webhook_on === true
+      ? { state: 'on', status: 'Switched on', text: 'Delivery reports (delivered, bounced) are received for sent emails.' }
+      : { state: 'off', status: 'Not set up', text: 'Sent replies show "No delivery report yet" until the server has a public address for delivery reports. Customer answers are still picked up every few minutes.' },
+  }
+}
+
+// gmail: { connected, mailboxEmail } or { error }; workerOn: boolean;
+// resendInUse: the company email service handles inquiry email instead.
+export function customerEmailRows(gmail, workerOn, resendInUse = false) {
   let mailbox
   if (!gmail || gmail.error) {
     mailbox = { state: 'unknown', status: 'Not checked', text: 'The Gmail connection could not be checked right now.' }
@@ -79,6 +124,12 @@ export function customerEmailRows(gmail, workerOn) {
     }
   } else {
     mailbox = { state: 'off', status: 'No mailbox linked', text: 'No Gmail mailbox is linked. Customer emails (inquiry confirmations and replies) cannot be sent.' }
+  }
+  if (resendInUse) {
+    return {
+      mailbox: { ...mailbox, text: `${mailbox.text} Not used for inquiry email while the company email service (Resend) is in use; its earlier messages stay readable.` },
+      worker: { state: 'off', status: 'Not in use', text: 'Confirmations are sent by the company email service (Resend) instead.' },
+    }
   }
   const worker = workerOn === true
     ? { state: 'on', status: 'Switched on', text: 'This backend sends queued inquiry confirmations in the background (only while a mailbox is linked).' }

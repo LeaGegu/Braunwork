@@ -1,5 +1,5 @@
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import SampleTag from '../components/SampleTag.jsx'
 import { inquiryCategories } from '../data/inquiryCategories.js'
@@ -52,6 +52,29 @@ function Contact() {
   const [formData, setFormData] = useState(initialForm)
   const [errors, setErrors] = useState({})
   const [isSubmitted, setIsSubmitted] = useState(false)
+  // Shown in the "Inquiry sent" window: the first name and the address
+  // the team will answer (only what the visitor typed, kept in the page).
+  const [sentTo, setSentTo] = useState(null)
+  const sentDialog = useRef(null)
+  const sentStatus = useRef(null)
+
+  useEffect(() => {
+    const dialog = sentDialog.current
+    if (!sentTo || !dialog) return
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal()
+    } else {
+      dialog.setAttribute('open', '')
+    }
+  }, [sentTo])
+
+  const closeSentDialog = () => {
+    const dialog = sentDialog.current
+    if (dialog?.open) {
+      if (typeof dialog.close === 'function') dialog.close()
+      else dialog.removeAttribute('open')
+    }
+  }
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const submissionInProgress = useRef(false)
@@ -164,6 +187,10 @@ function Contact() {
       }
 
       setIsSubmitted(true)
+      setSentTo({
+        firstName: inquiry.name.split(/\s+/)[0] ?? '',
+        email: inquiry.email,
+      })
       submissionId.current = null
       setFormData((currentForm) => {
         const unchanged = Object.keys(submittedForm).every(
@@ -375,11 +402,40 @@ function Contact() {
             )}
 
             {isSubmitted && (
-              <div className="bw-alert bw-alert-success" role="status">
-                Thank you. Your inquiry has been submitted successfully.
+              <div className="bw-alert bw-alert-success" ref={sentStatus} role="status" tabIndex={-1}>
+                Thank you. Your inquiry has been sent. Our team will review it and follow up.
               </div>
             )}
           </form>
+
+          <dialog
+            aria-describedby="bw-sent-text"
+            aria-labelledby="bw-sent-title"
+            className="bw-sent"
+            onClose={() => {
+              setSentTo(null)
+              sentStatus.current?.focus()
+            }}
+            ref={sentDialog}
+          >
+            {sentTo && (
+              <>
+                <span aria-hidden="true" className="bw-sent-mark"><Icon name="check" /></span>
+                <p className="bw-sent-eyebrow">Inquiry sent</p>
+                <h3 id="bw-sent-title">
+                  Thank you{sentTo.firstName ? `, ${sentTo.firstName}` : ''}.
+                </h3>
+                <p id="bw-sent-text">
+                  We have received your inquiry. Our team will review your
+                  message and follow up
+                  {sentTo.email ? <> at <strong>{sentTo.email}</strong></> : null}.
+                </p>
+                <button autoFocus className="bw-btn bw-btn-bronze" onClick={closeSentDialog} type="button">
+                  Done
+                </button>
+              </>
+            )}
+          </dialog>
         </div>
       </div>
     </section>
