@@ -235,8 +235,7 @@ one project record.
   Migration 1 (`--from=P16`; done 2026-12-16, `COMMIT` 16:55 PHT);
   P18/P19 are the Activity history A1 (`--from=P18`; done 2026-12-16,
   `COMMIT` 21:42 PHT); P20/P21 are the inquiry email Migration 2
-  (`--from=P20`; built and rehearsed 2026-12-17, **not run on the
-  shared database, needs the owner's approval**). On a real run the runner looks the pooler
+  (`--from=P20`; done 2026-12-17, finished 17:48 PHT). On a real run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
   and off that night.
@@ -296,13 +295,19 @@ one project record.
   reconcile with "Check delivery status", which reuses the same request ID.
 - Email HTML: sanitize with DOMPurify, render in a sandboxed iframe, block
   remote images by default. Treat all email content as untrusted.
-- Inquiry email through Resend (plan steps 4–6, built 2026-12-17, not
-  on the shared database; `docs/email-communication-plan.md`):
+- Inquiry email through Resend (plan steps 4–6, built 2026-12-17;
+  `docs/email-communication-plan.md`):
   `EMAIL_PROVIDER` empty or `gmail` keeps today's Gmail behaviour;
   `resend` switches confirmations, staff replies, the notice and
   received mail to the `resend*` services, and needs Migration 2
-  (`backend/sql/m2_inquiry_email.sql`, not yet approved or applied).
-  Never set `EMAIL_PROVIDER=resend` on a database without M2. Same
+  (`backend/sql/m2_inquiry_email.sql`, SHA-256 `de601d17…`, final
+  `COMMIT` on line 1304; **approved by the owner and applied on the
+  shared database on 2026-12-17 (P20/P21, finished 17:48 PHT), so it
+  and its rollback are final now: never edit them; the rollback has
+  never run there and needs its own approval**). Gmail stays the
+  provider until the owner decides step 9. Never set
+  `EMAIL_PROVIDER=resend` on a database without M2 (the local baseline
+  has none). Same
   safety rules as Gmail: fixed bodies, send-only-once keys, an unsure
   send only ever repeated with the same key. Stack check:
   `node tools/email-sql/stack-check-m2.mjs` on the rehearsal chain.
@@ -405,7 +410,8 @@ Known state (verified from a structure-only export of the shared DB,
   Projects tables (P1) and since 2026-12-15 the two project website
   tables (P2) and the W3 rule change, since 2026-12-16 the Customers
   tables and the `inquiries.customer_id` column (C1) and that night the
-  Activity history (A1), none of which this
+  Activity history (A1), and since 2026-12-17 the inquiry email
+  Migration 2 (M2), none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`

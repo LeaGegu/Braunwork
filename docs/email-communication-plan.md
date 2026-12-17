@@ -109,7 +109,7 @@ Rollback refuses once any new message exists, as for Customers.
 | 4 | Sending behind a switch (provider choice in settings; Gmail stays the default): confirmations, staff replies, the new-inquiry notice | **Built 2026-12-17** (commit `9fe2105`; see "Steps 4–6 record") |
 | 5 | Receiving: webhook, regular check, reply codes, held review page, delivery status | **Built 2026-12-17** |
 | 6 | Tests: mocks, fake-API browser checks, real backend against a throwaway database with a fake provider | **Passed 2026-12-17** (stack check 38/38; the M2 SQL needed no change) |
-| 7 | Shared database stage for Migration 2 | **Runner phases P20/P21 built and rehearsed 2026-12-17** (see "Step 7 record"); the live run needs the owner's approval |
+| 7 | Shared database stage for Migration 2 | **Done 2026-12-17** (approved by the owner; P0 17:45, P20 17:46, P21 finished 17:48 PHT; every phase as expected; see "Step 7 record") |
 | 8 | Live test with test addresses only, through the real backend | Owner's approval |
 | 9 | Switch confirmations and replies to Resend; retire the Gmail inbox listing and import (hidden, data kept) | Owner's approval |
 | 10 | Disconnect Gmail only after step 9 is verified; Gmail tables and messages stay readable | Owner's approval |
@@ -283,6 +283,24 @@ phases. Nothing has run on the shared database.
   pages, so the confirmation worker cannot hold those tables.
 - After a successful live run nothing uses Migration 2 until
   `EMAIL_PROVIDER=resend` is set (step 9, owner's decision).
+
+**Shared stage, 2026-12-17: PASS** (`node tools/shared-db/apply.mjs
+--from=P20` in a console window the owner typed into; the owner's
+backend was off throughout). P0 (17:45 PHT): the same database as
+after A1 (`67304a56…4571ffb962`), nothing waiting or locked, backup
+copy saved (26 tables). P20: readiness and the existing checks as
+expected; dry run passed the check inside the transaction, `ROLLBACK`
+(6.9 s); exports and every stored row unchanged. P21: readiness again,
+the check passed, `COMMIT` (6.4 s); judged from outside without a
+problem; every existing table's rows unchanged (the three changed
+tables compared without the new columns); the existing checks and the
+M2 checks (the five expected refusals) passed and were rolled back;
+the five new tables empty afterwards; the schema export lost exactly
+the 4 known lines and gained 1342; roles unchanged; no recovery
+report. Shared structure after M2: `b0a40f3a…ccb00b75fcb` (differs
+from the rehearsed `18a76aa6…` in the same two known lines). A second
+run is refused by the readiness check. Nothing uses Migration 2 until
+`EMAIL_PROVIDER=resend` is set (step 9).
 
 ## What this plan does not do
 

@@ -3529,8 +3529,21 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   on): every phase as expected, every stored row unchanged, the same
   structure.
   Frontend/shared/tools 336/336, lint passed. Details:
-  `docs/email-communication-plan.md`, "Step 7 record". Next: the
-  owner's approval for the live P20 dry run and P21.
+  `docs/email-communication-plan.md`, "Step 7 record".
+- **Migration 2 applied on the shared database, 2026-12-17 (approved
+  by the owner): PASS.** `--from=P20` in a console window the owner
+  typed into, backend off. P0 17:45 PHT (same database as after A1,
+  `67304a56…`; backup saved, 26 tables); P20 dry run passed the check
+  inside the transaction and ended in `ROLLBACK`, nothing changed;
+  P21 `COMMIT` (6.4 s), finished 17:48 PHT: judged from outside
+  without a problem, every existing row unchanged, the existing checks
+  and the M2 checks passed (rolled back), new tables empty, schema
+  export 4 known lines rewritten and 1342 added, roles unchanged, no
+  recovery report. Shared structure after M2: `b0a40f3a…ccb00b75fcb`
+  (differs from the rehearsed `18a76aa6…` in the same two known
+  lines). Gmail is still the provider: nothing uses Migration 2 until
+  `EMAIL_PROVIDER=resend` (step 9, the owner's decision). Next: step 8,
+  a live test with test addresses only (owner's approval).
 
 ## Next steps
 
