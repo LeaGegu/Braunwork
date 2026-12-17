@@ -3601,8 +3601,8 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   revocation was not confirmed (a first attempt at 23:16 was cut off by
   the backend's watch-mode restart and may already have revoked it).
   Imported Gmail messages stay readable. The two older key files from
-  2026-11-26 were deleted at the owner's request. Open: a look at the
-  testing mailbox's Google Account (owner).
+  2026-11-26 were deleted at the owner's request; the owner's look at
+  the testing mailbox's Google Account found no Braunwork access left.
   Details: `docs/email-communication-plan.md`, "Step 10 record".
 
 ## Next steps

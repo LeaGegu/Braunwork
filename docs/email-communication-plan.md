@@ -518,10 +518,10 @@ PC, then removes the "mailbox linked" record.
   (earlier connections; the route deletes only the current one) were
   deleted at the owner's request the same night; the folder
   `backend/.google-oauth-secrets/` is empty.
-- **Open (owner's choice):** Google's side is confirmed only by a look
-  at the testing mailbox's Google Account (Security → third-party
-  connections), where Braunwork's access can be removed for every key
-  at once.
+- **Google's side (owner's look, same night):** the testing mailbox's
+  Google Account, "Third-party apps & services", lists nothing related
+  to Braunwork, so Google no longer gives the system access to that
+  mailbox (most likely cancelled by the first attempt at 23:16).
 
 ## What this plan does not do
 

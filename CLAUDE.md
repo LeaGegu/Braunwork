@@ -322,8 +322,10 @@ one project record.
   stays until step 10 (owner's approval). Short live test passed
   (plan, "Step 9 record"). **Step 10 (2026-12-17, 23:32 PHT): Gmail
   disconnected** through the existing admin route (no Disconnect button
-  exists); Google's revocation not confirmed; the two older key files from
-  2026-11-26 were deleted too (plan, "Step 10 record"). Lesson: the owner's
+  exists); the route could not confirm Google's revocation, but the
+  owner's look at the mailbox's Google Account found no Braunwork
+  access left; the two older key files from 2026-11-26 were deleted too
+  (plan, "Step 10 record"). Lesson: the owner's
   `node --watch` backend restarts on ANY file activity in `backend/`
   (even a file read that updates its last-opened time, or deleting a
   folder), so never create, delete or touch files there while a live
