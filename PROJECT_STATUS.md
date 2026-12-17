@@ -3425,6 +3425,36 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   - *Not verified:* the requests a staff member must be refused (the
     prepared staff sign-in check of 2026-12-15 was not run; only the
     owner's own look as the test staff member).
+- **DMARC record and branded invitation email, 2026-12-17.**
+  - *DMARC:* the owner added, in their own Cloudflare login and guided
+    step by step, a TXT record `_dmarc.braunwork.com` =
+    `v=DMARC1; p=none;` (DNS only, TTL Auto), the record Resend
+    recommends. Checked from outside at 10:55 PHT through Cloudflare's
+    and Google's public DNS-over-HTTPS: both answer with exactly that
+    value. `p=none` only reports and blocks nothing; no report address
+    (`rua`), because the domain receives no mail. The three Resend
+    records under `mail` are unchanged; `braunwork.com` itself still
+    has no MX, A or other TXT record. Possible later hardening (not
+    done, owner's decision): a stricter policy once real sending is
+    proven, and SPF `v=spf1 -all` plus a null MX on the root, which
+    sends no mail.
+  - *Invitation email:* a branded "Invite user" template in
+    `docs/email-templates/invite-user.html` (README beside it):
+    Braunwork palette, Marcellus/Manrope with Georgia/Arial fallbacks,
+    table layout with inline styles, logo, greeting with the invited
+    person's name (`{{ .Data.full_name }}`, plain "Hello," without
+    one), "Accept invitation" button and backup link
+    (`{{ .ConfirmationURL }}`). The logo is served from this public
+    repository at a commit-pinned GitHub address (`959019e…`), because
+    nothing is hosted yet; it disappears if the repository is made
+    private, and should point at `braunwork.com` once the site is
+    live. Checked by rendering it in headless Edge at desktop and
+    375 px phone width (sample values filled in). **Not yet in use:**
+    the owner pastes it into the Supabase dashboard (Authentication →
+    Emails → Templates → Invite user, subject "You're invited to
+    Braunwork"); not seen in a real mail app yet.
+  - `docs/email-communication-plan.md` marks step 1 (staff-invitation
+    sender) done; step 0 (the owner's decisions) is open.
 
 ## Next steps
 

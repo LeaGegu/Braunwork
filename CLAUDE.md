@@ -1642,12 +1642,17 @@ only for work that is implemented and verified.
    ("Braunwork Builders Corporation"); the domain `mail.braunwork.com`
    is verified in Resend, its DNS records added by Resend's Cloudflare
    "Auto configure" and approved by the owner in their own login (only
-   under `mail.braunwork.com`; `braunwork.com` itself has no record).
+   under `mail.braunwork.com`; on `braunwork.com` itself only the
+   DMARC TXT `_dmarc` = `v=DMARC1; p=none;`, added by the owner on
+   2026-12-17 and checked from outside).
    The owner entered the new Resend key in Supabase's SMTP settings
    themselves. A test invitation ("Test Staff (verification)", role
    Staff, no inquiry access, an address of the owner's choosing)
    arrived, the account was set up and signed in; Activity names the
-   owner as the inviter and System shows the attempt accepted. Details:
+   owner as the inviter and System shows the attempt accepted. A
+   branded "Invite user" template is in `docs/email-templates/` (the
+   owner pastes it into the Supabase dashboard; its logo is a
+   commit-pinned GitHub address until the site is hosted). Details:
    `PROJECT_STATUS.md`, "Staff invitations work again". Earlier
    record: `POST /api/admin/staff` answered 503 because Supabase Auth answered
    the invitation with HTTP 500 (it cannot send the email). No account

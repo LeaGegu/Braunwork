@@ -57,9 +57,13 @@ their conversation), Customers (profiles, contacts, links) and Projects
   stores, the Gmail send and Sent-folder search, Gmail thread IDs,
   `gmail_*` columns and their format checks (the confirmation queue's
   "sent" state requires Gmail IDs), RPC names, and "Gmail" wording.
-- **Staff invitations** use Supabase Auth's own SMTP, already pointed at
-  Resend's shared test sender; they fail for every other address until
-  a verified sender exists (known risk 4a).
+- **Staff invitations** use Supabase Auth's own SMTP. Since 2026-12-17
+  it sends through the company's Resend account from the verified
+  subdomain `mail.braunwork.com` (`noreply@mail.braunwork.com`), and
+  invitations work (known risk 4a fixed). A branded "Invite user"
+  template is in `docs/email-templates/` (pasted into the dashboard by
+  the owner). The root domain `braunwork.com` sends and receives no
+  mail.
 
 ## Recommended design (provider: Resend, not yet approved)
 
@@ -99,7 +103,7 @@ Rollback refuses once any new message exists, as for Customers.
 | # | Step | Needs |
 |---|---|---|
 | 0 | Owner decisions: the domain and who can add DNS records; Resend account and plan; sender name and address; who gets the "new inquiry" notice; privacy and retention; a look at Supabase's backups page | Owner |
-| 1 | Staff-invitation sender: Supabase Auth SMTP with the verified domain (a dashboard setting, no code); then the deferred live staff sign-in checks | Owner (domain verified) |
+| 1 | Staff-invitation sender: Supabase Auth SMTP with the verified domain (a dashboard setting, no code); then the deferred live staff sign-in checks | **Done 2026-12-17** (sender verified, test invitation received, staff sign-in seen; the refusal requests are optional) |
 | 2 | Capability test with the owner's Resend account and test data only (Resend's own `…resend.app` receiving address, no company DNS): email kept while the webhook is off, large attachments, threading in Gmail and Outlook, spam on the reply address | Owner's approval and key |
 | 3 | Migration 2 written and rehearsed on throwaway databases; runner phases with checks inside the transaction | Code only |
 | 4 | Sending behind a switch (provider choice in settings; Gmail stays the default): confirmations, staff replies, the new-inquiry notice | Code only |
