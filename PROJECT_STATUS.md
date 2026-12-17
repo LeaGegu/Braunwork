@@ -3573,8 +3573,11 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   screen-reader-only style is defined (fixes "Sent / : No delivery
   report yet."); the contact form opens an "Inquiry sent" window after
   a successful submit. Backend 485/485, frontend/shared/tools 338/338,
-  browser checks all passed (public 25/25). Not yet seen in a real
-  mailbox. Details: `docs/email-communication-plan.md`, "After step 8".
+  browser checks all passed (public 25/25). Seen in a real mailbox the
+  same evening (short live check, Resend on for the check only, one
+  test inquiry "TEST branded emails – please ignore" left there); the
+  logo then moved onto a white top at the owner's choice. Details:
+  `docs/email-communication-plan.md`, "After step 8".
 
 ## Next steps
 

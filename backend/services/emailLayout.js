@@ -72,12 +72,16 @@ export function renderEmail({
   bodyHtml,
   closingHtml = '',
   belowCard = '',
-  logoWidth = 210,
+  logoWidth = 250,
 }) {
-  const logoHeight = Math.round((logoWidth * 73) / 210);
+  const logoHeight = Math.round((logoWidth * 257) / 741);
+  const logo = `<img src="${EMAIL_LOGO_URL}" width="${logoWidth}" height="${logoHeight}" alt="Braunwork" style="display:block; width:${logoWidth}px; height:auto; border:0; outline:none; text-decoration:none; font-family:${SERIF}; font-size:26px; color:${COLORS.ink};">`;
   const parts = [];
-  parts.push(`<tr><td style="height:4px; line-height:4px; font-size:4px; background:${COLORS.bronze};">&nbsp;</td></tr>`);
-  parts.push(`<tr><td align="center" class="bw-pad" style="padding:36px 48px ${heading ? 8 : 28}px 48px;"><img src="${EMAIL_LOGO_URL}" width="${logoWidth}" height="${logoHeight}" alt="Braunwork" style="display:block; width:${logoWidth}px; height:auto; border:0; outline:none; text-decoration:none; font-family:${SERIF}; font-size:26px; color:${COLORS.ink};"></td></tr>`);
+  // The logo on pure white above a bronze line: the logo's light arches
+  // and thin letters fade on the ivory card (chosen by the owner,
+  // 2026-12-17, over a dark band).
+  parts.push(`<tr><td align="center" class="bw-pad" style="padding:36px 48px 30px 48px; background:#ffffff; border-bottom:3px solid ${COLORS.bronze};">${logo}</td></tr>`);
+  parts.push(`<tr><td style="height:${heading ? 4 : 32}px; line-height:4px; font-size:4px;">&nbsp;</td></tr>`);
   if (eyebrow) {
     parts.push(`<tr><td align="center" class="bw-pad" style="padding:24px 48px 0 48px; font-family:${SANS}; font-size:11px; line-height:16px; font-weight:700; letter-spacing:3px; text-transform:uppercase; color:${COLORS.bronzeText};">${escapeHtml(eyebrow)}</td></tr>`);
   }
@@ -86,7 +90,7 @@ export function renderEmail({
     parts.push(`<tr><td align="center" style="padding:20px 0 0 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="width:48px; height:1px; line-height:1px; font-size:1px; background:${COLORS.rule};">&nbsp;</td></tr></table></td></tr>`);
     parts.push(row(bodyHtml, 'padding-top:28px;'));
   } else {
-    parts.push(row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid ${COLORS.line}; padding-top:28px;">${bodyHtml}</td></tr></table>`));
+    parts.push(row(bodyHtml));
   }
   if (closingHtml) {
     parts.push(row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid ${COLORS.line}; padding-top:20px;">${closingHtml}</td></tr></table>`, 'padding-top:8px;'));

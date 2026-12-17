@@ -401,8 +401,19 @@ At the owner's request, with no database or settings change:
 Tests: backend 485/485 (with the new email and poller tests); frontend,
 shared and tools 338/338 (System 8/8); browser checks all suites
 passed (public 25/25 with the new contact-form checks, Settings 30/30).
-Not seen yet: the designed emails in a real mailbox (needs Resend
-switched on again, the owner's approval).
+**Short live check of the designed emails (2026-12-17, about
+21:55–22:20 PHT, approved by the owner):** Resend on for the check only
+(five test settings added and removed in the no-display way; no
+new-inquiry notice; a temporary sending-only key `branded-test` the
+owner created and removes). The owner sent one test inquiry ("TEST
+branded emails – please ignore", stays on the live system); the page
+showed the confirmation as Sent; one staff reply was sent from the
+page. Both arrived designed in the test inbox. The owner found the logo
+hard to see on the ivory card; of two options (dark band with a white
+panel, or white top), the owner chose **the white top**: the logo
+larger on pure white above a bronze line, for the confirmation and the
+replies. Picture previews checked at desktop and phone width; the
+changed design itself was not sent again.
 
 ## What this plan does not do
 

@@ -131,7 +131,7 @@ export function replyHtml(subject, body) {
   return renderEmail({
     title: cleanHeaderText(subject, 'Braunwork Builders Corporation'),
     preheader: '',
-    logoWidth: 170,
+    logoWidth: 210,
     bodyHtml: textToParagraphs(body),
     closingHtml: textToParagraphs(
       'To continue the conversation, simply reply to this email.',
