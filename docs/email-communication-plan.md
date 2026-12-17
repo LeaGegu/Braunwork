@@ -106,10 +106,10 @@ Rollback refuses once any new message exists, as for Customers.
 | 1 | Staff-invitation sender: Supabase Auth SMTP with the verified domain (a dashboard setting, no code); then the deferred live staff sign-in checks | **Done 2026-12-17** (sender verified, test invitation received, staff sign-in seen; the refusal requests are optional) |
 | 2 | Capability test with the owner's Resend account and test data only (Resend's own `…resend.app` receiving address, no company DNS): email kept while the webhook is off, large attachments, threading in Gmail and Outlook, spam on the reply address | **Done 2026-12-17** (11 passed, 3 failed with one cause, Outlook not tested; see below) |
 | 3 | Migration 2 written and rehearsed on throwaway databases; runner phases with checks inside the transaction | **SQL written and rehearsed 2026-12-17** (`backend/sql/m2_inquiry_email.sql` + rollback; `tools/email-sql/rehearse-m2.mjs` 80/80 on two fresh copies at the A1 state). Runner phases deferred to just before step 7, so steps 4–6 can still adjust the SQL before it is pinned |
-| 4 | Sending behind a switch (provider choice in settings; Gmail stays the default): confirmations, staff replies, the new-inquiry notice | **Built 2026-12-17** (not committed; see "Steps 4–6 record") |
+| 4 | Sending behind a switch (provider choice in settings; Gmail stays the default): confirmations, staff replies, the new-inquiry notice | **Built 2026-12-17** (commit `9fe2105`; see "Steps 4–6 record") |
 | 5 | Receiving: webhook, regular check, reply codes, held review page, delivery status | **Built 2026-12-17** |
 | 6 | Tests: mocks, fake-API browser checks, real backend against a throwaway database with a fake provider | **Passed 2026-12-17** (stack check 38/38; the M2 SQL needed no change) |
-| 7 | Shared database stage for Migration 2 | Owner's approval |
+| 7 | Shared database stage for Migration 2 | **Runner phases P20/P21 built and rehearsed 2026-12-17** (see "Step 7 record"); the live run needs the owner's approval |
 | 8 | Live test with test addresses only, through the real backend | Owner's approval |
 | 9 | Switch confirmations and replies to Resend; retire the Gmail inbox listing and import (hidden, data kept) | Owner's approval |
 | 10 | Disconnect Gmail only after step 9 is verified; Gmail tables and messages stay readable | Owner's approval |
@@ -224,6 +224,65 @@ reject, deciding twice refused). Build the throwaway chain first
   regular check (full-access key) is the way mail arrives.
 - Not yet seen with real Resend: everything above ran against stand-ins
   (step 8).
+
+## Step 7 record (2026-12-17, runner and throwaway databases only)
+
+The shared-database runner `tools/shared-db/apply.mjs` has two new
+phases for Migration 2 (`--from=P20`), built like the Customers and A1
+phases. Nothing has run on the shared database.
+
+- **P20:** read-only readiness (every earlier stage there, W3,
+  Customers and A1 exactly, nothing of M2 yet, the three tables M2
+  changes in their state before it), the existing checks (rolled
+  back), then a dry run of the pinned file with a check inside the
+  transaction (ends in `ROLLBACK`; exports and stored rows must be
+  unchanged).
+- **P21:** readiness again, then the file with the same check right
+  before its `COMMIT`; afterwards a look from outside (five new tables,
+  thirteen functions, two read policies, the three changed tables
+  exactly "before + the designed changes", everything else and every
+  stored row as before), the existing checks, the M2 checks
+  (`tools/shared-db/sql/verify_m2.sql`: one fake inquiry and two fake
+  received emails, rolled back; it never claims real confirmation jobs
+  or notices), and the schema export (exactly 4 known lines rewritten,
+  1342 added). Any failure after the start writes `P21_RECOVERY.txt`;
+  nothing is undone automatically and no setting is changed.
+- New files: `tools/shared-db/sql/m2_snapshot.sql` (read only),
+  `m2_gate.sql` (the check inside the transaction),
+  `verify_m2.sql`; `tools/email-sql/gate-check-m2.mjs` (proves the
+  check refuses each kind of mismatch before the `COMMIT`);
+  `tools/email-sql/prior-mail.mjs` (fake email history for the copy).
+- Pins: the file `de601d17…` (unchanged since step 3); the composed
+  scripts dry `5d6ffaae…`, apply `410813dd…`; structure after M2
+  `18a76aa6…` (`LOCAL_EXPECTED.afterM2`).
+- Results (throwaway containers, fake data): unit tests 53/53
+  (`node --test tools/shared-db/`); the check inside the transaction
+  41/41 (a control dry run plus 40 deliberate mismatches, each refused
+  before the `COMMIT` with exactly the expected keys, nothing kept);
+  the runner from P1 on a bare copy of the shared structure: every
+  phase P0–P21 as expected, structure after M2 `18a76aa6…`;
+  and the runner from P20 on a
+  copy at the A1 state in use (fake data, backup copy on): every phase
+  as expected, the same structure after M2. The A1 rehearsal on that
+  copy: 84/84. The last P20 run and the 41/41 were on a copy that
+  also had an email history like the shared database's
+  (`tools/email-sql/prior-mail.mjs`: received, sent and internal-note
+  messages, a Gmail attachment, a Gmail reply, and sent, uncertain and
+  unconfirmed confirmation jobs): the new rules accepted those rows and
+  every stored row was unchanged after the change.
+- Found on the way: after A1, the Customers tables carry A1's two
+  recorder triggers, so the M2 readiness expects Customers "plus the
+  A1 recorders" (structure hash measured after A1). The two older rule
+  lines that print differently on the shared database are not among
+  the 4 lines M2 rewrites, so the line check holds there.
+- **Lock risk on the live run:** the three `ALTER TABLE` statements
+  wait at most 5 s for the inquiry tables. If the backend is busy
+  with them at that moment, the change stops before anything is kept
+  and can simply be started again. Recommended: the owner stops their
+  backend for the few minutes of the run and nobody uses the admin
+  pages, so the confirmation worker cannot hold those tables.
+- After a successful live run nothing uses Migration 2 until
+  `EMAIL_PROVIDER=resend` is set (step 9, owner's decision).
 
 ## What this plan does not do
 

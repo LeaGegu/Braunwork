@@ -21,6 +21,9 @@ import {
   ACTIVITY_ACL, ACTIVITY_CHECKS, ACTIVITY_COMPOSED, ACTIVITY_FUNCTIONS, ACTIVITY_GATE_ERROR, ACTIVITY_GATE_EXACT, ACTIVITY_GATE_NOTICE, ACTIVITY_GATE_UNCHANGED, ACTIVITY_GRANTS,
   ACTIVITY_RECORDERS, ACTIVITY_TABLE_SECURITY, ACTIVITY_TRIGGERS, ACTIVITY_VERIFY_ERRORS, activityCommitted, activityComposeProblems, activityDataChanges, activityExpected,
   activityReadiness, activityRecoveryReport, activityTableTriggerProblems, composeActivity, judgeActivity, judgeActivityVerify,
+  M2_ACL, M2_ALTERED_DELTA, M2_ALTERED_TABLES, M2_COMPOSED, M2_FUNCTIONS, M2_GATE_ERROR, M2_GATE_EXACT, M2_GATE_NOTICE, M2_GATE_UNCHANGED, M2_GRANTS,
+  M2_NEW_TABLES, M2_SCHEMA_DIFF, M2_VERIFY_ERRORS, composeM2, judgeM2, judgeM2Verify, m2AlteredAfter, m2Committed, m2ComposeProblems, m2DataChanges,
+  m2Expected, m2Readiness, m2RecoveryReport, m2SchemaDiffProblems, customersExpectedAfterA1,
   stoppedRecord, lookupAddress, toolErrorLine,
 } from './apply.mjs';
 
@@ -44,9 +47,13 @@ const builtInPageContent = W2_INPUTS.seed;
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
 
-test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, then A1)', () => {
+test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, then M2)', () => {
   assert.deepEqual(pinProblems(), []);
-  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity']);
+  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2']);
+  // M2 (inquiry email): the hand-written file that was reviewed and rehearsed (not approved for the shared database).
+  assert.equal(CHANGES.m2.file, 'backend/sql/m2_inquiry_email.sql');
+  assert.equal(CHANGES.m2.sha256, 'de601d17197a3b95c7ae162ce7ddd94902fa9fdc92d853ae12b25fa04d4f37b5');
+  assert.equal(CHANGES.m2.commitLine, 1304);
   // A1 (activity history): the hand-written file that was reviewed and rehearsed (not approved for the shared database).
   assert.equal(CHANGES.activity.file, 'backend/sql/a1_activity_log.sql');
   assert.equal(CHANGES.activity.sha256, '4eac60d6f10840c1b6ef01fa44482e04191188cbfd6f14b7fcae31c0352012e3');
@@ -86,9 +93,10 @@ test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, P
     afterW3: 'b1269d0bb7a380fade7179099d1b6b33563b824decf90d3dfff2479368a69895',
     afterCustomers: '3cc420b952b319a16a56f7655909a7c7e57b0f47450770761215192f05b2d139',
     afterActivity: '6cd2dc2c7573bc0cf65b621da6b6cc1f3865fce5101f084a68670eed2b98da20',
+    afterM2: '18a76aa6697c5bcdf9dbda9374deccddd4a7c3967d3da8a77812ce15bd674811',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
-  assert.equal(pinProblems(REPO, changed).length, 9);
+  assert.equal(pinProblems(REPO, changed).length, 10);
 });
 
 test('dry runs: exact copies with only the final COMMIT line changed to ROLLBACK (line endings kept), no COMMIT left', () => {
@@ -308,7 +316,7 @@ test('verify.sql: the staff check runs as service_role inside a savepoint that i
 });
 
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
-  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19']);
+  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21']);
   // Customers: P16 runs the existing checks (rolled back) after its readiness
   // check and before its dry run, so a fault unrelated to Customers stops
   // there, before any change; P17 marks the change as started (for the
@@ -330,8 +338,17 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(p19.indexOf("stopIf('P19', data.readinessProblems, data);") < p19.indexOf('p19.started = true;'));
   assert.ok(p19.indexOf('p19.started = true;') < p19.indexOf("change('P19', 'activity', 'apply')"));
   assert.ok(p19.lastIndexOf('p19.done = true;') > p19.lastIndexOf("stopIf('P19'"));
+  // M2 the same way: P20 runs the existing checks before its dry run; P21 marks the change as started right before it.
+  const p20 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P20') {"), runnerSource.indexOf("} else if (ph.id === 'P21') {"));
+  const order20 = ["stopIf('P20', data.readinessProblems, data);", "verify('P20', 5, data);", "stopIf('P20', data.verifyProblems, data);", "change('P20', 'm2', 'dry')"].map((s) => p20.indexOf(s));
+  assert.ok(order20.every((i, k) => i > 0 && (k === 0 || i > order20[k - 1])), JSON.stringify(order20));
+  const p21 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P21') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  assert.ok(p21.indexOf("stopIf('P21', data.readinessProblems, data);") > 0);
+  assert.ok(p21.indexOf("stopIf('P21', data.readinessProblems, data);") < p21.indexOf('p21.started = true;'));
+  assert.ok(p21.indexOf('p21.started = true;') < p21.indexOf("change('P21', 'm2', 'apply')"));
+  assert.ok(p21.lastIndexOf('p21.done = true;') > p21.lastIndexOf("stopIf('P21'"));
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
-  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql']) {
+  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql']) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
     assert.match(code, /^BEGIN READ ONLY;$/m, f);
@@ -2009,6 +2026,339 @@ test('A1 SQL and its checks: one transaction; no right for anyone except running
   for (const m of updates) assert.ok(['va_project', 'va_customer'].includes(m[1]), m[0]);
   assert.ok(!/INSERT INTO public\.(inquiries|staff_profiles|customers)\b/.test(vcode));
   assert.equal(Object.keys(ACTIVITY_VERIFY_ERRORS).length, 6);
+});
+
+// ---- Inquiry email (M2): P20/P21 ----
+
+// sql/m2_snapshot.sql before M2 (shape as read in the rehearsal of 2026-12-17; the three changed tables shortened).
+const m2Before = () => ({
+  m_order: { w1: true, activity: true, projects: 3, customers: 4, migration_a: true, w2_documents: W2_ALL_KEYS.length, project_website: 2, activity_triggers: 8, inquiry_customer_column: true },
+  m_prereqs: { roles: true, bypassrls: true, can_act_as: true, active_admin: true, gmail_tables: true, owns_the_three: true, staff_readable: true, auth_uid_reads_claims: true, migration_a_functions: true },
+  m_tables: {}, m_rows: Object.fromEntries(M2_NEW_TABLES.map((t) => [t, null])), m_policies: [], m_grants: {}, m_public_grants: { count: 0 }, m_functions: {},
+  m_triggers: [], m_checks: [], m_realtime: [],
+  m_structure: { tables: 'd41d8cd98f00b204e9800998ecf8427e', functions: 'd41d8cd98f00b204e9800998ecf8427e' },
+  m_acl: { tables: {}, columns: {}, functions: {} },
+  m_new_values: Object.fromEntries(M2_ALTERED_TABLES.map((t) => [t, null])),
+  m_altered: {
+    'public.inquiry_messages': { columns: { id: 'uuid|true|gen_random_uuid()|', direction: 'text|true||' }, constraints: { inquiry_messages_pkey: 'PRIMARY KEY (id)|true' },
+      indexes: { inquiry_messages_pkey: 'CREATE UNIQUE INDEX inquiry_messages_pkey ON public.inquiry_messages USING btree (id)' }, kept: 'k1' },
+    'public.inquiry_attachments': { columns: { id: 'uuid|true|gen_random_uuid()|', gmail_attachment_id: 'text|true||' }, constraints: { inquiry_attachments_pkey: 'PRIMARY KEY (id)|true' },
+      indexes: {}, kept: 'k2' },
+    'braunwork_private.inquiry_confirmation_emails': { columns: { id: 'uuid|true||', status: 'text|true||' },
+      constraints: { inquiry_confirmation_sent_state: 'CHECK (old)|true', inquiry_confirmation_emails_pkey: 'PRIMARY KEY (id)|true' }, indexes: {}, kept: 'k3' },
+  },
+  m_other_tables: { md5: '1a', count: 21 }, m_other_functions: { md5: '2b', count: 76 }, m_other_relations: { md5: '3c', count: 3 },
+  m_roles: { roles: '4d', memberships: '5e' }, m_schemas: { schemas: '6f', publications: '70', default_rights: '81' },
+  m_data: { 'public.inquiries': { md5: 'a', rows: 3 }, 'public.inquiry_messages': { md5: 'b', rows: 5 } },
+});
+// Customers as read once A1 is there (A1's recorders on two of its tables).
+const customersAfterA1 = () => ({ ...customersAfter(), ...customersExpectedAfterA1() });
+const m2After = () => {
+  const b = m2Before();
+  const want = m2Expected();
+  delete want.m_altered_delta;
+  return { ...b, ...want, m_altered: m2AlteredAfter(b.m_altered) };
+};
+const m2Pre = () => ({ ...activityOthers(true), customers: customersAfterA1(), activity: activityAfter(), m2: m2Before() });
+const m2Post = () => ({ ...activityOthers(true), customers: customersAfterA1(), activity: activityAfter(), m2: m2After() });
+
+test('M2 readiness: every earlier stage there (W3, Customers and A1 exactly), nothing of M2 yet, the three tables in their state before it; a second run stops here', () => {
+  assert.deepEqual(m2Readiness(m2Before(), activityAfter(), customersAfterA1(), w3Exact()), []);
+  const bad = (change, match, changeAct = () => {}) => {
+    const s = m2Before();
+    const act = activityAfter();
+    change(s);
+    changeAct(act);
+    const problems = m2Readiness(s, act, customersAfterA1(), w3Exact());
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((s) => { s.m_order.migration_a = false; }, /Migration A is not applied/);
+  bad((s) => { s.m_order.customers = 3; }, /Customers is not applied/);
+  bad((s) => { s.m_order.activity = false; }, /activity history \(A1\) is not applied/);
+  bad((s) => { s.m_order.activity_triggers = 7; }, /activity history \(A1\) is not applied/);
+  bad(() => {}, /A1\) is not exactly as designed here: a_acl/, (a) => { a.a_acl.tables.activity_log = '{postgres=arwdDxtm/postgres,anon=r/postgres}'; });
+  assert.ok(m2Readiness(m2Before(), activityAfter(), customersAfterA1(), { ...w3Exact(), w3_fields_rule: { count: 2 } }).some((p) => /W3 is not applied here exactly/.test(p)));
+  assert.ok(m2Readiness(m2Before(), activityAfter(), undefined, w3Exact()).some((p) => /Customers is not exactly as designed/.test(p)));
+  // Customers as before A1 (no recorders on its tables) is not the state M2 expects.
+  assert.match(m2Readiness(m2Before(), activityAfter(), customersAfter(), w3Exact()).join(), /Customers is not exactly as designed here: c_triggers, c_structure/);
+  // Anything of M2 already there.
+  bad((s) => { s.m_tables['public.inbound_emails'] = {}; }, /an M2 table already exists: public\.inbound_emails/);
+  bad((s) => { s.m_rows['public.inbound_emails'] = 0; }, /can already be counted/);
+  bad((s) => { s.m_functions['public.reserve_email_reply(uuid)'] = {}; }, /an M2 function already exists/);
+  bad((s) => { s.m_policies = ['p']; }, /a trigger, rule, policy or right of an M2 table already exists/);
+  bad((s) => { s.m_acl.functions.x = ''; }, /a right on an M2 object already exists/);
+  bad((s) => { s.m_new_values['public.inquiry_messages'] = 0; }, /a new M2 column already exists/);
+  bad((s) => { s.m_altered['public.inquiry_messages'].columns.provider = 'text|false||'; }, /inquiry_messages already has the column\(s\) provider/);
+  bad((s) => { s.m_altered['public.inquiry_attachments'].columns.gmail_attachment_id = 'text|false||'; }, /gmail_attachment_id is not a required text column/);
+  bad((s) => { s.m_altered['public.inquiry_messages'].constraints.inquiry_messages_provider_check = 'CHECK (x)|true'; }, /already has the rule\(s\) or key\(s\) inquiry_messages_provider_check/);
+  bad((s) => { delete s.m_altered['braunwork_private.inquiry_confirmation_emails'].constraints.inquiry_confirmation_sent_state; }, /does not have the rule\(s\) M2 replaces: inquiry_confirmation_sent_state/);
+  bad((s) => { s.m_altered['public.inquiry_attachments'].indexes.inquiry_attachments_message_provider_attachment_key = 'x'; }, /already has the index\(es\)/);
+  bad((s) => { delete s.m_altered['public.inquiry_messages']; }, /public\.inquiry_messages could not be read/);
+  bad((s) => { s.m_altered['public.other'] = {}; }, /not exactly the three tables/);
+  // What M2's own preflight and the checks after it rely on.
+  bad((s) => { s.m_prereqs.owns_the_three = false; }, /does not own the three tables/);
+  bad((s) => { s.m_prereqs.bypassrls = false; }, /may not bypass row-level security/);
+  bad((s) => { s.m_prereqs.roles = false; }, /braunwork_function_owner, service_role or authenticated is missing/);
+  bad((s) => { s.m_prereqs.migration_a_functions = false; }, /Migration A confirmation functions/);
+  bad((s) => { s.m_prereqs.gmail_tables = false; }, /Gmail reply tables are missing/);
+  bad((s) => { s.m_prereqs.active_admin = false; }, /no active administrator/);
+  bad((s) => { s.m_prereqs.auth_uid_reads_claims = false; }, /recognise nobody/);
+  bad((s) => { s.m_prereqs.can_act_as = false; }, /cannot act as the API roles/);
+  bad((s) => { s.m_data = {}; }, /stored rows could not be read/);
+  bad((s) => { delete s.m_other_functions; }, /m_other_functions could not be read/);
+  bad((s) => { s.m_schemas.default_rights = null; }, /m_schemas could not be read/);
+  assert.deepEqual(m2Readiness(undefined, activityAfter(), customersAfterA1(), w3Exact()), ['the M2 snapshot could not be read']);
+  assert.deepEqual(m2Readiness({}, activityAfter(), customersAfterA1(), w3Exact()), ['the M2 snapshot could not be read']);
+  // The state after the change is itself "not ready": a second run stops here.
+  const second = m2Readiness(m2After(), activityAfter(), customersAfterA1(), w3Exact());
+  for (const match of [/an M2 table already exists/, /can already be counted/, /an M2 function already exists/, /a new M2 column already exists/, /already has the column/, /already has the index/]) {
+    assert.ok(second.some((p) => match.test(p)), String(match));
+  }
+});
+
+test('M2: the three changed tables after it are exactly "before + the designed changes"; stored rows compared table by table', () => {
+  const before = m2Before().m_altered;
+  const after = m2AlteredAfter(before);
+  assert.deepEqual(Object.keys(after).sort(), [...M2_ALTERED_TABLES].sort());
+  // gmail_attachment_id becomes optional; the confirmation rule is replaced under the same name; nothing else of the table changes.
+  assert.equal(after['public.inquiry_attachments'].columns.gmail_attachment_id, 'text|false||');
+  assert.equal(after['braunwork_private.inquiry_confirmation_emails'].constraints.inquiry_confirmation_sent_state,
+    M2_ALTERED_DELTA['braunwork_private.inquiry_confirmation_emails'].constraints.inquiry_confirmation_sent_state);
+  assert.equal(after['public.inquiry_messages'].constraints.inquiry_messages_pkey, 'PRIMARY KEY (id)|true');
+  for (const t of M2_ALTERED_TABLES) assert.equal(after[t].kept, before[t].kept);
+  assert.deepEqual(Object.keys(after['public.inquiry_messages'].columns).sort(), ['direction', 'id', 'provider', 'provider_message_id', 'references_header', 'rfc_message_id']);
+  assert.equal(m2AlteredAfter(undefined), null);
+  const missingRule = m2Before().m_altered;
+  delete missingRule['braunwork_private.inquiry_confirmation_emails'].constraints.inquiry_confirmation_sent_state;
+  assert.equal(m2AlteredAfter(missingRule), null);
+  assert.equal(m2AlteredAfter({ ...before, 'public.other': before['public.inquiry_messages'] }), null);
+  assert.equal(m2AlteredAfter({ 'public.inquiry_messages': before['public.inquiry_messages'] }), null);
+  // Stored rows: counts and hashes only.
+  assert.deepEqual(m2DataChanges(m2Pre(), m2Pre()), []);
+  const post = m2Pre();
+  post.m2.m_data['public.inquiries'].rows = 4;
+  assert.deepEqual(m2DataChanges(m2Pre(), post), ['public.inquiries: {"md5":"a","rows":3} → {"md5":"a","rows":4}']);
+  assert.deepEqual(m2DataChanges(undefined, m2Pre()), ['the stored rows could not be read']);
+});
+
+test('judging M2 from outside: five tables, thirteen functions, two read policies, the three changed tables as designed; everything else as before', () => {
+  // As designed: no right for anyone on the five tables, except reading two of them for signed-in people (the policies decide which rows).
+  assert.equal(Object.keys(M2_GRANTS).length, 20);
+  const readers = Object.entries(M2_GRANTS).filter(([, g]) => g.table.length || g.columns.length).map(([k, g]) => `${k}:${g.table.join()}`);
+  assert.deepEqual(readers.sort(), ['authenticated on public.email_delivery_events:SELECT', 'authenticated on public.inbound_emails:SELECT']);
+  assert.equal(Object.keys(M2_FUNCTIONS).length, 13);
+  for (const f of Object.values(M2_FUNCTIONS)) assert.ok(f.security_definer && f.search_path_empty && !f.anon && !f.public && f.authenticated !== f.service_role);
+  assert.deepEqual(Object.entries(M2_FUNCTIONS).filter(([, f]) => f.authenticated).map(([sig]) => sig.replace(/\(.*/, '')).sort(), ['public.decide_held_inbound_email', 'public.reserve_email_reply']);
+  assert.deepEqual(Object.entries(M2_FUNCTIONS).filter(([, f]) => f.owner === 'braunwork_function_owner').map(([sig]) => sig.replace(/\(.*/, '')).sort(),
+    ['public.claim_inquiry_confirmations_resend', 'public.complete_inquiry_confirmation_resend']);
+  assert.equal(M2_ACL.functions['reserve_email_reply(uuid, uuid, uuid, text, text, text, text, text, text, text)'], '{postgres=X/postgres,authenticated=X/postgres}');
+  assert.equal(M2_ACL.functions['claim_inquiry_confirmations_resend(integer, integer, text)'], '{braunwork_function_owner=X/braunwork_function_owner,service_role=X/braunwork_function_owner}');
+
+  assert.deepEqual(judgeM2(m2Pre(), m2Post()), []);
+  // A real email arriving right after the COMMIT is evidence, not a problem.
+  const busy = m2Post();
+  busy.m2.m_rows['public.inbound_emails'] = 1;
+  assert.deepEqual(judgeM2(m2Pre(), busy), []);
+  const bad = (change, match) => {
+    const a = m2Pre();
+    const b = m2Post();
+    change(b, a);
+    const problems = judgeM2(a, b);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  for (const k of M2_GATE_UNCHANGED) bad((b) => { b.m2[k] = { changed: true }; }, new RegExp(`${k} differs`));
+  bad((b) => { b.w1.V5 = { bypassrls: false }; }, /V5 differs/);
+  bad((b) => { b.w2.w2_triggers['public.staff_profiles:O'] = 9; }, /w2_triggers differs/);
+  bad((b) => { b.w3.w3_two_functions = {}; }, /w3_two_functions differs/);
+  bad((b) => { b.customers.c_policies = []; }, /Customers c_policies differs/);
+  bad((b) => { b.activity.a_table_triggers.customers = []; }, /A1 a_table_triggers differs/);
+  // The three changed tables: an extra column, a changed "kept" part, an extra rule or index, a dropped rule left in place.
+  bad((b) => { b.m2.m_altered['public.inquiry_messages'].columns.extra = 'text|false||'; }, /not "before \+ the designed changes": public\.inquiry_messages/);
+  bad((b) => { b.m2.m_altered['public.inquiry_attachments'].kept = 'other'; }, /public\.inquiry_attachments/);
+  bad((b) => { b.m2.m_altered['braunwork_private.inquiry_confirmation_emails'].constraints.x = 'CHECK (true)|true'; }, /braunwork_private\.inquiry_confirmation_emails/);
+  bad((b) => { b.m2.m_altered['public.inquiry_messages'].indexes.extra_idx = 'CREATE INDEX'; }, /public\.inquiry_messages/);
+  bad((b) => { b.m2.m_altered['public.inquiry_messages'].constraints.inquiry_messages_provider_check = 'CHECK (other)|false'; }, /public\.inquiry_messages/);
+  bad((b) => { delete b.m2.m_altered; }, /\(could not be read\)/);
+  // What M2 adds.
+  bad((b) => { b.m2.m_tables['public.inbound_emails'].forced = false; }, /m_tables is not as designed/);
+  bad((b) => { b.m2.m_policies.pop(); }, /m_policies is not as designed/);
+  bad((b) => { b.m2.m_grants['anon on public.inbound_emails'].table = ['SELECT']; }, /m_grants is not as designed/);
+  bad((b) => { b.m2.m_functions['public.register_inquiry_reply_code(uuid, text)'].authenticated = true; }, /m_functions is not as designed/);
+  bad((b) => { b.m2.m_triggers = ['t']; }, /m_triggers is not as designed/);
+  bad((b) => { b.m2.m_checks.pop(); }, /m_checks is not as designed/);
+  bad((b) => { b.m2.m_realtime = ['supabase_realtime']; }, /m_realtime is not as designed/);
+  bad((b) => { b.m2.m_structure.functions = 'x'; }, /m_structure is not as designed/);
+  bad((b) => { b.m2.m_acl.tables['public.inbound_emails'] = '{postgres=arwdDxtm/postgres,anon=r/postgres}'; }, /m_acl is not as designed/);
+  bad((b) => { b.m2.m_new_values['public.inquiry_messages'] = 1; }, /m_new_values is not as designed/);
+  bad((b) => { b.m2.m_rows = { 'public.inbound_emails': null }; }, /rows of the new tables could not be counted/);
+  bad((b, a) => { a.m2.m_tables['public.inbound_emails'] = {}; }, /before the change: an M2 table already exists/);
+  assert.ok(judgeM2(undefined, undefined).length >= 2);
+});
+
+test('M2 check inside the transaction: the pinned file unchanged, read-only blocks added after BEGIN and right before the COMMIT, pinned', () => {
+  const M = CUSTOMER_COMPOSE_MARKS;
+  const file = bytes('m2').toString('utf8');
+  const snap = fs.readFileSync(path.join(REPO, 'tools/shared-db/sql/m2_snapshot.sql'), 'utf8');
+  const gate = fs.readFileSync(path.join(REPO, 'tools/shared-db/sql/m2_gate.sql'), 'utf8');
+  const sha = (b) => createHash('sha256').update(b).digest('hex');
+  assert.deepEqual(m2ComposeProblems(), []);
+  const apply = composeM2('apply').toString('utf8');
+  const dry = composeM2('dry').toString('utf8');
+  assert.equal(sha(Buffer.from(apply)), M2_COMPOSED.apply);
+  assert.equal(sha(Buffer.from(dry)), M2_COMPOSED.dry);
+  const strip = (t) => {
+    const out = [];
+    let skip = false;
+    for (const l of t.split('\n')) {
+      if (l === M.before || l === M.gate) { skip = true; continue; }
+      if (skip) { if (l === M.end) skip = false; continue; }
+      out.push(l);
+    }
+    return out.join('\n');
+  };
+  assert.equal(strip(apply), file);
+  const A = apply.split('\n');
+  const D = dry.split('\n');
+  assert.equal(A[A.indexOf('BEGIN;') + 3], M.before);
+  const commitAt = A.indexOf(CHANGES.m2.commitText);
+  assert.equal(A[commitAt - 1], M.end);
+  assert.deepEqual(A.map((l, i) => (l === D[i] ? null : i)).filter((i) => i !== null), [commitAt]);
+  assert.equal(D[commitAt], 'ROLLBACK;');
+  assert.ok(!D.some((l) => /^\s*COMMIT\b/i.test(l)));
+  // The check only reads, and its key lists are the runner's.
+  const gateCode = gate.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.doesNotMatch(gateCode.replace(/'[^']*'/g, "''"), /\b(INSERT|UPDATE|DELETE|ALTER|GRANT|REVOKE|CREATE|DROP|TRUNCATE|COMMIT|ROLLBACK|set_config|EXECUTE|PERFORM)\b/i);
+  assert.match(gateCode, new RegExp(`RAISE EXCEPTION '${M2_GATE_ERROR} %'`));
+  assert.match(gateCode, new RegExp(`RAISE NOTICE '${M2_GATE_NOTICE}'`));
+  const lists = [...gate.matchAll(/FOREACH v_key IN ARRAY ARRAY\[([^\]]+)\]/g)].map((m) => [...m[1].matchAll(/'(m_\w+)'/g)].map((x) => x[1]));
+  assert.deepEqual(lists.slice(0, 2), [[...M2_GATE_EXACT], [...M2_GATE_UNCHANGED]]);
+  const expected = m2Expected();
+  for (const k of [...M2_GATE_EXACT, 'm_altered_delta']) {
+    const re = new RegExp(`^SELECT set_config\\('m2gate_expect\\.${k}', '(.*)', true\\) AS m2gate`);
+    const line = A.find((l) => re.test(l));
+    assert.ok(line, k);
+    assert.deepEqual(JSON.parse(re.exec(line)[1].replaceAll("''", "'")), expected[k], k);
+  }
+  const stmts = snapshotStatements(snap, 'm');
+  for (const k of [...M2_GATE_EXACT, ...M2_GATE_UNCHANGED, 'm_altered']) assert.ok(apply.includes(`FROM (\n${stmts[k]}\n) AS s(k, v)`), k);
+  assert.equal(apply.split(`FROM (\n${stmts.m_altered}\n)`).length - 1, 2, 'm_altered before and after');
+  assert.ok(!apply.includes(stmts.m_data), 'the row hashes of every table are not part of the transaction');
+  assert.throws(() => composeM2('apply', { fileBytes: Buffer.from(`${file}\n`) }), /not the pinned file/);
+  assert.equal(m2ComposeProblems((k) => composeM2(k, { gateText: gate.replace('check passed', 'check ok') })).length, 2);
+  // The earlier scripts did not change with the shared code.
+  assert.deepEqual(customersComposeProblems(), []);
+  assert.deepEqual(activityComposeProblems(), []);
+  const ok = (stdout, stderr = '', status = 0) => ({ stdout, stderr, status });
+  const passed = `psql:<stdin>:1400: NOTICE:  ${M2_GATE_NOTICE}\n`;
+  assert.deepEqual(judgeChange('apply', CHANGES.m2, ok('BEGIN\nDO\nCOMMIT\n', passed)), []);
+  assert.deepEqual(judgeChange('dry', CHANGES.m2, ok('BEGIN\nDO\nROLLBACK\n', passed)), []);
+  assert.match(judgeChange('apply', CHANGES.m2, ok('BEGIN\nDO\nCOMMIT\n')).join(), /NOTICE missing: M2 pre-commit check passed/);
+  const refused = judgeChange('apply', CHANGES.m2, ok('BEGIN\nDO\n', `psql:<stdin>:1401: ERROR:  ${M2_GATE_ERROR} m_acl is not as designed\n`, 3));
+  assert.ok(refused.some((p) => p.includes(M2_GATE_ERROR)), JSON.stringify(refused));
+});
+
+test('M2 after the COMMIT: whether the change is there, and the recovery report (nothing undone, no setting changed)', () => {
+  assert.equal(m2Committed(m2After(), null), 'yes');
+  assert.equal(m2Committed(m2Before(), { exit: 0, lastTag: 'COMMIT' }), 'no');
+  assert.equal(m2Committed(undefined, { exit: 0, lastTag: 'COMMIT' }), 'yes');
+  assert.equal(m2Committed(undefined, { exit: 3, lastTag: null }), 'unknown');
+  const half = m2After();
+  delete half.m_tables['public.inbound_emails'];
+  assert.equal(m2Committed(half, null), 'unknown');
+  const yes = m2RecoveryReport({ when: 'T', committed: 'yes', rows: { 'public.inbound_emails': 0 }, problems: ['vm_stored: x'] });
+  assert.match(yes, /IS COMMITTED/);
+  assert.match(yes, /vm_stored: x/);
+  assert.match(yes, /Rows in the new tables: \{"public\.inbound_emails":0\}/);
+  assert.match(yes, /EMAIL_PROVIDER=resend/);
+  assert.match(yes, /Do not set EMAIL_PROVIDER/);
+  assert.match(yes, /Nothing was undone automatically/);
+  assert.match(yes, /m2_inquiry_email_rollback\.sql/);
+  assert.match(yes, /BEFORE any A1, C1, P2, P1 or W1 rollback/);
+  assert.match(yes, /separate approval/);
+  const no = m2RecoveryReport({ when: 'T', committed: 'no', problems: [`${M2_GATE_ERROR} m_acl`] });
+  assert.match(no, /NOT committed/);
+  assert.match(no, /Nothing needs undoing/);
+  assert.doesNotMatch(no, /m2_inquiry_email_rollback/);
+  const unknown = m2RecoveryReport({ when: 'T', committed: 'unknown' });
+  assert.match(unknown, /NOT KNOWN/);
+  assert.match(unknown, /--from=P20/);
+  assert.match(unknown, /\(no details recorded\)/);
+});
+
+test('judging the M2 checks: exact answers and exactly the expected refusals, with and without a staff member; nothing kept', () => {
+  const E = M2_VERIFY_ERRORS;
+  const rows = () => Object.fromEntries(M2_NEW_TABLES.map((t) => [t, 0]));
+  const withStaff = () => ({ status: 0, values: {
+    vm_people: { admin: true, staff: true }, vm_existing: { messages: 0, attachments: 0, jobs: 0 }, vm_register: { done: true },
+    vm_received: { attached: true, new: true, its_inquiry: true, held: true, held_without_inquiry: true, held_reason: 'unknown_code', message_resend: true },
+    vm_admin_reads: { rows: 2 }, vm_staff_reads: { rows: 0 }, vm_reject: { no_message: true }, vm_event: { first: true }, vm_event_again: { second: false },
+    vm_admin_events: { rows: 1 }, vm_reserve: { status: 'sending', new: true },
+    vm_stored: { inbound_messages: 1, outbound_messages: 1, attempt_sent: true, rejected: true } },
+  errors: [E.deniedRegister, E.adminsOnly, E.deniedInbound, E.decided, E.deniedReserve] });
+  const adminOnly = () => {
+    const v = withStaff();
+    v.values.vm_people.staff = false;
+    delete v.values.vm_staff_reads;
+    v.errors.splice(1, 1);
+    return v;
+  };
+  assert.deepEqual(judgeM2Verify(withStaff(), rows(), rows()), []);
+  assert.deepEqual(judgeM2Verify(adminOnly(), rows(), rows()), []);
+  const bad = (make, change, match, before = rows(), after = rows()) => {
+    const v = make();
+    change(v);
+    const problems = judgeM2Verify(v, before, after);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad(withStaff, (v) => { v.status = 3; }, /psql exit 3/);
+  bad(withStaff, (v) => { v.values.vm_people.admin = false; }, /no active administrator/);
+  bad(withStaff, (v) => { v.values.vm_existing.messages = 1; }, /vm_existing/);
+  bad(withStaff, (v) => { v.values.vm_received.held_reason = 'other'; }, /vm_received/);
+  bad(withStaff, (v) => { v.values.vm_staff_reads.rows = 2; }, /vm_staff_reads/);
+  bad(adminOnly, (v) => { v.values.vm_staff_reads = { rows: 0 }; }, /vm_staff_reads appeared without a staff member/);
+  bad(withStaff, (v) => { v.values.vm_event_again.second = true; }, /vm_event_again/);
+  bad(withStaff, (v) => { v.values.vm_reserve.status = 'sent'; }, /vm_reserve/);
+  bad(withStaff, (v) => { v.values.vm_stored.rejected = false; }, /vm_stored/);
+  bad(withStaff, (v) => { v.errors.pop(); }, /refusals: /);
+  bad(adminOnly, (v) => { v.errors = withStaff().errors; }, /refusals: /);
+  bad(withStaff, () => {}, /before the checks: .*after them: .*keep nothing/, rows(), { ...rows(), 'public.inbound_emails': 1 });
+  bad(withStaff, () => {}, /before the checks: null/, null, null);
+  assert.ok(judgeM2Verify(undefined, undefined, undefined).length >= 2);
+});
+
+test('M2: the schema export after it lost exactly the pinned lines and gained the rehearsal\'s number of lines', () => {
+  const expected = { removed: ['    gmail_attachment_id text NOT NULL,'], added: 3 };
+  const before = 'a\n    gmail_attachment_id text NOT NULL,\nb\n';
+  const after = 'a\n    gmail_attachment_id text,\nb\nc\nd\n';
+  assert.deepEqual(m2SchemaDiffProblems(before, after, expected), []);
+  assert.match(m2SchemaDiffProblems(before, `${after}e\n`, expected).join(), /gained 4 lines, the rehearsal 3/);
+  assert.match(m2SchemaDiffProblems(before, after.replace('a\n', ''), { ...expected, added: 3 }).join(), /lost other lines than the designed ones/);
+  // A line that appears twice must disappear twice to count twice.
+  assert.match(m2SchemaDiffProblems(`${before}b\n`, after, expected).join(), /lost other lines/);
+  assert.deepEqual(m2SchemaDiffProblems('', after), ['the schema exports before and after M2 could not be compared line by line']);
+  assert.ok(Array.isArray(M2_SCHEMA_DIFF.removed) && Number.isInteger(M2_SCHEMA_DIFF.added));
+});
+
+test('M2 SQL and its checks: one transaction; the checks keep nothing and name nobody', () => {
+  const sqlText = bytes('m2').toString('utf8');
+  assert.ok(!sqlText.includes('\r'));
+  const lines = sqlText.split('\n');
+  assert.equal(lines.filter((l) => l === 'BEGIN;').length, 1);
+  assert.equal(lines[CHANGES.m2.commitLine - 1], CHANGES.m2.commitText);
+  assert.equal(lines.filter((l) => /^COMMIT\b/.test(l)).length, 1);
+  const v = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', 'verify_m2.sql'), 'utf8').replace(/\r\n/g, '\n');
+  const vcode = v.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.match(vcode, /^BEGIN;$/m);
+  assert.match(vcode.trim(), /ROLLBACK;$/);
+  assert.ok(!/\bCOMMIT\b/i.test(vcode));
+  assert.equal(vcode.split('SET LOCAL ROLE ').length - 1, vcode.split('RESET ROLE;').length - 1);
+  assert.equal([...v.matchAll(/-- EXPECTED error/g)].length, Object.keys(M2_VERIFY_ERRORS).length);
+  // No claim of real confirmation jobs or notices: the checks never take work from the running backend.
+  assert.ok(!/\bclaim_inquiry_(confirmations_resend|notices)\b/.test(vcode));
+  for (const line of vcode.split('\n').filter((l) => l.includes('set_config('))) assert.match(line, / \\gset vm_quiet_$/, line);
+  for (const line of vcode.split('\n').filter((l) => /^SELECT 'vm_\w+'/.test(l))) assert.match(line, /^SELECT 'vm_\w+', jsonb_build_object\(/, line);
+  assert.ok(!/INSERT INTO public\.(inquiries|staff_profiles|customers)\b/.test(vcode));
+  assert.ok(!/\bUPDATE\b|\bDELETE\b/i.test(vcode.replace(/'[^']*'/g, "''")));
 });
 
 test('a stopped phase is recorded as not ok, with its problems', () => {

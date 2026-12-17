@@ -234,7 +234,9 @@ one project record.
   (`--from=P14`; done 2026-12-15, 18:35 PHT); P16/P17 are Customers
   Migration 1 (`--from=P16`; done 2026-12-16, `COMMIT` 16:55 PHT);
   P18/P19 are the Activity history A1 (`--from=P18`; done 2026-12-16,
-  `COMMIT` 21:42 PHT). On a real run the runner looks the pooler
+  `COMMIT` 21:42 PHT); P20/P21 are the inquiry email Migration 2
+  (`--from=P20`; built and rehearsed 2026-12-17, **not run on the
+  shared database, needs the owner's approval**). On a real run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
   and off that night.
@@ -304,6 +306,14 @@ one project record.
   safety rules as Gmail: fixed bodies, send-only-once keys, an unsure
   send only ever repeated with the same key. Stack check:
   `node tools/email-sql/stack-check-m2.mjs` on the rehearsal chain.
+  Runner phases P20/P21 (step 7): snapshot, check inside the
+  transaction and checks in `tools/shared-db/sql/m2_*.sql` and
+  `verify_m2.sql`; on a container at the A1 state,
+  `node tools/email-sql/prior-mail.mjs` adds a fake email history and
+  `node tools/email-sql/gate-check-m2.mjs` proves the check refuses
+  mismatches. A
+  rehearsal from P1 on a bare container needs
+  `tools/projects-sql/auth-uid.sql` installed first (as `supabase_admin`).
 - Public inquiry flow: saving the inquiry must never depend on Gmail. Email
   failure must not undo the save or make the site report failure.
 - Confirmation emails (Migration A design): the database queues a job in the

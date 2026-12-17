@@ -3489,7 +3489,9 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   function, grant, policy and role unchanged; rollback gives the schema
   before byte for byte; the functional checks). Side note: one build of
   the copy showed the A1 rehearsal at 83/84; the next fresh build showed
-  no failure (not reproduced; the failing check was not captured).
+  no failure. Found on 2026-12-17: the check "no phone number is
+  stored" matched "555" inside a random project ID, a false alarm; the
+  rehearsal now leaves IDs out of that search.
   Runner phases (P20/P21) come just before step 7.
 - **Inquiry email steps 4–6: sending and receiving through Resend built
   and tested, 2026-12-17 (code and throwaway databases only; Gmail
@@ -3510,6 +3512,25 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   (`de601d17…`). Not yet: real Resend (step 8), a browser check of the
   new panel. Next: step 7 (runner phases, then the shared database
   stage with the owner's approval).
+- **Inquiry email step 7: runner phases for Migration 2 built and
+  rehearsed, 2026-12-17 (throwaway containers only; the shared
+  database was not touched).** `tools/shared-db/apply.mjs --from=P20`:
+  P20 = readiness, the existing checks, dry run with a check inside the
+  transaction; P21 = the same check before the `COMMIT`, then the look
+  from outside, the existing checks, the M2 checks
+  (`sql/verify_m2.sql`, rolled back) and the schema export (4 known
+  lines rewritten, 1342 added); a recovery report on any failure.
+  Results: unit tests 53/53; `tools/email-sql/gate-check-m2.mjs` 41/41
+  (every deliberate mismatch refused before the `COMMIT`, nothing
+  kept); the runner from P1 on a bare copy: every phase P0–P21 as
+  expected, structure after M2 `18a76aa6…`; the runner
+  from P20 on a copy at the A1 state in use, with a fake email history
+  like the shared database's (`tools/email-sql/prior-mail.mjs`; backup
+  on): every phase as expected, every stored row unchanged, the same
+  structure.
+  Frontend/shared/tools 336/336, lint passed. Details:
+  `docs/email-communication-plan.md`, "Step 7 record". Next: the
+  owner's approval for the live P20 dry run and P21.
 
 ## Next steps
 

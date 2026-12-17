@@ -430,9 +430,11 @@ function main() {
 
   // ---- Nothing sensitive stored ----
   const stored = value('SELECT coalesce(string_agg(t::text, E\'\\n\'), \'\') FROM public.activity_log AS t;')
+  // Random IDs can contain digit runs such as 555: they are left out of the search for phone numbers.
+  const storedText = stored.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>')
   const secrets = ['@', 'Lot 1', 'Lot 2', 'Lot 9', 'Rehearsal Street', 'Private Lane', 'Pasig', 'Secret description', 'secret description', 'Secret internal', 'secret note', 'Secret customer', 'secret customer', '0917', '555', '0918', '777']
-  check('no email address, phone number, address, note or description text is stored', secrets.every((s) => !stored.includes(s)),
-    secrets.filter((s) => stored.includes(s)).join(','))
+  check('no email address, phone number, address, note or description text is stored', secrets.every((s) => !storedText.includes(s)),
+    secrets.filter((s) => storedText.includes(s)).join(','))
   const names = [CUSTOMER_NAME, CUSTOMER_NEW_NAME, 'A1 Company', 'Zeta', 'A1 rehearsal project', PROJECT_NEW_NAME, 'Kappa']
   check('no customer name, company name or internal project name (old or new) is stored in any column', names.every((s) => !stored.includes(s)),
     names.filter((s) => stored.includes(s)).join(','))

@@ -103,6 +103,29 @@
 // P19_RECOVERY.txt; nothing is undone automatically and no backend setting
 // is changed (ACTIVITY_ENABLED stays as it is: off).
 //
+// Inquiry email, M2 (added 2026-12-17; PREPARED ONLY: written and rehearsed
+// on throwaway databases, NOT approved, never run on the shared database):
+// phases P20 and P21 apply backend/sql/m2_inquiry_email.sql (five new
+// tables, thirteen functions, and CHANGES to three existing tables:
+// optional provider columns, new rules and unique keys on inquiry_messages,
+// inquiry_attachments and Migration A's confirmation queue, whose "sent"
+// rule is replaced under the same name; inquiry_attachments.
+// gmail_attachment_id becomes optional; no existing row or function is
+// changed) the same way as A1: read-only readiness check (every earlier
+// stage there, W3, Customers and A1 exactly, nothing of M2 yet, the three
+// tables in their state before M2), the existing checks (rolled back) and
+// a dry run with a check inside the transaction (composeM2: sql/m2_gate.sql
+// with the queries of sql/m2_snapshot.sql; the three changed tables must be
+// exactly "their state at BEGIN + M2_ALTERED_DELTA"), then a second
+// readiness check, COMMIT, a look from outside, the existing checks and the
+// M2 checks (sql/verify_m2.sql), all rolled back. Start there with
+// --from=P20. The three ALTER TABLE statements wait at most 5 s for their
+// locks (the running backend uses those tables); a busy moment makes the
+// file stop with nothing kept, and the run can simply be started again.
+// If a check after the COMMIT fails, P21 stops and writes P21_RECOVERY.txt;
+// nothing is undone automatically and no backend setting is changed
+// (EMAIL_PROVIDER stays as it is: Gmail).
+//
 // psql, pg_dump and pg_dumpall run in the pinned local image
 // (docker run --rm, no published ports, --pull never). One phase at a time;
 // after each phase the runner writes its results to
@@ -169,6 +192,12 @@ export const CHANGES = Object.freeze({
   // its check inside the transaction (composeActivity).
   activity: Object.freeze({ file: 'backend/sql/a1_activity_log.sql', sha256: '4eac60d6f10840c1b6ef01fa44482e04191188cbfd6f14b7fcae31c0352012e3', commitLine: 682, commitText: 'COMMIT;   -- ROLLBACK; for a dry run',
     notices: Object.freeze(['A1 pre-commit check passed']) }),
+  // Inquiry email, Migration 2 (written by hand, 2026-12-17; committed in
+  // 7dcbd85 and rehearsed on throwaway databases). PROPOSED: not approved;
+  // never run on the shared database. It never runs alone either: the
+  // runner adds its check inside the transaction (composeM2).
+  m2: Object.freeze({ file: 'backend/sql/m2_inquiry_email.sql', sha256: 'de601d17197a3b95c7ae162ce7ddd94902fa9fdc92d853ae12b25fa04d4f37b5', commitLine: 1304, commitText: 'COMMIT;   -- ROLLBACK; for a dry run',
+    notices: Object.freeze(['M2 pre-commit check passed']) }),
 });
 
 // Activity history (A1): what the change adds, and nothing else. Expected
@@ -247,6 +276,164 @@ export const ACTIVITY_GATE_EXACT = Object.freeze(['a_tables', 'a_rows', 'a_polic
 export const ACTIVITY_GATE_UNCHANGED = Object.freeze(['a_order', 'a_prereqs', 'a_other_tables', 'a_other_functions', 'a_other_relations', 'a_roles', 'a_schemas']);
 export const ACTIVITY_GATE_NOTICE = CHANGES.activity.notices[0];
 export const ACTIVITY_GATE_ERROR = 'A1 pre-commit check failed:';
+
+// Inquiry email (M2): what the change adds and changes, and nothing else.
+// Expected values from the SQL file and, where the database words them
+// (rights lists, rule texts, structure hashes), from the throwaway
+// rehearsal of 2026-12-17 (sql/m2_snapshot.sql before and after the file).
+export const M2_NEW_TABLES = Object.freeze(['braunwork_private.inquiry_notices', 'braunwork_private.inquiry_reply_codes',
+  'public.email_delivery_events', 'public.email_reply_attempts', 'public.inbound_emails']);
+export const M2_ALTERED_TABLES = Object.freeze(['braunwork_private.inquiry_confirmation_emails', 'public.inquiry_attachments', 'public.inquiry_messages']);
+// Row-level security on and forced on all five; owned by the role running the file.
+export const M2_TABLE_SECURITY = Object.freeze(Object.fromEntries(M2_NEW_TABLES.map((t) => [t, Object.freeze({ owner: 'postgres', rls: true, forced: true })])));
+// Two read policies, both for signed-in people only (checked inside: administrators; inquiry managers).
+export const M2_POLICIES = Object.freeze(['public.email_delivery_events:Inquiry managers can view delivery events:r:authenticated',
+  'public.inbound_emails:Administrators can view received emails:r:authenticated']);
+const M2_INBOUND_COLUMNS = Object.freeze(['attachments', 'code_known', 'created_at', 'decided_at', 'decided_by', 'dkim', 'dmarc', 'hold_reason',
+  'html_body', 'id', 'inquiry_id', 'message_id', 'provider', 'provider_email_id', 'received_at', 'references_header', 'rfc_message_id',
+  'sender_email', 'spf', 'status', 'subject', 'text_body']);
+const M2_EVENT_COLUMNS = Object.freeze(['event_id', 'event_type', 'occurred_at', 'provider', 'provider_message_id', 'recorded_at']);
+// No right for anyone, except reading (SELECT) the received emails and the
+// delivery events for signed-in people (the policies decide which rows).
+export const M2_GRANTS = Object.freeze(Object.fromEntries(['anon', 'authenticated', 'braunwork_function_owner', 'service_role'].flatMap((role) =>
+  M2_NEW_TABLES.map((t) => {
+    const read = role === 'authenticated' && (t === 'public.inbound_emails' || t === 'public.email_delivery_events');
+    return [`${role} on ${t}`, Object.freeze({ table: read ? ['SELECT'] : [], columns: read ? (t === 'public.inbound_emails' ? M2_INBOUND_COLUMNS : M2_EVENT_COLUMNS) : [] })];
+  }))));
+// The thirteen functions: all with their owner's rights and an empty
+// search path; eleven for the backend's service key only, two for
+// signed-in staff (checked inside); the two confirmation functions belong
+// to braunwork_function_owner (like Migration A's), the rest to postgres.
+export const M2_SERVICE_FUNCTIONS = Object.freeze(['public.add_inbound_attachment(uuid, text, text, text, bigint, text)',
+  'public.claim_inquiry_confirmations_resend(integer, integer, text)', 'public.claim_inquiry_notices(integer, integer)',
+  'public.complete_email_reply(uuid, uuid, text, timestamp with time zone)', 'public.complete_inquiry_confirmation_resend(uuid, uuid, text, text, text)',
+  'public.complete_inquiry_notice(uuid, uuid, text, text, text)', 'public.purge_rejected_inbound_emails(integer)',
+  'public.record_email_delivery_event(text, text, text, timestamp with time zone)',
+  'public.record_inbound_email(text, timestamp with time zone, text, text, text, text, text, text, text, text, text, text, jsonb)',
+  'public.register_inquiry_reply_code(uuid, text)', 'public.set_email_reply_outcome(uuid, uuid, text)']);
+export const M2_STAFF_FUNCTIONS = Object.freeze(['public.decide_held_inbound_email(uuid, text, uuid)',
+  'public.reserve_email_reply(uuid, uuid, uuid, text, text, text, text, text, text, text)']);
+const M2_OWNED_BY_FUNCTION_OWNER = Object.freeze(['public.claim_inquiry_confirmations_resend(integer, integer, text)',
+  'public.complete_inquiry_confirmation_resend(uuid, uuid, text, text, text)']);
+export const M2_FUNCTIONS = Object.freeze(Object.fromEntries([...M2_SERVICE_FUNCTIONS, ...M2_STAFF_FUNCTIONS].map((sig) => {
+  const fo = M2_OWNED_BY_FUNCTION_OWNER.includes(sig);
+  const staff = M2_STAFF_FUNCTIONS.includes(sig);
+  return [sig, Object.freeze({ owner: fo ? 'braunwork_function_owner' : 'postgres', security_definer: true, search_path_empty: true,
+    anon: false, authenticated: staff, service_role: !staff, braunwork_function_owner: fo, public: false })];
+})));
+// The rules (CHECK constraints) of the five tables, all validated.
+export const M2_CHECKS = Object.freeze([
+  ...['event_id_check', 'event_type_check', 'provider_check', 'provider_message_id_check'].map((c) => `email_delivery_events:email_delivery_events_${c}`),
+  ...['body_check', 'email_check', 'headers_check', 'payload_hash_check', 'provider_message_id_check', 'sent_state_check', 'status_check', 'subject_check',
+    'uncertain_check'].map((c) => `email_reply_attempts:email_reply_attempts_${c}`),
+  ...['attachments_check', 'code_check', 'dkim_check', 'dmarc_check', 'hold_reason_check', 'html_body_check', 'provider_check', 'provider_email_id_check',
+    'references_header_check', 'rfc_message_id_check', 'sender_email_check', 'spf_check', 'state_check', 'status_check', 'subject_check',
+    'text_body_check'].map((c) => `inbound_emails:inbound_emails_${c}`),
+  ...['claim_action_check', 'last_error_code_check', 'lease_state', 'provider_message_id_check', 'send_attempts_check', 'sent_state', 'status_check',
+    'uncertain_state'].map((c) => `inquiry_notices:inquiry_notices_${c}`),
+  'inquiry_reply_codes:inquiry_reply_codes_code_hash_check',
+].map((c) => `${c}:true`));
+// The built structure of the five tables and the text of the thirteen
+// functions, as hashes from the rehearsal of 2026-12-17.
+export const M2_STRUCTURE = Object.freeze({ tables: 'ef65f051a3859a930cdc9b776f89a319', functions: '1e014f8cb8877c9fa72e3acfd079ee37' });
+// The exact rights lists (the database's own wording, from the rehearsal).
+export const M2_ACL = Object.freeze({
+  tables: Object.freeze(Object.fromEntries(M2_NEW_TABLES.map((t) => [t,
+    t === 'public.inbound_emails' || t === 'public.email_delivery_events' ? '{postgres=arwdDxtm/postgres,authenticated=r/postgres}' : '{postgres=arwdDxtm/postgres}']))),
+  columns: Object.freeze({}),
+  functions: Object.freeze(Object.fromEntries(Object.entries(M2_FUNCTIONS).map(([sig, f]) => {
+    const o = f.owner;
+    return [sig.replace(/^public\./, ''), `{${o}=X/${o},${f.authenticated ? 'authenticated' : 'service_role'}=X/${o}}`];
+  }))),
+});
+// The three CHANGED tables: exactly these changes to their state before
+// (m_altered in sql/m2_snapshot.sql; the check is "before || delta").
+// Columns: name -> "type|not null|default|comment md5" (gmail_attachment_id
+// becomes optional; the comment on inquiry_messages.provider is the file's).
+// constraints_drop: rules that must exist before and are removed; then the
+// constraints listed are added (one of them replaces a dropped one under
+// the same name). Rule texts as the database words them.
+export const M2_ALTERED_DELTA = Object.freeze({
+  'public.inquiry_messages': Object.freeze({
+    columns: Object.freeze({ provider: 'text|false||124d898e4d4d730121be270ea1021628', provider_message_id: 'text|false||', rfc_message_id: 'text|false||', references_header: 'text|false||' }),
+    constraints_drop: Object.freeze([]),
+    constraints: Object.freeze({
+      inquiry_messages_provider_check: "CHECK ((((provider IS NULL) AND (provider_message_id IS NULL)) OR ((provider = 'resend'::text) AND (provider_message_id ~ '^[A-Za-z0-9_-]{1,255}$'::text))))|true",
+      inquiry_messages_rfc_headers_check: "CHECK ((((rfc_message_id IS NULL) OR (((char_length(rfc_message_id) >= 3) AND (char_length(rfc_message_id) <= 998)) AND (rfc_message_id ~ '^<[^<>[:space:][:cntrl:]]+>$'::text))) AND ((references_header IS NULL) OR ((char_length(references_header) <= 4096) AND (references_header !~ '[[:cntrl:]]'::text)))))|true",
+      inquiry_messages_provider_message_key: 'UNIQUE (provider, provider_message_id)|true',
+    }),
+    indexes: Object.freeze({ inquiry_messages_provider_message_key: 'CREATE UNIQUE INDEX inquiry_messages_provider_message_key ON public.inquiry_messages USING btree (provider, provider_message_id)' }),
+  }),
+  'public.inquiry_attachments': Object.freeze({
+    columns: Object.freeze({ gmail_attachment_id: 'text|false||', provider_attachment_id: 'text|false||' }),
+    constraints_drop: Object.freeze([]),
+    constraints: Object.freeze({
+      inquiry_attachments_source_check: "CHECK (((num_nonnulls(gmail_attachment_id, provider_attachment_id) = 1) AND ((provider_attachment_id IS NULL) OR (provider_attachment_id ~ '^[A-Za-z0-9_-]{1,255}$'::text))))|true",
+      inquiry_attachments_message_provider_attachment_key: 'UNIQUE (message_id, provider_attachment_id)|true',
+    }),
+    indexes: Object.freeze({ inquiry_attachments_message_provider_attachment_key: 'CREATE UNIQUE INDEX inquiry_attachments_message_provider_attachment_key ON public.inquiry_attachments USING btree (message_id, provider_attachment_id)' }),
+  }),
+  'braunwork_private.inquiry_confirmation_emails': Object.freeze({
+    columns: Object.freeze({ provider: 'text|false||', provider_message_id: 'text|false||' }),
+    constraints_drop: Object.freeze(['inquiry_confirmation_sent_state']),
+    constraints: Object.freeze({
+      inquiry_confirmation_sent_state: "CHECK ((((status = 'sent'::text) AND (sent_at IS NOT NULL) AND (((provider IS NULL) AND (gmail_message_id IS NOT NULL) AND (gmail_thread_id IS NOT NULL) AND (provider_message_id IS NULL)) OR ((provider = 'resend'::text) AND (provider_message_id IS NOT NULL) AND (gmail_message_id IS NULL) AND (gmail_thread_id IS NULL)))) OR ((status <> 'sent'::text) AND (gmail_message_id IS NULL) AND (gmail_thread_id IS NULL) AND (provider_message_id IS NULL) AND (sent_at IS NULL))))|true",
+      inquiry_confirmation_emails_provider_check: "CHECK (((provider IS NULL) OR (provider = 'resend'::text)))|true",
+      inquiry_confirmation_emails_provider_message_id_check: "CHECK ((provider_message_id ~ '^[A-Za-z0-9_-]{1,255}$'::text))|true",
+      inquiry_confirmation_emails_provider_message_id_key: 'UNIQUE (provider_message_id)|true',
+    }),
+    indexes: Object.freeze({ inquiry_confirmation_emails_provider_message_id_key: 'CREATE UNIQUE INDEX inquiry_confirmation_emails_provider_message_id_key ON braunwork_private.inquiry_confirmation_emails USING btree (provider_message_id)' }),
+  }),
+});
+// The new columns of the three tables (left out of the stored-row hashes).
+export const M2_NEW_COLUMNS = Object.freeze(['provider', 'provider_message_id', 'rfc_message_id', 'references_header', 'provider_attachment_id']);
+
+// Everything the change must ADD, exactly (the new tables still empty, no
+// existing row with a value in a new column): the same expected values for
+// the check inside the transaction and for the look from outside after the
+// COMMIT (there, the row counts of the new tables are evidence only).
+export function m2Expected() {
+  return JSON.parse(JSON.stringify({
+    m_tables: M2_TABLE_SECURITY,
+    m_rows: Object.fromEntries(M2_NEW_TABLES.map((t) => [t, 0])),
+    m_policies: M2_POLICIES,
+    m_grants: M2_GRANTS,
+    m_public_grants: { count: 0 },
+    m_functions: M2_FUNCTIONS,
+    m_triggers: [],
+    m_checks: M2_CHECKS,
+    m_realtime: [],
+    m_structure: M2_STRUCTURE,
+    m_acl: M2_ACL,
+    m_new_values: Object.fromEntries(M2_ALTERED_TABLES.map((t) => [t, 0])),
+    m_altered_delta: M2_ALTERED_DELTA,
+  }));
+}
+// The check inside the transaction (sql/m2_gate.sql): which values must be
+// exactly as designed, which must be the same as at the start of the
+// transaction; m_altered is compared as "before || M2_ALTERED_DELTA".
+export const M2_GATE_EXACT = Object.freeze(['m_tables', 'm_rows', 'm_policies', 'm_grants', 'm_public_grants', 'm_functions', 'm_triggers',
+  'm_checks', 'm_realtime', 'm_structure', 'm_acl', 'm_new_values']);
+export const M2_GATE_UNCHANGED = Object.freeze(['m_order', 'm_prereqs', 'm_other_tables', 'm_other_functions', 'm_other_relations', 'm_roles', 'm_schemas']);
+export const M2_GATE_NOTICE = CHANGES.m2.notices[0];
+export const M2_GATE_ERROR = 'M2 pre-commit check failed:';
+// The m_altered state after the change, computed from the state before (the
+// same rule the check inside the transaction applies). null if unreadable.
+export function m2AlteredAfter(before, delta = M2_ALTERED_DELTA) {
+  if (!isRecord(before)) return null;
+  const out = {};
+  for (const [table, d] of Object.entries(delta)) {
+    const b = before[table];
+    if (!isRecord(b) || !isRecord(b.columns) || !isRecord(b.constraints) || !isRecord(b.indexes)) return null;
+    const constraints = { ...b.constraints };
+    for (const name of d.constraints_drop) {
+      if (!(name in constraints)) return null;
+      delete constraints[name];
+    }
+    out[table] = { columns: { ...b.columns, ...d.columns }, constraints: { ...constraints, ...d.constraints }, indexes: { ...b.indexes, ...d.indexes }, kept: b.kept };
+  }
+  return Object.keys(before).length === Object.keys(delta).length ? out : null;
+}
 
 // Customers: what the change adds, and nothing else. Expected values from
 // the SQL file and, where the database words them (the column's rights,
@@ -495,6 +682,28 @@ export const LOCAL_EXPECTED = Object.freeze({
   // of 2026-12-16 (throwaway containers; one run from P1 on a bare
   // baseline, one run from P18 on a database in use; both gave this value).
   afterActivity: '6cd2dc2c7573bc0cf65b621da6b6cc1f3865fce5101f084a68670eed2b98da20',
+  // After the inquiry email change (M2) on top of that: the runner
+  // rehearsals of 2026-12-17 (throwaway containers; one run from P1 on a
+  // bare baseline, one run from P20 on a database in use).
+  afterM2: '18a76aa6697c5bcdf9dbda9374deccddd4a7c3967d3da8a77812ce15bd674811',
+});
+// M2 changes three existing tables, so the schema export after it is not
+// "the one before plus new lines": a few existing lines are rewritten (a
+// column that loses NOT NULL, a column that is no longer the last one and
+// gains a comma, the replaced rule). Exactly these lines may disappear
+// (each once); how many lines appear is known from the rehearsal.
+export const M2_SCHEMA_DIFF = Object.freeze({
+  removed: Object.freeze([
+    // gains a comma: rules are added after it
+    '    CONSTRAINT inquiry_attachments_size_check CHECK (((size_bytes > 0) AND (size_bytes <= 20971520)))',
+    // replaced under the same name (the Resend case added)
+    "    CONSTRAINT inquiry_confirmation_sent_state CHECK ((((status = 'sent'::text) AND (gmail_message_id IS NOT NULL) AND (gmail_thread_id IS NOT NULL) AND (sent_at IS NOT NULL)) OR ((status <> 'sent'::text) AND (gmail_message_id IS NULL) AND (gmail_thread_id IS NULL) AND (sent_at IS NULL)))),",
+    // gains a comma: rules are added after it
+    "    CONSTRAINT inquiry_messages_message_type_check CHECK ((message_type = ANY (ARRAY['inbound'::text, 'outbound'::text, 'internal_note'::text])))",
+    // becomes optional (a received email's attachment has no Gmail ID)
+    '    gmail_attachment_id text NOT NULL,',
+  ]),
+  added: 1342,
 });
 
 const exportArgs = Object.freeze({
@@ -683,6 +892,24 @@ export const ACTIVITY_COMPOSED = Object.freeze({
   apply: 'a130b78ae2ca55e17cad1882365e7b7b2a2730972b1776104009fad8586bd1ab',
 });
 export const activityComposeProblems = (compose = composeActivity) => customersComposeProblems(compose, ACTIVITY_COMPOSED, 'activity');
+
+// M2 the same way: its snapshot's "m_…" statements and its check. The
+// three changed tables (m_altered) are read before and after; the check
+// compares them with "before || M2_ALTERED_DELTA" (m_altered_delta).
+export function composeM2(kind, {
+  fileBytes = fs.readFileSync(path.join(REPO, CHANGES.m2.file)),
+  snapshotText = fs.readFileSync(path.join(HERE, 'sql', 'm2_snapshot.sql'), 'utf8'),
+  gateText = fs.readFileSync(path.join(HERE, 'sql', 'm2_gate.sql'), 'utf8'),
+} = {}) {
+  return composeGated(kind, { change: CHANGES.m2, fileBytes, snapshotText, snapshotName: 'm2_snapshot.sql', keyPrefix: 'm', gateText, tag: 'm2gate',
+    exact: M2_GATE_EXACT, unchanged: M2_GATE_UNCHANGED, extra: ['m_altered'], expectKeys: [...M2_GATE_EXACT, 'm_altered_delta'], expected: m2Expected() });
+}
+// The two scripts psql gets for M2, pinned the same way.
+export const M2_COMPOSED = Object.freeze({
+  dry: '5d6ffaae44f0943d8ea26fb042104052ee7744bf6961590bc221cdce5b5c2274',
+  apply: '410813dd452048a940f061f8a2c717231f3b95c93eb47cb4122f7566b4fb04eb',
+});
+export const m2ComposeProblems = (compose = composeM2) => customersComposeProblems(compose, M2_COMPOSED, 'm2');
 
 export const lastTag = (stdout) => stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).at(-1) ?? null;
 export const noticesOf = (stderr) => stderr.split(/\r?\n/).map((l) => l.match(/NOTICE:\s+(.*)$/)?.[1]).filter(Boolean);
@@ -1619,6 +1846,254 @@ export function activityRecoveryReport({ when, committed, problems = [], records
   return `${L.join('\n')}\n`;
 }
 
+// ---- Inquiry email (M2): P20/P21 ----
+
+// A1 exactly as designed (the structure; its records may be in use).
+const ACTIVITY_EXACT_KEYS = Object.freeze(ACTIVITY_GATE_EXACT.filter((k) => k !== 'a_rows'));
+
+// Before M2 is even tried as a dry run: s is the result of
+// sql/m2_snapshot.sql, act of sql/activity_snapshot.sql, cust of
+// sql/customers_snapshot.sql, w3 of sql/w3_snapshot.sql. Every earlier
+// stage must be there (W3, Customers and A1 exactly), nothing of M2 yet,
+// the three tables it changes in their state before it, and what M2's own
+// preflight requires in place. The state after the change is "not ready"
+// (a second run stops here).
+// Customers as it must be once A1 is there too: A1 adds one recorder
+// trigger on customers and on customer_contacts, which also changes the
+// built-structure hash of the four tables (measured in the rehearsal of
+// 2026-12-17 after A1; nothing else of Customers changes).
+export const CUSTOMER_STRUCTURE_AFTER_A1 = Object.freeze({ tables: 'f5a8b2c43c1e0b70f43f7e5dae12f359' });
+export function customersExpectedAfterA1() {
+  const want = customersExpected();
+  const recorders = ['customers', 'customer_contacts'].map((t) => `${t}:${ACTIVITY_RECORDERS[t]}:O`);
+  want.c_triggers = [...want.c_triggers, ...recorders].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  want.c_structure = { ...want.c_structure, ...CUSTOMER_STRUCTURE_AFTER_A1 };
+  return want;
+}
+export function m2Readiness(s, act, cust, w3) {
+  const problems = [];
+  if (!isRecord(s) || !isRecord(s.m_order) || !isRecord(s.m_prereqs) || !isRecord(s.m_tables) || !isRecord(s.m_functions) || !isRecord(s.m_altered)) {
+    return ['the M2 snapshot could not be read'];
+  }
+  const o = s.m_order;
+  if (o.migration_a !== true) problems.push('migration order: Migration A is not applied here');
+  if (o.w1 !== true) problems.push('migration order: W1 is not applied here');
+  if (o.w2_documents !== W2_ALL_KEYS.length) problems.push(`migration order: W2 is not applied here (${JSON.stringify(o.w2_documents ?? null)} website documents, expected ${W2_ALL_KEYS.length})`);
+  if (o.projects !== 3) problems.push('migration order: Projects is not applied here (its three protected tables were not found)');
+  if (o.project_website !== 2) problems.push('migration order: the project website side is not applied here (its two protected tables were not found)');
+  if (o.customers !== CUSTOMER_TABLES.length || o.inquiry_customer_column !== true) problems.push('migration order: Customers is not applied here (its four tables or the inquiry column were not found)');
+  if (o.activity !== true || o.activity_triggers !== ACTIVITY_TRIGGERS.length) problems.push('migration order: the activity history (A1) is not applied here (its table or its eight triggers were not found)');
+  if (!w3Exact(w3)) problems.push('migration order: W3 is not applied here exactly (the rule about field names or the two functions it replaces differ)');
+  const wantC = customersExpectedAfterA1();
+  const offC = CUSTOMER_EXACT_KEYS.filter((k) => !isRecord(cust) || !isDeepStrictEqual(cust[k], wantC[k]));
+  if (offC.length) problems.push(`Customers is not exactly as designed here: ${offC.join(', ')}`);
+  const wantA = activityExpected();
+  const offA = ACTIVITY_EXACT_KEYS.filter((k) => !isRecord(act) || !isDeepStrictEqual(act[k], wantA[k]));
+  if (offA.length) problems.push(`the activity history (A1) is not exactly as designed here: ${offA.join(', ')}`);
+  // Nothing of M2 yet.
+  if (Object.keys(s.m_tables).length) problems.push(`an M2 table already exists: ${Object.keys(s.m_tables).sort().join(', ')} (M2 is applied, or partly)`);
+  if (!isRecord(s.m_rows) || M2_NEW_TABLES.some((t) => s.m_rows[t] !== null)) problems.push(`rows of the M2 tables can already be counted: ${JSON.stringify(s.m_rows ?? null)}`);
+  if (Object.keys(s.m_functions).length) problems.push(`an M2 function already exists: ${Object.keys(s.m_functions).sort().join(', ')}`);
+  if (!isDeepStrictEqual(s.m_triggers, []) || !isDeepStrictEqual(s.m_checks, []) || !isDeepStrictEqual(s.m_policies, []) || !isDeepStrictEqual(s.m_grants, {})) {
+    problems.push('a trigger, rule, policy or right of an M2 table already exists (or could not be read)');
+  }
+  if (!isDeepStrictEqual(s.m_acl, { tables: {}, columns: {}, functions: {} })) problems.push(`a right on an M2 object already exists (or could not be read): ${JSON.stringify(s.m_acl ?? null).slice(0, 300)}`);
+  if (!isRecord(s.m_new_values) || M2_ALTERED_TABLES.some((t) => s.m_new_values[t] !== null)) problems.push(`a new M2 column already exists: ${JSON.stringify(s.m_new_values ?? null)}`);
+  // The three tables it changes: there, and in their state before M2.
+  for (const [table, d] of Object.entries(M2_ALTERED_DELTA)) {
+    const t = s.m_altered[table];
+    if (!isRecord(t) || !isRecord(t.columns) || !isRecord(t.constraints) || !isRecord(t.indexes) || typeof t.kept !== 'string') {
+      problems.push(`${table} could not be read`);
+      continue;
+    }
+    const cols = Object.keys(d.columns).filter((c) => c in t.columns && c !== 'gmail_attachment_id');
+    if (cols.length) problems.push(`${table} already has the column(s) ${cols.join(', ')}`);
+    if ('gmail_attachment_id' in d.columns && !String(t.columns.gmail_attachment_id ?? '').startsWith('text|true|')) problems.push(`${table}.gmail_attachment_id is not a required text column`);
+    const rules = Object.keys(d.constraints).filter((c) => c in t.constraints && !d.constraints_drop.includes(c));
+    if (rules.length) problems.push(`${table} already has the rule(s) or key(s) ${rules.join(', ')}`);
+    const missing = d.constraints_drop.filter((c) => !(c in t.constraints));
+    if (missing.length) problems.push(`${table} does not have the rule(s) M2 replaces: ${missing.join(', ')}`);
+    const idx = Object.keys(d.indexes).filter((i) => i in t.indexes);
+    if (idx.length) problems.push(`${table} already has the index(es) ${idx.join(', ')}`);
+  }
+  if (Object.keys(s.m_altered).length !== M2_ALTERED_TABLES.length) problems.push('not exactly the three tables M2 changes were read');
+  const p = s.m_prereqs;
+  if (p.owns_the_three !== true) problems.push('this session does not own the three tables M2 changes: the change would be refused by its own preflight');
+  if (p.bypassrls !== true) problems.push('this session may not bypass row-level security: the change would be refused by its own preflight');
+  if (p.roles !== true) problems.push('braunwork_function_owner, service_role or authenticated is missing: the change would be refused by its own preflight');
+  if (p.migration_a_functions !== true) problems.push('the Migration A confirmation functions are not as expected: the change would be refused by its own preflight');
+  if (p.gmail_tables !== true) problems.push('the inquiry or Gmail reply tables are missing');
+  if (p.staff_readable !== true) problems.push('signed-in people cannot read their own staff profile');
+  if (p.active_admin !== true) problems.push('there is no active administrator: the M2 checks after the COMMIT need one');
+  if (p.auth_uid_reads_claims !== true) problems.push('auth.uid() does not read request.jwt.claims: the staff functions would recognise nobody');
+  if (p.can_act_as !== true) problems.push('this session cannot act as the API roles, so the checks after the change could not run');
+  if (!isRecord(s.m_data) || Object.keys(s.m_data).length === 0) problems.push('the stored rows could not be read');
+  for (const k of ['m_other_tables', 'm_other_functions', 'm_other_relations']) if (typeof s[k]?.md5 !== 'string') problems.push(`${k} could not be read`);
+  for (const [k, field] of [['m_roles', 'memberships'], ['m_schemas', 'default_rights']]) if (typeof s[k]?.[field] !== 'string') problems.push(`${k} could not be read`);
+  return problems;
+}
+
+// The tables whose stored rows differ between two M2 snapshots (counts and
+// hashes only; the three changed tables without the new columns). An empty
+// list: every stored row as before.
+export function m2DataChanges(pre, post) {
+  const changes = [];
+  const a = pre?.m2?.m_data;
+  const b = post?.m2?.m_data;
+  if (!isRecord(a) || !isRecord(b)) return ['the stored rows could not be read'];
+  for (const t of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    if (!isDeepStrictEqual(a[t], b[t])) changes.push(`${t}: ${JSON.stringify(a[t] ?? null)} → ${JSON.stringify(b[t] ?? null)}`);
+  }
+  return changes;
+}
+
+// What the read-only snapshots around M2 must show. pre, post: { w1, w2,
+// w3, customers, activity, m2 } taken right before and right after it. A
+// second look from outside: the five tables and thirteen functions exactly
+// as designed, the three changed tables exactly "before + the designed
+// changes", everything else as it was. The row counts of the new tables
+// afterwards are evidence only.
+export function judgeM2(pre, post) {
+  const problems = [...m2Readiness(pre?.m2, pre?.activity, pre?.customers, pre?.w3).map((p) => `before the change: ${p}`)];
+  const a = pre?.m2;
+  const b = post?.m2;
+  if (!isRecord(a) || !isRecord(b)) return [...problems, 'the M2 snapshot after the change could not be read'];
+  const unchanged = (before, after, keys, what) => {
+    for (const k of keys) if (after?.[k] === undefined || !isDeepStrictEqual(before?.[k], after[k])) problems.push(`${what ? `${what} ` : ''}${k} differs from the state before M2 (or could not be read)`);
+  };
+  unchanged(a, b, M2_GATE_UNCHANGED);
+  unchanged(pre?.w1, post?.w1, ['V1', 'V2', 'V5', 'w1_execute', 'migration_a_execute', 'private_schema_access', 'w1_tables_rls']);
+  unchanged(pre?.w2, post?.w2, ['w2_functions', 'w2_helper', 'w2_schema_create', 'w2_doc_lists', 'w2_triggers']);
+  unchanged(pre?.w3, post?.w3, ['w3_fields_rule', 'w3_two_functions', 'w3_memberships', 'w3_schema_rights']);
+  unchanged(pre?.customers, post?.customers, CUSTOMER_EXACT_KEYS, 'Customers');
+  unchanged(pre?.activity, post?.activity, [...ACTIVITY_EXACT_KEYS, 'a_table_triggers'], 'A1');
+  const wantAltered = m2AlteredAfter(a.m_altered);
+  if (!wantAltered || !isDeepStrictEqual(b.m_altered, wantAltered)) {
+    const off = wantAltered && isRecord(b.m_altered) ? Object.keys(wantAltered).filter((t) => !isDeepStrictEqual(b.m_altered[t], wantAltered[t])) : ['(could not be read)'];
+    problems.push(`the three changed tables are not "before + the designed changes": ${off.join(', ')}`);
+  }
+  const want = m2Expected();
+  for (const key of M2_GATE_EXACT) {
+    if (key === 'm_rows') continue;
+    if (!isDeepStrictEqual(b[key], want[key])) problems.push(`${key} is not as designed: ${JSON.stringify(b[key] ?? null)}`.slice(0, 900));
+  }
+  if (!isRecord(b.m_rows) || M2_NEW_TABLES.some((t) => !Number.isInteger(b.m_rows[t]) || b.m_rows[t] < 0)) problems.push(`the rows of the new tables could not be counted: ${JSON.stringify(b.m_rows ?? null)}`);
+  return problems;
+}
+
+// What the M2 functional checks (sql/verify_m2.sql) must show. v: the
+// result of that run; rowsBefore, rowsAfter: m_rows right before and right
+// after it (the checks keep nothing).
+export const M2_VERIFY_ERRORS = Object.freeze({
+  deniedRegister: 'permission denied for function register_inquiry_reply_code',
+  adminsOnly: 'Administrator access is required',
+  deniedInbound: 'permission denied for table inbound_emails',
+  decided: 'This email was already decided',
+  deniedReserve: 'permission denied for function reserve_email_reply',
+});
+export function judgeM2Verify(v, rowsBefore, rowsAfter) {
+  const problems = [];
+  const val = v?.values ?? {};
+  const is = (key, want) => { if (!isDeepStrictEqual(val[key], want)) problems.push(`${key}: ${JSON.stringify(val[key] ?? null)}, expected ${JSON.stringify(want)}`); };
+  if (v?.status !== 0) problems.push(`psql exit ${v?.status}`);
+  const people = val.vm_people;
+  if (!isRecord(people) || people.admin !== true || typeof people.staff !== 'boolean') return [...problems, `no active administrator to check with: ${JSON.stringify(people ?? null)}`];
+  is('vm_existing', { messages: 0, attachments: 0, jobs: 0 });
+  is('vm_register', { done: true });
+  is('vm_received', { attached: true, new: true, its_inquiry: true, held: true, held_without_inquiry: true, held_reason: 'unknown_code', message_resend: true });
+  is('vm_admin_reads', { rows: 2 });
+  if (people.staff) is('vm_staff_reads', { rows: 0 });
+  else if (val.vm_staff_reads !== undefined) problems.push('vm_staff_reads appeared without a staff member');
+  is('vm_reject', { no_message: true });
+  is('vm_event', { first: true });
+  is('vm_event_again', { second: false });
+  is('vm_admin_events', { rows: 1 });
+  is('vm_reserve', { status: 'sending', new: true });
+  is('vm_stored', { inbound_messages: 1, outbound_messages: 1, attempt_sent: true, rejected: true });
+  // Exactly the expected refusals, nothing else.
+  const E = M2_VERIFY_ERRORS;
+  const wantErrors = [E.deniedRegister, ...(people.staff ? [E.adminsOnly] : []), E.deniedInbound, E.decided, E.deniedReserve];
+  if (!isDeepStrictEqual(v?.errors ?? [], wantErrors)) problems.push(`refusals: ${JSON.stringify(v?.errors ?? [])}, expected ${JSON.stringify(wantErrors)}`.slice(0, 900));
+  if (!isRecord(rowsBefore) || !isDeepStrictEqual(rowsAfter, rowsBefore)) {
+    problems.push(`rows of the new tables before the checks: ${JSON.stringify(rowsBefore ?? null)}, after them: ${JSON.stringify(rowsAfter ?? null)} (the checks keep nothing)`);
+  }
+  return problems;
+}
+
+// The schema export after M2 compared with the one before: exactly the
+// pinned lines may disappear (each once) and exactly the rehearsal's
+// number of lines may appear.
+export function m2SchemaDiffProblems(beforeText, afterText, expected = M2_SCHEMA_DIFF) {
+  if (!beforeText || !afterText) return ['the schema exports before and after M2 could not be compared line by line'];
+  const count = (text) => { const m = new Map(); for (const l of String(text).split('\n')) m.set(l, (m.get(l) ?? 0) + 1); return m; };
+  const a = count(beforeText);
+  const b = count(afterText);
+  const removed = [];
+  for (const [l, n] of a) for (let i = (b.get(l) ?? 0); i < n; i += 1) removed.push(l);
+  let added = 0;
+  for (const [l, n] of b) added += Math.max(0, n - (a.get(l) ?? 0));
+  const problems = [];
+  const want = [...expected.removed].sort();
+  const got = [...removed].sort();
+  if (!isDeepStrictEqual(got, want)) problems.push(`the schema export lost other lines than the designed ones: ${JSON.stringify(got).slice(0, 600)}`);
+  if (added !== expected.added) problems.push(`the schema export gained ${added} lines, the rehearsal ${expected.added}`);
+  return problems;
+}
+
+// Whether M2 is on the database, from an M2 snapshot read after the change
+// was tried (and, if that cannot be read, from what psql printed):
+// 'yes', 'no' or 'unknown'.
+export function m2Committed(snapshot, applyStep) {
+  const tables = isRecord(snapshot?.m_tables) ? Object.keys(snapshot.m_tables).length : null;
+  const functions = isRecord(snapshot?.m_functions) ? Object.keys(snapshot.m_functions).length : null;
+  if (tables === M2_NEW_TABLES.length && functions === Object.keys(M2_FUNCTIONS).length) return 'yes';
+  if (tables === 0 && functions === 0) return 'no';
+  if (tables === null && applyStep?.exit === 0 && applyStep?.lastTag === 'COMMIT') return 'yes';
+  return 'unknown';
+}
+
+// The report P21 writes (P21_RECOVERY.txt) whenever it stops after the
+// change was started. It undoes nothing and changes no setting.
+export function m2RecoveryReport({ when, committed, problems = [], rows = null }) {
+  const L = [];
+  L.push('INQUIRY EMAIL (M2): RECOVERY REPORT');
+  L.push(`Written ${when} by tools/shared-db/apply.mjs. Nothing was undone automatically, no setting was changed, and nothing else will run.`);
+  L.push('');
+  L.push('What happened');
+  if (committed === 'yes') L.push('- The M2 change IS COMMITTED on this database. A check that runs after the COMMIT did not pass.');
+  else if (committed === 'no') L.push('- The M2 change was NOT committed: the database undid the whole transaction, so the database is as it was before.');
+  else L.push('- It is NOT KNOWN whether the M2 change was committed (the connection or this program failed at that moment).');
+  L.push('- What did not pass:');
+  for (const p of problems.length ? problems : ['(no details recorded)']) L.push(`    ${String(p).slice(0, 600)}`);
+  L.push('');
+  L.push('Current state');
+  if (committed === 'yes') {
+    L.push(isRecord(rows) ? `- Rows in the new tables: ${JSON.stringify(rows)}.` : '- Rows in the new tables: could not be read.');
+    L.push('- Nothing uses the new tables, columns or functions yet: the backend sends and reads inquiry email through Gmail until');
+    L.push('  EMAIL_PROVIDER=resend is set in backend/.env, and only the owner does that (plan step 9).');
+  }
+  L.push('- This program never changes backend settings. Do not set EMAIL_PROVIDER.');
+  L.push('');
+  L.push('What to do now');
+  L.push('- Do not run this program again and do not change the database by hand. Send this report and this results folder to Claude Code.');
+  if (committed === 'yes') {
+    L.push('- The owner decides between these (none of them runs on its own):');
+    L.push('  1. Leave the change in place while the cause is found. With Gmail still the provider, nothing writes to it.');
+    L.push('  2. Undo it with the reviewed rollback, backend/sql/m2_inquiry_email_rollback.sql. It refuses on its own once any new row');
+    L.push('     or provider value exists. It must run BEFORE any A1, C1, P2, P1 or W1 rollback. Only with the owner\'s separate approval,');
+    L.push('     as a dry run first.');
+    L.push('  3. A separately reviewed and approved correction, if the cause is in the change itself.');
+  } else if (committed === 'no') {
+    L.push('- Nothing needs undoing. Look at the cause with Claude Code before any new attempt (it needs the owner\'s approval again).');
+  } else {
+    L.push('- First find out, without changing anything: Claude Code reads this folder; a new start with --from=P20 only reads in its');
+    L.push('  readiness check and stops there if M2 is on the database. Then decide as for a committed change.');
+  }
+  L.push('');
+  L.push('Evidence in this folder: phase-P21.json, P21_m2_apply.log, the P21_*.out.txt and *.err.txt files and the exports.');
+  return `${L.join('\n')}\n`;
+}
+
 // The first connection decides whether anything else is tried: a failed
 // sign-in is never repeated by this program (Supabase blocks an address for
 // a while after repeated wrong passwords). The text comes from psql and
@@ -1912,6 +2387,8 @@ export const PHASES = Object.freeze([
   { id: 'P17', title: 'Customers: the check inside the transaction, then COMMIT; then the checks from outside: inquiries, staff, website, customers (rolled back); a recovery report if any of them fails' },
   { id: 'P18', title: 'Activity history (A1): readiness check, the existing checks (rolled back), and dry run with the check inside the transaction (ends in ROLLBACK; nothing kept)' },
   { id: 'P19', title: 'Activity history: the check inside the transaction, then COMMIT (recording starts); then the checks from outside: inquiries, staff, website, activity history (rolled back); a recovery report if any of them fails' },
+  { id: 'P20', title: 'Inquiry email (M2): readiness check, the existing checks (rolled back), and dry run with the check inside the transaction (ends in ROLLBACK; nothing kept)' },
+  { id: 'P21', title: 'Inquiry email: the check inside the transaction, then COMMIT; then the checks from outside: inquiries, staff, website, inquiry email (rolled back); a recovery report if any of them fails' },
 ]);
 
 // The record of a stopped phase: its data, then ok: false and the problems
@@ -1929,7 +2406,7 @@ async function main() {
   if (autoGo && !rehearsal) throw new Error('--auto-go is only allowed with --rehearsal');
   if (!PHASES.some((p) => p.id === from) || from === 'P0') throw new Error(`--from must be one of P1..${PHASES.at(-1).id} (P0 always runs first)`);
 
-  const pins = [...pinProblems(), ...customersComposeProblems(), ...activityComposeProblems()];
+  const pins = [...pinProblems(), ...customersComposeProblems(), ...activityComposeProblems(), ...m2ComposeProblems()];
   if (pins.length) throw new Error(`pinned files differ: ${pins.join('; ')}`);
   const img = spawnSync('docker', ['image', 'inspect', IMAGE, '--format', '{{.Id}}'], { windowsHide: true });
   if (img.status !== 0) throw new Error(`the pinned image ${IMAGE} is not available locally (no download is allowed)`);
@@ -2003,8 +2480,8 @@ async function main() {
   };
   const change = (id, key, kind) => {
     const c = CHANGES[key];
-    // Customers and A1 never run alone: always with their check inside the transaction.
-    const input = key === 'customers' ? composeCustomers(kind) : key === 'activity' ? composeActivity(kind)
+    // Customers, A1 and M2 never run alone: always with their check inside the transaction.
+    const input = key === 'customers' ? composeCustomers(kind) : key === 'activity' ? composeActivity(kind) : key === 'm2' ? composeM2(kind)
       : kind === 'apply' ? bytesOf(key) : kind === 'dry' ? dryRunCopy(bytesOf(key), c) : mg1Copy(bytesOf(key));
     say(`  ${key} ${kind}: running…`);
     // Wall time of the whole psql run (evidence: a W1 dry run holds the
@@ -2024,6 +2501,7 @@ async function main() {
   // with a recovery report (read only; nothing is undone automatically).
   const p17 = { started: false, done: false, data: null };
   const p19 = { started: false, done: false, data: null };
+  const p21 = { started: false, done: false, data: null };
   try {
     // P0 always: read-only only.
     say(`\n${PHASES[0].id}: ${PHASES[0].title}`);
@@ -2435,6 +2913,86 @@ async function main() {
         stopIf('P19', [...data.steps.apply.problems, ...(data.activityProblems ?? []), ...(data.verifyProblems ?? []), ...(data.activityVerifyProblems ?? []),
           ...(data.steps.apply.problems.length === 0 && data.schemaOnlyGained !== true ? ['the schema export after A1 is not the export before it plus new lines'] : [])], data);
         p19.done = true;
+        exportLabels.beforeM2 = 'E9_after_activity';
+      } else if (ph.id === 'P20') {
+        // The export to compare with: the one after A1 from this run, or,
+        // when the run starts here, the one P0 has just taken.
+        const base = exports.E9 ?? (from === 'P20' ? exports.E0 : null);
+        const ready = run.readOnly('P20_m2_snapshot', sql('m2_snapshot.sql'));
+        const act = run.readOnly('P20_activity_snapshot', sql('activity_snapshot.sql'));
+        const cust = run.readOnly('P20_customers_snapshot', sql('customers_snapshot.sql'));
+        const w3 = run.readOnly('P20_w3_snapshot', sql('w3_snapshot.sql'));
+        data.m2 = ready.values;
+        data.m2Errors = ready.errors;
+        data.readinessProblems = m2Readiness(ready.values, act.values, cust.values, w3.values);
+        say(`  readiness: ${data.readinessProblems.length ? `PROBLEM: ${data.readinessProblems.join('; ')}` : 'as expected (every earlier stage is there, W3, Customers and A1 exactly, nothing of M2 yet)'}`);
+        stopIf('P20', data.readinessProblems, data);
+        // The existing checks first (inquiries, staff, website; everything
+        // rolled back): a fault that has nothing to do with M2 stops here,
+        // before anything is changed, and not only after the COMMIT.
+        verify('P20', 5, data);
+        stopIf('P20', data.verifyProblems, data);
+        data.steps.dry = change('P20', 'm2', 'dry');
+        stopIf('P20', data.steps.dry.problems, data);
+        data.state = state('P20_state').values;
+        data.m2After = run.readOnly('P20_m2_snapshot_after', sql('m2_snapshot.sql')).values;
+        data.export = exports.E9b = run.exportE('E9_after_m2_dry_run');
+        // The dry run must leave everything as it was: structure, every
+        // fingerprint and every stored row (per table, counts and hashes).
+        data.dataChanges = m2DataChanges({ m2: data.m2 }, { m2: data.m2After });
+        say(`  stored rows after the dry run: ${data.dataChanges.length ? `PROBLEM: ${data.dataChanges.join('; ')}` : 'every table as before'}`);
+        stopIf('P20', isDeepStrictEqual(data.m2After, data.m2) ? [] : ['the M2 snapshot after the dry run differs from the one before it (if people were working at that moment, start again later)'], data);
+        if (base) stopIf('P20', sameAs(exports.E9b, base) ? [] : ['the export after the M2 dry run differs from the export before it'], data);
+        else data.exportNotCompared = 'no export from before the dry run in this run';
+      } else if (ph.id === 'P21') {
+        const snapshot = (label) => ({ w1: run.readOnly(`P21_${label}_w1`, sql('after_w1.sql')).values, w2: run.readOnly(`P21_${label}_w2`, sql('after_w2.sql')).values,
+          w3: run.readOnly(`P21_${label}_w3`, sql('w3_snapshot.sql')).values, customers: run.readOnly(`P21_${label}_customers`, sql('customers_snapshot.sql')).values,
+          activity: run.readOnly(`P21_${label}_activity`, sql('activity_snapshot.sql')).values, m2: run.readOnly(`P21_${label}_m2`, sql('m2_snapshot.sql')).values });
+        data.before = snapshot('before');
+        // Readiness again, right before the COMMIT: nothing is applied a
+        // second time or onto a database in an unexpected state.
+        data.readinessProblems = m2Readiness(data.before.m2, data.before.activity, data.before.customers, data.before.w3);
+        say(`  readiness right before the change: ${data.readinessProblems.length ? `PROBLEM: ${data.readinessProblems.join('; ')}` : 'as expected'}`);
+        stopIf('P21', data.readinessProblems, data);
+        // From here on, any stop or failure ends with a recovery report.
+        p21.started = true;
+        p21.data = data;
+        data.steps.apply = change('P21', 'm2', 'apply');
+        data.after = snapshot('after');
+        data.committed = m2Committed(data.after.m2, data.steps.apply);
+        say(`  committed: ${data.committed}${data.steps.apply.problems.some((p) => p.includes(M2_GATE_ERROR)) ? ' (the check inside the transaction refused it)' : ''}`);
+        if (data.steps.apply.problems.length === 0) {
+          data.m2Problems = judgeM2(data.before, data.after);
+          say(`  M2 seen from outside: ${data.m2Problems.length ? `PROBLEM: ${data.m2Problems.join('; ')}` : 'as expected'}`);
+          // Evidence (people may be working while this runs): the stored
+          // rows of every existing table, per table, before and after.
+          data.dataChanges = m2DataChanges(data.before, data.after);
+          say(`  stored rows of the existing tables: ${data.dataChanges.length ? `CHANGED, compare by hand (people may have been working): ${data.dataChanges.join('; ')}` : 'every table as before'}`);
+          // The existing checks (inquiries, staff, website read paths).
+          verify('P21', 5, data);
+          say('  M2 checks: running…');
+          const rowsBefore = run.readOnly('P21_before_checks_m2', sql('m2_snapshot.sql')).values?.m_rows;
+          const v = run.readOnly('P21_verify_m2', sql('verify_m2.sql'));
+          data.verifyM2 = v.values;
+          data.verifyM2Errors = v.errors;
+          data.afterChecks = run.readOnly('P21_after_checks_m2', sql('m2_snapshot.sql')).values;
+          data.m2VerifyProblems = judgeM2Verify(v, rowsBefore, data.afterChecks?.m_rows);
+          say(`  M2 checks: ${data.m2VerifyProblems.length ? `PROBLEM: ${data.m2VerifyProblems.join('; ')}` : 'as expected, nothing kept'}`);
+        } else data.state = state('P21_state').values;
+        data.export = exports.E10 = run.exportE('E10_after_m2');
+        // Line by line: exactly the designed lines rewritten, the rest added.
+        const beforeText = run.savedSchema(exportLabels.beforeM2 ?? (from === 'P20' || from === 'P21' ? 'E0' : ''));
+        const afterText = run.savedSchema('E10_after_m2');
+        if (beforeText && afterText) data.schemaDiff = lineDiff(beforeText, afterText);
+        data.schemaDiffProblems = m2SchemaDiffProblems(beforeText, afterText);
+        if (data.steps.apply.problems.length === 0) {
+          say(`  schema export: ${data.schemaDiffProblems.length ? `PROBLEM: ${data.schemaDiffProblems.join('; ')}` : `${data.schemaDiff.removed} line(s) rewritten as designed, ${data.schemaDiff.added} added, as in the rehearsal`}`);
+        }
+        data.localComparison = { expectedSchema: LOCAL_EXPECTED.afterM2, matches: exports.E10.schema === LOCAL_EXPECTED.afterM2 };
+        say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (… + A1 + M2)`);
+        stopIf('P21', [...data.steps.apply.problems, ...(data.m2Problems ?? []), ...(data.verifyProblems ?? []), ...(data.m2VerifyProblems ?? []),
+          ...(data.steps.apply.problems.length === 0 ? data.schemaDiffProblems : [])], data);
+        p21.done = true;
       }
       phaseResult(ph.id, data);
       say(`  ${ph.id} done.`);
@@ -2477,6 +3035,22 @@ async function main() {
         problems: status.phases.P19?.ok === false && Array.isArray(status.phases.P19.problems) && status.phases.P19.problems.length ? status.phases.P19.problems : [status.result] });
       fs.writeFileSync(path.join(out, 'P19_RECOVERY.txt'), report);
       status.recovery = { file: 'P19_RECOVERY.txt', committed };
+      say(`\n${report}`);
+    }
+    // The same for P21 (M2).
+    if (p21.started && !p21.done) {
+      let committed = p21.data?.committed ?? 'unknown';
+      let rows = p21.data?.afterChecks?.m_rows ?? p21.data?.after?.m2?.m_rows ?? null;
+      try {
+        const now = run.readOnly('P21_recovery_m2', sql('m2_snapshot.sql')).values;
+        const seen = m2Committed(now, null);
+        if (seen !== 'unknown') committed = seen;
+        if (isRecord(now?.m_rows)) rows = now.m_rows;
+      } catch { /* the report says what is known */ }
+      const report = m2RecoveryReport({ when: new Date().toISOString(), committed, rows,
+        problems: status.phases.P21?.ok === false && Array.isArray(status.phases.P21.problems) && status.phases.P21.problems.length ? status.phases.P21.problems : [status.result] });
+      fs.writeFileSync(path.join(out, 'P21_RECOVERY.txt'), report);
+      status.recovery = { file: 'P21_RECOVERY.txt', committed };
       say(`\n${report}`);
     }
     writeStatus();
