@@ -245,8 +245,19 @@ export function createGmailOAuthRouter({
   isProduction = process.env.NODE_ENV === 'production',
   messageImporter,
   inboundImportService,
+  // Step 9 of the email plan: while inquiry email goes through Resend,
+  // the Gmail inbox listing and import are retired (earlier imported
+  // messages stay readable; the connection routes stay for step 10).
+  importRetired = false,
 } = {}) {
   const router = express.Router();
+  const refuseWhenRetired = (req, res, next) => (importRetired
+    ? res.status(409).json({
+      success: false,
+      code: 'GMAIL_IMPORT_RETIRED',
+      message: 'Gmail import is not used while inquiry email goes through the company email address.',
+    })
+    : next());
   const secureCookie = isProduction;
   const gmailMessageImporter = messageImporter ??
     (connectionStore
@@ -535,6 +546,7 @@ export function createGmailOAuthRouter({
     '/admin/gmail/messages',
     requireAuth,
     requireAdmin,
+    refuseWhenRetired,
     async (req, res) => {
       res.set('Cache-Control', 'no-store');
       if (!gmailMessageImporter) {
@@ -604,6 +616,7 @@ export function createGmailOAuthRouter({
     '/admin/gmail/messages/:messageId/import',
     requireAuth,
     requireAdmin,
+    refuseWhenRetired,
     express.json({ limit: '2kb' }),
     async (req, res) => {
       res.set('Cache-Control', 'no-store');

@@ -335,8 +335,12 @@ function InquiryDetails({
   const [replyError, setReplyError] = useState('')
   const [replyNotice, setReplyNotice] = useState('')
 
+  // Step 9: while inquiry email goes through Resend, the Gmail import is
+  // retired (hidden here, refused by the backend); imported messages stay.
+  const gmailImportOn = isAdmin && emailProvider !== 'resend'
+
   useEffect(() => {
-    if (!isAdmin) return undefined
+    if (!gmailImportOn) return undefined
 
     let active = true
     loadGmailConnection(request)
@@ -353,7 +357,7 @@ function InquiryDetails({
     return () => {
       active = false
     }
-  }, [isAdmin, request])
+  }, [gmailImportOn, request])
 
   const handleRefreshGmailConnection = async () => {
     if (isLoadingGmailConnection) return
@@ -917,7 +921,7 @@ function InquiryDetails({
               </p>
             )}
 
-            {isAdmin && (
+            {gmailImportOn && (
               <section
                 aria-label="Gmail import"
                 className="adm-gmail"

@@ -3578,6 +3578,21 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   test inquiry "TEST branded emails – please ignore" left there); the
   logo then moved onto a white top at the owner's choice. Details:
   `docs/email-communication-plan.md`, "After step 8".
+- **Inquiry email step 9: Resend is the provider (2026-12-17, approved
+  by the owner): PASS.** Customer replies come back on
+  `mail.braunwork.com` (receiving switched on in Resend, MX added by
+  the owner in Cloudflare, seen from outside); permanent full-access key
+  entered by the owner; the other settings added in the no-display way
+  (a new reply-code secret that must never change); backend restarted
+  22:55 PHT. Gmail import is retired while Resend is used (routes 409
+  `GMAIL_IMPORT_RETIRED`, section hidden; connection kept). Settings →
+  System: "Sent through Resend", notice on, Gmail "not in use". Live
+  test: "TEST step 9 – please ignore" (stays there) got its
+  confirmation in 16 s; the owner's reply was attached to it about a
+  minute later. Backend 486/486, frontend/shared/tools 338/338, browser
+  checks all passed, lint and build clean. Next: step 10, disconnect
+  Gmail (owner's approval). Details: `docs/email-communication-plan.md`,
+  "Step 9 record".
 
 ## Next steps
 

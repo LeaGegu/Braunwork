@@ -308,8 +308,21 @@ one project record.
   data exists there, the rollback refuses anyway). **Step 8, the live
   test with test addresses (2026-12-17, 18:26–20:40 PHT): all 9 tests
   passed** (plan, "Step 8 record"); Resend was on only for the test,
-  and the test settings and key are gone again. Gmail stays the
-  provider until the owner decides step 9. Never set
+  and the test settings and key are gone again. **Step 9 (2026-12-17,
+  approved by the owner): Resend IS the provider since 22:55 PHT.** The
+  owner entered a permanent full-access key in `backend/.env`; Claude
+  Code added `EMAIL_PROVIDER=resend`, the sender
+  `inquiries@mail.braunwork.com`, the reply domain
+  `mail.braunwork.com` (it both sends and receives; its MX points to
+  Resend), the notice to the company Gmail address, a 60 s receiving
+  check and `EMAIL_REPLY_CODE_SECRET` (never shown; **never change
+  it**: every reply address already sent would stop matching). Gmail
+  import (list and import routes) answers 409 `GMAIL_IMPORT_RETIRED`
+  in Resend mode and the inquiry page hides it; the Gmail connection
+  stays until step 10 (owner's approval). Short live test passed
+  (plan, "Step 9 record"). For a backend run against the local
+  database set `EMAIL_PROVIDER=gmail` in the shell, next to the other
+  switches. Never set
   `EMAIL_PROVIDER=resend` on a database without M2 (the local baseline
   has none). Same
   safety rules as Gmail: fixed bodies, send-only-once keys, an unsure
@@ -1654,9 +1667,11 @@ only for work that is implemented and verified.
    never hands out a `sent` job again; the daily purge removes its record
    about 90 days after sending. Who ran the backend that sent it is
    unknown. Since 2026-12-16 the owner's backend runs the worker with the
-   testing mailbox linked, so every new public inquiry gets one automatic
-   confirmation email within about a minute (by design): never submit the
-   form with a real person's address unless they should get it.
+   testing mailbox linked; since 2026-12-17 (22:55 PHT, step 9) it sends
+   through Resend from `inquiries@mail.braunwork.com` instead, and the
+   company Gmail address gets a notice. Every new public inquiry gets one
+   automatic confirmation email within about a minute (by design): never
+   submit the form with a real person's address unless they should get it.
 2. Confirmation emails passed a real Gmail test (one email, reference found
    in Sent). The staff-reply delivery check is tested with mocks only; staff
    replies that were already `uncertain` before the reference line existed

@@ -283,6 +283,7 @@ function createContext(options = {}) {
       oauthClientFactory: () => oauthClient,
       messageImporter: options.messageImporter,
       inboundImportService: options.inboundImportService,
+      importRetired: options.importRetired === true,
       gmailClientFactory: () => ({
         users: {
           async getProfile() {
@@ -1125,5 +1126,25 @@ test('Gmail import does not expose importer or database error details', async ()
     assert.equal(response.status, 503);
     assert.doesNotMatch(text, /Sensitive|token/i);
     assert.doesNotMatch(JSON.stringify(context.calls.logs), /Sensitive|token/i);
+  });
+});
+
+test('step 9: while Resend handles inquiry email, the Gmail listing and import are refused', async () => {
+  const context = createContext({ importRetired: true });
+  await context.withServer(async (baseUrl) => {
+    const auth = { Authorization: 'Bearer valid-access-token' };
+    assert.equal((await fetch(`${baseUrl}/admin/gmail/messages`)).status, 401);
+    const list = await fetch(`${baseUrl}/admin/gmail/messages?maxResults=1`, { headers: auth });
+    assert.equal(list.status, 409);
+    assert.equal((await list.json()).code, 'GMAIL_IMPORT_RETIRED');
+    const importResponse = await fetch(`${baseUrl}/admin/gmail/messages/abc123/import`, {
+      method: 'POST',
+      headers: { ...auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inquiryId: '00000000-0000-4000-8000-000000000001' }),
+    });
+    assert.equal(importResponse.status, 409);
+    assert.equal((await importResponse.json()).code, 'GMAIL_IMPORT_RETIRED');
+    // The connection status stays available (for the later disconnect).
+    assert.notEqual((await fetch(`${baseUrl}/admin/gmail/connection`, { headers: auth })).status, 409);
   });
 });

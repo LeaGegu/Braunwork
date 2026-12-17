@@ -362,6 +362,7 @@ app.use(
     oauthConfig: googleOAuthIntegrationConfiguration,
     messageImporter: gmailMessageImporter,
     inboundImportService: gmailInboundImportService,
+    importRetired: resendReady,
   }),
 );
 app.use(express.json());

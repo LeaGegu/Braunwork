@@ -111,7 +111,7 @@ Rollback refuses once any new message exists, as for Customers.
 | 6 | Tests: mocks, fake-API browser checks, real backend against a throwaway database with a fake provider | **Passed 2026-12-17** (stack check 38/38; the M2 SQL needed no change) |
 | 7 | Shared database stage for Migration 2 | **Done 2026-12-17** (approved by the owner; P0 17:45, P20 17:46, P21 finished 17:48 PHT; every phase as expected; see "Step 7 record") |
 | 8 | Live test with test addresses only, through the real backend | **Passed 2026-12-17** (approved by the owner; 18:26–20:40 PHT; all 9 tests passed, findings below; Gmail is the provider again; see "Step 8 record") |
-| 9 | Switch confirmations and replies to Resend; retire the Gmail inbox listing and import (hidden, data kept) | Owner's approval |
+| 9 | Switch confirmations and replies to Resend; retire the Gmail inbox listing and import (hidden, data kept) | **Done 2026-12-17** (approved by the owner; Resend is the provider since 22:55 PHT; replies come back on `mail.braunwork.com`; short live test passed; see "Step 9 record") |
 | 10 | Disconnect Gmail only after step 9 is verified; Gmail tables and messages stay readable | Owner's approval |
 
 Step 2 tool (written 2026-12-17, run that day): `tools/resend-test/`
@@ -414,6 +414,59 @@ panel, or white top), the owner chose **the white top**: the logo
 larger on pure white above a bronze line, for the confirmation and the
 replies. Picture previews checked at desktop and phone width; the
 changed design itself was not sent again.
+
+## Step 9 record (2026-12-17, live system, test address only)
+
+Approved by the owner ("go step 9", then "go A yup" for receiving on
+the sending subdomain).
+
+- **Receiving on `mail.braunwork.com`, not `reply.braunwork.com`**
+  (a change from the design table above, chosen by the owner, option
+  A): the Free plan's one domain both sends and receives. The owner
+  switched on "Enable receiving" for `mail.braunwork.com` in Resend
+  (region Tokyo) and added its MX record in Cloudflare (`mail` →
+  `receive-apne1.forge.rmta.net`, priority 10); seen from outside
+  (1.1.1.1 and 8.8.8.8) right after. `braunwork.com` itself and its
+  other records are unchanged; the sending records under
+  `send.mail.braunwork.com` stay. Every address at
+  `mail.braunwork.com` now arrives at Resend: one without a valid
+  reply code is held for review (`unknown_code`), never attached.
+- **Settings:** the owner created a permanent **full-access** Resend
+  key (suggested name `braunwork-backend`, not checked; full access is
+  needed to read received replies while there is no public webhook
+  address, and the working receiving check shows it has it) and entered it in
+  `backend/.env` themselves. Claude Code added, in the no-display
+  way: `EMAIL_PROVIDER=resend`, the sender
+  `inquiries@mail.braunwork.com`, the reply domain
+  `mail.braunwork.com`, the new-inquiry notice to the company Gmail
+  address, a 60-second receiving check, and a newly generated
+  `EMAIL_REPLY_CODE_SECRET` (never shown; **never change it**: every
+  reply address already sent would stop matching). No webhook secret
+  (no public address yet). The owner restarted the backend (22:55 PHT).
+- **Gmail import retired in Resend mode (code):** the Gmail message
+  list and import routes answer 409 `GMAIL_IMPORT_RETIRED` while
+  Resend handles inquiry email, and the inquiry page hides "Import from
+  Gmail". The Gmail connection routes stay (step 10 disconnects);
+  messages imported earlier stay readable.
+- **Settings → System (22:56 PHT, test window the owner signed in
+  to):** Inquiry email "Sent through: Resend", new-inquiry notice
+  switched on, delivery reports "Not set up" (expected without a public
+  address), Gmail "not in use".
+- **Short live test:** the owner submitted "TEST step 9 – please
+  ignore" (22:57:51 PHT) with their own test address; the confirmation
+  was sent at 22:58:07 (one attempt, status `sent`); the owner
+  replied from the test inbox; Resend received the reply at 22:58:46
+  and the backend attached it to that inquiry at 22:59:07 (inbound,
+  sender equal to the inquiry's address, the reply text present,
+  nothing held). The test inquiry stays on the live system.
+- **Checks on the code:** backend 486/486; frontend, shared and tools
+  338/338; every browser-check suite passed; lint, build and
+  whitespace clean.
+- **Risks kept:** the full-access key sits in `backend/.env` on this
+  PC (it can also change the Resend account's domains; a hosted server
+  needs its own secret store); the Free plan allows 100 emails a day
+  and 3,000 a month, and received spam counts too; no delivery reports
+  until the backend has a public address and a webhook secret.
 
 ## What this plan does not do
 
