@@ -392,7 +392,7 @@ test('loads detail data and associated messages using the authenticated request'
   }, inquiry.id)
 
   assert.equal(requestedPath, `/api/admin/inquiries/${inquiry.id}`)
-  assert.deepEqual(result, { inquiry, messages, activities, confirmation: null })
+  assert.deepEqual(result, { inquiry, messages, activities, confirmation: null, emailProvider: 'gmail' })
 })
 
 test('passes the confirmation-email status through without unexpected fields', async () => {

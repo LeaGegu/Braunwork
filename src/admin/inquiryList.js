@@ -180,6 +180,7 @@ export async function loadInquiryDetails(request, inquiryId) {
     messages: payload.messages,
     activities: payload.activities ?? [],
     confirmation: normalizeConfirmation(payload.confirmation),
+    emailProvider: payload.email_provider === 'resend' ? 'resend' : 'gmail',
   }
 }
 
@@ -204,9 +205,29 @@ export function normalizeConfirmation(value) {
   }
 }
 
-export function describeConfirmation(confirmation) {
+export function describeConfirmation(confirmation, emailProvider = 'gmail') {
   if (!confirmation) {
     return { label: 'No confirmation email recorded', detail: '' }
+  }
+  if (emailProvider === 'resend') {
+    switch (confirmation.status) {
+      case 'failed':
+        return { label: 'Retrying', detail: 'The email service refused the last attempt; it will be retried.' }
+      case 'uncertain':
+        return {
+          label: 'Being confirmed',
+          detail: 'The last attempt gave no clear answer. It is repeated with the same send-only-once key, so the customer never gets it twice.',
+        }
+      case 'unconfirmed':
+        return {
+          label: 'Not confirmed',
+          detail: 'Delivery could not be confirmed within 23 hours. It will not be sent again; ask the customer if needed.',
+        }
+      case 'rejected':
+        return { label: 'Not sent', detail: 'The email service refused the email repeatedly.' }
+      default:
+        break
+    }
   }
   const reference = confirmation.reference ? ` (reference ${confirmation.reference})` : ''
   switch (confirmation.status) {
@@ -241,6 +262,28 @@ export function describeConfirmation(confirmation) {
     default:
       return { label: 'Unknown', detail: '' }
   }
+}
+
+const deliveryLabels = {
+  sent: { label: 'Accepted', detail: 'The email service accepted it; no delivery report yet.' },
+  delivered: { label: 'Delivered', detail: "The customer's mail server accepted it." },
+  delivery_delayed: { label: 'Delayed', detail: 'Delivery is delayed; the email service keeps trying.' },
+  bounced: { label: 'Bounced', detail: 'Not delivered: the address refused it. Check the email address.' },
+  complained: { label: 'Marked as spam', detail: 'The customer marked this email as spam.' },
+  failed: { label: 'Failed', detail: 'The email service could not deliver it.' },
+}
+
+// Delivery status of a reply sent through Resend (from signed webhook
+// events). Returns null for messages that have no delivery status at all.
+export function describeDelivery(message) {
+  if (!message || !Object.prototype.hasOwnProperty.call(message, 'delivery')) {
+    return null
+  }
+  const delivery = message.delivery
+  if (!delivery || typeof delivery !== 'object' || !deliveryLabels[delivery.status]) {
+    return { status: 'unknown', label: 'Sent', detail: 'No delivery report yet.' }
+  }
+  return { status: delivery.status, ...deliveryLabels[delivery.status] }
 }
 
 function getGmailOAuthCallbackOrigin(authorizationUrl) {
@@ -663,7 +706,7 @@ export async function sendInquiryReply(
       throw new Error('This reply request conflicts with an earlier attempt.')
     }
     if (response.status === 502) {
-      throw new Error('Gmail could not send the reply. No outbound message was recorded.')
+      throw new Error('The email service could not send the reply. No outbound message was recorded.')
     }
     if (response.status === 503) {
       let payload
@@ -673,8 +716,16 @@ export async function sendInquiryReply(
         payload = null
       }
       const outcomeUnknown = payload?.outcomeUnknown === true
+      // When nothing was sent, the backend says why (plain text, no data).
+      const knownMessage = !outcomeUnknown &&
+        typeof payload?.message === 'string' &&
+        payload.message.length > 0 &&
+        payload.message.length <= 300
+        ? payload.message
+        : null
       throw new InquiryReplyError(
-        'The reply delivery status could not be confirmed. Use Check delivery status before starting another reply.',
+        knownMessage ??
+          'The reply delivery status could not be confirmed. Use Check delivery status before starting another reply.',
         outcomeUnknown,
       )
     }

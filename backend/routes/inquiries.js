@@ -1,6 +1,7 @@
 import express from 'express';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { GmailReplyServiceError } from '../services/gmailReplyService.js';
+import { ResendReplyServiceError } from '../services/resendReplyService.js';
 import {
   CONFIRMATION_REFERENCE_PREFIX,
   deliveryReference,
@@ -20,6 +21,13 @@ const inquiryDetailFields =
   'id, name, email, phone, category, subject, message, status, assigned_to, follow_up_at, follow_up_note, created_at, updated_at';
 const messageFields =
   'id, inquiry_id, sender_id, message_type, body, html_body, sender_email, recipient_email, subject, gmail_message_id, gmail_thread_id, received_at, created_at';
+// With EMAIL_PROVIDER=resend only (Migration 2 columns; never selected on a
+// database without them).
+const resendMessageFields =
+  `${messageFields}, provider, provider_message_id, rfc_message_id`;
+const gmailReplyTargetFields =
+  'id, inquiry_id, sender_id, message_type, body, sender_email, subject, gmail_message_id, gmail_thread_id';
+const deliveryEventFields = 'provider_message_id, event_type, occurred_at';
 const attachmentFields =
   'id, inquiry_id, message_id, gmail_attachment_id, file_name, mime_type, size_bytes';
 const attachmentDownloadFields =
@@ -289,7 +297,10 @@ export function createInquiriesRouter({
   // (service role). Only called after the staff member's own permission-checked
   // inquiry read has succeeded.
   confirmationStatusStore = null,
+  // 'gmail' (default) or 'resend' (Migration 2 columns and delivery events).
+  emailProvider = 'gmail',
 } = {}) {
+  const useResend = emailProvider === 'resend';
   const router = express.Router();
   router.use(requireAuth, hasInquiryPermission);
 
@@ -531,7 +542,7 @@ export function createInquiriesRouter({
 
       const { data: messages, error: messagesError } = await supabase
         .from('inquiry_messages')
-        .select(messageFields)
+        .select(useResend ? resendMessageFields : messageFields)
         .eq('inquiry_id', req.params.inquiryId)
         .order('created_at', { ascending: true });
 
@@ -572,11 +583,45 @@ export function createInquiriesRouter({
         });
         attachmentsByMessage.set(attachment.message_id, messageAttachments);
       }
+      // Delivery status of emails sent through Resend (signed webhook
+      // events; the table's read policy allows inquiry managers only).
+      const deliveryByProviderId = new Map();
+      const sentProviderIds = useResend
+        ? messages
+          .filter((message) => message.message_type === 'outbound' &&
+            message.provider === 'resend' &&
+            typeof message.provider_message_id === 'string')
+          .map((message) => message.provider_message_id)
+        : [];
+      if (sentProviderIds.length > 0) {
+        const { data: events, error: eventsError } = await supabase
+          .from('email_delivery_events')
+          .select(deliveryEventFields)
+          .in('provider_message_id', sentProviderIds)
+          .order('occurred_at', { ascending: true });
+        if (eventsError || !Array.isArray(events)) {
+          // The page still loads; the status shows as unknown.
+          logDatabaseFailure(logger, 'delivery status lookup', eventsError);
+        } else {
+          for (const event of events) {
+            deliveryByProviderId.set(event.provider_message_id, {
+              status: event.event_type,
+              at: event.occurred_at,
+            });
+          }
+        }
+      }
       const messagesWithAttachments = messages.map((message) => {
         const messageAttachments = attachmentsByMessage.get(message.id) ?? [];
-        return message.gmail_message_id || messageAttachments.length > 0
+        let view = message.gmail_message_id ||
+            message.provider === 'resend' ||
+            messageAttachments.length > 0
           ? { ...message, attachments: messageAttachments }
           : message;
+        if (sentProviderIds.includes(message.provider_message_id) && message.message_type === 'outbound') {
+          view = { ...view, delivery: deliveryByProviderId.get(message.provider_message_id) ?? null };
+        }
+        return view;
       });
 
       const { data: activities, error: activitiesError } = await supabase
@@ -597,6 +642,9 @@ export function createInquiriesRouter({
         messages: messagesWithAttachments,
         activities,
       };
+      if (useResend) {
+        detail.email_provider = 'resend';
+      }
       if (confirmationStatusStore) {
         // The inquiry was read with the staff member's own session (RLS), so
         // they may see it; the status lookup itself never blocks the page.
@@ -1009,7 +1057,9 @@ export function createInquiriesRouter({
       if (!replyService || typeof replyService.sendReply !== 'function') {
         return res.status(503).json({
           success: false,
-          message: 'Gmail replies are not available right now.',
+          message: useResend
+            ? 'Email replies are not available right now.'
+            : 'Gmail replies are not available right now.',
         });
       }
 
@@ -1038,7 +1088,9 @@ export function createInquiriesRouter({
           const { data, error } = await supabase
             .from('inquiry_messages')
             .select(
-              'id, inquiry_id, sender_id, message_type, body, sender_email, subject, gmail_message_id, gmail_thread_id',
+              typeof replyService.replyTargetFields === 'string'
+                ? replyService.replyTargetFields
+                : gmailReplyTargetFields,
             )
             .eq('id', req.body.reply_to_message_id)
             .eq('inquiry_id', req.params.inquiryId)
@@ -1070,7 +1122,10 @@ export function createInquiriesRouter({
           replayed: result.replayed,
         });
       } catch (error) {
-        if (error instanceof GmailReplyServiceError) {
+        if (
+          error instanceof GmailReplyServiceError ||
+          error instanceof ResendReplyServiceError
+        ) {
           if (error.code === 'FORBIDDEN') {
             return res.status(403).json({
               success: false,
@@ -1098,7 +1153,7 @@ export function createInquiriesRouter({
               message: error.message,
             });
           }
-          if (error.code === 'GMAIL_SEND_FAILED') {
+          if (error.code === 'GMAIL_SEND_FAILED' || error.code === 'EMAIL_SEND_FAILED') {
             return res.status(502).json({
               success: false,
               message: error.message,
@@ -1111,7 +1166,7 @@ export function createInquiriesRouter({
               outcomeUnknown: true,
             });
           }
-          if (error.code === 'GMAIL_UNAVAILABLE') {
+          if (error.code === 'GMAIL_UNAVAILABLE' || error.code === 'EMAIL_UNAVAILABLE') {
             return res.status(503).json({
               success: false,
               message: error.message,

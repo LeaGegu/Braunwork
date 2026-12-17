@@ -10,6 +10,7 @@ import { inquiryCategories } from '../data/inquiryCategories.js'
 import AdminLayout from './AdminLayout.jsx'
 import { Avatar, PageHeader, StatusBadge } from './AdminUi.jsx'
 import InquiryDetails from './InquiryDetails.jsx'
+import ReceivedEmailsPanel from './ReceivedEmailsPanel.jsx'
 import {
   formatInquiryDate,
   formatInquiryStatus,
@@ -53,6 +54,7 @@ function InquiryManagement() {
   const [messages, setMessages] = useState([])
   const [activities, setActivities] = useState([])
   const [confirmation, setConfirmation] = useState(null)
+  const [emailProvider, setEmailProvider] = useState('gmail')
   const [isLoadingDetails, setIsLoadingDetails] = useState(false)
   const [detailsError, setDetailsError] = useState('')
   const listRequestId = useRef(0)
@@ -101,6 +103,7 @@ function InquiryManagement() {
         setMessages(result.messages)
         setActivities(result.activities)
         setConfirmation(result.confirmation)
+        setEmailProvider(result.emailProvider)
       }
     } catch (error) {
       if (requestId === detailsRequestId.current) setDetailsError(error.message)
@@ -248,6 +251,7 @@ function InquiryManagement() {
               confirmation={confirmation}
               currentUserId={user.id}
               currentUserName={displayName}
+              emailProvider={emailProvider}
               inquiry={selectedInquiry}
               isAdmin={staffProfile.role === 'admin'}
               key={selectedInquiry.id}
@@ -275,6 +279,8 @@ function InquiryManagement() {
             )}
             title="Inquiries"
           />
+
+          {staffProfile.role === 'admin' && <ReceivedEmailsPanel request={request} />}
 
           <section aria-label="Inquiry list and filters">
             <form className="adm-filters" onSubmit={handleSearch}>

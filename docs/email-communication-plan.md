@@ -106,9 +106,9 @@ Rollback refuses once any new message exists, as for Customers.
 | 1 | Staff-invitation sender: Supabase Auth SMTP with the verified domain (a dashboard setting, no code); then the deferred live staff sign-in checks | **Done 2026-12-17** (sender verified, test invitation received, staff sign-in seen; the refusal requests are optional) |
 | 2 | Capability test with the owner's Resend account and test data only (Resend's own `…resend.app` receiving address, no company DNS): email kept while the webhook is off, large attachments, threading in Gmail and Outlook, spam on the reply address | **Done 2026-12-17** (11 passed, 3 failed with one cause, Outlook not tested; see below) |
 | 3 | Migration 2 written and rehearsed on throwaway databases; runner phases with checks inside the transaction | **SQL written and rehearsed 2026-12-17** (`backend/sql/m2_inquiry_email.sql` + rollback; `tools/email-sql/rehearse-m2.mjs` 80/80 on two fresh copies at the A1 state). Runner phases deferred to just before step 7, so steps 4–6 can still adjust the SQL before it is pinned |
-| 4 | Sending behind a switch (provider choice in settings; Gmail stays the default): confirmations, staff replies, the new-inquiry notice | Code only |
-| 5 | Receiving: webhook, regular check, reply codes, held review page, delivery status | Code only |
-| 6 | Tests: mocks, fake-API browser checks, real backend against a throwaway database with a fake provider | Code only |
+| 4 | Sending behind a switch (provider choice in settings; Gmail stays the default): confirmations, staff replies, the new-inquiry notice | **Built 2026-12-17** (not committed; see "Steps 4–6 record") |
+| 5 | Receiving: webhook, regular check, reply codes, held review page, delivery status | **Built 2026-12-17** |
+| 6 | Tests: mocks, fake-API browser checks, real backend against a throwaway database with a fake provider | **Passed 2026-12-17** (stack check 38/38; the M2 SQL needed no change) |
 | 7 | Shared database stage for Migration 2 | Owner's approval |
 | 8 | Live test with test addresses only, through the real backend | Owner's approval |
 | 9 | Switch confirmations and replies to Resend; retire the Gmail inbox listing and import (hidden, data kept) | Owner's approval |
@@ -146,6 +146,84 @@ near the 20 MB limit, spam filtering of incoming junk. Results:
 
 Hosting: a public HTTPS address is needed for the webhook; until then
 the regular check works from this PC.
+
+## Steps 4–6 record (2026-12-17, code and throwaway databases only)
+
+Nothing here touched the shared database, Resend, Gmail or `.env`.
+Gmail stays the provider until the owner switches (step 9).
+
+**Settings (backend `.env`, entered by the owner, never by Claude Code):**
+
+| Setting | Meaning |
+|---|---|
+| `EMAIL_PROVIDER` | empty or `gmail` (default, today's behaviour) or `resend`; any other value switches inquiry email OFF (fail closed) |
+| `RESEND_API_KEY` | a Resend key; sending needs "sending access", the regular check of received mail needs "full access" |
+| `EMAIL_FROM_ADDRESS` / `EMAIL_FROM_NAME` | the company sender (name defaults to "Braunwork Builders Corporation") |
+| `EMAIL_REPLY_DOMAIN` | the receiving domain for `reply+<code>@…` addresses |
+| `EMAIL_REPLY_CODE_SECRET` | 32–512 random characters; makes the reply codes; never change it once in use (old codes would stop matching) |
+| `EMAIL_NOTICE_ADDRESS` | optional; where the "new inquiry" notice goes (off when empty) |
+| `RESEND_WEBHOOK_SECRET` | optional (`whsec_…`); the webhook answers 404 without it |
+| `EMAIL_RECEIVE_INTERVAL_MS` | optional; the regular check of received mail (default 5 minutes, at least 30 s) |
+
+With `resend` and a missing or wrong value the backend starts, logs
+"Inquiry email is OFF: <codes>", sends nothing and shows the codes in
+Settings → System. The Gmail worker and the Resend worker never run
+together.
+
+**What was built:** `backend/services/` `emailSettings.js`,
+`replyCodes.js`, `resendClient.js`, `resendMessages.js`,
+`resendEmailStore.js`, `resendOutboundWorker.js` (confirmations and
+notices), `resendReplyService.js` (staff replies),
+`resendInboundService.js` and `resendInboundPoller.js` (received
+mail); `backend/routes/resendWebhooks.js`
+(`/api/webhooks/resend`, signed) and `receivedEmails.js`
+(`/api/admin/received-emails`, administrators); changes in
+`routes/inquiries.js`, `routes/settings.js`, `server.js`; on the
+page: delivery status under a sent reply, a reply to a received email,
+the administrators' "Received emails to review" panel on Inquiries, and
+the email settings in Settings → System.
+
+**Rules kept in code:** every send has a fixed body and a
+send-only-once key (`confirmation/<submission>`, `notice/<inquiry>`,
+`reply/<request>`); an unsure result (timeout, network, 408, 409, 5xx)
+is "uncertain" and only ever repeated with the same key; 401/403/429
+wait and try later; other refusals are "failed". The reply code is
+registered (hash only) before every send. Received mail is matched by
+reply code; a sender who is not the inquiry's email or a contact of its
+customer, an unknown code, or failed SPF and DKIM is held for an
+administrator. Attachments: the import limits (10, 20 MB each, 25 MB
+total, type checked from the content), private Storage. The
+notice holds the name, category, subject and time only.
+
+**Tests:** backend 482/482 (40 of them new); frontend, shared and tools
+328/328; lint and build pass; browser checks with the fake API all
+pass (Gmail mode; the new panel and badges have no browser check yet).
+**Stack check** `tools/email-sql/stack-check-m2.mjs` (real backend code
+→ real PostgREST → a throwaway database with M2; Resend and Storage as
+stand-ins in memory; every other address refused): **38/38**, covering
+confirmations (sent, an unsure send repeated gives one email, a refusal
+tried again), the notice, staff replies through the real route (sent,
+replay, unsure then "Check delivery status", staff without rights
+refused), received mail through the regular check (attached with its
+attachment, held for an unknown sender and an unknown code, nothing
+stored twice), a reply to a received email (In-Reply-To = its
+Message-ID), the signed webhook (delivery event, received email, wrong
+signature refused) and the held-email decisions (staff refused, attach,
+reject, deciding twice refused). Build the throwaway chain first
+(`rehearse-m2.mjs` header), remove the container and network after.
+
+**Known limitations:**
+- Old Gmail-imported messages have no stored Message-ID, so a Resend
+  reply to them does not thread.
+- Gmail confirmation jobs still "uncertain" at the switch are left
+  alone by the Resend worker and expire after 30 days.
+- If Resend keeps an error answer for a key, a "try later" send may
+  keep failing until the key expires (24 h): a delay, never a
+  duplicate. Check at step 8.
+- The webhook needs a public HTTPS address; until hosting exists the
+  regular check (full-access key) is the way mail arrives.
+- Not yet seen with real Resend: everything above ran against stand-ins
+  (step 8).
 
 ## What this plan does not do
 

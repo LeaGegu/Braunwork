@@ -6,6 +6,7 @@ import { Avatar, StatusBadge } from './AdminUi.jsx'
 import InquiryCustomerCard from './InquiryCustomerCard.jsx'
 import {
   describeConfirmation,
+  describeDelivery,
   downloadInquiryAttachment,
   formatInquiryDateTime,
   formatInquiryMessageType,
@@ -276,6 +277,7 @@ function InquiryDetails({
   activities = [],
   assignees = [],
   confirmation = null,
+  emailProvider = 'gmail',
   inquiry,
   messages,
   currentUserId,
@@ -289,7 +291,7 @@ function InquiryDetails({
   onStatusUpdated,
   request,
 }) {
-  const confirmationView = describeConfirmation(confirmation)
+  const confirmationView = describeConfirmation(confirmation, emailProvider)
   const [noteBody, setNoteBody] = useState('')
   const [isSubmittingNote, setIsSubmittingNote] = useState(false)
   const [noteError, setNoteError] = useState('')
@@ -680,11 +682,15 @@ function InquiryDetails({
   const conversationMessages = messages.filter(
     (message) => message.message_type !== 'internal_note',
   )
+  // Customer emails a reply can answer: imported Gmail messages, and with
+  // Resend every customer email on the inquiry (the backend checks again).
   const gmailReplyTargets = conversationMessages.filter(
     (message) =>
       message.message_type === 'inbound' &&
-      typeof message.gmail_message_id === 'string' &&
-      typeof message.gmail_thread_id === 'string',
+      (emailProvider === 'resend'
+        ? message.sender_id == null && typeof message.sender_email === 'string'
+        : typeof message.gmail_message_id === 'string' &&
+          typeof message.gmail_thread_id === 'string'),
   )
   const latestGmailReplyTarget = [...gmailReplyTargets].reverse()[0]
   const replyToMessageId = replyTargetTouched
@@ -793,6 +799,16 @@ function InquiryDetails({
                       {message.message_type === 'inbound'
                         ? <SafeEmailBody message={message} />
                         : <p className="adm-body">{message.body}</p>}
+                      {(() => {
+                        const delivery = describeDelivery(message)
+                        return delivery && (
+                          <p className={`adm-dlv is-${delivery.status}`} title={delivery.detail}>
+                            <Icon name="send" />
+                            {delivery.label}
+                            <span className="sr-only">: {delivery.detail}</span>
+                          </p>
+                        )
+                      })()}
                       {message.attachments?.length > 0 && (
                         <p className="adm-attn">
                           <Icon name="clip" />
@@ -839,8 +855,9 @@ function InquiryDetails({
                 ))}
               </select>
               <p className="adm-help">
-                To {selectedReplyTarget?.sender_email ?? inquiry.email} from the
-                connected Braunwork Gmail account. Internal notes are never sent.
+                {emailProvider === 'resend'
+                  ? `To ${selectedReplyTarget?.sender_email ?? inquiry.email} from the Braunwork company address. The customer's answer comes back to this inquiry. Internal notes are never sent.`
+                  : `To ${selectedReplyTarget?.sender_email ?? inquiry.email} from the connected Braunwork Gmail account. Internal notes are never sent.`}
               </p>
               <label className="sr-only" htmlFor="inquiry-reply-body">
                 Reply message

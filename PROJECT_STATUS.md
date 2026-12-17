@@ -3491,6 +3491,25 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   the copy showed the A1 rehearsal at 83/84; the next fresh build showed
   no failure (not reproduced; the failing check was not captured).
   Runner phases (P20/P21) come just before step 7.
+- **Inquiry email steps 4–6: sending and receiving through Resend built
+  and tested, 2026-12-17 (code and throwaway databases only; Gmail
+  stays the provider).** Behind the setting `EMAIL_PROVIDER` (empty or
+  `gmail` = today's behaviour; `resend` needs the settings listed in
+  `docs/email-communication-plan.md`, "Steps 4–6 record"; anything
+  missing keeps inquiry email off and Settings → System names it).
+  Confirmations, staff replies and the optional new-inquiry notice go
+  through Resend with send-only-once keys; replies come back by reply
+  code through a regular check (or the signed webhook once hosted);
+  doubtful ones wait for an administrator in "Received emails to
+  review" on the Inquiries page; a sent reply shows its delivery
+  status. Tests: backend 482/482, frontend/shared/tools 328/328, lint,
+  build, browser checks (fake API, every suite passed); **stack check
+  `tools/email-sql/stack-check-m2.mjs`: 38/38** (real backend code and
+  PostgREST against a throwaway database with Migration 2, Resend and
+  Storage as stand-ins). The Migration 2 SQL needed no change
+  (`de601d17…`). Not yet: real Resend (step 8), a browser check of the
+  new panel. Next: step 7 (runner phases, then the shared database
+  stage with the owner's approval).
 
 ## Next steps
 

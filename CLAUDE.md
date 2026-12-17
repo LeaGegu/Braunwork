@@ -294,6 +294,16 @@ one project record.
   reconcile with "Check delivery status", which reuses the same request ID.
 - Email HTML: sanitize with DOMPurify, render in a sandboxed iframe, block
   remote images by default. Treat all email content as untrusted.
+- Inquiry email through Resend (plan steps 4–6, built 2026-12-17, not
+  on the shared database; `docs/email-communication-plan.md`):
+  `EMAIL_PROVIDER` empty or `gmail` keeps today's Gmail behaviour;
+  `resend` switches confirmations, staff replies, the notice and
+  received mail to the `resend*` services, and needs Migration 2
+  (`backend/sql/m2_inquiry_email.sql`, not yet approved or applied).
+  Never set `EMAIL_PROVIDER=resend` on a database without M2. Same
+  safety rules as Gmail: fixed bodies, send-only-once keys, an unsure
+  send only ever repeated with the same key. Stack check:
+  `node tools/email-sql/stack-check-m2.mjs` on the rehearsal chain.
 - Public inquiry flow: saving the inquiry must never depend on Gmail. Email
   failure must not undo the save or make the site report failure.
 - Confirmation emails (Migration A design): the database queues a job in the

@@ -44,6 +44,15 @@ import {
   createGoogleRefreshTokenStore,
   createLocalEncryptedGoogleTokenProvider,
 } from './services/googleRefreshTokenStore.js';
+import { describeEmailSettings, readEmailSettings } from './services/emailSettings.js';
+import { createResendClient } from './services/resendClient.js';
+import { createResendEmailStore } from './services/resendEmailStore.js';
+import { createResendOutboundWorker } from './services/resendOutboundWorker.js';
+import { createResendReplyService } from './services/resendReplyService.js';
+import { createResendInboundService } from './services/resendInboundService.js';
+import { createResendInboundPoller } from './services/resendInboundPoller.js';
+import { createResendWebhookRouter } from './routes/resendWebhooks.js';
+import { createReceivedEmailsRouter } from './routes/receivedEmails.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -86,7 +95,42 @@ const confirmationMessageIdDomain = normalizeMessageIdDomain(
 );
 const inquiryConfirmationQueueStore =
   createInquiryConfirmationQueueStore(supabaseAdmin);
-const inquiryConfirmationWorker = confirmationMessageIdDomain
+// Inquiry email service (services/emailSettings.js): EMAIL_PROVIDER unset or
+// "gmail" keeps everything as it was. "resend" (needs Migration 2 and the
+// Resend settings) sends confirmations, staff replies and the new-inquiry
+// notice through Resend and receives customer replies; the Gmail worker
+// then stays off, so the two never take jobs from the same queue. Any other
+// value, or "resend" with settings missing, sends nothing.
+const emailSettings = readEmailSettings(process.env);
+const resendReady = emailSettings.provider === 'resend' && emailSettings.ready;
+const resendParts = resendReady
+  ? (() => {
+    const client = createResendClient({ apiKey: emailSettings.apiKey });
+    const store = createResendEmailStore(supabaseAdmin);
+    const inbound = createResendInboundService({
+      settings: emailSettings,
+      store,
+      resend: client,
+      storageClient: supabaseAdmin.storage,
+    });
+    return {
+      store,
+      inbound,
+      replyService: createResendReplyService({ settings: emailSettings, store, resend: client }),
+      worker: createResendOutboundWorker({
+        settings: emailSettings,
+        store,
+        resend: client,
+        purgeSubmissions: (days) => inquiryConfirmationQueueStore.purge(days),
+      }),
+      poller: createResendInboundPoller({ settings: emailSettings, resend: client, inbound, store }),
+    };
+  })()
+  : null;
+const inquiryReplyService = emailSettings.provider === 'gmail'
+  ? gmailReplyService
+  : resendParts?.replyService ?? null;
+const inquiryConfirmationWorker = emailSettings.provider === 'gmail' && confirmationMessageIdDomain
   ? createInquiryConfirmationWorker({
     queueStore: inquiryConfirmationQueueStore,
     messageImporter: gmailMessageImporter,
@@ -176,6 +220,17 @@ function getPositiveIntegerEnv(name, fallback, maximum = Number.MAX_SAFE_INTEGER
 }
 
 app.locals.supabase = supabase;
+
+// Resend's signed webhook: before any JSON parser (the signature is checked
+// on the raw body). Answers 404 unless Resend is used with a webhook secret.
+app.use(
+  '/api/webhooks/resend',
+  createResendWebhookRouter({
+    webhookSecret: resendReady ? emailSettings.webhookSecret : null,
+    inbound: resendParts?.inbound ?? null,
+    store: resendParts?.store ?? null,
+  }),
+);
 app.locals.createSupabaseClient = createSupabaseClient;
 app.locals.createAuthenticatedSupabaseClient = createAuthenticatedSupabaseClient;
 
@@ -213,8 +268,16 @@ app.use(
   '/api/admin/inquiries',
   createInquiriesRouter({
     storageClient: supabaseAdmin.storage,
-    replyService: gmailReplyService,
+    replyService: inquiryReplyService,
     confirmationStatusStore: inquiryConfirmationQueueStore,
+    emailProvider: resendReady ? 'resend' : 'gmail',
+  }),
+);
+app.use(
+  '/api/admin/received-emails',
+  createReceivedEmailsRouter({
+    enabled: resendReady,
+    inbound: resendParts?.inbound ?? null,
   }),
 );
 app.use(
@@ -240,7 +303,8 @@ app.use(
       projects: projectsEnabled,
       portfolio: portfolioEnabled,
       customers: customersEnabled,
-      confirmationWorker: Boolean(inquiryConfirmationWorker),
+      confirmationWorker: Boolean(inquiryConfirmationWorker || resendParts?.worker),
+      email: describeEmailSettings(emailSettings),
     },
     systemStatus,
     checkVideoTools: createVideoToolCheck(),
@@ -364,6 +428,11 @@ const confirmationWorkerIntervalMs = getPositiveIntegerEnv(
   60_000,
   24 * 60 * 60 * 1000,
 );
+const emailReceiveIntervalMs = Math.max(30_000, getPositiveIntegerEnv(
+  'EMAIL_RECEIVE_INTERVAL_MS',
+  5 * 60_000,
+  24 * 60 * 60 * 1000,
+));
 
 app.listen(PORT, () => {
   console.log(`Braunwork backend is running on port ${PORT}`);
@@ -382,10 +451,19 @@ app.listen(PORT, () => {
   console.log(activityEnabled
     ? 'Activity history (reading) is on.'
     : 'Activity history (reading) is off: ACTIVITY_ENABLED is not "true".');
-  if (inquiryConfirmationWorker) {
+  if (emailSettings.provider !== 'gmail') {
+    console.log(resendReady
+      ? 'Inquiry email goes through Resend.'
+      : `Inquiry email is OFF: ${describeEmailSettings(emailSettings).problems.join(', ')}.`);
+  }
+  if (resendParts) {
+    resendParts.worker.start({ intervalMs: confirmationWorkerIntervalMs });
+    resendParts.poller.start({ intervalMs: emailReceiveIntervalMs });
+    console.log('Resend email worker and received-email check started.');
+  } else if (inquiryConfirmationWorker) {
     inquiryConfirmationWorker.start({ intervalMs: confirmationWorkerIntervalMs });
     console.log('Inquiry confirmation worker started.');
-  } else {
+  } else if (emailSettings.provider === 'gmail') {
     console.log(
       'Inquiry confirmation worker is off: CONFIRMATION_MESSAGE_ID_DOMAIN is missing or invalid.',
     );

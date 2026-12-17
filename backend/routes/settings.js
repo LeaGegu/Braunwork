@@ -155,6 +155,19 @@ export function createSettingsRouter({
         staff_invitations: { last_attempt: systemStatus?.lastInvitation() ?? null },
         video_tools: videoTools,
         inquiry_confirmations: { worker_on: features.confirmationWorker === true },
+        // Which service sends inquiry email, and which settings are missing
+        // (codes only, never a value). See services/emailSettings.js.
+        inquiry_email: {
+          provider: ['gmail', 'resend', 'none'].includes(features.email?.provider)
+            ? features.email.provider
+            : 'gmail',
+          ready: features.email?.ready !== false,
+          problems: Array.isArray(features.email?.problems)
+            ? features.email.problems.filter((code) => /^[A-Z0-9_]{1,60}$/.test(code))
+            : [],
+          notice_on: features.email?.noticeOn === true,
+          webhook_on: features.email?.webhookOn === true,
+        },
       },
     });
   });
