@@ -4,7 +4,7 @@
 // the first attempt, otherwise Resend refuses the reused Idempotency-Key
 // (409) instead of returning the first result. So: no dates, no random IDs,
 // no "now" anywhere in a payload.
-import { emailColors, renderEmail, textToParagraphs } from './emailLayout.js';
+import { detailRows, emailColors, renderEmail, textToParagraphs } from './emailLayout.js';
 import { formatFromHeader } from './emailSettings.js';
 import { replyAddress } from './replyCodes.js';
 
@@ -94,7 +94,8 @@ export function buildConfirmationEmail({ settings, recipientName, recipientEmail
 
 // The company's "new inquiry" notice. No customer email address, phone or
 // message text: only what staff need to know that something arrived.
-export function noticeText({ name, category, subject, createdAt }) {
+// The stored inquiry time decides "Received", so a repeat stays identical.
+function noticeDetails({ name, category, subject, createdAt }) {
   let received = '';
   const date = new Date(createdAt);
   if (!Number.isNaN(date.getTime())) {
@@ -105,15 +106,37 @@ export function noticeText({ name, category, subject, createdAt }) {
     }).format(date);
   }
   return [
-    'A new inquiry arrived through the Braunwork website.',
+    ['From', cleanHeaderText(name, '(no name)')],
+    ['Category', cleanHeaderText(category, '(none)')],
+    ['Subject', cleanHeaderText(subject, '(none)')],
+    ...(received ? [['Received', `${received} (Philippine time)`]] : []),
+  ];
+}
+
+const NOTICE_INTRO = 'A new inquiry arrived through the Braunwork website.';
+const NOTICE_ACTION = 'Open the Braunwork admin page, Inquiries, to read and answer it.';
+
+export function noticeText(notice) {
+  return [
+    NOTICE_INTRO,
     '',
-    `From: ${cleanHeaderText(name, '(no name)')}`,
-    `Category: ${cleanHeaderText(category, '(none)')}`,
-    `Subject: ${cleanHeaderText(subject, '(none)')}`,
-    ...(received ? [`Received: ${received} (Philippine time)`] : []),
+    ...noticeDetails(notice).map(([label, value]) => `${label}: ${value}`),
     '',
-    'Open the Braunwork admin page, Inquiries, to read and answer it.',
+    NOTICE_ACTION,
   ].join('\n');
+}
+
+// The designed version of the same notice (for the company's own inbox).
+export function noticeHtml(notice) {
+  return renderEmail({
+    title: 'New inquiry',
+    preheader: `${cleanHeaderText(notice.name, 'Someone')} sent an inquiry through the website.`,
+    eyebrow: 'Website inquiry',
+    heading: 'A new inquiry arrived',
+    bodyHtml: detailRows(noticeDetails(notice)),
+    closingHtml: textToParagraphs(NOTICE_ACTION, { color: emailColors.muted, size: 14, lineHeight: 23 }),
+    belowCard: 'This notice goes to the Braunwork company address for every inquiry sent through the website. The customer\'s message is only on the admin page.',
+  });
 }
 
 export function buildNoticeEmail({ settings, notice }) {
@@ -122,6 +145,7 @@ export function buildNoticeEmail({ settings, notice }) {
     to: [settings.noticeAddress],
     subject: cleanHeaderText(`New inquiry: ${cleanHeaderText(notice.subject, 'website inquiry')}`),
     text: noticeText(notice),
+    html: noticeHtml(notice),
   };
 }
 

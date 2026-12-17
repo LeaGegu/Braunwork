@@ -58,6 +58,17 @@ export function textToParagraphs(text, { color = COLORS.text, size = 15, lineHei
     .join('\n');
 }
 
+// Label / value pairs as a small table (the company notice). Both sides
+// are plain text and escaped here.
+export function detailRows(pairs) {
+  const rows = pairs.map(([label, value], index) => {
+    const border = index === 0 ? '' : ` border-top:1px solid ${COLORS.line};`;
+    return `<tr><td valign="top" style="padding:10px 16px 10px 0; width:96px;${border} font-family:${SANS}; font-size:11px; line-height:20px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:${COLORS.bronzeText};">${escapeHtml(label)}</td>`
+      + `<td valign="top" style="padding:10px 0;${border} font-family:${SANS}; font-size:15px; line-height:22px; color:${COLORS.text};">${escapeHtml(value)}</td></tr>`;
+  });
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;">${rows.join('')}</table>`;
+}
+
 function row(content, style = '') {
   return `<tr><td class="bw-pad" style="padding:0 48px; ${style}">${content}</td></tr>`;
 }

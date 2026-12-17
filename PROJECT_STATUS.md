@@ -3592,7 +3592,8 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   minute later. Backend 486/486, frontend/shared/tools 338/338, browser
   checks all passed, lint and build clean. Next: step 10, disconnect
   Gmail (owner's approval). Details: `docs/email-communication-plan.md`,
-  "Step 9 record".
+  "Step 9 record". Both test emails arrived (owner); afterwards the
+  company notice got the Braunwork design too (plain text unchanged).
 
 ## Next steps
 

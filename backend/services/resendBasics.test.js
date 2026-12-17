@@ -15,6 +15,7 @@ import {
   buildReplyEmail,
   confirmationText,
   idempotencyKeys,
+  noticeText,
   replySubject,
 } from './resendMessages.js';
 import { EMAIL_LOGO_URL, escapeHtml, textToParagraphs } from './emailLayout.js';
@@ -243,13 +244,40 @@ test('designed emails: the confirmation and replies carry the Braunwork look nex
   assert.deepEqual(reply, buildReplyEmail({ settings, recipientEmail: 'a@b.test', subject: 'Re: Kitchen', body, inReplyTo: null, referencesHeader: null, replyCode: code }));
 });
 
+test('designed emails: the company notice carries the Braunwork look next to the unchanged text', () => {
+  const settings = readEmailSettings(resendEnv({ EMAIL_NOTICE_ADDRESS: 'office@example.test' }));
+  const notice = { name: 'Ana Cruz', category: 'Residential', subject: 'Kitchen', createdAt: '2026-12-17T02:00:00Z' };
+  const n = buildNoticeEmail({ settings, notice });
+  assert.equal(n.text, noticeText(notice));
+  assert.equal(n.text, [
+    'A new inquiry arrived through the Braunwork website.',
+    '',
+    'From: Ana Cruz',
+    'Category: Residential',
+    'Subject: Kitchen',
+    'Received: Dec 17, 2026, 10:00 AM (Philippine time)',
+    '',
+    'Open the Braunwork admin page, Inquiries, to read and answer it.',
+  ].join('\n'));
+  assert.ok(n.html.startsWith('<!DOCTYPE html>'));
+  assert.ok(n.html.includes(`src="${EMAIL_LOGO_URL}"`));
+  assert.ok(n.html.includes('A new inquiry arrived'));
+  for (const value of ['Ana Cruz', 'Residential', 'Kitchen', 'Dec 17, 2026, 10:00 AM (Philippine time)', 'Open the Braunwork admin page, Inquiries, to read and answer it.']) {
+    assert.ok(n.html.includes(value), value);
+  }
+  assert.ok(!/[^\s<>"']+@[^\s<>"']+\.[a-z]/i.test(n.html));
+  assert.ok(!/<script|<link|https?:\/\/(?!raw\.githubusercontent\.com\/LeaGegu\/Braunwork\/)/i.test(n.html));
+  assert.deepEqual(n, buildNoticeEmail({ settings, notice }));
+});
+
 test('designed emails: nothing a person typed becomes HTML', () => {
   const settings = readEmailSettings(resendEnv());
   const code = replyCodeFor(SECRET, INQUIRY);
   const evil = `<script>alert(1)</script><img src=x onerror="y"> & 'q' "d"`;
   const confirmation = buildConfirmationEmail({ settings, recipientName: evil, recipientEmail: 'a@b.test', replyCode: code });
   const reply = buildReplyEmail({ settings, recipientEmail: 'a@b.test', subject: `Re: ${evil}`, body: evil, inReplyTo: null, referencesHeader: null, replyCode: code });
-  for (const html of [confirmation.html, reply.html]) {
+  const notice = buildNoticeEmail({ settings: readEmailSettings(resendEnv({ EMAIL_NOTICE_ADDRESS: 'office@example.test' })), notice: { name: evil, category: evil, subject: evil, createdAt: '2026-12-17T02:00:00Z' } });
+  for (const html of [confirmation.html, reply.html, notice.html]) {
     assert.ok(!html.includes('<script'));
     assert.ok(!html.includes('<img src=x'));
     assert.ok(!html.includes('onerror="'));

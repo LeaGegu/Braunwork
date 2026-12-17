@@ -467,6 +467,17 @@ the sending subdomain).
   needs its own secret store); the Free plan allows 100 emails a day
   and 3,000 a month, and received spam counts too; no delivery reports
   until the backend has a public address and a webhook secret.
+- **Afterwards (owner):** both test emails arrived (the designed
+  confirmation in the test inbox, the notice at the company address);
+  the owner asked for the notice in the Braunwork look too. Done the
+  same night: the notice now has a designed part (logo on white, "A new
+  inquiry arrived", a From / Category / Subject / Received table) next
+  to its unchanged plain text; still no customer address, phone or
+  message in it. Pictures checked at desktop and phone width; backend
+  487/487, lint clean. A notice that was still "unsure" from before
+  this change and is repeated after it would be refused by Resend as a
+  changed request (the only notice since the switch had already
+  arrived).
 
 ## What this plan does not do
 
