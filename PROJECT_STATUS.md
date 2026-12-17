@@ -3544,6 +3544,25 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   lines). Gmail is still the provider: nothing uses Migration 2 until
   `EMAIL_PROVIDER=resend` (step 9, the owner's decision). Next: step 8,
   a live test with test addresses only (owner's approval).
+- **Inquiry email step 8: live test with test addresses, 2026-12-17
+  (18:26–20:40 PHT, approved by the owner): all 9 tests passed.**
+  Through the real backend with Resend switched on for the test only:
+  confirmation (one copy), new-inquiry notice, staff reply, customer
+  reply with a photo attached to the inquiry, an unknown sender held
+  for review, attach and reject decisions, a second reply threading in
+  Gmail, SPF/DKIM/DMARC all PASS. Findings: the received-email check
+  logs a repeated failure only once and never says it recovered (test
+  5 waited for a restart during a connection outage on this PC);
+  Settings → System does not show the email status; "Sent / No
+  delivery report yet" breaks onto two lines. Test data stays on the
+  live system (the inquiry "TEST step 8 – please ignore"); the M2
+  rollback now refuses. Afterwards the test settings were removed
+  (`.env` back to its fingerprint), the owner deleted the temporary key
+  and restarted the backend: Gmail is the provider again. Details:
+  `docs/email-communication-plan.md`, "Step 8 record". Next: the
+  owner's requests (branded confirmation and reply emails with the
+  logo, a clearer "inquiry sent" message on the form), the three
+  fixes, then step 9 when the owner decides.
 
 ## Next steps
 

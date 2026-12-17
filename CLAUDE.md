@@ -304,7 +304,11 @@ one project record.
   `COMMIT` on line 1304; **approved by the owner and applied on the
   shared database on 2026-12-17 (P20/P21, finished 17:48 PHT), so it
   and its rollback are final now: never edit them; the rollback has
-  never run there and needs its own approval**). Gmail stays the
+  never run there and needs its own approval**; since the step 8 test
+  data exists there, the rollback refuses anyway). **Step 8, the live
+  test with test addresses (2026-12-17, 18:26–20:40 PHT): all 9 tests
+  passed** (plan, "Step 8 record"); Resend was on only for the test,
+  and the test settings and key are gone again. Gmail stays the
   provider until the owner decides step 9. Never set
   `EMAIL_PROVIDER=resend` on a database without M2 (the local baseline
   has none). Same

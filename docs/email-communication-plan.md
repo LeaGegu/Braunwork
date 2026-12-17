@@ -110,7 +110,7 @@ Rollback refuses once any new message exists, as for Customers.
 | 5 | Receiving: webhook, regular check, reply codes, held review page, delivery status | **Built 2026-12-17** |
 | 6 | Tests: mocks, fake-API browser checks, real backend against a throwaway database with a fake provider | **Passed 2026-12-17** (stack check 38/38; the M2 SQL needed no change) |
 | 7 | Shared database stage for Migration 2 | **Done 2026-12-17** (approved by the owner; P0 17:45, P20 17:46, P21 finished 17:48 PHT; every phase as expected; see "Step 7 record") |
-| 8 | Live test with test addresses only, through the real backend | Owner's approval |
+| 8 | Live test with test addresses only, through the real backend | **Passed 2026-12-17** (approved by the owner; 18:26–20:40 PHT; all 9 tests passed, findings below; Gmail is the provider again; see "Step 8 record") |
 | 9 | Switch confirmations and replies to Resend; retire the Gmail inbox listing and import (hidden, data kept) | Owner's approval |
 | 10 | Disconnect Gmail only after step 9 is verified; Gmail tables and messages stay readable | Owner's approval |
 
@@ -222,8 +222,9 @@ reject, deciding twice refused). Build the throwaway chain first
   duplicate. Check at step 8.
 - The webhook needs a public HTTPS address; until hosting exists the
   regular check (full-access key) is the way mail arrives.
-- Not yet seen with real Resend: everything above ran against stand-ins
-  (step 8).
+- Seen with real Resend in step 8 (2026-12-17): sending, receiving,
+  holding, decisions, threading and SPF/DKIM/DMARC. The signed webhook
+  and delivery events are still not seen (no public address yet).
 
 ## Step 7 record (2026-12-17, runner and throwaway databases only)
 
@@ -301,6 +302,67 @@ report. Shared structure after M2: `b0a40f3a…ccb00b75fcb` (differs
 from the rehearsed `18a76aa6…` in the same two known lines). A second
 run is refused by the readiness check. Nothing uses Migration 2 until
 `EMAIL_PROVIDER=resend` is set (step 9).
+
+## Step 8 record (2026-12-17, live system, test addresses only)
+
+Approved by the owner ("yes, approve step 8"). For the test only, Claude
+Code appended six settings to the owner's `backend/.env` in the
+no-display way (`EMAIL_PROVIDER=resend`, the sender
+`inquiries@mail.braunwork.com`, the reply domain (Resend's own
+`…resend.app` receiving address), the notice address (the company
+Gmail), a 60 s receive interval and a generated reply-code secret); the
+owner added a temporary full-access Resend key `step8-test` themselves.
+The owner submitted the public form and read the mailboxes; Claude Code
+drove the admin pages in a separate Edge window the owner signed in to.
+
+| # | Test | Result |
+|---|---|---|
+| 1 | Settings → System (backend): provider `resend`, ready, no problems, notice on, webhook off | Pass (the page does not show this part yet, see findings) |
+| 2 | Public form (18:33 PHT) → exactly one confirmation in the test inbox; the inquiry shows "Sent" | Pass |
+| 3 | New-inquiry notice in the company Gmail | Pass |
+| 4 | Staff reply from the inquiry page (18:36) → 200, "Reply sent.", one copy received | Pass |
+| 5 | Customer reply with a photo (18:52) → added to the inquiry with its attachment | Pass, but only at 18:53:41, see findings |
+| 6 | Email from a second, unknown address to the same reply address (20:06) → held, "sender is not the inquiry's email"; SPF, DKIM, DMARC pass | Pass |
+| 7 | Decisions: the held email attached to its inquiry; the two step 2 capability-test emails (held as "belongs to no inquiry", picked up by the 3-day look-back) rejected | Pass. "Deciding twice refused" was not tried live (unit and rehearsal tests cover it) |
+| 8 | Second staff reply, answering the customer's reply → same Gmail conversation | Pass |
+| 9 | Gmail "Show original" on that reply: SPF, DKIM, DMARC | Pass (all PASS) |
+
+**Findings:**
+- **The received-email check can stay quiet during an outage.** Test 5
+  waited until the backend restarted. The terminal showed this PC's
+  connection failing for a while (`CLAIM_FAILED` again and again for
+  the database, one `RESEND_NETWORK` for Resend); the check logs a
+  list failure only once per code and never says when it works again.
+  To fix: also log when it recovers (and a repeated failure now and
+  then). Connections tested fine afterwards (12 of 12 to Resend and to
+  supabase.com).
+- **Settings → System** does not show the inquiry email status the
+  backend sends (and still shows only the Gmail sections). To fix.
+- On a sent reply, "Sent" and ": No delivery report yet." break onto two
+  lines. To fix. "No delivery report yet" stays until the webhook has a
+  public address.
+- The confirmation, notice and replies are plain text. The owner asked
+  for branded emails with the logo (confirmation and replies) and a
+  clearer "inquiry sent" message on the contact form.
+- A hidden or minimised test window is paused by Edge: no requests, the
+  sign-in is not renewed, pages stay on "Loading…". Keep it on screen.
+
+**Left on the live system (test data):** the inquiry "TEST step 8 –
+please ignore" (`e5fa05be-…`) with its confirmation and notice jobs, two
+staff replies, the customer's reply and its photo (private bucket
+`inquiry-attachments`), and the second sender's email attached to it;
+the two rejected capability-test emails (`inbound_emails`, status
+rejected; the 30-day purge runs only while Resend is the provider).
+With these rows the Migration 2 rollback now refuses (the owner was
+told before the test).
+
+**Afterwards (by 20:40 PHT):** the six test settings were removed in
+the no-display way and `.env` matched its fingerprint from before the
+test; the owner deleted the Resend key `step8-test`, removed its line
+and restarted the backend (20:40). Without the settings the provider is
+Gmail again (the switch defaults to `gmail`); the System page was not
+looked at afterwards (the test window had signed out). Step 9 (switch
+for real) stays the owner's decision.
 
 ## What this plan does not do
 
