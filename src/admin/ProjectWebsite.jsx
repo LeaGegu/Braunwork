@@ -21,6 +21,7 @@ import {
 import { describeProjectError, formatProjectTimestamp } from './projects.js'
 import { contentFromWebsiteForm, websiteFormFrom } from './projectWebsite.js'
 import { useProjectPhotoUrls } from './useProjectPhotoUrls.js'
+import { pictureClass } from '../site/pageClasses.js'
 
 // The Website tab of a project: what visitors may see of it.
 //
@@ -524,7 +525,7 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
           </button>
         </div>
         {previewOpen && (
-          <div className="bw-pf-page">
+          <div className={`bw-pf-page ${pictureClass('project')}`}>
             <PortfolioProjectView photoUrl={(id) => urls[id]} project={previewProject} />
           </div>
         )}

@@ -1,0 +1,171 @@
+// Small rules of the public website that need no browser: which inquiry
+// category an "Ask about this" link chooses, which close-up belongs to
+// which material, and the order of the first screen's cards.
+import { inquiryCategories } from '../data/inquiryCategories.js'
+
+const normalize = (value) => String(value ?? '')
+  .toLowerCase()
+  .replace(/&/g, ' and ')
+  .replace(/[^a-z0-9]+/g, ' ')
+  .trim()
+
+const singular = (value) => value.replace(/s$/, '')
+
+const generalCategory = 'General Inquiry'
+const openCategories = new Set(['general inquiry', 'other'])
+
+// The inquiry category that fits a service or a group of materials, or
+// null when none does. "Official / Store Installations" finds "Official /
+// Store Installation"; "Countertop Materials" finds "Countertops".
+export function inquiryCategoryFor(name) {
+  const wanted = normalize(name)
+  if (!wanted) return null
+  const exact = inquiryCategories.find((category) => normalize(category) === wanted)
+  if (exact) return exact
+  return inquiryCategories.find((category) => {
+    const key = normalize(category)
+    if (openCategories.has(key)) return false
+    return wanted.startsWith(singular(key)) || key.startsWith(singular(wanted))
+  }) ?? null
+}
+
+// What an "Ask about this" link puts into the inquiry form. A name without
+// a category of its own chooses General Inquiry and becomes the subject.
+export function inquiryPickFor(name) {
+  const category = inquiryCategoryFor(name)
+  return category ? { category, subject: '' } : { category: generalCategory, subject: String(name ?? '').trim() }
+}
+
+// The same for one material of a group ("Quartz" in "Countertop
+// Materials"): the group decides the category, the material is the subject.
+export function materialPickFor(groupTitle, item) {
+  return { category: inquiryCategoryFor(groupTitle) ?? generalCategory, subject: String(item ?? '').trim() }
+}
+
+const words = (value) => normalize(value).split(' ').filter(Boolean)
+
+// Pairs every close-up with the one material it shows. `categories` is the
+// Materials list ([{ title, items: [...] }]), `swatches` the close-ups
+// ([{ name }]). Returns, per close-up, { group, item } (positions in the
+// list) or null. A material gets at most one close-up. The closest name
+// wins: the same name, then a material that starts with the close-up's
+// name, then one that holds all of its words.
+export function matchSwatches(categories, swatches) {
+  const items = []
+  ;(categories ?? []).forEach((category, group) => {
+    ;(category?.items ?? []).forEach((name, item) => {
+      items.push({ group, item, key: normalize(name), words: new Set(words(name)) })
+    })
+  })
+  const result = (swatches ?? []).map(() => null)
+  const taken = new Set()
+  const rules = [
+    (entry, key) => entry.key === key,
+    (entry, key) => entry.key.startsWith(`${key} `),
+    (entry, key, keyWords) => keyWords.length > 0 && keyWords.every((word) => entry.words.has(word)),
+  ]
+  for (const rule of rules) {
+    ;(swatches ?? []).forEach((swatch, index) => {
+      if (result[index]) return
+      const key = normalize(swatch?.name)
+      if (!key) return
+      const found = items.find((entry) => !taken.has(entry) && rule(entry, key, words(swatch?.name)))
+      if (found) {
+        taken.add(found)
+        result[index] = { group: found.group, item: found.item }
+      }
+    })
+  }
+  return result
+}
+
+// The cards of the first screen after the headline: the published projects
+// first, then the Home cards, three at most.
+export function heroHighlights(projects, cards, limit = 3) {
+  const fromProjects = (Array.isArray(projects) ? projects : []).slice(0, limit).map((project) => ({ kind: 'project', project }))
+  const fromCards = (cards ?? [])
+    .map((card, index) => ({ kind: 'card', card, index }))
+    .slice(0, Math.max(0, limit - fromProjects.length))
+  return [...fromProjects, ...fromCards]
+}
+
+// The names in the moving line under the first screen: the services, and
+// the further services whose names are short enough for one line.
+export function stripNames(services) {
+  const names = [
+    ...(services?.products ?? []).map((product) => product?.title),
+    ...(services?.other_services ?? []).filter((name) => String(name ?? '').length <= 30),
+  ]
+  return names.map((name) => String(name ?? '').trim()).filter(Boolean)
+}
+
+// A project description as the page shows it: a short first paragraph
+// stands as the lead line, the rest as ordinary paragraphs.
+export function splitDescription(description) {
+  const paragraphs = String(description ?? '').split(/\n{2,}/).map((part) => part.trim()).filter(Boolean)
+  if (paragraphs.length > 1 && paragraphs[0].length <= 160) {
+    return { lead: paragraphs[0], rest: paragraphs.slice(1) }
+  }
+  return { lead: '', rest: paragraphs }
+}
+
+export const twoDigits = (value) => String(value).padStart(2, '0')
+
+// The sample photo that stands for a further service until Braunwork has a
+// photo spot for it (a key of src/data/sitePhotos.js). The name decides
+// where it can; any other name takes the next one in turn.
+const furtherServiceKeys = ['livingStone', 'constructionSite', 'commercialInterior', 'blueprint']
+const furtherServiceRules = [
+  [/\b(2d|3d|layout|visuali[sz]ation|drawing|plan)\b/, 'blueprint'],
+  [/\brenovat/, 'constructionSite'],
+  [/\bfit ?out\b/, 'commercialInterior'],
+  [/\binterior\b/, 'livingStone'],
+]
+
+export function furtherServicePhotoKey(name, index = 0) {
+  const key = normalize(name)
+  const rule = furtherServiceRules.find(([pattern]) => pattern.test(key))
+  return rule ? rule[1] : furtherServiceKeys[index % furtherServiceKeys.length]
+}
+
+// The cards of the Projects row. Every published project stands there with
+// its cover. While fewer than three are published, each also shows some of
+// its other photos, so the row is not a single picture. `photosBySlug`
+// holds the photos of the projects that have answered so far.
+export function reelEntries(projects, photosBySlug = {}, target = 6) {
+  const list = Array.isArray(projects) ? projects : []
+  const more = list.length > 0 && list.length < 3 ? Math.floor((target - list.length) / list.length) : 0
+  return list.flatMap((project) => {
+    const all = photosBySlug[project.slug] ?? []
+    const others = all.filter((id) => id !== project.cover_photo_id).slice(0, more)
+    return [
+      { project, photoId: project.cover_photo_id, cover: true, place: 1, of: project.photo_count },
+      ...others.map((photoId) => ({ project, photoId, cover: false, place: all.indexOf(photoId) + 1, of: all.length })),
+    ]
+  })
+}
+
+// The pictures of the core value panels on the About page. `spots` are
+// the About photo spots that may stand there ([second, third, main], as
+// useSitePhotos gives them). The first two panels keep a photo uploaded
+// for their spot; every other panel shows a photo of a published project
+// while there are any ({ photoId, project }), and after that the spots'
+// own photos in turn ({ src, position, sample }).
+export function valuePanelPhotos(spots, projects, photosBySlug = {}, count = 4) {
+  const list = spots ?? []
+  const usable = list.filter(Boolean)
+  const fromProjects = (Array.isArray(projects) ? projects : []).flatMap((project) => (
+    (photosBySlug[project.slug] ?? [project.cover_photo_id]).map((photoId) => ({ photoId, project, sample: false }))
+  ))
+  let next = 0
+  return Array.from({ length: count }, (_, index) => {
+    const own = index < 2 ? list[index] : null
+    if (own?.uploaded) return { src: own.photo.src, position: own.position, sample: false }
+    if (next < fromProjects.length) {
+      next += 1
+      return fromProjects[next - 1]
+    }
+    const spare = usable.length > 0 ? usable[index % usable.length] : null
+    return spare ? { src: spare.photo.src, position: spare.position, sample: Boolean(spare.photo.sample) } : null
+  })
+}

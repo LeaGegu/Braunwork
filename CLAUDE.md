@@ -57,7 +57,16 @@ one project record.
 
 ## Layout
 
-- `src/pages/` public sections (rendered together on `/` by `src/App.jsx`);
+- `src/pages/` public sections (rendered together on `/` by `src/App.jsx`
+  in the order Home, Services, Materials, Projects, Process, Reviews, a
+  short About band, Contact; the About page itself is `/about`,
+  `src/pages/AboutPage.jsx` around the default export of `About.jsx`);
+  `src/site/` the public design's own helpers since 2026-12-23 (wrapper
+  classes `pageClasses.js`, motion and "seen once" `motion.js` + `Fx.jsx`,
+  `Heading.jsx`, `AskLink.jsx`, `SectionLink.jsx`, `navItems.js`,
+  `useRow.js` for a sideways row, `CategoryList.jsx` the sliding inquiry
+  category list, `siteLogic.js` the rules that need no browser, with
+  tests); see "Public website design";
   `src/components/` Navbar, Footer, shared UI (`Icon`, `PlanLines`,
   `SampleTag`), and the W1 content provider (`SiteContentProvider.jsx`,
   `siteContentContext.js`, `useSiteContent.js`); `src/data/` static data
@@ -77,10 +86,13 @@ one project record.
   source video (needs `ffmpeg`; the source is not in the repository).
   The photos stay the fallback. The published clip
   shows a kickoff day, not finished work: keep any caption to that. The
-  core values (C.A.R.E., two texts each) are `src/components/CoreValues.jsx`.
+  core values (C.A.R.E., two texts each) are the four panels in
+  `src/pages/About.jsx` (on the About page).
   See "Website later fields (W3)".
-- `src/styles/` design system: `site.css` (`bw-` classes) and `admin.css`
-  (`adm-` classes); palette tokens in `src/index.css`.
+- `src/styles/` design system: `site.css` (the public website; every rule
+  sits under the wrapper class `bw-site`, see "Public website design") and
+  `admin.css` (`adm-` classes); the admin's palette tokens in
+  `src/index.css`.
 - `src/admin/` admin UI. Shared shell `AdminLayout.jsx` with the grouped
   sidebar from `dashboardNavigation.js`. Routes in `src/main.jsx`:
   `/admin/login`, `/admin/invite`, `/admin` (dashboard),
@@ -985,7 +997,8 @@ editing by section, Home video and core values: decisions of
   sections a publish covers. Home → "Photos & video" takes a video
   upload for the hero. About has the core values with two texts each
   (internal team, external stakeholders); the public page shows them
-  with two small buttons per value (`src/components/CoreValues.jsx`).
+  with two small buttons per value (since 2026-12-23 the four panels on
+  the About page, in `src/pages/About.jsx`).
 - **Video uploads:** `POST /api/admin/website/videos` (MP4/MOV, 60 MB,
   2–45 s, at least 640 px wide; one at a time). The backend re-encodes
   every upload with `ffmpeg` (no sound, subtitles, location or camera
@@ -1629,17 +1642,51 @@ email bodies, or confidential customer data (log error codes only).
 
 ## Public website design
 
-Warm premium architectural style: editorial, calm, photography-driven.
-- Approved direction (2026-11-27): "Contemporary Luxury — Warm & Premium"
-  (ivory, stone, charcoal, bronze; Marcellus headings, Manrope body). Previews
-  and the earlier A/B/C concepts are in `docs/design-concepts/`.
-- Palette: warm ivory, cream, beige, taupe, muted brown, wood tones, warm gray,
-  charcoal, off-white (CSS variables in `src/index.css`). No saturated or
-  neon accents, heavy gradients, or loud effects.
+Premium, photography-driven, dark. **Since 2026-12-23 the public website
+is the owner's approved "round 27" design** ("yes this is the one, build
+it"): neutral charcoal grounds, Braunwork's dusty rose-clay as the brand
+colour, a touch of muted gold for the smallest things (labels, fine
+lines), Marcellus headings, Manrope body. Details: `PROJECT_STATUS.md`,
+"Public website rebuilt in the approved dark design". The admin pages keep
+the earlier warm ivory and bronze look ("Contemporary Luxury", approved
+2026-11-27; previews and the A/B/C concepts in `docs/design-concepts/`).
+- The owner's standing wishes (2026-12-23): no gradients as decoration
+  ("looks ai made"; a dark veil that keeps text readable over a photo is
+  fine), no brown grounds and no orange-leaning clay, quiet motion, little
+  text at rest, nothing that looks clickable and does nothing, no hollow
+  space, the About page calm, and never the line "C.A.R.E. as our CORE".
+- How it is built: every public page sits in one wrapper,
+  `<div class="bw-site js …">` (`src/layouts/MainLayout.jsx`): `s1 q1 w1`
+  home, `ab w1` the About page, `work` a project page; `js` switches the
+  parts that wait to come in, `mo24` the motion (left out for visitors who
+  ask for less motion). The admin's pictures of the sections use the same
+  wrapper without `js` (`pictureClass()`), so nothing waits or moves
+  there. `src/styles/site.css` hangs on these classes: its middle part came
+  from the approved mockup's style sheets and is ordinary source now (read
+  a class from the bottom up, later rules refine earlier ones); edit it
+  like any other file.
+- **A part is hidden with `data-hidden`, not `hidden`**: Tailwind's own
+  `[hidden]` rule is `!important` inside a layer and beats every rule of
+  `site.css`, and several parts must stay in the layout while hidden.
+- The small label above a section is the word in the top bar
+  (`src/site/navItems.js`), so the stored `label` fields, Home's
+  `hero_kicker` and `hero_side`, Reviews' `intro` and photo and
+  `core_values_title` are not shown (Website Management says so beside
+  each). The four further services show fixed sample photos chosen by
+  name (`furtherServicePhotoKey`); real photos need new photo spots, which
+  is a database change and the owner's decision.
+- Materials: every item in a list is a button; it opens that material's
+  close-up on the board when one exists and offers "Ask about this
+  material" (the inquiry form with the material filled in).
+- The light logo on the dark pages
+  (`src/assets/brand/braunwork-logo-on-dark.png`) is a recolour made for
+  this design (same shape, lettering turned light), not an official file:
+  it needs the company's approval or an official light logo. The original
+  `braunwork-logo.png` is unchanged.
 - Type: editorial serif for selected headings, clean sans for body, strong
   hierarchy, nothing tiny.
-- Layout: generous whitespace, strong alignment, large imagery, varied
-  editorial sections (not identical card grids), subtle hover/transitions.
+- Layout: strong alignment, large imagery, varied sections (not identical
+  card grids), subtle hover and transitions.
 - Responsive for desktop, laptop, tablet, mobile; adapt layout rather than
   shrink it; no horizontal overflow. Admin must stay usable on small screens.
 - Content honesty: never invent company claims, services, timelines, project

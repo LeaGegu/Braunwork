@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { builtInPageContent } from '../data/sitePageContent.js'
+import {
+  heroHighlights,
+  inquiryCategoryFor,
+  inquiryPickFor,
+  matchSwatches,
+  materialPickFor,
+  splitDescription,
+  stripNames,
+} from './siteLogic.js'
+
+test('a service finds its inquiry category', () => {
+  assert.equal(inquiryCategoryFor('Modular Kitchen'), 'Modular Kitchen')
+  assert.equal(inquiryCategoryFor('Official / Store Installations'), 'Official / Store Installation')
+  assert.equal(inquiryCategoryFor('Interior Fit-out'), 'Interior Fit-out')
+  assert.equal(inquiryCategoryFor('Countertop Materials'), 'Countertops')
+  assert.equal(inquiryCategoryFor('2D & 3D Design Layout and Visualization'), null)
+  assert.equal(inquiryCategoryFor('System Door Fronts'), null)
+  assert.equal(inquiryCategoryFor(''), null)
+})
+
+test('every built-in service and further service gets a usable pick', () => {
+  const { services } = builtInPageContent
+  for (const product of services.products) {
+    const pick = inquiryPickFor(product.title)
+    assert.notEqual(pick.category, 'General Inquiry', product.title)
+    assert.equal(pick.subject, '')
+  }
+  assert.deepEqual(inquiryPickFor('Renovation'), { category: 'Renovation', subject: '' })
+  assert.deepEqual(inquiryPickFor('2D & 3D Design Layout and Visualization'), {
+    category: 'General Inquiry',
+    subject: '2D & 3D Design Layout and Visualization',
+  })
+})
+
+test('a material asks under its group, with its own name as the subject', () => {
+  assert.deepEqual(materialPickFor('Countertop Materials', 'Quartz'), { category: 'Countertops', subject: 'Quartz' })
+  assert.deepEqual(materialPickFor('Hardware & Accessories', 'Plinth'), { category: 'General Inquiry', subject: 'Plinth' })
+})
+
+test('the six built-in close-ups each find one material, and no material twice', () => {
+  const { materials } = builtInPageContent
+  const pairs = matchSwatches(materials.categories, materials.swatches)
+  assert.equal(pairs.length, materials.swatches.length)
+  const named = pairs.map((pair) => (pair ? materials.categories[pair.group].items[pair.item] : null))
+  assert.deepEqual(named, [
+    'Solid wood doors',
+    'Lacquered doors (automotive paint)',
+    'Glass doors',
+    'Melamine-faced marine plywood laminate',
+    'Quartz',
+    'Solid surface',
+  ])
+  assert.equal(new Set(named).size, named.length)
+})
+
+test('a close-up without a matching material stays unpaired', () => {
+  const pairs = matchSwatches([{ title: 'Doors', items: ['Glass doors'] }], [{ name: 'Marble' }, { name: 'Glass doors' }, { name: '' }])
+  assert.deepEqual(pairs, [null, { group: 0, item: 0 }, null])
+  assert.deepEqual(matchSwatches(undefined, undefined), [])
+})
+
+test('the first screen shows projects first and tops up with the Home cards', () => {
+  const cards = [{ title: 'a' }, { title: 'b' }, { title: 'c' }]
+  assert.deepEqual(heroHighlights(null, cards).map((entry) => entry.kind), ['card', 'card', 'card'])
+  const one = heroHighlights([{ slug: 'x' }], cards)
+  assert.deepEqual(one.map((entry) => entry.kind), ['project', 'card', 'card'])
+  assert.equal(one[1].index, 0)
+  const many = heroHighlights([{ slug: '1' }, { slug: '2' }, { slug: '3' }, { slug: '4' }], cards)
+  assert.deepEqual(many.map((entry) => entry.kind), ['project', 'project', 'project'])
+})
+
+test('the moving line leaves out names too long for it', () => {
+  const names = stripNames(builtInPageContent.services)
+  assert.ok(names.includes('Modular Kitchen'))
+  assert.ok(names.includes('Interior Fit-out'))
+  assert.ok(!names.includes('2D & 3D Design Layout and Visualization'))
+})
+
+test('a short first paragraph becomes the lead of a project description', () => {
+  assert.deepEqual(splitDescription('Short lead.\n\nSecond paragraph.'), { lead: 'Short lead.', rest: ['Second paragraph.'] })
+  assert.deepEqual(splitDescription('Only one paragraph.'), { lead: '', rest: ['Only one paragraph.'] })
+  assert.deepEqual(splitDescription(''), { lead: '', rest: [] })
+})
+
+test('a further service takes the sample photo that fits its name', async () => {
+  const { furtherServicePhotoKey } = await import('./siteLogic.js')
+  assert.equal(furtherServicePhotoKey('Interior Design', 0), 'livingStone')
+  assert.equal(furtherServicePhotoKey('Renovation', 1), 'constructionSite')
+  assert.equal(furtherServicePhotoKey('Interior Fit-out', 2), 'commercialInterior')
+  assert.equal(furtherServicePhotoKey('2D & 3D Design Layout and Visualization', 3), 'blueprint')
+  assert.equal(furtherServicePhotoKey('Something new', 5), 'constructionSite')
+})
+
+test('the Projects row adds more photos while few projects are published', async () => {
+  const { reelEntries } = await import('./siteLogic.js')
+  const one = { slug: 'a', cover_photo_id: 'a2', photo_count: 4 }
+  assert.deepEqual(reelEntries([one]).map((entry) => entry.photoId), ['a2'])
+  const withPhotos = reelEntries([one], { a: ['a1', 'a2', 'a3', 'a4'] })
+  assert.deepEqual(withPhotos.map((entry) => entry.photoId), ['a2', 'a1', 'a3', 'a4'])
+  assert.deepEqual(withPhotos.map((entry) => entry.place), [1, 1, 3, 4])
+  assert.equal(withPhotos[0].cover, true)
+  assert.equal(withPhotos[1].cover, false)
+  const two = [one, { slug: 'b', cover_photo_id: 'b1', photo_count: 9 }]
+  const photos = { a: ['a1', 'a2', 'a3', 'a4'], b: ['b1', 'b2', 'b3', 'b4', 'b5'] }
+  assert.deepEqual(reelEntries(two, photos).map((entry) => entry.photoId), ['a2', 'a1', 'a3', 'b1', 'b2', 'b3'])
+  const three = [...two, { slug: 'c', cover_photo_id: 'c1', photo_count: 2 }]
+  assert.deepEqual(reelEntries(three, photos).map((entry) => entry.photoId), ['a2', 'b1', 'c1'])
+  assert.deepEqual(reelEntries(null), [])
+})
+
+test('the value panels keep uploaded About photos and fill up with project photos', async () => {
+  const { valuePanelPhotos } = await import('./siteLogic.js')
+  const sample = (name) => ({ photo: { src: name, sample: true }, position: '50% 50%', uploaded: false })
+  const uploaded = (name) => ({ photo: { src: name, sample: false }, position: '50% 20%', uploaded: true })
+  const project = { slug: 'a', title: 'A', cover_photo_id: 'a1' }
+
+  const none = valuePanelPhotos([sample('s'), sample('v'), sample('m')], [], {})
+  assert.deepEqual(none.map((entry) => entry.src), ['s', 'v', 'm', 's'])
+  assert.ok(none.every((entry) => entry.sample))
+
+  const cover = valuePanelPhotos([sample('s'), sample('v'), sample('m')], [project], {})
+  assert.deepEqual(cover.map((entry) => entry.photoId ?? entry.src), ['a1', 'v', 'm', 's'])
+
+  const full = valuePanelPhotos([sample('s'), uploaded('v'), sample('m')], [project], { a: ['a1', 'a2', 'a3', 'a4'] })
+  assert.deepEqual(full.map((entry) => entry.photoId ?? entry.src), ['a1', 'v', 'a2', 'a3'])
+  assert.equal(full[1].sample, false)
+  assert.equal(full[0].project, project)
+
+  assert.deepEqual(valuePanelPhotos([null, null, null], [], {}), [null, null, null, null])
+})

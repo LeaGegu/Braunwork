@@ -125,8 +125,24 @@ export function sharedPortfolio(fetchImpl = globalThis.fetch) {
   return sharedList
 }
 
+// The same for one whole project: the Projects section shows more photos of
+// a project while only a few are published, and its page asks again later.
+const sharedProjects = new Map()
+
+export function sharedPortfolioProject(slug, fetchImpl = globalThis.fetch) {
+  if (!sharedProjects.has(slug)) {
+    const request = loadPortfolioProject(slug, { fetchImpl }).then((result) => {
+      if (result.status !== 'found' && sharedProjects.get(slug) === request) sharedProjects.delete(slug)
+      return result
+    })
+    sharedProjects.set(slug, request)
+  }
+  return sharedProjects.get(slug)
+}
+
 export function forgetSharedPortfolio() {
   sharedList = null
+  sharedProjects.clear()
 }
 
 // The category choices for the list: only categories that have a project,

@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import SampleTag from '../components/SampleTag.jsx'
@@ -11,6 +10,11 @@ import {
   phoneHref,
 } from '../data/siteContent.js'
 import { useSiteContent } from '../components/useSiteContent.js'
+import CategoryList from '../site/CategoryList.jsx'
+import Fx from '../site/Fx.jsx'
+import Heading from '../site/Heading.jsx'
+import { useInquiryPick } from '../site/motion.js'
+import { navLabel } from '../site/navItems.js'
 
 const initialForm = {
   name: '',
@@ -80,15 +84,35 @@ function Contact() {
   const submissionInProgress = useRef(false)
   const submissionId = useRef(null)
 
-  const handleChange = (event) => {
-    const { name, value } = event.target
-
+  const setField = (name, value) => {
     setFormData((prev) => ({ ...prev, [name]: value }))
     setErrors((prev) => ({ ...prev, [name]: '' }))
     setIsSubmitted(false)
     setSubmitError('')
     submissionId.current = null
   }
+
+  const handleChange = (event) => setField(event.target.name, event.target.value)
+
+  // An "Ask about this" link elsewhere on the page chooses the category
+  // here. It also writes the subject, unless the visitor has typed one.
+  const pickedSubject = useRef('')
+  useInquiryPick(({ category, subject }) => {
+    setFormData((prev) => {
+      const ownSubject = prev.subject.trim() !== '' && prev.subject !== pickedSubject.current
+      const nextSubject = ownSubject ? prev.subject : (subject ?? '')
+      pickedSubject.current = ownSubject ? pickedSubject.current : nextSubject
+      return {
+        ...prev,
+        category: inquiryCategories.includes(category) ? category : prev.category,
+        subject: nextSubject,
+      }
+    })
+    setErrors((prev) => ({ ...prev, category: '', subject: '' }))
+    setIsSubmitted(false)
+    setSubmitError('')
+    submissionId.current = null
+  })
 
   const validateForm = () => {
     const nextErrors = {}
@@ -213,231 +237,171 @@ function Contact() {
       label: 'Email',
       value: contact.email,
       href: emailHref(contact.email),
-      icon: 'mail',
     },
     {
       label: 'Phone',
       value: formatPhone(contact.phone_e164),
       href: phoneHref(contact.phone_e164),
-      icon: 'phone',
     },
     {
       label: 'Instagram',
       value: `@${contact.instagram_handle}`,
       href: instagramUrl(contact.instagram_handle),
-      icon: 'instagram',
     },
     {
       label: 'Location',
       value: contact.location,
       href: null,
-      icon: 'pin',
     },
   ]
 
   const errorId = (field) => (errors[field] ? `contact-${field}-error` : undefined)
 
+  const field = (name, label, { type = 'text', full = false, area = false } = {}) => (
+    <div className={`fw27${full ? ' full' : ''}`}>
+      <label htmlFor={name}><span>{label}</span></label>
+      {area ? (
+        <textarea
+          aria-describedby={errorId(name)}
+          aria-invalid={Boolean(errors[name])}
+          id={name}
+          name={name}
+          onChange={handleChange}
+          rows="5"
+          value={formData[name]}
+        />
+      ) : (
+        <input
+          aria-describedby={errorId(name)}
+          aria-invalid={Boolean(errors[name])}
+          id={name}
+          name={name}
+          onChange={handleChange}
+          type={type}
+          value={formData[name]}
+        />
+      )}
+      {errors[name] && <p className="bw-field-error" id={`contact-${name}-error`}>{errors[name]}</p>}
+    </div>
+  )
+
   return (
-    <section id="contact" className="bw-contact bw-dark">
-      <img alt={backgroundPhoto.uploaded ? backgroundPhoto.photo.alt : ''} className="bw-contact-bg" loading="lazy" src={backgroundPhoto.photo.src} style={{ objectPosition: backgroundPhoto.position }} />
-      <SampleTag photo={backgroundPhoto.photo} />
-      <div className="bw-wrap bw-c-grid">
-        <div>
-          <p className="bw-label">07 — Contact / Let&apos;s build</p>
-          <h2 className="bw-h2">
-            Let&apos;s talk about <em>your next project.</em>
-          </h2>
-          <p className="bw-intro">
-            Reach out to Braunwork Builders Corporation for residential
-            construction, modular cabinetry, renovation, and interior
-            fit-out solutions.
-          </p>
-          <ul className="bw-c-list">
-            {contactDetails.map((detail) => (
-              <li key={detail.label}>
-                <span className="ico"><Icon name={detail.icon} /></span>
-                <div>
-                  <small>{detail.label}</small>
-                  {detail.href ? (
-                    <a
-                      href={detail.href}
-                      target={detail.href.startsWith('http') ? '_blank' : undefined}
-                      rel={detail.href.startsWith('http') ? 'noreferrer' : undefined}
-                    >
-                      {detail.value}
-                    </a>
-                  ) : (
-                    <span>{detail.value}</span>
-                  )}
+    <section className="scene ctsc bw-contact" id="contact">
+      <div className="bg">
+        <img alt={backgroundPhoto.uploaded ? backgroundPhoto.photo.alt : ''} loading="lazy" src={backgroundPhoto.photo.src} style={{ objectPosition: backgroundPhoto.position }} />
+      </div>
+      <div className="w sin">
+        <div className="ct bw-c-grid">
+          <Fx className="lt shd hb24">
+            <span className="kick">{navLabel('contact')}</span>
+            <Heading accent="your next project." main="Let’s talk about" />
+            <p>
+              Reach out to Braunwork Builders Corporation for residential
+              construction, modular cabinetry, renovation, and interior
+              fit-out solutions.
+            </p>
+            <dl className="bw-c-list">
+              {contactDetails.map((detail) => (
+                <div key={detail.label}>
+                  <dt>{detail.label}</dt>
+                  <dd>
+                    {detail.href ? (
+                      <a
+                        href={detail.href}
+                        rel={detail.href.startsWith('http') ? 'noreferrer' : undefined}
+                        target={detail.href.startsWith('http') ? '_blank' : undefined}
+                      >
+                        {detail.value}
+                      </a>
+                    ) : (
+                      <span>{detail.value}</span>
+                    )}
+                  </dd>
                 </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+              ))}
+            </dl>
+          </Fx>
 
-        <div className="bw-form">
-          <p className="bw-label">Inquire</p>
-          <h3>Tell us about your project needs.</h3>
-          <p className="sub">Send us your project details and our team can assist you.</p>
-
-          <form
-            onSubmit={handleSubmit}
-            noValidate
+          <Fx
             aria-label="Braunwork inquiry form"
+            as="form"
+            className="bw-form"
+            d=".12s"
+            noValidate
+            onSubmit={handleSubmit}
           >
-            <div className="bw-fgrid">
-              <div className="bw-field">
-                <label htmlFor="name">Full Name</label>
-                <input
-                  id="name"
-                  name="name"
-                  type="text"
-                  value={formData.name}
-                  onChange={handleChange}
-                  className="bw-input"
-                  aria-describedby={errorId('name')}
-                  aria-invalid={Boolean(errors.name)}
-                />
-                {errors.name && <p className="bw-field-error" id="contact-name-error">{errors.name}</p>}
-              </div>
-
-              <div className="bw-field">
-                <label htmlFor="email">Email Address</label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="bw-input"
-                  aria-describedby={errorId('email')}
-                  aria-invalid={Boolean(errors.email)}
-                />
-                {errors.email && <p className="bw-field-error" id="contact-email-error">{errors.email}</p>}
-              </div>
-
-              <div className="bw-field">
-                <label htmlFor="phone">Phone Number</label>
-                <input
-                  id="phone"
-                  name="phone"
-                  type="tel"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  className="bw-input"
-                  aria-describedby={errorId('phone')}
-                  aria-invalid={Boolean(errors.phone)}
-                />
-                {errors.phone && <p className="bw-field-error" id="contact-phone-error">{errors.phone}</p>}
-              </div>
-
-              <div className="bw-field">
-                <label htmlFor="category">Inquiry Category</label>
-                <select
+            <div className="fields">
+              <div className="fl">
+                {field('name', 'Full Name')}
+                {field('email', 'Email Address', { type: 'email' })}
+                {field('phone', 'Phone Number', { type: 'tel' })}
+                <CategoryList
+                  error={errors.category}
+                  errorId="contact-category-error"
                   id="category"
+                  label="Inquiry Category"
                   name="category"
+                  onChoose={(value) => setField('category', value)}
+                  options={inquiryCategories}
+                  placeholder="Select a category"
                   value={formData.category}
-                  onChange={handleChange}
-                  className="bw-input"
-                  aria-describedby={errorId('category')}
-                  aria-invalid={Boolean(errors.category)}
-                >
-                  <option value="">Select a category</option>
-                  {inquiryCategories.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
-                {errors.category && <p className="bw-field-error" id="contact-category-error">{errors.category}</p>}
-              </div>
-
-              <div className="bw-field full">
-                <label htmlFor="subject">Subject</label>
-                <input
-                  id="subject"
-                  name="subject"
-                  type="text"
-                  value={formData.subject}
-                  onChange={handleChange}
-                  className="bw-input"
-                  aria-describedby={errorId('subject')}
-                  aria-invalid={Boolean(errors.subject)}
                 />
-                {errors.subject && <p className="bw-field-error" id="contact-subject-error">{errors.subject}</p>}
+                {field('subject', 'Subject', { full: true })}
+                {field('message', 'Message', { full: true, area: true })}
               </div>
 
-              <div className="bw-field full">
-                <label htmlFor="message">Message</label>
-                <textarea
-                  id="message"
-                  name="message"
-                  rows="5"
-                  value={formData.message}
-                  onChange={handleChange}
-                  className="bw-input"
-                  aria-describedby={errorId('message')}
-                  aria-invalid={Boolean(errors.message)}
-                />
-                {errors.message && <p className="bw-field-error" id="contact-message-error">{errors.message}</p>}
-              </div>
-            </div>
-
-            <div className="bw-form-foot">
-              <button
-                type="submit"
-                className="bw-btn bw-btn-bronze"
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? 'Submitting…' : 'Submit Inquiry'}
-                {!isSubmitting && <Icon name="arrow" />}
-              </button>
-              <p>We’ll be in touch about your inquiry.</p>
-            </div>
-
-            {submitError && (
-              <div className="bw-alert bw-alert-error" role="alert">
-                {submitError}
-              </div>
-            )}
-
-            {isSubmitted && (
-              <div className="bw-alert bw-alert-success" ref={sentStatus} role="status" tabIndex={-1}>
-                Thank you. Your inquiry has been sent. Our team will review it and follow up.
-              </div>
-            )}
-          </form>
-
-          <dialog
-            aria-describedby="bw-sent-text"
-            aria-labelledby="bw-sent-title"
-            className="bw-sent"
-            onClose={() => {
-              setSentTo(null)
-              sentStatus.current?.focus()
-            }}
-            ref={sentDialog}
-          >
-            {sentTo && (
-              <>
-                <span aria-hidden="true" className="bw-sent-mark"><Icon name="check" /></span>
-                <p className="bw-sent-eyebrow">Inquiry sent</p>
-                <h3 id="bw-sent-title">
-                  Thank you{sentTo.firstName ? `, ${sentTo.firstName}` : ''}.
-                </h3>
-                <p id="bw-sent-text">
-                  We have received your inquiry. Our team will review your
-                  message and follow up
-                  {sentTo.email ? <> at <strong>{sentTo.email}</strong></> : null}.
-                </p>
-                <button autoFocus className="bw-btn bw-btn-bronze" onClick={closeSentDialog} type="button">
-                  Done
+              <div className="send">
+                <span>We’ll be in touch about your inquiry.</span>
+                <button className="btn f" disabled={isSubmitting} type="submit">
+                  {isSubmitting ? 'Submitting…' : 'Submit Inquiry'}
                 </button>
-              </>
-            )}
-          </dialog>
+              </div>
+
+              {submitError && (
+                <div className="bw-alert bw-alert-error" role="alert">
+                  {submitError}
+                </div>
+              )}
+
+              {isSubmitted && (
+                <div className="bw-alert bw-alert-success" ref={sentStatus} role="status" tabIndex={-1}>
+                  Thank you. Your inquiry has been sent. Our team will review it and follow up.
+                </div>
+              )}
+            </div>
+          </Fx>
         </div>
       </div>
+      <SampleTag className="src" compact photo={backgroundPhoto.photo} />
+
+      <dialog
+        aria-describedby="bw-sent-text"
+        aria-labelledby="bw-sent-title"
+        className="bw-sent"
+        onClose={() => {
+          setSentTo(null)
+          sentStatus.current?.focus()
+        }}
+        ref={sentDialog}
+      >
+        {sentTo && (
+          <>
+            <span aria-hidden="true" className="bw-sent-mark"><Icon name="check" /></span>
+            <p className="bw-sent-eyebrow">Inquiry sent</p>
+            <h3 id="bw-sent-title">
+              Thank you{sentTo.firstName ? `, ${sentTo.firstName}` : ''}.
+            </h3>
+            <p id="bw-sent-text">
+              We have received your inquiry. Our team will review your
+              message and follow up
+              {sentTo.email ? <> at <strong>{sentTo.email}</strong></> : null}.
+            </p>
+            <button autoFocus className="btn f" onClick={closeSentDialog} type="button">
+              Done
+            </button>
+          </>
+        )}
+      </dialog>
     </section>
   )
 }

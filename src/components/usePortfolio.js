@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { loadPortfolioProject, sharedPortfolio } from '../data/portfolio.js'
+import { loadPortfolioProject, sharedPortfolio, sharedPortfolioProject } from '../data/portfolio.js'
 
 // The published projects for the Projects section.
 //   undefined  still loading
@@ -45,4 +45,26 @@ export function usePortfolioProject(slug) {
     project: current.project,
     retry: () => setAttempt((value) => value + 1),
   }
+}
+
+// The photos of the given projects, as far as their answers have arrived:
+// { [slug]: [photoId, ...] }. Used where a part of the page shows more of a
+// project than its cover.
+export function usePortfolioPhotos(projects) {
+  const [photos, setPhotos] = useState({})
+  const slugs = (Array.isArray(projects) ? projects : []).map((project) => project.slug).join('|')
+
+  useEffect(() => {
+    if (!slugs) return undefined
+    let active = true
+    for (const slug of slugs.split('|')) {
+      sharedPortfolioProject(slug).then((result) => {
+        if (!active || result.status !== 'found') return
+        setPhotos((current) => (current[slug] ? current : { ...current, [slug]: result.project.photo_ids }))
+      })
+    }
+    return () => { active = false }
+  }, [slugs])
+
+  return photos
 }

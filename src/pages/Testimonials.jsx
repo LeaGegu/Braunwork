@@ -1,77 +1,93 @@
-import { useState } from 'react'
-import Icon from '../components/Icon.jsx'
-import SampleTag from '../components/SampleTag.jsx'
+import { useEffect, useRef, useState } from 'react'
 import { useSiteContent } from '../components/useSiteContent.js'
-import { useSitePhotos } from '../components/useSitePhotos.js'
+import Fx from '../site/Fx.jsx'
+import Heading from '../site/Heading.jsx'
+import { navLabel } from '../site/navItems.js'
+import { useRow } from '../site/useRow.js'
 
-const formatIndex = (value) => String(value).padStart(2, '0')
-
+// The reviews as one row of equal cards; only the cards move. A quote too
+// long for its card is cut and "Read more" opens it in full. The notable
+// mentions follow in the same row, marked as such.
 function Testimonials() {
   const { reviews: content } = useSiteContent()
-  const [sectionPhoto] = useSitePhotos('reviews')
   // Hidden reviews and mentions never reach the page.
-  const reviews = content.reviews.filter((item) => !item.hidden)
-  const notableMentions = content.mentions.filter((item) => !item.hidden)
-  const [activeReview, setActiveReview] = useState(0)
-  const reviewIndex = reviews.length > 0 ? activeReview % reviews.length : 0
-  const review = reviews[reviewIndex]
+  const cards = [
+    ...content.reviews.filter((item) => !item.hidden).map((item) => ({ ...item, mention: false })),
+    ...content.mentions.filter((item) => !item.hidden).map((item) => ({ ...item, mention: true })),
+  ]
+  const key = cards.map((card) => card.quote).join('|')
+  const { row, start, end, first, shown, total, step } = useRow(key)
+  const [long, setLong] = useState([])
+  const [reading, setReading] = useState(null)
+  const dialog = useRef(null)
 
-  const showReview = (step) => {
-    setActiveReview((current) => ((current % reviews.length) + step + reviews.length) % reviews.length)
-  }
+  // Which quotes do not fit their card (asked again when the row changes
+  // its size).
+  useEffect(() => {
+    const element = row.current
+    if (!element) return undefined
+    const measure = () => {
+      const next = [...element.querySelectorAll('.qt17')].map((quote) => quote.scrollHeight > quote.clientHeight + 2)
+      setLong((current) => (current.length === next.length && current.every((value, index) => value === next[index]) ? current : next))
+    }
+    const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+    sizes?.observe(element)
+    document.fonts?.ready?.then(measure)
+    return () => sizes?.disconnect()
+  }, [row, key])
+
+  useEffect(() => {
+    if (reading && dialog.current && !dialog.current.open) dialog.current.showModal?.()
+  }, [reading])
+
+  const moves = !(start && end)
 
   return (
-    <section id="reviews" className="bw-reviews bw-grain">
-      <div className="bw-wrap bw-rev-grid">
-        <div>
-          <p className="bw-label">{content.label}</p>
-          <h2 className="bw-h2">
-            {content.heading}{content.heading_accent && <> <em>{content.heading_accent}</em></>}
-          </h2>
-          <p className="bw-intro">{content.intro}</p>
-          <div className="bw-rev-nav" hidden={reviews.length < 2}>
-            <span className="num">
-              {formatIndex(reviewIndex + 1)} <small>/ {formatIndex(reviews.length)}</small>
-            </span>
-            <button aria-label="Previous review" className="bw-circ" onClick={() => showReview(-1)} type="button">
-              <Icon name="arrowLeft" />
-            </button>
-            <button aria-label="Next review" className="bw-circ" onClick={() => showReview(1)} type="button">
-              <Icon name="arrow" />
-            </button>
+    <section className="sec alt rv17" id="reviews">
+      <div className="w">
+        <Fx className="sh16 rh17 hb24 bw-rev-head">
+          <div>
+            <span className="kick">{navLabel('reviews')}</span>
+            <Heading accent={content.heading_accent} main={content.heading} />
           </div>
-        </div>
-
-        <div className="bw-rev-art">
-          <figure className="bw-photo bw-rev-photo">
-            <img alt={sectionPhoto.photo.alt} loading="lazy" src={sectionPhoto.photo.src} style={{ objectPosition: sectionPhoto.position }} />
-            <SampleTag photo={sectionPhoto.photo} />
-          </figure>
-          <blockquote aria-live="polite" className="bw-qcard" hidden={!review}>
-            <div aria-hidden="true" className="qm">“</div>
-            <p>{review?.quote}</p>
-            <footer>
-              <span aria-hidden="true" className="av">{[...(review?.author ?? '')][0]}</span>
-              <div>
-                <cite>{review?.author}</cite>
-                <small>Client review</small>
+          {moves && (
+            <div className="tl17">
+              <div className="nv17">
+                <button aria-label="Previous reviews" disabled={start} onClick={() => step(-1)} type="button">←</button>
+                <span>{first + 1}–{Math.min(total, first + shown)} of {total}</span>
+                <button aria-label="Next reviews" disabled={end} onClick={() => step(1)} type="button">→</button>
               </div>
-            </footer>
-          </blockquote>
-        </div>
+            </div>
+          )}
+        </Fx>
+
+        <Fx
+          aria-label="Client reviews. Scroll sideways or use the arrows."
+          className="track st24 bw-rev-row"
+          innerRef={row}
+          role="group"
+          tabIndex={0}
+        >
+          {cards.map((card, index) => (
+            <blockquote className={`rc w${card.mention ? ' mn27' : ''}`} key={index} style={{ '--gi': Math.min(index, 7) }}>
+              <span aria-hidden="true" className="qm17">“</span>
+              {card.mention && <span className="mt27">{content.mentions_label}</span>}
+              <p className="qt17">{card.quote}</p>
+              <button className="more17" data-hidden={!long[index] ? '' : undefined} onClick={() => setReading(card)} type="button">Read more</button>
+              <cite>{card.mention ? card.author : `${card.author} · Client review`}</cite>
+            </blockquote>
+          ))}
+        </Fx>
       </div>
 
-      <div className="bw-wrap bw-mentions" hidden={notableMentions.length === 0}>
-        <p className="bw-label">{content.mentions_label}</p>
-        <div className="bw-mention-grid">
-          {notableMentions.map((mention, index) => (
-            <figure key={index} className="bw-mention">
-              <p>{mention.quote}</p>
-              <cite>{mention.author}</cite>
-            </figure>
-          ))}
-        </div>
-      </div>
+      {reading && (
+        <dialog aria-label={`Review by ${reading.author}`} className="rd17" onClose={() => setReading(null)} ref={dialog}>
+          <span aria-hidden="true" className="qm17">“</span>
+          <p>{reading.quote}</p>
+          <cite>{reading.mention ? reading.author : `${reading.author} · Client review`}</cite>
+          <button className="btn" onClick={() => dialog.current?.close()} type="button">Close</button>
+        </dialog>
+      )}
     </section>
   )
 }

@@ -3605,8 +3605,119 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   the testing mailbox's Google Account found no Braunwork access left.
   Details: `docs/email-communication-plan.md`, "Step 10 record".
 
+## Public website rebuilt in the approved dark design — 2026-12-23; built and tested on this PC; committed on `arvin` (not pushed)
+
+- **Request (owner, 2026-12-23).** After 27 rounds of mockups (static
+  files in the owner's Documents folder, outside the repository; never
+  published, because they hold client photos and stills of the kickoff
+  video), the owner approved round 27: "yes this is the one, build it",
+  and asked that the items in the Materials lists become clickable,
+  leaving the way to Claude Code. The design: neutral charcoal grounds,
+  Braunwork's dusty rose-clay as the brand colour, a touch of muted
+  gold, Marcellus headings, Manrope body, quiet motion.
+- **What exists now (frontend only).**
+  - `/`: Home (the published video, or the Home slide photo, with the
+    text at the left and up to three highlight cards), Services (six
+    picture tiles and the four further services as picture tiles),
+    Materials, Projects (a reel of the published projects), Process,
+    Reviews (one row of equal cards; only the cards move), a short
+    About band, Contact (the inquiry form with a sliding category list
+    over the real field, 12 categories as before).
+  - `/about` (new): opening, who we are, the story, vision and mission,
+    the core values as four C·A·R·E panels with two texts each ("For
+    clients" / "For our team"), the team, a closing band. The line
+    "C.A.R.E. as our CORE" is not shown (owner's wish).
+  - `/portfolio/<slug>`: the project page in the same design, with a
+    full-screen photo viewer.
+  - Top bar words equal the small labels above the sections
+    (`src/site/navItems.js`); on a phone a bottom bar offers "Start a
+    project" and a call link.
+  - **Materials, the owner's extra request:** every item in a list is a
+    button. A click opens that material's close-up on the board and
+    shows "Ask about this material", which leads to the inquiry form
+    with the category and subject filled in. Six of the twelve
+    materials have a close-up photo today; the other six open with the
+    note "no close-up photo yet".
+- **How it is built.** One wrapper element per public page
+  (`bw-site js …`, `src/layouts/MainLayout.jsx`,
+  `src/site/pageClasses.js`); `src/styles/site.css` was replaced by the
+  design's style sheet (1,360 lines, every rule under `.bw-site`); new
+  helpers in `src/site/`; `src/pages/AboutPage.jsx` and the `/about`
+  route are new; `src/components/CoreValues.jsx` was removed (its
+  content is the four panels in `About.jsx`). Hidden parts use
+  `data-hidden`, because Tailwind's own `[hidden]` rule would win over
+  the design's rules. All texts, reviews, photos and the video still
+  come from Website Management and the published projects, unchanged.
+- **Website Management (admin) follows.** Its pictures of the sections
+  and the project preview use the same wrapper without motion
+  (`WebsiteVisual.jsx`, `ProjectWebsite.jsx`); `websiteSections.js`
+  points at the new places, and fields the design does not show carry
+  the note "Not shown in the current design".
+- **No backend, SQL, database, stored content, permission or `.env`
+  change. Nothing was uploaded, published or submitted** (the real
+  inquiry form was never sent; it would send a real email).
+- **Decisions made by Claude Code (the owner can overrule each).**
+  The small label above a section is the top-bar word, so the stored
+  `label` fields, Home's `hero_kicker` and `hero_side`, Home facts 2
+  and 3, Reviews' `intro` and photo, and `core_values_title` are not
+  shown; the hero cards are the headline plus up to three highlights
+  (published projects first, then Home cards); while fewer than three
+  projects are published the reel shows more photos of each; the
+  button wording "Start a project"; the form's head texts and the old
+  Projects preview with its "Planning something similar?" band were
+  dropped; a material without a close-up keeps the last close-up open;
+  the "Sample" tags sit in a corner (upright on the narrow material
+  strips); the Services call-to-action texts are used on the About
+  page's closing band.
+- **Differs from the mockup, on purpose.** The sections still show
+  labelled sample photos until Braunwork's own are uploaded; the
+  mockup's Build Journey and video reviews are left out (no real
+  content); the four further services show fixed sample photos chosen
+  by name (their own photo spots would be a database change, the
+  owner's decision); a Home card's own photo is no longer visible
+  inside the admin's Home picture (its photo editor still shows it).
+- **To confirm with the company.** The light logo on the dark pages
+  (`src/assets/brand/braunwork-logo-on-dark.png`) is a recolour made
+  for this design, not an official file; the published film shows a
+  kickoff day, and the shirts in it are printed "BROWNWORK BUILDERS
+  CORPORATION"; people can be recognised in the film and in the team
+  photo; the client's agreement for the Valle Verde photos is not
+  confirmed.
+- **Tests (2026-12-23, about 16:57 PHT).** Frontend and shared
+  281/281 (`node --test src shared`); with the tools 349/349
+  (`node --test src shared tools/website-sql tools/shared-db`); lint
+  clean; build passes; `git diff --check` clean. Browser checks
+  against the fake API **528/528** (Public 25, Website page 203, Staff
+  list 21, Projects 66, Project Website tab and Portfolio 76,
+  Customers 70, Dashboard 37, Settings 30). A first run before the
+  check scripts were updated had 16 failures, all in checks that
+  described the old look (`check-public.mjs`, `drive-website.mjs`,
+  `drive-portfolio.mjs` were updated to the new markup). Looked at on
+  the real development site at 1440 px (every section, the About page,
+  the project page and its viewer), at 390 px (home) and at 768 px
+  (home, the About page, the top of the project page), with
+  click-through of the materials, the category list, the hero cards
+  and a review's "Read more"; no sideways overflow at any of these
+  widths. At 1024 px the home top, Services, Materials and Reviews
+  were looked at.
+  As a visitor who asks for less motion (home, 1440 px): everything
+  is visible and the video waits behind "Play video". Backend tests
+  were not run (no backend file changed).
+- **Not verified.** A real phone, Safari, Firefox; the signed-in real
+  admin Website page and project preview (only the fake-API pictures
+  were seen); a production build on a host.
+- **Git.** Committed on `arvin` on 2026-12-23 at the owner's request
+  (not pushed); new: `src/site/`, `src/pages/AboutPage.jsx` and the
+  light logo.
+
 ## Next steps
 
+- **2026-12-23:** the public website was rebuilt in the design the
+  owner approved (see "Public website rebuilt in the approved dark
+  design"; committed on `arvin` at the owner's request, not pushed);
+  next: the owner's look at it on this PC and any changes they ask
+  for; Braunwork's own photos and an official light logo are still
+  needed.
 - **Execution order since 2026-12-12 (owner):** one Admin page at a time;
   Website Management first, then Projects, the Project Website tab and
   Portfolio, Customers, Dashboard, Staff/Settings/Audit, production

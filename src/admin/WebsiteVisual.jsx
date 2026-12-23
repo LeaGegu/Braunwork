@@ -15,12 +15,16 @@ import { MaterialsSection, ServicesSection } from '../pages/Services.jsx'
 import Testimonials from '../pages/Testimonials.jsx'
 import { photoFocusPosition } from '../data/sitePhotoRules.js'
 import { sitePhotoSpots } from '../data/sitePhotoSpots.js'
+import { pictureClass } from '../site/pageClasses.js'
+import { SitePreviewContext } from '../site/sitePreviewContext.js'
 import { AdminPhotosContext, hasSamplePhoto } from './websiteMedia.js'
 import { listItemName } from './websiteManagement.js'
 import { spotStatus } from './websiteSections.js'
 import { photoFileProblem, videoFileProblem, websitePhotoTypes, websiteVideoTypes } from './websiteManagementApi.js'
 
-// Shows content through the real public components. `inert` makes it
+// Shows content through the real public components, inside the public
+// site's own wrapper classes (site.css hangs on them) and as a picture:
+// nothing waits to come in, plays or moves by itself. `inert` makes it
 // non-interactive, so the inquiry form inside Contact can't be used.
 const previewSections = {
   home: [Home],
@@ -46,7 +50,8 @@ export function PublicPreview({ section, content, className = 'adm-w-preview' })
     }
   }, [content, ensure, ensureVideo])
   return (
-    <div className={className} inert>
+    <div className={`${className} ${pictureClass(section === 'about' ? 'about' : 'home')}`} inert>
+      <SitePreviewContext.Provider value>
       <SiteContentContext.Provider value={content}>
         <SitePhotoUrlContext.Provider value={photos.urlOf}>
           <SiteVideoUrlContext.Provider value={photos.videoUrlsOf}>
@@ -55,6 +60,7 @@ export function PublicPreview({ section, content, className = 'adm-w-preview' })
           </SiteVideoUrlContext.Provider>
         </SitePhotoUrlContext.Provider>
       </SiteContentContext.Provider>
+      </SitePreviewContext.Provider>
     </div>
   )
 }

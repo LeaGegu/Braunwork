@@ -1,5 +1,7 @@
-import logo from '../assets/brand/braunwork-logo.png'
-import Icon from './Icon.jsx'
+import { Link, useLocation } from 'react-router-dom'
+import logo from '../assets/brand/braunwork-logo-on-dark.png'
+import Fx from '../site/Fx.jsx'
+import SectionLink from '../site/SectionLink.jsx'
 import {
   emailHref,
   footerLocationLine,
@@ -7,74 +9,67 @@ import {
   instagramUrl,
   phoneHref,
 } from '../data/siteContent.js'
+import { navItems } from '../site/navItems.js'
 import { useSiteContent } from './useSiteContent.js'
 
 function Footer() {
   const year = new Date().getFullYear()
   // Contact details come from the Contact content; the tagline stays static.
   const { contact, footer } = useSiteContent()
+  const onHome = useLocation().pathname === '/'
+  const logoImage = <img alt="Braunwork — kitchen . closet . vanity" height="257" loading="lazy" src={logo} width="741" />
 
   return (
     <footer className="bw-footer">
-      <div className="bw-wrap">
-        <div className="bw-f-grid">
-          <div>
-            <span className="bw-plate">
-              <img src={logo} alt="Braunwork — kitchen . closet . vanity" />
-            </span>
-            <p className="bw-about-line">
-              Built on Experience. Driven by Systems. Focused on Quality.
-            </p>
+      <div className="w">
+        <Fx className="fg bw-f-grid" kind="g24">
+          <div style={{ '--gi': 0 }}>
+            {onHome
+              ? <a className="logo" href="#home">{logoImage}</a>
+              : <Link className="logo" to="/">{logoImage}</Link>}
+            <p className="bw-about-line">Built on Experience. Driven by Systems. Focused on Quality.</p>
           </div>
 
-          <div>
-            <h3>Explore</h3>
-            <ul>
-              <li><a href="#home">Home</a></li>
-              <li><a href="#about">About</a></li>
-              <li><a href="#services">Services</a></li>
-              <li><a href="#process">Process</a></li>
-              <li><a href="#projects">Projects</a></li>
-              <li><a href="#reviews">Reviews</a></li>
-              <li><a href="#contact">Contact</a></li>
-            </ul>
-          </div>
-
-          <div>
-            <h3>Services</h3>
+          <div style={{ '--gi': 1 }}>
+            <h4>Services</h4>
             <ul>
               {footer.service_labels.map((label, index) => (
-                <li key={`${index}-${label}`}><a href="#services">{label}</a></li>
+                <li key={`${index}-${label}`}><SectionLink id="services">{label}</SectionLink></li>
               ))}
             </ul>
           </div>
 
-          <div>
-            <h3>Contact &amp; Location</h3>
+          <div style={{ '--gi': 2 }}>
+            <h4>Pages</h4>
             <ul>
+              {navItems.map((item) => (
+                <li key={item.id}>
+                  {item.id === 'about'
+                    ? <Link to="/about">{item.label}</Link>
+                    : <SectionLink id={item.id}>{item.label}</SectionLink>}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div style={{ '--gi': 3 }}>
+            <h4>Contact</h4>
+            <ul>
+              <li><a href={emailHref(contact.email)}>{contact.email}</a></li>
+              <li><a href={phoneHref(contact.phone_e164)}>{formatPhone(contact.phone_e164)}</a></li>
               <li>
-                <a href={emailHref(contact.email)}>{contact.email}</a>
-              </li>
-              <li>
-                <a href={phoneHref(contact.phone_e164)}>{formatPhone(contact.phone_e164)}</a>
-              </li>
-              <li>
-                <a href={instagramUrl(contact.instagram_handle)} target="_blank" rel="noreferrer">
+                <a href={instagramUrl(contact.instagram_handle)} rel="noreferrer" target="_blank">
                   Instagram · @{contact.instagram_handle}
                 </a>
               </li>
               <li>{contact.location}</li>
             </ul>
           </div>
-        </div>
+        </Fx>
 
-        <div className="bw-f-base">
-          <p>© {year} {footer.company_name}</p>
-          <p>{footerLocationLine(contact.location)}</p>
-          <a href="#home">
-            Back to top
-            <Icon name="arrowUp" />
-          </a>
+        <div className="base bw-f-base">
+          <span>© {year} {footer.company_name}</span>
+          <span>{footerLocationLine(contact.location)}</span>
         </div>
       </div>
     </footer>

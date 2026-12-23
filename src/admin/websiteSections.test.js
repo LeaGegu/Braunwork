@@ -140,7 +140,8 @@ test('the place of an entry counts only the entries visitors see', () => {
   // A hidden entry and a list without places of its own point at their part.
   assert.equal(entryHighlight('services', 'products', 1, items), '.bw-mosaic')
   assert.equal(entryHighlight('home', 'slides', 2, items), '.bw-hero')
-  assert.equal(entryHighlight('reviews', 'reviews', 3, items), '.bw-qcard')
+  assert.equal(entryHighlight('reviews', 'reviews', 3, items), '.bw-rev-row > :nth-child(3)')
+  assert.equal(entryHighlight('reviews', 'mentions', 2, items), '.bw-rev-row > :nth-child(2 of .mn27)')
   assert.equal(spotHighlight('about', 3), '.bw-team-photo')
   assert.equal(spotHighlight('nothing', 0), null)
 })

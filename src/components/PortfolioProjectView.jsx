@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import Icon from './Icon.jsx'
+import Fx from '../site/Fx.jsx'
+import Heading from '../site/Heading.jsx'
+import { splitDescription } from '../site/siteLogic.js'
 
-// One project as visitors see it: title, facts, cover photo, description and
-// the other photos. Used by the public project page and, with the draft and
-// the staff member's own photo addresses, by the admin preview, so the
-// preview is the real layout.
+// One project as visitors see it: the title, a short text with the facts
+// beside the photos, and a full-screen viewer for the photos. Used by the
+// public project page and, with the draft and the staff member's own photo
+// addresses, by the admin preview, so the preview is the real layout.
 //
 // project: { title, description, category_label, location, year,
 //            cover_photo_id, photo_ids }
 // photoUrl(id): the photo's address; undefined while it loads, null when it
 //               cannot be shown.
+// children: what stands above the title (the way back to the projects).
+// actions: further buttons under "View all photos" (the public page's
+//          link to the inquiry form).
 
 function Photo({ alt, eager = false, url }) {
   const [failedUrl, setFailedUrl] = useState(null)
@@ -31,32 +36,71 @@ function Photo({ alt, eager = false, url }) {
   )
 }
 
-function splitParagraphs(description) {
-  return description.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean)
-}
-
-function PortfolioProjectView({ project, photoUrl, children = null }) {
+function PortfolioProjectView({ project, photoUrl, children = null, actions = null }) {
   const [openIndex, setOpenIndex] = useState(null)
+  const [flows, setFlows] = useState(false)
   const viewer = useRef(null)
+  const side = useRef(null)
+  const strip = useRef(null)
+  const touch = useRef(null)
+  const title = project.title || 'Untitled project'
   const photoIds = [
     project.cover_photo_id,
     ...project.photo_ids.filter((id) => id !== project.cover_photo_id),
   ].filter(Boolean)
-  const others = photoIds.slice(1)
-  const paragraphs = splitParagraphs(project.description ?? '')
+  const { lead, rest } = splitDescription(project.description)
   const facts = [
-    project.category_label && { icon: 'grid', label: 'Category', value: project.category_label },
-    project.location && { icon: 'pin', label: 'Location', value: project.location },
-    project.year && { icon: 'calendar', label: 'Completed', value: String(project.year) },
+    project.category_label && { label: 'Category', value: project.category_label },
+    project.location && { label: 'Location', value: project.location },
+    project.year && { label: 'Completed', value: String(project.year) },
+    photoIds.length > 0 && { label: 'Photos', value: String(photoIds.length) },
   ].filter(Boolean)
   const open = openIndex !== null && openIndex < photoIds.length ? openIndex : null
+  const isOpen = open !== null
 
   useEffect(() => {
     const dialog = viewer.current
     if (!dialog) return
-    if (open !== null && !dialog.open) dialog.showModal()
-    if (open === null && dialog.open) dialog.close()
+    if (isOpen && !dialog.open) dialog.showModal()
+    if (!isOpen && dialog.open) dialog.close()
+  }, [isOpen])
+
+  // The page behind the viewer stays where it is.
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const pageStyle = document.documentElement.style
+    const before = pageStyle.getPropertyValue('overflow')
+    pageStyle.setProperty('overflow', 'hidden')
+    return () => pageStyle.setProperty('overflow', before)
+  }, [isOpen])
+
+  // The small photo of the one on show stays in view.
+  useEffect(() => {
+    const row = strip.current
+    const thumb = row?.children[open]
+    if (thumb && row.scrollWidth > row.clientWidth) {
+      row.scrollLeft = thumb.offsetLeft - (row.clientWidth - thumb.offsetWidth) / 2
+    }
   }, [open])
+
+  // The text stays in view beside the photos only while all of it fits
+  // under the top bar; otherwise it scrolls with the page.
+  useEffect(() => {
+    const element = side.current
+    if (!element) return undefined
+    const measure = () => {
+      const style = getComputedStyle(element)
+      const top = parseFloat(style.top) || 0
+      setFlows(element.scrollHeight > window.innerHeight - top - 8)
+    }
+    const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+    sizes?.observe(element)
+    window.addEventListener('resize', measure)
+    return () => {
+      sizes?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
 
   const step = (direction) => {
     setOpenIndex((current) => (current === null
@@ -65,100 +109,143 @@ function PortfolioProjectView({ project, photoUrl, children = null }) {
   }
 
   const onViewerKey = (event) => {
-    if (event.key === 'ArrowRight') step(1)
-    if (event.key === 'ArrowLeft') step(-1)
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      step(1)
+    }
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      step(-1)
+    }
+  }
+
+  // A click on the dark room around the photo closes the viewer.
+  const onViewerClick = (event) => {
+    const { target } = event
+    if (target === event.currentTarget || target.classList.contains('st19') || target.classList.contains('fr19') || target.tagName === 'FIGURE') {
+      setOpenIndex(null)
+    }
+  }
+
+  // A swipe sideways on a touch screen steps through the photos.
+  const onTouchStart = (event) => {
+    touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }
+  }
+  const onTouchEnd = (event) => {
+    if (!touch.current) return
+    const x = event.changedTouches[0].clientX - touch.current.x
+    const y = event.changedTouches[0].clientY - touch.current.y
+    touch.current = null
+    if (Math.abs(x) > 44 && Math.abs(x) > Math.abs(y) * 1.4) step(x < 0 ? 1 : -1)
   }
 
   return (
     <article className="bw-pf">
-      <div className="bw-wrap">
-        {children}
-        <p className="bw-label">Projects / Portfolio</p>
-        <h1 className="bw-pf-title">{project.title || 'Untitled project'}</h1>
-        {facts.length > 0 && (
-          <ul className="bw-pf-facts">
-            {facts.map((fact) => (
-              <li key={fact.label}>
-                <Icon name={fact.icon} />
-                <span>{fact.label}</span>
-                <b>{fact.value}</b>
-              </li>
-            ))}
-          </ul>
-        )}
+      <section className="pt19">
+        <div className="w">
+          {children}
+          <Fx className="hb24">
+            <Heading as="h1" className="bw-pf-title" main={title} />
+          </Fx>
+        </div>
+      </section>
 
-        {photoIds.length > 0 ? (
-          <button
-            aria-label="Open the cover photo"
-            className="bw-photo bw-pf-cover"
-            onClick={() => setOpenIndex(0)}
-            type="button"
-          >
-            <Photo alt={`${project.title} — cover photo`} eager url={photoUrl(photoIds[0])} />
-          </button>
-        ) : (
-          <div className="bw-photo bw-pf-cover is-empty">
-            <span className="bw-pf-wait">No cover photo chosen yet</span>
-          </div>
-        )}
+      <section className="pg19">
+        <div className="w g19">
+          <aside className="sd19">
+            <Fx className={`in19${flows ? ' flow19' : ''}`} innerRef={side}>
+              {(lead || rest.length > 0) && (
+                <div className="ds19 bw-pf-text">
+                  {lead && <h2>{lead}</h2>}
+                  {rest.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+                </div>
+              )}
+              {facts.length > 0 && (
+                <dl className="fc19 bw-pf-facts">
+                  {facts.map((fact) => (
+                    <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+                  ))}
+                </dl>
+              )}
+              {(photoIds.length > 0 || actions) && (
+                <div className="bs19">
+                  {photoIds.length > 0 && (
+                    <button className="btn f" onClick={() => setOpenIndex(0)} type="button">
+                      {photoIds.length === 1 ? 'View the photo' : `View all ${photoIds.length} photos`}
+                    </button>
+                  )}
+                  {actions}
+                </div>
+              )}
+            </Fx>
+          </aside>
 
-        {paragraphs.length > 0 && (
-          <div className="bw-pf-text">
-            {paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-          </div>
-        )}
-
-        {others.length > 0 && (
-          <>
-            <h2 className="bw-pf-sub">More from this project</h2>
-            <ul className="bw-pf-gallery">
-              {others.map((id, index) => (
-                <li key={id}>
-                  <button
-                    aria-label={`Open photo ${index + 2} of ${photoIds.length}`}
-                    className="bw-photo"
-                    onClick={() => setOpenIndex(index + 1)}
-                    type="button"
-                  >
-                    <Photo alt={`${project.title} — photo ${index + 2}`} url={photoUrl(id)} />
-                  </button>
-                </li>
+          {photoIds.length > 0 ? (
+            <div className="gl19 bw-pf-gallery">
+              {photoIds.map((id, index) => (
+                <Fx
+                  aria-label={index === 0 ? 'Open the cover photo full screen' : `Open photo ${index + 1} of ${photoIds.length} full screen`}
+                  as="button"
+                  className={`ph19${index === 0 ? ' lead19 bw-pf-cover' : ''}`}
+                  d={index === 0 ? undefined : `${((index - 1) % 2) * 0.07}s`}
+                  key={id}
+                  onClick={() => setOpenIndex(index)}
+                  type="button"
+                >
+                  <Photo
+                    alt={index === 0 ? `${title} — cover photo` : `${title} — photo ${index + 1}`}
+                    eager={index === 0}
+                    url={photoUrl(id)}
+                  />
+                </Fx>
               ))}
-            </ul>
-          </>
-        )}
-      </div>
+              <p className="hint19">Select any photo to see it full screen.</p>
+            </div>
+          ) : (
+            <div className="gl19 bw-pf-gallery">
+              <div className="ph19 lead19 bw-pf-cover is-empty">
+                <span className="bw-pf-wait">No cover photo chosen yet</span>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
 
       <dialog
-        aria-label="Project photo"
-        className="bw-pf-viewer"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) setOpenIndex(null)
-        }}
+        aria-label={`Photos: ${title}`}
+        className={`vw19 bw-pf-viewer${photoIds.length < 2 ? ' one' : ''}`}
+        onClick={onViewerClick}
         onClose={() => setOpenIndex(null)}
         onKeyDown={onViewerKey}
         ref={viewer}
       >
-        {open !== null && (
+        {isOpen && (
           <>
-            <div className="pic">
-              <Photo alt={`${project.title} — photo ${open + 1}, large view`} eager url={photoUrl(photoIds[open])} />
-            </div>
-            <div className="bar">
-              {photoIds.length > 1 && (
-                <button aria-label="Previous photo" className="bw-circ" onClick={() => step(-1)} type="button">
-                  <Icon name="arrowLeft" />
-                </button>
-              )}
-              <span aria-live="polite">{open + 1} / {photoIds.length}</span>
-              {photoIds.length > 1 && (
-                <button aria-label="Next photo" className="bw-circ" onClick={() => step(1)} type="button">
-                  <Icon name="arrow" />
-                </button>
-              )}
-              <button className="bw-btn bw-btn-ghost bw-btn-sm" onClick={() => setOpenIndex(null)} type="button">
-                Close
+            <div className="tb19 bar">
+              <span aria-live="polite" className="ct19">{open + 1} | {photoIds.length}</span>
+              <span className="nm19">{title}</span>
+              <button autoFocus className="cl19" onClick={() => setOpenIndex(null)} style={{ marginLeft: 'auto' }} type="button">
+                Close <span aria-hidden="true">✕</span>
               </button>
+            </div>
+            <div className="st19" onTouchEnd={onTouchEnd} onTouchStart={onTouchStart}>
+              <button aria-label="Previous photo" className="pv19" onClick={() => step(-1)} type="button">←</button>
+              <figure>
+                <div className="fr19 pic">
+                  <Photo alt={`${title} — photo ${open + 1}, large view`} eager key={photoIds[open]} url={photoUrl(photoIds[open])} />
+                </div>
+              </figure>
+              <button aria-label="Next photo" className="nx19" onClick={() => step(1)} type="button">→</button>
+            </div>
+            <div aria-label="Choose a photo" className="th19" ref={strip} role="group">
+              {photoIds.map((id, index) => {
+                const url = photoUrl(id)
+                return (
+                  <button aria-label={`Photo ${index + 1}`} aria-pressed={index === open} key={id} onClick={() => setOpenIndex(index)} type="button">
+                    {url ? <img alt="" loading="lazy" src={url} /> : null}
+                  </button>
+                )
+              })}
             </div>
           </>
         )}

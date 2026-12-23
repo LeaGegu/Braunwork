@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import Icon from '../components/Icon.jsx'
-import SampleTag from '../components/SampleTag.jsx'
-import { usePortfolio } from '../components/usePortfolio.js'
+import { usePortfolio, usePortfolioPhotos } from '../components/usePortfolio.js'
 import {
   portfolioCategories,
   portfolioPhotoUrl,
   portfolioProjectPath,
 } from '../data/portfolio.js'
-import { sitePhotos } from '../data/sitePhotos.js'
+import AskLink from '../site/AskLink.jsx'
+import Fx from '../site/Fx.jsx'
+import Heading from '../site/Heading.jsx'
+import { navLabel } from '../site/navItems.js'
+import { reelEntries, twoDigits } from '../site/siteLogic.js'
+import { useRow } from '../site/useRow.js'
 
 const emptyState = {
   title: 'Portfolio coming soon.',
@@ -16,274 +19,122 @@ const emptyState = {
     'We are preparing a collection of Braunwork projects to showcase our work in construction, modular cabinetry, and interior solutions. Check back soon for updates.',
 }
 
-// Layout preview only: sample photos and placeholder details until approved
-// Braunwork projects are available.
-const previewItems = [
-  { key: 'construction', filter: 'Construction', label: 'Residential Construction', photo: sitePhotos.nightHouse, position: '50% 60%' },
-  { key: 'kitchen', filter: 'Kitchen', label: 'Modular Kitchen', photo: sitePhotos.kitchenDark, position: '50% 30%' },
-  { key: 'closet', filter: 'Closet', label: 'Closet', photo: sitePhotos.closetIsland, position: '65% 50%' },
-  { key: 'vanity', filter: 'Vanity', label: 'Vanity', photo: sitePhotos.vanityWood, position: '35% 60%' },
-  { key: 'fit-out', filter: 'Fit-out', label: 'Interior Fit-out', photo: sitePhotos.wardrobeGlass, position: '50% 50%' },
-  { key: 'renovation', filter: 'Renovation', label: 'Renovation', photo: sitePhotos.livingStone, position: '50% 50%' },
-]
-
-const filters = ['All', ...previewItems.map((item) => item.filter)]
-
-// The published projects (from the admin Projects page, Website tab). Real
-// Braunwork work: no sample label, and each one opens its own page.
-function PublishedProjects({ projects }) {
-  const [category, setCategory] = useState('')
-  const [selectedSlug, setSelectedSlug] = useState(projects[0].slug)
-  const categories = portfolioCategories(projects)
+// The published projects (from the admin Projects page, Website tab) as one
+// row of large pictures. Real Braunwork work: no sample label, and every
+// card opens the project's own page. While fewer than three projects are
+// published, the row also shows more photos of each.
+function PublishedProjects({ projects, category }) {
   const visible = category ? projects.filter((project) => project.category === category) : projects
-  const selectedIndex = Math.max(0, visible.findIndex((project) => project.slug === selectedSlug))
-  const selected = visible[selectedIndex]
+  const few = visible.length < 3
+  const photos = usePortfolioPhotos(few ? visible : null)
+  const entries = reelEntries(visible, photos)
+  const { row, bar, start, end, step } = useRow(entries.map((entry) => entry.photoId).join('|'))
+  const moves = !(start && end)
 
-  const chooseCategory = (key) => {
-    const next = key ? projects.filter((project) => project.category === key) : projects
-    setCategory(key)
-    setSelectedSlug(next[0].slug)
-  }
-
-  const step = (direction) => {
-    setSelectedSlug(visible[(selectedIndex + direction + visible.length) % visible.length].slug)
-  }
+  let count = projects.length === 1 ? 'One published project' : `Showing all ${projects.length} projects`
+  if (category) count = `Showing ${visible.length} of ${projects.length} projects`
 
   return (
-    <>
-      {categories.length > 0 && (
-        <div className="bw-pills" role="group" aria-label="Filter projects by category">
-          <button aria-pressed={category === ''} onClick={() => chooseCategory('')} type="button">All</button>
-          {categories.map((item) => (
-            <button
-              key={item.key}
-              aria-pressed={category === item.key}
-              onClick={() => chooseCategory(item.key)}
-              type="button"
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="bw-feat">
-        <Link
-          aria-label={`View the project ${selected.title}`}
-          className="bw-photo"
-          to={portfolioProjectPath(selected.slug)}
-        >
-          <img
-            alt={`${selected.title} — cover photo`}
-            decoding="async"
-            key={selected.cover_photo_id}
-            loading="lazy"
-            src={portfolioPhotoUrl(selected.cover_photo_id)}
-          />
-        </Link>
-        <div className="bw-feat-info">
-          <span className="kick">{selected.category_label || 'Braunwork project'}</span>
-          <h3>{selected.title}</h3>
-          {(selected.category_label || selected.location || selected.year) && (
-            <ul className="bw-keyfacts">
-              {selected.category_label && <li><Icon name="grid" />Category<em>{selected.category_label}</em></li>}
-              {selected.location && <li><Icon name="pin" />Location<em>{selected.location}</em></li>}
-              {selected.year && <li><Icon name="calendar" />Completed<em>{selected.year}</em></li>}
-            </ul>
-          )}
-          {selected.summary && <p className="desc">{selected.summary}</p>}
-          <div className="foot">
-            <Link className="bw-link" to={portfolioProjectPath(selected.slug)}>
-              View project
-              <Icon name="arrow" />
-            </Link>
-            {visible.length > 1 && (
-              <div className="arrows">
-                <button aria-label="Previous project" className="bw-circ" onClick={() => step(-1)} type="button">
-                  <Icon name="arrowLeft" />
-                </button>
-                <button aria-label="Next project" className="bw-circ" onClick={() => step(1)} type="button">
-                  <Icon name="arrow" />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {visible.length > 1 && (
-        <div className="bw-thumbs">
-          {visible.map((project) => (
-            <button
-              key={project.slug}
-              aria-pressed={project.slug === selected.slug}
-              className="bw-thumb"
-              onClick={() => setSelectedSlug(project.slug)}
-              type="button"
-            >
-              <span className="bw-photo">
+    <Fx className="rl26">
+      <div
+        aria-label="Projects. Scroll sideways or use the arrows."
+        className="pg16"
+        ref={row}
+        role="group"
+        tabIndex={0}
+      >
+        {entries.map((entry, index) => {
+          const { project } = entry
+          const place = [project.category_label, project.location].filter(Boolean).join(' · ')
+          return (
+            <article className="pj16" key={entry.photoId} style={{ '--gi': Math.min(index, 7) }}>
+              <figure className="im16">
                 <img
-                  alt=""
+                  alt={entry.cover ? `${project.title} — cover photo` : `${project.title} — photo ${entry.place} of ${entry.of}`}
                   decoding="async"
+                  draggable={false}
                   loading="lazy"
-                  src={portfolioPhotoUrl(project.cover_photo_id)}
+                  src={portfolioPhotoUrl(entry.photoId)}
                 />
-              </span>
-              <b>{project.title}</b>
-              <small>{[project.category_label, project.location].filter(Boolean).join(' · ')}</small>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="bw-soon is-cta">
-        <span className="ico"><Icon name="project" /></span>
-        <p>
-          <b>Planning something similar?</b> Tell us about your space and we will talk through what is possible.
-        </p>
-        <a className="bw-btn bw-btn-ghost bw-btn-sm" href="#contact">Discuss a Project</a>
+                {entry.cover && index === 0 && <span className="tg16 f">Featured project</span>}
+              </figure>
+              <div className="cp16 bw-feat-info">
+                <span aria-hidden="true" className="no26">{twoDigits(index + 1)}</span>
+                <div>
+                  <h3>{project.title}</h3>
+                  <p>{entry.cover ? place : `Photo ${entry.place} of ${entry.of}`}</p>
+                </div>
+                <Link
+                  aria-label={entry.cover ? `View project: ${project.title}` : `View project: ${project.title}, photo ${entry.place}`}
+                  className="lk2"
+                  to={portfolioProjectPath(project.slug)}
+                >
+                  View project <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+            </article>
+          )
+        })}
       </div>
-    </>
+      <div className="rn26">
+        <p aria-live="polite" className="pcnt16">{count}</p>
+        {moves && (
+          <>
+            <span aria-hidden="true" className="pb26"><i ref={bar} /></span>
+            <button aria-label="Previous projects" disabled={start} onClick={() => step(-1)} type="button">←</button>
+            <button aria-label="Next projects" disabled={end} onClick={() => step(1)} type="button">→</button>
+          </>
+        )}
+      </div>
+    </Fx>
   )
 }
 
 function Projects() {
   const projects = usePortfolio()
   const hasPublished = Array.isArray(projects) && projects.length > 0
+  const categories = hasPublished ? portfolioCategories(projects) : []
+  const [chosen, setChosen] = useState('')
+  const category = categories.some((item) => item.key === chosen) ? chosen : ''
 
   return (
-    <section id="projects" className="bw-projects bw-dark bw-grain">
-      <div className="bw-wrap">
-        <p className="bw-label">05 — Projects / Portfolio</p>
-        <h2 className="bw-h2">
-          Selected work and <em>project highlights.</em>
-        </h2>
+    <section className="sec pj26" id="projects">
+      <div className="w">
+        <Fx className="sh16 hb24">
+          <div>
+            <span className="kick">{navLabel('projects')}</span>
+            <Heading accent="project highlights." main="Selected work and" />
+          </div>
+          {categories.length > 0 && (
+            <div aria-label="Show projects" className="flt16 bw-pills" role="group">
+              <button aria-pressed={category === ''} onClick={() => setChosen('')} type="button">All</button>
+              {categories.map((item) => (
+                <button aria-pressed={category === item.key} key={item.key} onClick={() => setChosen(item.key)} type="button">
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </Fx>
+
         {projects === undefined ? (
-          <p className="bw-projects-wait" role="status">Loading projects…</p>
+          <p className="pcnt16 bw-projects-wait" role="status">Loading projects…</p>
         ) : hasPublished ? (
-          <PublishedProjects projects={projects} />
+          <PublishedProjects category={category} key={category} projects={projects} />
         ) : (
-          <ProjectsPreview />
+          // Nothing is published, or the Portfolio cannot be reached.
+          <Fx className="soon27 bw-soon">
+            <div>
+              <h3>{emptyState.title}</h3>
+              <p>{emptyState.description}</p>
+            </div>
+            <AskLink className="btn" label="Discuss a project" pick={{ category: 'General Inquiry', subject: '' }}>
+              Discuss a Project
+            </AskLink>
+          </Fx>
         )}
       </div>
     </section>
-  )
-}
-
-// Shown while no project is published: the layout with sample photos and
-// the "coming soon" note.
-function ProjectsPreview() {
-  const [activeFilter, setActiveFilter] = useState('All')
-  const [selectedKey, setSelectedKey] = useState(previewItems[0].key)
-
-  const visibleItems = activeFilter === 'All'
-    ? previewItems
-    : previewItems.filter((item) => item.filter === activeFilter)
-  const selectedIndex = Math.max(
-    0,
-    visibleItems.findIndex((item) => item.key === selectedKey),
-  )
-  const selected = visibleItems[selectedIndex]
-
-  const chooseFilter = (filter) => {
-    const nextItems = filter === 'All'
-      ? previewItems
-      : previewItems.filter((item) => item.filter === filter)
-    setActiveFilter(filter)
-    setSelectedKey(nextItems[0].key)
-  }
-
-  const step = (direction) => {
-    const nextIndex = (selectedIndex + direction + visibleItems.length) % visibleItems.length
-    setSelectedKey(visibleItems[nextIndex].key)
-  }
-
-  return (
-    <>
-        <p className="bw-preview-note">
-          <Icon name="info" />
-          Preview of the portfolio layout with sample photos — not Braunwork projects.
-        </p>
-
-        <div className="bw-pills" role="group" aria-label="Filter preview by category">
-          {filters.map((filter) => (
-            <button
-              key={filter}
-              aria-pressed={activeFilter === filter}
-              onClick={() => chooseFilter(filter)}
-              type="button"
-            >
-              {filter}
-            </button>
-          ))}
-        </div>
-
-        <div className="bw-feat">
-          <figure className="bw-photo">
-            <img
-              alt={selected.photo.alt}
-              loading="lazy"
-              src={selected.photo.src}
-              style={{ objectPosition: selected.position }}
-            />
-            <SampleTag photo={selected.photo} />
-          </figure>
-          <div className="bw-feat-info">
-            <span className="kick">Preview layout · {selected.label}</span>
-            <h3>Approved project title</h3>
-            <ul className="bw-keyfacts">
-              <li><Icon name="grid" />Category<em>{selected.label}</em></li>
-              <li><Icon name="pin" />Location<em className="tbc">To be confirmed</em></li>
-              <li><Icon name="ruler" />Scope<em className="tbc">To be confirmed</em></li>
-              <li><Icon name="calendar" />Completed<em className="tbc">To be confirmed</em></li>
-            </ul>
-            <p className="desc">
-              An approved description of the project will appear here, together
-              with verified Braunwork photographs.
-            </p>
-            <div className="foot">
-              <span className="kick">Placeholder project</span>
-              {visibleItems.length > 1 && (
-                <div className="arrows">
-                  <button aria-label="Previous project" className="bw-circ" onClick={() => step(-1)} type="button">
-                    <Icon name="arrowLeft" />
-                  </button>
-                  <button aria-label="Next project" className="bw-circ" onClick={() => step(1)} type="button">
-                    <Icon name="arrow" />
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="bw-thumbs">
-          {visibleItems.map((item) => (
-            <button
-              key={item.key}
-              aria-pressed={item.key === selected.key}
-              className="bw-thumb"
-              onClick={() => setSelectedKey(item.key)}
-              type="button"
-            >
-              <span className="bw-photo">
-                <img alt={item.photo.alt} loading="lazy" src={item.photo.src} style={{ objectPosition: item.position }} />
-                <SampleTag compact photo={item.photo} />
-              </span>
-              <b>{item.label}</b>
-              <small>Project title to be supplied</small>
-            </button>
-          ))}
-        </div>
-
-        <div className="bw-soon">
-          <span className="ico"><Icon name="image" /></span>
-          <p>
-            <b>{emptyState.title}</b> {emptyState.description}
-          </p>
-          <a className="bw-btn bw-btn-ghost bw-btn-sm" href="#contact">Discuss a Project</a>
-        </div>
-    </>
   )
 }
 

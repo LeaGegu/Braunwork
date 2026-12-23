@@ -2,30 +2,24 @@ import { useEffect, useState } from 'react'
 import MainLayout from './layouts/MainLayout.jsx'
 import SiteContentProvider from './components/SiteContentProvider.jsx'
 import Home from './pages/Home.jsx'
-import About from './pages/About.jsx'
-import Services from './pages/Services.jsx'
+import { AboutBand } from './pages/About.jsx'
+import { MaterialsSection, ServicesSection } from './pages/Services.jsx'
 import Process from './pages/Process.jsx'
 import Projects from './pages/Projects.jsx'
 import Testimonials from './pages/Testimonials.jsx'
 import Contact from './pages/Contact.jsx'
 import { siteHeroVideo } from './data/siteHeroVideo.js'
+import { navItems } from './site/navItems.js'
 
-const sectionOrder = [
-  'home',
-  'about',
-  'services',
-  'process',
-  'projects',
-  'reviews',
-  'contact',
-]
+// The parts of the home page, in page order: the first screen, then the
+// parts the top bar names.
+const sectionOrder = ['home', ...navItems.map((item) => item.id)]
 
-// Jumps to a section (no scrolling animation: the visitor just arrived),
-// leaving room for the floating navigation bar.
+// Jumps to a section (no scrolling animation: the visitor just arrived).
 function scrollToSection(sectionId) {
   const target = document.getElementById(sectionId)
   if (!target) return
-  window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - 110, behavior: 'instant' })
+  window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY, behavior: 'instant' })
 }
 
 function App() {
@@ -42,30 +36,23 @@ function App() {
     return () => clearTimeout(timer)
   }, [])
 
+  // The top bar underlines the part that is in the middle of the window.
   useEffect(() => {
     const sections = sectionOrder
       .map((sectionId) => document.getElementById(sectionId))
       .filter(Boolean)
 
-    if (!sections.length) {
+    if (!sections.length || typeof IntersectionObserver !== 'function') {
       return undefined
     }
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const visibleEntries = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)
-
-        if (visibleEntries.length > 0) {
-          setActiveSection(visibleEntries[0].target.id)
+        for (const entry of entries) {
+          if (entry.isIntersecting) setActiveSection(entry.target.id)
         }
       },
-      {
-        root: null,
-        rootMargin: '-15% 0px -55% 0px',
-        threshold: [0, 0.25, 0.5, 0.75, 1],
-      },
+      { rootMargin: '-45% 0px -50% 0px' },
     )
 
     sections.forEach((section) => observer.observe(section))
@@ -75,13 +62,14 @@ function App() {
 
   return (
     <SiteContentProvider>
-      <MainLayout currentPage={activeSection}>
+      <MainLayout currentPage={activeSection} page="home">
         <Home heroVideo={siteHeroVideo} />
-        <About />
-        <Services />
-        <Process />
+        <ServicesSection />
+        <MaterialsSection />
         <Projects />
+        <Process />
         <Testimonials />
+        <AboutBand />
         <Contact />
       </MainLayout>
     </SiteContentProvider>

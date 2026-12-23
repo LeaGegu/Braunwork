@@ -1,20 +1,33 @@
-import { useContext, useRef, useState } from 'react'
-import Icon from '../components/Icon.jsx'
-import PlanLines from '../components/PlanLines.jsx'
+import { Fragment, useContext, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import SampleTag from '../components/SampleTag.jsx'
 import { SiteVideoUrlContext } from '../components/siteVideoUrlContext.js'
 import { useHeroVideo } from '../components/useHeroVideo.js'
+import { usePortfolio } from '../components/usePortfolio.js'
 import { useSiteContent } from '../components/useSiteContent.js'
 import { useSitePhotos } from '../components/useSitePhotos.js'
+import { portfolioFacts, portfolioPhotoUrl, portfolioProjectPath } from '../data/portfolio.js'
+import AskLink from '../site/AskLink.jsx'
+import { useMotion } from '../site/motion.js'
+import { heroHighlights, inquiryPickFor, stripNames, twoDigits } from '../site/siteLogic.js'
+import { SitePreviewContext } from '../site/sitePreviewContext.js'
 
-const formatIndex = (value) => String(value).padStart(2, '0')
+// How long one card of the first screen stays before the next one.
+const cardTime = 7000
 
-// The background video is the one published in Website Management (Home →
-// Photos & video). `builtInVideo` (src/data/siteHeroVideo.js) is what the
-// public page shows while none is published there; the preview in Website
-// Management gives none, so it shows exactly what was uploaded.
+// "01 — Kitchen" → "Kitchen": the cards are numbered by their place here.
+const plainLabel = (label) => String(label ?? '').replace(/^\s*\d+\s*[—–-]\s*/, '').trim()
+
+// The first screen: the background video (the one published in Website
+// Management; while there is none, the four large photos), the headline,
+// and up to three more cards that play one after another: the published
+// projects first, then the Home cards. `builtInVideo`
+// (src/data/siteHeroVideo.js) is what the public page shows while no video
+// is published; the picture in Website Management gives none.
 function Home({ heroVideo: builtInVideo = null }) {
-  const { home, photos } = useSiteContent()
+  const { home, photos, services } = useSiteContent()
+  const preview = useContext(SitePreviewContext)
+  const motion = useMotion()
   const videoUrls = useContext(SiteVideoUrlContext)
   const uploaded = photos?.home_video?.[0]
   const uploadedUrls = uploaded?.video ? videoUrls(uploaded.video) : null
@@ -23,147 +36,211 @@ function Home({ heroVideo: builtInVideo = null }) {
       ? { src: uploadedUrls.src, poster: uploadedUrls.poster, caption: uploaded.caption, label: uploaded.alt }
       : null)
     : builtInVideo
-  // The photo spots are fixed by the layout (src/data/sitePhotoSpots.js); the
-  // text comes from the Home content (Website Management), in the same order.
   const slidePhotos = useSitePhotos('home_slides')
   const cardPhotos = useSitePhotos('home_cards')
-  const slides = slidePhotos.map((spot, index) => ({ ...spot, caption: home.slides[index]?.caption ?? '' }))
-  const categories = cardPhotos.map((spot, index) => ({ ...spot, ...home.cards[index] }))
-  const [activeSlide, setActiveSlide] = useState(0)
-  const slide = slides[activeSlide]
-  // While the video shows, the current photo is loaded but stays invisible:
-  // it is what visitors see if the video cannot be loaded.
+  const projects = usePortfolio()
+  // The admin's picture of this section shows the three Home cards, so
+  // each card being edited there can be found.
+  const highlights = heroHighlights(preview ? [] : projects, home.cards)
+  const count = 1 + highlights.length
+
+  const section = useRef(null)
   const videoRef = useRef(null)
   const hero = useHeroVideo(videoRef, heroVideo)
+  const [chosen, setChosen] = useState(0)
+  const [byHand, setByHand] = useState(false)
+  const [onScreen, setOnScreen] = useState(true)
+  const current = chosen < count ? chosen : 0
+  const slide = slidePhotos.length > 0 ? slidePhotos[current % slidePhotos.length] : null
+  const slideCaption = home.slides[current % Math.max(1, slidePhotos.length)]?.caption ?? ''
 
-  const showSlide = (step) => {
-    setActiveSlide((current) => (current + step + slides.length) % slides.length)
+  // The cards play by themselves until a visitor chooses one; they wait
+  // while the video is paused or the first screen is out of view.
+  const playing = motion && !preview && !byHand && onScreen && count > 1 && !(hero.active && hero.held)
+
+  useEffect(() => {
+    const element = section.current
+    if (!element || typeof IntersectionObserver !== 'function') return undefined
+    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.35 })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!playing) return undefined
+    const timer = setTimeout(() => setChosen((current + 1) % count), cardTime)
+    return () => clearTimeout(timer)
+  }, [playing, current, count])
+
+  const choose = (index) => {
+    setChosen(index)
+    setByHand(true)
   }
 
-  return (
-    <section id="home" className="bw-hero-wrap">
-      <div className="bw-hero">
-        {slides.map((item, index) => (hero.active && index !== activeSlide ? null : (
-          <img
-            key={index}
-            alt={index === activeSlide ? item.photo.alt : ''}
-            aria-hidden={index === activeSlide && !hero.active ? undefined : true}
-            className={`bw-hero-img ${index === activeSlide && !hero.active ? 'is-active' : ''}`}
-            loading={index === 0 ? 'eager' : 'lazy'}
-            src={item.photo.src}
-            style={{ objectPosition: item.position }}
-          />
-        )))}
-        {hero.active && (
-          <video
-            ref={videoRef}
-            aria-label={heroVideo.label || 'Background video'}
-            className="bw-hero-video"
-            disablePictureInPicture
-            loop
-            muted
-            onError={hero.onError}
-            playsInline
-            poster={heroVideo.poster || undefined}
-            preload="metadata"
-            src={heroVideo.src}
-          />
-        )}
-        <div className="bw-hero-shade" />
-        <PlanLines className="bw-hero-plan" />
-        {!hero.active && <SampleTag className="bw-hero-sample" photo={slide.photo} />}
+  const names = stripNames(services)
+  const goToService = (event) => {
+    const name = event.target.closest('span')?.textContent.trim()
+    if (!name) return
+    const tile = [...document.querySelectorAll('#services [data-service]')].find((item) => item.dataset.service === name)
+    const target = tile ?? document.getElementById('services')
+    target?.scrollIntoView({ block: tile ? 'center' : 'start', behavior: motion ? 'smooth' : 'auto' })
+  }
 
-        <div className="bw-hero-content">
-          {home.hero_script && <p className="bw-script">{home.hero_script}</p>}
-          <p className="bw-kicker">{home.hero_kicker}</p>
-          <h1 className="bw-hero-title">
-            {home.hero_title}{home.hero_title_accent && <> <span>{home.hero_title_accent}</span></>}
-          </h1>
-          <p className="bw-hero-lead">{home.hero_lead}</p>
-          <div className="bw-hero-ctas">
-            <a href="#contact" className="bw-btn bw-btn-bronze">
-              {home.cta_primary}
-              <Icon name="arrow" />
-            </a>
-            <a href="#projects" className="bw-btn bw-btn-ghost">
-              {home.cta_secondary}
-            </a>
-          </div>
-          <ul className="bw-hero-facts">
-            {home.hero_facts.map((fact) => <li key={fact}>{fact}</li>)}
-          </ul>
+  const kicker = [home.hero_script, home.hero_facts?.[0]].filter(Boolean).join(' · ')
+
+  return (
+    <>
+      <section
+        className={`hero sq bw-hero${playing ? ' auto' : ''}`}
+        id="home"
+        ref={section}
+        style={{ '--dur': `${cardTime}ms` }}
+      >
+        <div className="vid">
+          {hero.active ? (
+            <video
+              ref={videoRef}
+              aria-label={heroVideo.label || 'Background video'}
+              className="bw-hero-video"
+              disablePictureInPicture
+              loop
+              muted
+              onError={hero.onError}
+              playsInline
+              poster={heroVideo.poster || undefined}
+              preload="metadata"
+              src={heroVideo.src}
+            />
+          ) : slide && (
+            <img
+              alt={slide.photo.alt}
+              className="bw-hero-img"
+              key={current % slidePhotos.length}
+              src={slide.photo.src}
+              style={{ objectPosition: slide.position }}
+            />
+          )}
+          {hero.active ? (
+            <div aria-label="Background video" className="vc bw-hero-film" role="group">
+              {heroVideo.caption && <span className="cap">{heroVideo.caption}</span>}
+              <button aria-pressed={hero.held} onClick={hero.toggle} type="button">
+                {hero.held ? 'Play video' : 'Pause video'}
+              </button>
+            </div>
+          ) : slide && (
+            <div className="vc">
+              {slideCaption && <span aria-live="polite" className="cap">{slideCaption}</span>}
+              <SampleTag className="bw-hero-sample" photo={slide.photo} />
+            </div>
+          )}
         </div>
 
-        {home.hero_side && <p aria-hidden="true" className="bw-hero-side">{home.hero_side}</p>}
+        <div className="w hin">
+          <div aria-live="off" className="cards">
+            <div className="cd bw-hero-content" data-p="0" data-hidden={current !== 0 ? '' : undefined}>
+              {kicker && <span className="kick">{kicker}</span>}
+              <h1 className="bw-hero-title">
+                <span>{home.hero_title}</span>
+                {home.hero_title_accent && <span className="tp">{home.hero_title_accent}</span>}
+              </h1>
+              <p className="ln">{home.hero_lead}</p>
+              <div className="bs">
+                <a className="btn f" href="#contact">{home.cta_primary}</a>
+                <a className="btn" href="#projects">{home.cta_secondary}</a>
+              </div>
+            </div>
 
-        {hero.active ? (
-          <div className={`bw-hero-slider bw-hero-film ${heroVideo.caption ? '' : 'is-bare'}`} role="group" aria-label="Background video">
-            {heroVideo.caption && <p className="cap">{heroVideo.caption}</p>}
-            <button
-              aria-label={hero.held ? 'Play the video' : 'Pause the video'}
-              className="bw-circ"
-              onClick={hero.toggle}
-              type="button"
-            >
-              <Icon name={hero.held ? 'play' : 'pause'} />
-            </button>
+            {highlights.map((entry, index) => {
+              const place = index + 1
+              if (entry.kind === 'project') {
+                const { project } = entry
+                return (
+                  <div className="cd pj" data-p={place} data-hidden={current !== place ? '' : undefined} key={`project-${project.slug}`}>
+                    <div className="tx">
+                      <span className="pk">Featured project</span>
+                      <p className="big">{project.title}</p>
+                      <p className="pm">{portfolioFacts(project).slice(0, 2).join(' · ')}</p>
+                      <div className="bs">
+                        <Link className="btn f" tabIndex={current === place ? undefined : -1} to={portfolioProjectPath(project.slug)}>
+                          View the project →
+                        </Link>
+                      </div>
+                    </div>
+                    <figure className="pic">
+                      <img alt={`${project.title} — cover photo`} decoding="async" src={portfolioPhotoUrl(project.cover_photo_id)} />
+                    </figure>
+                  </div>
+                )
+              }
+              const spot = cardPhotos[entry.index]
+              return (
+                <div className="cd pj bw-trio-card" data-card={entry.index + 1} data-p={place} data-hidden={current !== place ? '' : undefined} key={`card-${entry.index}`}>
+                  <div className="tx">
+                    {plainLabel(entry.card.label) && <span className="pk">{plainLabel(entry.card.label)}</span>}
+                    <p className="big">{entry.card.title}</p>
+                    <p className="pm">{entry.card.description}</p>
+                    <div className="bs">
+                      <AskLink className="btn" label={`Ask about ${entry.card.title}`} pick={inquiryPickFor(entry.card.title)}>
+                        Ask about this
+                      </AskLink>
+                    </div>
+                  </div>
+                  {spot && (
+                    <figure className="pic">
+                      <img alt={spot.photo.alt} decoding="async" loading="lazy" src={spot.photo.src} style={{ objectPosition: spot.position }} />
+                      <SampleTag compact photo={spot.photo} />
+                    </figure>
+                  )}
+                </div>
+              )
+            })}
           </div>
-        ) : (
-          <div className="bw-hero-slider" role="group" aria-label="Featured photos">
-            <p aria-live="polite" className="cap">{slide.caption}</p>
-            <div className="row">
-              <span className="num">
-                {formatIndex(activeSlide + 1)} <small>/ {formatIndex(slides.length)}</small>
-              </span>
-              <span aria-hidden="true" className="bar">
-                <i style={{ width: `${((activeSlide + 1) / slides.length) * 100}%` }} />
-              </span>
-              <button
-                aria-label="Previous photo"
-                className="bw-circ"
-                onClick={() => showSlide(-1)}
-                type="button"
-              >
-                <Icon name="arrowLeft" />
+        </div>
+
+        {count > 1 && (
+          <div className="chp bw-trio">
+            <div className="w" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
+              <button aria-pressed={current === 0} data-t="0" onClick={() => choose(0)} type="button">
+                <i />
+                <span className="n">01</span>
+                <strong>{home.hero_title.replace(/[.!]+$/, '')}</strong>
               </button>
-              <button
-                aria-label="Next photo"
-                className="bw-circ"
-                onClick={() => showSlide(1)}
-                type="button"
-              >
-                <Icon name="arrow" />
-              </button>
+              {highlights.map((entry, index) => {
+                const place = index + 1
+                const name = entry.kind === 'project' ? entry.project.title : entry.card.title
+                const note = entry.kind === 'project' ? entry.project.location : plainLabel(entry.card.label)
+                return (
+                  <button aria-pressed={current === place} data-t={place} key={place} onClick={() => choose(place)} type="button">
+                    <i />
+                    <span className="n">{twoDigits(place + 1)}{note && note !== name ? <em> · {note}</em> : null}</span>
+                    <strong>{name}</strong>
+                  </button>
+                )
+              })}
             </div>
           </div>
         )}
+      </section>
 
-        <div className="bw-trio">
-          {categories.map((category, index) => (
-            <a key={index} className="bw-trio-card" href="#services">
-              <span className="bw-photo">
-                <img
-                  alt={category.photo.alt}
-                  loading="lazy"
-                  src={category.photo.src}
-                  style={{ objectPosition: category.position }}
-                />
-                <SampleTag compact photo={category.photo} />
-              </span>
-              <span>
-                <span className="n">{category.label}</span>
-                <h3>{category.title}</h3>
-                <p>{category.description}</p>
-                <span className="bw-link">
-                  Explore
-                  <Icon name="arrow" />
-                </span>
-              </span>
-            </a>
-          ))}
+      {names.length > 0 && (
+        // The same names are links in Services, so this moving line is
+        // decoration for a screen reader; a click on a name goes to its tile.
+        <div aria-hidden="true" className="mq22" onClick={goToService}>
+          <div className="tr22">
+            {[0, 1, 2, 3].map((set) => (
+              <Fragment key={set}>
+                {names.map((name, index) => (
+                  <Fragment key={`${set}-${index}`}>
+                    <span className={index % 2 ? 'o' : undefined}>{name}</span>
+                    <i />
+                  </Fragment>
+                ))}
+              </Fragment>
+            ))}
+          </div>
         </div>
-      </div>
-    </section>
+      )}
+    </>
   )
 }
 

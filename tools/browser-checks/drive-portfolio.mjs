@@ -131,8 +131,8 @@ try {
   // ================= Public site while nothing is published =================
   await open(`${ON}/`)
   await waitFor(`document.querySelector('#projects .bw-soon')`)
-  check('nothing published: the Projects section keeps its preview and "coming soon"',
-    (await has('Portfolio coming soon.')) && (await has('Preview of the portfolio layout')) &&
+  check('nothing published: the Projects section says "coming soon" and shows no project and no sample photo',
+    (await has('Portfolio coming soon.')) && (await js(`document.querySelectorAll('#projects .pj16, #projects .bw-sample').length`)) === 0 &&
     (await js(`document.querySelectorAll('#projects a[href^="/portfolio/"]').length`)) === 0)
   const emptyList = await visitor(ON, '/api/website/projects')
   check('nothing published: the public list is empty', emptyList.status === 200 && Array.isArray(emptyList.body.data) && emptyList.body.data.length === 0, emptyList)
@@ -226,8 +226,8 @@ try {
   check('preview: title, facts, description and the chosen photos, cover first',
     (await text('dialog.adm-ps-preview[open] .bw-pf-title')) === PROJECT &&
     (await text('dialog.adm-ps-preview[open] .bw-pf-facts')).includes('Sample Town') && (await text('dialog.adm-ps-preview[open] .bw-pf-facts')).includes('2026') &&
-    (await js(`document.querySelectorAll('dialog.adm-ps-preview[open] .bw-pf-text p').length`)) === 2 &&
-    (await js(`document.querySelectorAll('dialog.adm-ps-preview[open] .bw-pf-gallery li').length`)) === 1)
+    (await js(`document.querySelectorAll('dialog.adm-ps-preview[open] .bw-pf-text > h2, dialog.adm-ps-preview[open] .bw-pf-text > p').length`)) === 2 &&
+    (await js(`[...document.querySelectorAll('dialog.adm-ps-preview[open] .bw-pf-gallery .ph19')].map((b) => b.classList.contains('bw-pf-cover')).join()`)) === 'true,false')
   check('preview: says clearly that it is not public', (await text('dialog.adm-ps-preview[open] .bar')).includes('It is not public.'))
   await shot('portfolio-1440-preview')
   await clickDialog('Close preview')
@@ -307,14 +307,16 @@ try {
   // ================= Public site with a published project =================
   await open(`${ON}/`)
   await waitFor(`document.querySelector('#projects .bw-feat-info h3')`)
-  await scrollTo('#projects .bw-feat')
-  await waitFor(`(() => { const img = document.querySelector('#projects .bw-feat img'); return img && img.complete && img.naturalWidth > 0 })()`, 8000)
+  await scrollTo('#projects .pj16')
+  await waitFor(`(() => { const all = [...document.querySelectorAll('#projects .pj16 img')]; return all.length === 2 && all.every((img) => img.complete && img.naturalWidth > 0) })()`, 8000)
   check('home: the Projects section shows the published project',
-    (await text('#projects .bw-feat-info h3')) === 'Walnut closet build' && (await text('#projects .bw-keyfacts')).includes('Sample Town') &&
-    (await text('#projects .bw-feat-info .desc')).includes('warm walnut') && (await loadedImages('#projects .bw-feat img')) === 1)
+    (await text('#projects .bw-feat-info h3')) === 'Walnut closet build' && (await text('#projects .bw-feat-info p')).includes('Sample Town') &&
+    // One project: its cover and its other chosen photo, both leading to its page.
+    (await loadedImages('#projects .pj16 img')) === 2 && (await js(`document.querySelectorAll('#projects .pj16 a[href="/portfolio/sample-closet-build"]').length`)) === 2 &&
+    (await text('#projects .pcnt16')) === 'One published project')
   check('home: real work carries no sample label, preview note or "coming soon"',
     !(await js(`Boolean(document.querySelector('#projects .bw-sample, #projects .bw-preview-note'))`)) && !(await has('Portfolio coming soon.')))
-  check('home: one project needs no filter and no thumbnails', (await js(`document.querySelectorAll('#projects .bw-pills, #projects .bw-thumbs').length`)) === 0)
+  check('home: one project needs no filter', (await js(`document.querySelectorAll('#projects .bw-pills').length`)) === 0)
   check('home: the rest of the page is still there', (await js(`['home', 'about', 'services', 'process', 'reviews', 'contact'].every((id) => document.getElementById(id))`)))
   await shot('portfolio-1440-home')
   await js(`[...document.querySelectorAll('#projects a')].find((a) => a.textContent.includes('View project')).click()`)
@@ -322,12 +324,12 @@ try {
   await waitFor(`(() => { const img = document.querySelector('.bw-pf-cover img'); return img && img.complete && img.naturalWidth > 0 })()`, 8000)
   check('project page: title, facts, description and cover',
     (await text('.bw-pf-title')) === 'Walnut closet build' && (await text('.bw-pf-facts')).includes('Modular') && (await text('.bw-pf-facts')).includes('Sample Town') &&
-    (await text('.bw-pf-facts')).includes('2026') && (await js(`document.querySelectorAll('.bw-pf-text p').length`)) === 2 && (await js('scrollY')) === 0)
+    (await text('.bw-pf-facts')).includes('2026') && (await js(`document.querySelectorAll('.bw-pf-text > h2, .bw-pf-text > p').length`)) === 2 && (await js('scrollY')) === 0)
   check('project page: browser title names the project', (await js('document.title')).startsWith('Walnut closet build'))
   check('project page: nothing internal on it', !(await has('Sample closet.')) && !(await has('internal')) && !(await bodyText()).includes(before.id))
   await scrollTo('.bw-pf-gallery')
-  await waitFor(`(() => { const img = document.querySelector('.bw-pf-gallery img'); return img && img.complete && img.naturalWidth > 0 })()`, 8000)
-  check('project page: the other chosen photo, and only that', (await js(`document.querySelectorAll('.bw-pf-gallery li').length`)) === 1 &&
+  await waitFor(`(() => { const all = [...document.querySelectorAll('.bw-pf-gallery img')]; return all.length === 2 && all.every((img) => img.complete && img.naturalWidth > 0) })()`, 8000)
+  check('project page: the other chosen photo, and only that', (await js(`document.querySelectorAll('.bw-pf-gallery .ph19:not(.bw-pf-cover)').length`)) === 1 &&
     !(await js(`[...document.querySelectorAll('.bw-pf img')].some((img) => img.src.includes(${q(photo2)}))`)))
   check('project page: no sideways scrolling', await noOverflow())
   await shot('portfolio-1440-project')
@@ -335,27 +337,27 @@ try {
   await waitFor(`document.querySelector('dialog.bw-pf-viewer[open] img')`)
   const firstLarge = await js(`document.querySelector('dialog.bw-pf-viewer[open] img').src`)
   await js(`document.querySelector('dialog.bw-pf-viewer[open] [aria-label="Next photo"]').click()`)
-  await waitFor(`document.querySelector('dialog.bw-pf-viewer[open] .bar span').textContent.includes('2 / 2')`)
+  await waitFor(`document.querySelector('dialog.bw-pf-viewer[open] .bar .ct19').textContent.replace(/\\s/g, '') === '2|2'`)
   check('project page: photos open large and can be stepped through',
     firstLarge.includes(photo3) && (await js(`document.querySelector('dialog.bw-pf-viewer[open] img').src`)).includes(photo1))
-  await clickDialog('Close')
+  await js(`document.querySelector('dialog.bw-pf-viewer[open] .cl19').click()`)
   await sleep(200)
 
   // Navigation from the project page.
   await js(`document.querySelector('.bw-pf-back').click()`)
   await waitFor(`location.pathname === '/' && location.hash === '#projects'`)
   await sleep(700)
-  check('project page: "All projects" returns to the Projects section', (await js('scrollY')) > 500 &&
-    (await js(`Math.abs(document.getElementById('projects').getBoundingClientRect().top - 110) < 60`)), await js(`document.getElementById('projects').getBoundingClientRect().top`))
+  check('project page: "Projects" above the title returns to the Projects section', (await js('scrollY')) > 500 &&
+    (await js(`Math.abs(document.getElementById('projects').getBoundingClientRect().top) < 60`)), await js(`document.getElementById('projects').getBoundingClientRect().top`))
   await open(`${ON}/portfolio/sample-closet-build`)
   await waitFor(`document.querySelector('.bw-pf-title')`)
-  await js(`[...document.querySelectorAll('.bw-nav-links .bw-nav-link')].find((b) => b.textContent.trim() === 'Contact').click()`)
+  await js(`[...document.querySelectorAll('.bw-nav-links a')].find((b) => b.textContent.trim() === 'Contact').click()`)
   await waitFor(`location.pathname === '/' && location.hash === '#contact'`)
   await sleep(700)
-  check('project page: the main menu leads back to the home page sections', (await js(`Math.abs(document.getElementById('contact').getBoundingClientRect().top - 110) < 60`)))
-  await js(`[...document.querySelectorAll('.bw-nav-links .bw-nav-link')].find((b) => b.textContent.trim() === 'Projects').click()`)
+  check('project page: the main menu leads back to the home page sections', (await js(`Math.abs(document.getElementById('contact').getBoundingClientRect().top) < 60`)))
+  await js(`[...document.querySelectorAll('.bw-nav-links a')].find((b) => b.textContent.trim() === 'Projects').click()`)
   await sleep(900)
-  check('home: the Projects menu item still scrolls to the section', (await js(`Math.abs(document.getElementById('projects').getBoundingClientRect().top - 110) < 60`)))
+  check('home: the Projects menu item still scrolls to the section', (await js(`Math.abs(document.getElementById('projects').getBoundingClientRect().top) < 60`)))
 
   // A failing backend: the visitor gets a clear state, never a broken page.
   await js(`fetch(${q(`${ON}/__test/portfolio-fail-next`)})`)
@@ -377,14 +379,14 @@ try {
   check('phone: the project page has no sideways scrolling', await noOverflow())
   await shot('portfolio-390-project')
   await js(`document.querySelector('.bw-nav-toggle').click()`)
-  await waitFor(`document.querySelector('#bw-mobile-navigation')`)
-  await js(`[...document.querySelectorAll('#bw-mobile-navigation .bw-nav-link')].find((b) => b.textContent.trim() === 'Projects').click()`)
+  await waitFor(`document.querySelector('.bw-nav.open')`)
+  await js(`[...document.querySelectorAll('.bw-nav.open .bw-nav-links a')].find((b) => b.textContent.trim() === 'Projects').click()`)
   await waitFor(`location.pathname === '/' && location.hash === '#projects'`)
   await waitFor(`document.querySelector('#projects .bw-feat-info h3')`)
   await sleep(700)
-  check('phone: the menu works from the project page', !(await js(`Boolean(document.querySelector('#bw-mobile-navigation'))`)) && (await js('scrollY')) > 500)
+  check('phone: the menu works from the project page', !(await js(`Boolean(document.querySelector('.bw-nav.open'))`)) && (await js('scrollY')) > 500)
   check('phone: the home page has no sideways scrolling', await noOverflow())
-  await scrollTo('#projects .bw-feat')
+  await scrollTo('#projects .pj16')
   await sleep(300)
   await shot('portfolio-390-home')
   await desktop()
@@ -454,7 +456,7 @@ try {
   await waitFor(`document.querySelector('#projects .bw-soon')`)
   const olderList = await visitor(OLDER, '/api/website/projects')
   check('portfolio off: the public list says "not available"', olderList.status === 200 && olderList.body.data === null, olderList.body)
-  check('portfolio off: the home page keeps its built-in Projects section', (await has('Portfolio coming soon.')) && (await has('Preview of the portfolio layout')))
+  check('portfolio off: the home page keeps its built-in Projects section', (await has('Portfolio coming soon.')) && (await js(`document.querySelectorAll('#projects .pj16').length`)) === 0)
   await login(OLDER, 'admin@example.com')
   await openProject()
   await sleep(400)

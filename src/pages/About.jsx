@@ -1,96 +1,261 @@
-import CoreValues from '../components/CoreValues.jsx'
-import Icon from '../components/Icon.jsx'
-import PlanLines from '../components/PlanLines.jsx'
+import { useContext, useState } from 'react'
+import { Link } from 'react-router-dom'
 import SampleTag from '../components/SampleTag.jsx'
+import { usePortfolio, usePortfolioPhotos } from '../components/usePortfolio.js'
 import { useSiteContent } from '../components/useSiteContent.js'
 import { useSitePhotos } from '../components/useSitePhotos.js'
+import { portfolioPhotoUrl } from '../data/portfolio.js'
+import Fx from '../site/Fx.jsx'
+import Heading from '../site/Heading.jsx'
+import { valuePanelPhotos } from '../site/siteLogic.js'
+import { SitePreviewContext } from '../site/sitePreviewContext.js'
 
+// The story as a line of points: one chapter is shown at a time.
+function Story({ story }) {
+  const [chosen, setChosen] = useState(0)
+  const current = chosen < story.length ? chosen : 0
+  const go = (direction) => setChosen((current + direction + story.length) % story.length)
+
+  return (
+    <section className="sec alt sy19" id="story">
+      <div className="w">
+        <Fx className="sth19">
+          <span className="kick">Our history</span>
+          {story.length > 1 && (
+            <div className="qn19">
+              <button aria-label="Previous chapter" onClick={() => go(-1)} type="button">←</button>
+              <span>{current + 1} | {story.length}</span>
+              <button aria-label="Next chapter" onClick={() => go(1)} type="button">→</button>
+            </div>
+          )}
+        </Fx>
+        <Fx
+          aria-label="Chapters of the story"
+          className="rl19 st24 bw-story"
+          role="group"
+          style={{ gridTemplateColumns: `repeat(${story.length}, minmax(0, 1fr))` }}
+        >
+          {story.map((point, index) => (
+            <button aria-pressed={current === index} data-t={index} key={index} onClick={() => setChosen(index)} style={{ '--gi': index }} type="button">
+              <i aria-hidden="true" />
+              <span className="m19">{point.marker}</span>
+              <strong>{point.title}</strong>
+            </button>
+          ))}
+        </Fx>
+        <Fx aria-live="polite" className="stg19">
+          {story.map((point, index) => (
+            <article className="ch19" data-p={index} data-hidden={current !== index ? '' : undefined} key={index}>
+              <span aria-hidden="true" className="bm19">{point.marker}</span>
+              <div>
+                <h3>{point.title}</h3>
+                <p>{point.description}</p>
+              </div>
+            </article>
+          ))}
+        </Fx>
+      </div>
+    </section>
+  )
+}
+
+// Vision and mission: two titles, one statement at a time.
+function VisionMission({ about }) {
+  const [chosen, setChosen] = useState(0)
+  const sides = [
+    { label: about.vision_label, title: about.vision_title, text: about.vision_text },
+    { label: about.mission_label, title: about.mission_title, text: about.mission_text },
+  ]
+
+  return (
+    <section className="sec vm19 bw-vm" id="vision">
+      <div className="w g">
+        <Fx aria-label="Vision or mission" className="pk19" role="group">
+          {sides.map((side, index) => (
+            <button aria-pressed={chosen === index} data-t={index} key={index} onClick={() => setChosen(index)} type="button">
+              <span className="sm19">{side.label}</span>
+              <strong>{side.title}</strong>
+            </button>
+          ))}
+        </Fx>
+        <Fx aria-live="polite" className="say19" d=".1s">
+          {sides.map((side, index) => (
+            <p data-p={index} data-hidden={chosen !== index ? '' : undefined} key={index}>{side.text}</p>
+          ))}
+        </Fx>
+      </div>
+    </section>
+  )
+}
+
+// The core values as tall photo panels; the chosen one opens wide. With
+// two texts per value a switch chooses which one is read. `photos` gives
+// each panel its picture (see valuePanelPhotos).
+function CoreValues({ about, photos }) {
+  const detailed = Array.isArray(about.core_values) && about.core_values.length > 0
+  const values = detailed
+    ? about.core_values
+    : about.values.map((value) => ({ title: value.title, external: value.description, internal: '' }))
+  const twoTexts = detailed && values.some((value) => value.internal) && values.some((value) => value.external)
+  const [chosen, setChosen] = useState(0)
+  const [audience, setAudience] = useState('ext')
+  const current = chosen < values.length ? chosen : 0
+
+  return (
+    <section className="sec alt cv17 bw-values-block" id="values">
+      <div className="w" data-mode={twoTexts ? audience : 'ext'}>
+        <Fx className="cvh17 hb24">
+          <h2>{about.core_values_label || 'Core values'}</h2>
+          {twoTexts && (
+            <div aria-label="Whose side of each value to read" className="seg bw-value-tabs" role="group">
+              <button aria-pressed={audience === 'ext'} onClick={() => setAudience('ext')} type="button">For clients</button>
+              <button aria-pressed={audience === 'int'} onClick={() => setAudience('int')} type="button">For our team</button>
+            </div>
+          )}
+        </Fx>
+        <Fx className="pns17 st24 bw-values">
+          {values.map((value, index) => {
+            const title = String(value.title ?? '')
+            const [letter = '', ...rest] = [...title]
+            const picture = photos[index % Math.max(1, photos.length)]
+            return (
+              <article className="pn17" key={index} style={{ '--gi': index }}>
+                {picture && <img alt="" loading="lazy" src={picture.src} style={{ objectPosition: picture.position }} />}
+                <button aria-label={title} aria-pressed={current === index} data-t={index} onClick={() => setChosen(index)} type="button">
+                  <span aria-hidden="true" className="pl17">+</span>
+                </button>
+                <span aria-hidden="true" className="L17 rn">{letter.toUpperCase()}</span>
+                <span aria-hidden="true" className="vn17">{title}</span>
+                <div className="bt17">
+                  <h3><b>{letter}</b>{rest.join('')}</h3>
+                  <div className="say17" data-p={index}>
+                    {value.external && <p data-part="ext">{value.external}</p>}
+                    {twoTexts && value.internal && <p data-part="int">{value.internal}</p>}
+                    {picture?.project && <small>Photo: {picture.project.title}</small>}
+                  </div>
+                </div>
+                {picture?.sample && <SampleTag className="ptg27" compact photo={picture} />}
+              </article>
+            )
+          })}
+        </Fx>
+      </div>
+    </section>
+  )
+}
+
+// Everything the About page says: the opening statement, who Braunwork is,
+// the story, vision and mission, the core values and the team. The page
+// /about shows it (src/pages/AboutPage.jsx), and so does the About picture
+// in Website Management.
 function About() {
-	const { about } = useSiteContent()
-	const [mainPhoto, smallPhoto, visionPhoto, teamPhoto] = useSitePhotos('about')
+  const { about } = useSiteContent()
+  const preview = useContext(SitePreviewContext)
+  const [mainPhoto, smallPhoto, visionPhoto, teamPhoto] = useSitePhotos('about')
+  // The value panels show the photos uploaded for About; a panel without
+  // one shows a photo of a published project. (The picture in Website
+  // Management leaves the projects out, so every photo spot has its place.)
+  const published = usePortfolio()
+  const projects = preview || !Array.isArray(published) ? [] : published.slice(0, 2)
+  const projectPhotos = usePortfolioPhotos(projects)
+  const panelPhotos = valuePanelPhotos([smallPhoto, visionPhoto, mainPhoto], projects, projectPhotos)
+    .map((entry) => (entry.photoId ? { ...entry, src: portfolioPhotoUrl(entry.photoId) } : entry))
+  const facts = [
+    about.badge_value && { label: about.badge_label, value: about.badge_value },
+    about.badge_text && { label: 'Location', value: about.badge_text },
+  ].filter(Boolean)
+  const [firstIntro, ...moreIntro] = about.intro
 
-	return (
-		<section id="about" className="bw-about bw-grain">
-			<div className="bw-wrap">
-				<div className="bw-about-grid">
-					<div className="bw-stack">
-						<div aria-hidden="true" className="bw-stack-frame" />
-						<figure className="bw-photo bw-stack-main">
-							<img alt={mainPhoto.photo.alt} loading="lazy" src={mainPhoto.photo.src} style={{ objectPosition: mainPhoto.position }} />
-							<SampleTag photo={mainPhoto.photo} />
-						</figure>
-						<figure className="bw-photo bw-stack-sub">
-							<img alt={smallPhoto.photo.alt} loading="lazy" src={smallPhoto.photo.src} style={{ objectPosition: smallPhoto.position }} />
-							<SampleTag photo={smallPhoto.photo} />
-						</figure>
-						<div className="bw-stack-badge">
-							<small>{about.badge_label}</small>
-							<b>{about.badge_value}</b>
-							<span>{about.badge_text}</span>
-						</div>
-					</div>
+  return (
+    <>
+      <section className="ah19 ah25 bw-about-grid" id="about-top">
+        <div className="w">
+          <div className="g25">
+            <Fx className="tx hb24 bw-about-head">
+              <span className="kick">About Braunwork</span>
+              <Heading accent={about.heading_accent} as="h1" main={about.heading} />
+              {about.motto && <p className="motto">{about.motto}</p>}
+            </Fx>
+            <Fx as="figure" className="pic25 bw-stack-main" d=".15s">
+              <span className="im25">
+                <img alt={mainPhoto.photo.alt} src={mainPhoto.photo.src} style={{ objectPosition: mainPhoto.position }} />
+                <SampleTag compact photo={mainPhoto.photo} />
+              </span>
+            </Fx>
+          </div>
+        </div>
+      </section>
 
-					<div>
-						<p className="bw-label">{about.label}</p>
-						<h2 className="bw-h2">
-							{about.heading}{about.heading_accent && <> <em>{about.heading_accent}</em></>}
-						</h2>
-						{about.motto && <p className="bw-motto">{about.motto}</p>}
-						<div className="bw-intro bw-commit">
-							{about.intro.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-						</div>
-						<ol className="bw-story">
-							{about.story.map((point, index) => (
-								<li key={index}>
-									<span className="yr">{point.marker}</span>
-									<div>
-										<h3>{point.title}</h3>
-										<p>{point.description}</p>
-									</div>
-								</li>
-							))}
-						</ol>
-					</div>
-				</div>
+      <section className="who25" id="who">
+        <div className="w">
+          <Fx className="tx bw-about-intro">
+            <span className="kick">Who we are</span>
+            {firstIntro && <p className="big19">{firstIntro}</p>}
+            {moreIntro.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+          </Fx>
+          {facts.length > 0 && (
+            <Fx as="dl" className="fc19 bw-stack-badge" d=".12s">
+              {facts.map((fact) => (
+                <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+              ))}
+            </Fx>
+          )}
+        </div>
+      </section>
 
-				<div className="bw-vm">
-					<article className="bw-vision">
-						<img alt={visionPhoto.uploaded ? visionPhoto.photo.alt : ''} loading="lazy" src={visionPhoto.photo.src} style={{ objectPosition: visionPhoto.position }} />
-						<SampleTag photo={visionPhoto.photo} />
-						<p className="bw-label">{about.vision_label}</p>
-						<h3>{about.vision_title}</h3>
-						<p>{about.vision_text}</p>
-					</article>
-					<article className="bw-mission">
-						<PlanLines />
-						<p className="bw-label">{about.mission_label}</p>
-						<h3>{about.mission_title}</h3>
-						<p>{about.mission_text}</p>
-					</article>
-				</div>
+      {about.story.length > 0 && <Story story={about.story} />}
+      <VisionMission about={about} />
+      <CoreValues about={about} photos={panelPhotos} />
 
-				<CoreValues about={about} />
+      <section className="sec abt bw-team" id="team">
+        <div className="w">
+          <Fx className="top hb24">
+            <div>
+              <span className="kick">{about.team_label}</span>
+              <Heading main={about.team_title} />
+            </div>
+            <p>{about.team_text}</p>
+          </Fx>
+          {teamPhoto ? (
+            <Fx as="figure" className="bw-team-photo">
+              <img alt={teamPhoto.photo.alt} loading="lazy" src={teamPhoto.photo.src} style={{ objectPosition: teamPhoto.position }} />
+            </Fx>
+          ) : (
+            <Fx className="nop27 bw-team-photo">
+              <span>Team photo to be supplied by Braunwork</span>
+            </Fx>
+          )}
+        </div>
+      </section>
+    </>
+  )
+}
 
-				<div className="bw-team">
-					<div>
-						<p className="bw-label">{about.team_label}</p>
-						<h3>{about.team_title}</h3>
-						<p>{about.team_text}</p>
-					</div>
-					{teamPhoto ? (
-						<figure className="bw-photo bw-team-photo has-photo">
-							<img alt={teamPhoto.photo.alt} loading="lazy" src={teamPhoto.photo.src} style={{ objectPosition: teamPhoto.position }} />
-						</figure>
-					) : (
-						<div className="bw-team-photo">
-							<Icon name="image" />
-							<span>Team photo to be supplied by Braunwork</span>
-						</div>
-					)}
-				</div>
-			</div>
-		</section>
-	)
+// The short About part of the home page: the heading, the first sentence
+// and one photo; the rest is on the About page.
+export function AboutBand() {
+  const { about } = useSiteContent()
+  const [mainPhoto, , , teamPhoto] = useSitePhotos('about')
+  const picture = teamPhoto ?? mainPhoto
+
+  return (
+    <section className="sec ab17" id="about">
+      <div className="w g17">
+        <Fx className="tx hb24">
+          <span className="kick">About</span>
+          <Heading accent={about.heading_accent} main={about.heading} />
+          {about.intro[0] && <p>{about.intro[0]}</p>}
+          <div className="bs">
+            <Link className="btn f" to="/about">About Braunwork →</Link>
+          </div>
+        </Fx>
+        <Fx as="figure" className="ph17">
+          <img alt={picture.photo.alt} loading="lazy" src={picture.photo.src} style={{ objectPosition: picture.position }} />
+          <SampleTag compact photo={picture.photo} />
+        </Fx>
+      </div>
+    </section>
+  )
 }
 
 export default About

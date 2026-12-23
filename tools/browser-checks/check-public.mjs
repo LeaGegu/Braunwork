@@ -153,7 +153,7 @@ console.log(JSON.stringify({ results, problems }, null, 2))
 // Verdict: the same expectations that were checked by eye on 2026-11-30.
 const builtIn = {
   contact: 'EMAIL braunworkbuilderscorp@gmail.com PHONE +63 905 452 8100 INSTAGRAM @braunwork.h LOCATION Dasmariñas City, Cavite, Philippines',
-  base: '© 2026 BRAUNWORK BUILDERS CORPORATION DASMARIÑAS CITY · CAVITE · PHILIPPINES BACK TO TOP',
+  base: '© 2026 Braunwork Builders Corporation Dasmariñas City · Cavite · Philippines',
 }
 const verdicts = []
 const expect = (name, ok) => verdicts.push({ name, ok: Boolean(ok) })
@@ -170,7 +170,7 @@ const pub = results['published-1440']
 expect('published: Contact shows published values', pub?.contactList?.includes('hello@example.com') &&
   pub.contactList.includes('+63 917 123 4567') && pub.contactList.includes('Makati City, Metro Manila, Philippines'))
 expect('published: Footer services and company name', pub?.footerGrid?.includes('Kitchens') &&
-  pub.footerBase?.includes('EXAMPLE COMPANY') && pub.footerBase.includes('MAKATI CITY · METRO MANILA · PHILIPPINES'))
+  pub.footerBase?.includes('Example Company') && pub.footerBase.includes('Makati City · Metro Manila · Philippines'))
 for (const width of [1440, 390]) {
   const r = results[`sent-${width}`]
   expect(`${width}: contact form sent once`, submitted.filter(Boolean).length >= (width === 1440 ? 1 : 2))

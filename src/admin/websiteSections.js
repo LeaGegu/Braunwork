@@ -35,7 +35,7 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'slides',
         title: 'Large photos',
-        where: 'The four large photos behind the big heading, with their captions.',
+        where: 'The large photos behind the big heading while no video is published, with their captions.',
         fields: ['slides'],
         photos: [{ field: 'home_slides' }],
         highlight: '.bw-hero',
@@ -43,7 +43,7 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'cards',
         title: 'Cards',
-        where: 'The three cards just below the top of the page. They lead to the Services section.',
+        where: 'The three cards that follow the big heading on the first screen, each with a tab in the row at its bottom.',
         fields: ['cards'],
         photos: [{ field: 'home_cards' }],
         highlight: '.bw-trio',
@@ -52,27 +52,27 @@ export const websiteSectionGuide = Object.freeze({
     listPhotos: { slides: 'home_slides', cards: 'home_cards' },
   },
   about: {
-    where: 'The “About” section: the company story, Vision and Mission, the core values and the team.',
+    where: 'The “About” page (and the short About band on the home page): the company story, Vision and Mission, the core values and the team.',
     blocks: [
       {
         key: 'opening',
         title: 'Heading & story',
-        where: 'The start of the About section, next to the two photos.',
+        where: 'The top of the About page, “Who we are” and “Our history”.',
         fields: ['label', 'heading', 'heading_accent', 'motto', 'intro', 'story'],
-        highlight: '.bw-about-grid > :not(.bw-stack)',
+        highlight: '.bw-about-head',
       },
       {
         key: 'photos',
         title: 'Photos & badge',
-        where: 'The two photos at the start of the About section, with the small badge on them.',
+        where: 'The photo at the top of the About page and the two facts beside “Who we are”. An uploaded second photo shows in the first core value panel.',
         fields: ['badge_label', 'badge_value', 'badge_text'],
         photos: [{ field: 'about', spots: [0, 1] }],
-        highlight: '.bw-stack',
+        highlight: '.bw-stack-main',
       },
       {
         key: 'vision',
         title: 'Vision & Mission',
-        where: 'The two cards below the story.',
+        where: 'Vision and Mission below the story. An uploaded photo here shows in the second core value panel.',
         fields: ['vision_label', 'vision_title', 'vision_text', 'mission_label', 'mission_title', 'mission_text'],
         photos: [{ field: 'about', spots: [2] }],
         highlight: '.bw-vm',
@@ -80,14 +80,14 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'values',
         title: 'Core values',
-        where: 'The core values below Vision and Mission, each with its two small buttons.',
+        where: 'The four core value panels below Vision and Mission, with the “For clients / For our team” switch.',
         fields: ['core_values_label', 'core_values_title', 'core_values', 'values'],
         highlight: '.bw-values-block',
       },
       {
         key: 'team',
         title: 'Team',
-        where: 'The end of the About section: the team text and the team photo.',
+        where: 'The end of the About page: the team text and the team photo (also on the home page’s About band).',
         fields: ['team_label', 'team_title', 'team_text'],
         photos: [{ field: 'about', spots: [3] }],
         highlight: '.bw-team',
@@ -95,7 +95,7 @@ export const websiteSectionGuide = Object.freeze({
     ],
   },
   services: {
-    where: 'The dark “Services” section: six service tiles, the other services and a call to action.',
+    where: 'The “Services” section: six service tiles and the further services.',
     blocks: [
       {
         key: 'opening',
@@ -115,14 +115,14 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'other',
         title: 'Other services',
-        where: 'The plain tile after the six photo tiles.',
+        where: 'The row of further services after the six tiles. Their pictures are fixed sample photos for now.',
         fields: ['other_label', 'other_services'],
         highlight: '.bw-tile-other',
       },
       {
         key: 'cta',
         title: 'Call to action',
-        where: 'The band at the end of the Services section, with a button to Contact.',
+        where: 'The band at the end of the About page, with a button to Contact.',
         fields: ['cta_label', 'cta_title', 'cta_button'],
         highlight: '.bw-cta-band',
       },
@@ -130,7 +130,7 @@ export const websiteSectionGuide = Object.freeze({
     listPhotos: { products: 'services' },
   },
   materials: {
-    where: 'The “Materials & Specifications” section, shown right after Services (it has no menu item of its own).',
+    where: 'The “Materials” section, right after Services.',
     blocks: [
       {
         key: 'opening',
@@ -149,7 +149,7 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'swatches',
         title: 'Swatches',
-        where: 'The six small sample squares on the right.',
+        where: 'The board of six close-up photos on the right. One opens when its material is chosen in the list.',
         fields: ['swatches'],
         photos: [{ field: 'materials' }],
         highlight: '.bw-swatches',
@@ -158,12 +158,12 @@ export const websiteSectionGuide = Object.freeze({
     listPhotos: { swatches: 'materials' },
   },
   process: {
-    where: 'The “Our process” section: a dark card with the heading and the numbered steps.',
+    where: 'The “Process” section: the heading over its photo and the numbered steps.',
     blocks: [
       {
         key: 'opening',
         title: 'Heading',
-        where: 'The dark card on the left, with its photo.',
+        where: 'The heading and introduction, with the photo behind the section.',
         fields: ['label', 'heading', 'heading_accent', 'intro'],
         photos: [{ field: 'process' }],
         highlight: '.bw-pcard',
@@ -171,36 +171,36 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'steps',
         title: 'Steps',
-        where: 'The numbered steps on the right. The numbers are added automatically.',
+        where: 'The numbered steps. The numbers are added automatically.',
         fields: ['steps'],
         highlight: '.bw-steps',
       },
     ],
   },
   reviews: {
-    where: 'The “Reviews” section: client reviews, one at a time, and notable mentions.',
+    where: 'The “Reviews” section: client reviews and notable mentions in one row of cards.',
     blocks: [
       {
         key: 'opening',
         title: 'Heading',
         where: 'The start of the Reviews section.',
         fields: ['label', 'heading', 'heading_accent', 'intro'],
-        highlight: '.bw-rev-grid > :first-child',
+        highlight: '.bw-rev-head',
       },
       {
         key: 'reviews',
         title: 'Reviews',
-        where: 'The review card next to the photo. Visitors page through the reviews.',
+        where: 'The review cards. Visitors move through the row.',
         fields: ['reviews'],
         photos: [{ field: 'reviews' }],
-        highlight: '.bw-rev-art',
+        highlight: '.bw-rev-row',
       },
       {
         key: 'mentions',
         title: 'Mentions',
-        where: 'The row of short mentions at the end of the section.',
+        where: 'The mention cards, after the reviews in the same row.',
         fields: ['mentions_label', 'mentions'],
-        highlight: '.bw-mentions',
+        highlight: '.bw-rev-row',
       },
     ],
   },
@@ -243,17 +243,23 @@ export const overviewFocus = Object.freeze({
   services: '.bw-mosaic',
   materials: '.bw-mat-grid',
   process: '.bw-proc-grid',
-  reviews: '.bw-rev-grid',
+  reviews: '#reviews',
   contact: '.bw-c-grid',
   footer: '.bw-footer',
 })
 
 // Short notes kept beside a field: only where the same value is typed in
-// more than one place, or where a format must be followed.
+// more than one place, where a format must be followed, or where the
+// current design does not show the field (the small label above a section
+// is the word in the top bar).
+const notShown = 'Not shown in the current design'
 export const fieldNotes = Object.freeze({
-  home: { hero_facts: 'Location also in Contact · year also in About', hero_side: 'Wide screens only', cards: 'Names also in Services and the Footer' },
-  about: { motto: 'The Footer tagline is fixed in the code', badge_value: 'Year also in Home', badge_text: 'Location also in Home and Contact' },
-  services: { products: 'Names also in the Home cards and the Footer' },
+  home: { hero_kicker: notShown, hero_facts: 'Only the first shows · also typed in About and Contact', hero_side: notShown, cards: 'Names also in Services and the Footer' },
+  about: { label: notShown, motto: 'The Footer tagline is fixed in the code', badge_value: 'Year also in Home', badge_text: 'Location also in Home and Contact', core_values_title: notShown },
+  services: { label: notShown, products: 'Names also in the Home cards and the Footer' },
+  materials: { label: notShown },
+  process: { label: notShown },
+  reviews: { label: notShown, intro: notShown },
   contact: { phone_e164: 'Like +639054528100', instagram_handle: 'Without the @', location: 'Also in Home and the About badge' },
   footer: { service_labels: 'One per line · typed separately from the Services tiles' },
 })
@@ -262,7 +268,7 @@ export const fieldNotes = Object.freeze({
 // not shown to visitors, so the place counts only the shown ones; a hidden
 // entry (and a list without places of its own) points at its part.
 const entryPlaces = {
-  home: { cards: (n) => `.bw-trio > :nth-child(${n})` },
+  home: { cards: (n) => `.bw-trio [data-t="${n}"]` },
   about: {
     story: (n) => `.bw-story > :nth-child(${n})`,
     core_values: (n) => `.bw-values > :nth-child(${n})`,
@@ -271,7 +277,8 @@ const entryPlaces = {
   services: { products: (n) => `.bw-tile-${n}` },
   materials: { categories: (n) => `.bw-spec > :nth-child(${n})`, swatches: (n) => `.bw-swatches > :nth-child(${n})` },
   process: { steps: (n) => `.bw-steps > :nth-child(${n})` },
-  reviews: { mentions: (n) => `.bw-mention-grid > :nth-child(${n})`, reviews: () => '.bw-qcard' },
+  // One row: the shown reviews first, then the shown mentions.
+  reviews: { mentions: (n) => `.bw-rev-row > :nth-child(${n} of .mn27)`, reviews: (n) => `.bw-rev-row > :nth-child(${n})` },
 }
 
 export function entryHighlight(section, fieldKey, index, items = []) {
@@ -286,12 +293,13 @@ export function entryHighlight(section, fieldKey, index, items = []) {
 const spotPlaces = {
   home_video: () => '.bw-hero',
   home_slides: () => '.bw-hero',
-  home_cards: (index) => `.bw-trio > :nth-child(${index + 1})`,
-  about: (index) => ['.bw-stack-main', '.bw-stack-sub', '.bw-vision', '.bw-team-photo'][index],
+  home_cards: (index) => `.bw-trio [data-t="${index + 1}"]`,
+  about: (index) => ['.bw-stack-main', '.bw-values > :nth-child(1)', '.bw-values > :nth-child(2)', '.bw-team-photo'][index],
   services: (index) => `.bw-tile-${index + 1}`,
   materials: (index) => `.bw-swatches > :nth-child(${index + 1})`,
   process: () => '.bw-pcard',
-  reviews: () => '.bw-rev-photo',
+  // The current design shows no photo in Reviews.
+  reviews: () => '#reviews',
   contact: () => '.bw-contact',
 }
 
