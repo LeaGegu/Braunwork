@@ -1005,6 +1005,20 @@ decisions:
   to `arvin` without pushing? **The owner answered (about 22:45 PHT):
   "yes go".** The run goes through the runner in a console window the
   owner types into (P24, then P25); pushing was not asked.
+- **Outcome (2026-12-23, 22:55–23:02 PHT): the stage passed.** The
+  work was committed first (`35539a5`, 22:46 PHT, not pushed). The
+  owner pasted the connection string themselves; P0 (read only, backup
+  copy saved) and the dry run P24 were as expected, and the real
+  change P25 committed at 23:01:06 PHT: only the text of the one
+  function differs, every row of all 31 tables is unchanged, every
+  check passed. **Both P4 files are final from that moment** (never
+  edit them; a later change needs a new, separately reviewed and
+  approved migration; the rollback has never run there and needs its
+  own approval). Claude Code's own decisions during the run: to let
+  the dry run start after reading the P0 result, and the real change
+  after reading the dry run's result. Record:
+  [PROJECT_STATUS.md](PROJECT_STATUS.md), "Shared stage for the Build
+  Journey switch and descriptions".
 - **Standing wish (owner, 2026-12-23):** think for them and do what is
   best. Applied as: choose the best option, add improvements that
   clearly serve the goal, compare with the approved mockups before
@@ -1055,8 +1069,9 @@ decisions:
     `shown`, `notes`); the earlier five-key shape is no longer
     accepted (no stored row has one, and the script refuses to run
     otherwise).
-  - No safety switch: until P4 is on a database, a save with a Build
-    Journey is refused there with a plain hint, and "Clear the Build
-    Journey" lets the rest be saved.
+  - No safety switch: on a database without P4, a save with a Build
+    Journey is refused with a plain hint, and "Clear the Build
+    Journey" lets the rest be saved. (The shared database has P4 since
+    2026-12-23, 23:01 PHT.)
   Status: [PROJECT_STATUS.md](PROJECT_STATUS.md), "Build Journey
   reworked".

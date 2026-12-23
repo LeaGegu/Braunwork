@@ -171,7 +171,8 @@ one project record.
   Projects on 2026-12-14, for the project website side on
   2026-12-15, for W3 that evening, for Customers on 2026-12-16 and
   for the Activity history (A1) that night, for the inquiry email (M2)
-  on 2026-12-17 and for the Build Journey (P3) on 2026-12-23; a
+  on 2026-12-17, for the Build Journey (P3) on 2026-12-23 and for
+  its switch and descriptions (P4) that night; a
   further run needs the owner's new approval, see "Commands"),
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generators, rehearsals and stack checks for the W2 and
@@ -253,8 +254,8 @@ one project record.
   (`--from=P20`; done 2026-12-17, finished 17:48 PHT); P22/P23 are the
   Build Journey P3 (`--from=P22`; done 2026-12-23, `COMMIT` 21:32
   PHT); P24/P25 are the Build Journey switch and descriptions P4
-  (`--from=P24`; **PROPOSED, not approved, never run on the shared
-  database**). On a real run the runner looks the pooler
+  (`--from=P24`; done 2026-12-23, `COMMIT` 23:01 PHT). On a real
+  run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
   and off that night.
@@ -457,7 +458,7 @@ Known state (verified from a structure-only export of the shared DB,
   tables and the `inquiries.customer_id` column (C1) and that night the
   Activity history (A1), and since 2026-12-17 the inquiry email
   Migration 2 (M2), and since 2026-12-23 the Build Journey text of one
-  function (P3), none of which this
+  function (P3, and P4 that night), none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -1554,7 +1555,7 @@ Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
   Choosing and publishing a journey for a real project changes the
   live website: only when the owner asks.
 
-## Build Journey rework (P4): four entries as in round 26, a switch, a description per entry, uploads on the card — built and tested on this PC (2026-12-23, late evening); SQL PROPOSED, NOT approved, NOT applied; in the working tree, not committed
+## Build Journey rework (P4): four entries as in round 26, a switch, a description per entry, uploads on the card — built and tested on this PC (2026-12-23, late evening); SQL applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`), not pushed; no project has a journey yet
 
 Details: `PROJECT_STATUS.md`, "Build Journey reworked"; decisions:
 `PROJECT_DECISIONS.md`, "Build Journey rework: decisions of
@@ -1563,8 +1564,10 @@ one counts.
 
 - **Why:** the owner's look at the first build ("it should be like
   this bro. look at round 26"; a toggle; uploads; a description per
-  photo), then "yes, build it this way". Not covered: any run on the
-  shared database, a commit, a push.
+  photo), then "yes, build it this way". Asked for the second
+  script, one run of it and a commit without a push, the owner
+  answered "yes go" (2026-12-23, about 22:45 PHT). A push was not
+  asked.
 - **What exists:** the public list has four entries (Plan, On site,
   Turnover, "Before / After"), also for the home page's samples (two
   labelled sample photos, with their own sentence
@@ -1599,14 +1602,17 @@ one counts.
   journey's own photos answer 404. The earlier five-key form is refused
   by `validateProjectWebsite` (read as "off, no descriptions" by
   `projectJourneyOf`).
-- **Until P4 is on a database** (the shared database has P3, NOT P4;
-  the local baseline has neither): a draft WITH a Build Journey is
-  refused there (23514) and the backend answers 400
-  `JOURNEY_NOT_READY` with a plain hint ("Clear the Build Journey"
-  lets the rest be saved). Everything else works. So on the live
-  system no journey can be saved yet.
-- **SQL (PROPOSED; not approved; never run on the shared database;
-  once it is applied there both files are final like the P3 files):**
+- **No switch.** On a database without P4 (the local baseline has
+  neither P3 nor P4) a draft WITH a Build Journey is refused (23514)
+  and the backend answers 400 `JOURNEY_NOT_READY` with a plain hint
+  ("Clear the Build Journey" lets the rest be saved); everything else
+  works. **The shared database has P4 since 2026-12-23 (23:01 PHT)**,
+  so a Build Journey can be saved on the live system.
+- **SQL (approved by the owner and applied on the shared database on
+  2026-12-23, so both files are final now, like the P3 files: never
+  edit them; the rollback has never run there and needs its own
+  approval; the header inside still reads "PROPOSED / NOT APPROVED":
+  they were applied exactly as pinned, so that text stays):**
   `backend/sql/p4_project_journey_notes.sql` (SHA-256
   `12ef5e460ec7d2dc74e1c2528b05c487d949374634a6b48a2bb899ee3c8c7c69`,
   final `COMMIT` on line 416) and
@@ -1621,17 +1627,39 @@ one counts.
   function on a temporary table inside its own transaction and
   compares everything around the function before and after. The
   rollback puts the P3 text back, refuses while any journey is stored
-  and must run before a P3 rollback. Never edit the P3 files. If the
-  P4 file is changed before its approval, update the pins in
-  `tools/shared-db/apply.mjs` (`CHANGES.journeyNotes`,
-  `JOURNEY_NOTES_FUNCTION_MD5`, `LOCAL_EXPECTED.afterJourneyNotes`,
-  `JOURNEY_NOTES_SCHEMA_DIFF`) from a new rehearsal.
+  and must run before a P3 rollback. A later change of the rules
+  needs a new, separately reviewed and approved migration (with its
+  own pins in `tools/shared-db/apply.mjs`, from a new rehearsal).
 - **Runner:** P24 (readiness, the existing checks, dry run) and P25
   (`COMMIT`, a look from outside, the existing checks and the journey
   checks, rolled back): `tools/shared-db/sql/journey_notes_snapshot.sql`,
   `verify_journey_notes.sql`; structure after it in the rehearsals
-  `c0d80cfd…6f7cb8f56b` (11 export lines replaced by 32). A run needs
-  the owner's approval and their own paste of the connection string.
+  `c0d80cfd…6f7cb8f56b` (`LOCAL_EXPECTED.afterJourneyNotes`; 11
+  export lines replaced by 32). No check inside the transaction and no
+  recovery report for this stage, as in P3.
+- **Shared stage, 2026-12-23, 22:55–23:02 PHT: PASS**
+  (`node tools/shared-db/apply.mjs --from=P24` in a console window the
+  owner typed into; details in `PROJECT_STATUS.md`, "Shared stage for
+  the Build Journey switch and descriptions"). Asked with the script
+  explained, the owner answered "yes go" and pasted the connection
+  string themselves. P0: same database as after the P3 stage
+  (`7e7eb0d5…e7f6b125dd`), backup saved (31 tables). P24: readiness
+  and the existing checks as expected; dry run 0 errors, `ROLLBACK`,
+  everything unchanged. P25: `COMMIT` at 23:01:06 PHT (1.7 s); only
+  the text of the one function differs (md5 `33a56a90…`); every other
+  function, table, role and membership and all 31 tables' rows
+  unchanged; the existing checks and the journey checks (exactly the
+  18 expected refusals) passed and were rolled back; 11 export lines
+  replaced by 32; roles export unchanged. Shared structure after P4:
+  `013e0dbe…3702ea5567` (differs from the rehearsed `c0d80cfd…` in
+  the same two known lines, compared line by line). A second run is
+  refused by the readiness check and needs the owner's new approval
+  anyway.
+- **Not verified:** saving, previewing and publishing a Build Journey
+  through the real signed-in page (the runner's checks did it in the
+  database as the real administrator and rolled it back); the upload
+  on a place of the card outside the fake API; a real phone, Safari,
+  Firefox.
 - **Rehearsals (throwaway containers, fake data; need Docker
   Desktop):** bring `bw-rehearsal-db` to the P3 state (the chain of
   "Build Journey (P3)", the runner through P23), then
@@ -2138,10 +2166,10 @@ only for work that is implemented and verified.
     through the real signed-in page yet. No real progress photos exist
     yet; the home section shows labelled samples. See "Build
     Journey (P3)". Reworked that night (a switch, a description per
-    entry, uploads on the card): its second script P4 is PROPOSED
-    and not on the shared database, so **no Build Journey can be
-    saved on the live system until the owner approves P4 and it
-    runs**. See "Build Journey rework (P4)".
+    entry, uploads on the card): its second script P4 is **on the
+    shared database since 2026-12-23 (23:01 PHT)** (every phase as
+    expected); a Build Journey has still not been saved through the
+    real signed-in page. See "Build Journey rework (P4)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

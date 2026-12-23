@@ -145,9 +145,9 @@
 // reviewed rollback backend/sql/p3_project_journey_rollback.sql puts the
 // earlier text back and needs the owner's own approval).
 //
-// Build Journey switch and descriptions, P4 (added 2026-12-23; PROPOSED:
-// not approved; never run on the shared database; rehearsed on a throwaway
-// container): phases P24 and P25 apply
+// Build Journey switch and descriptions, P4 (added 2026-12-23; rehearsed
+// on a throwaway container; approved by the owner and applied on the
+// shared database that night, P24/P25): phases P24 and P25 apply
 // backend/sql/p4_project_journey_notes.sql. It replaces the text of the
 // SAME one function again (the journey then has seven fields: the five
 // places, the switch "shown" and the four descriptions "notes") and
@@ -242,8 +242,8 @@ export const CHANGES = Object.freeze({
   // shared database on 2026-12-23 (P22/P23); final, never edit the file.
   journey: Object.freeze({ file: 'backend/sql/p3_project_journey.sql', sha256: '965297b4f064903ececfcdbba513ec1b786754594dcf81877c9da030b1a49fe9', commitLine: 340, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
   // The switch and the descriptions of the Build Journey, P4 (written by
-  // hand, 2026-12-23, and rehearsed on a throwaway database). PROPOSED: not
-  // approved; never run on the shared database.
+  // hand, 2026-12-23, and rehearsed on a throwaway database). Applied on
+  // the shared database on 2026-12-23 (P24/P25); final, never edit the file.
   journeyNotes: Object.freeze({ file: 'backend/sql/p4_project_journey_notes.sql', sha256: '12ef5e460ec7d2dc74e1c2528b05c487d949374634a6b48a2bb899ee3c8c7c69', commitLine: 416, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
 });
 

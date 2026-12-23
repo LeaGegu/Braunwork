@@ -3981,7 +3981,7 @@ journey is stored.
   `d057e9a`) and pushed at the owner's word ("push it"): local and
   remote at `d057e9a` at 21:38 PHT.
 
-## Build Journey reworked: four entries as in round 26, a switch, a description per entry, uploads on the card; database script P4 PROPOSED, not applied — built 2026-12-23 (about 21:55–22:45 PHT); in the working tree, not committed
+## Build Journey reworked: four entries as in round 26, a switch, a description per entry, uploads on the card — built 2026-12-23 (about 21:55–22:45 PHT); database script P4 applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`), not pushed
 
 The owner looked at the first build and sent a screenshot of the round
 26 mockup's list (01 Plan, 02 On site, 03 Turnover, and a "Before /
@@ -3993,7 +3993,9 @@ have description as well". Asked for suggestions first, then: **"yes,
 build it this way but as mention, i want you to think for me and do
 what is best!"**. That covers the build and PREPARING a second database
 script. **It does not cover running anything on the shared database,
-committing or pushing.**
+committing or pushing.** The run and the commit came later that night
+with the owner's "yes go"; see "Shared stage for the Build Journey
+switch and descriptions" below. Pushing was not asked.
 
 ### What was built
 
@@ -4049,21 +4051,31 @@ committing or pushing.**
   Journey tabs of Website Management got space under their button;
   Before and After sit under each other on a narrow phone.
 
-### On the live system until the database script runs
+### On the live system
 
-The shared database has P3, not P4. With this code, **a draft with a
-Build Journey cannot be saved there yet**: the page says "The Build
-Journey cannot be saved on this system yet: a database update is still
-waiting. Use "Clear the Build Journey" to save the rest." Everything
-else works as before. An upload made on a place of the card still adds
-that photo to the project's photos at once (internal, like any upload).
-Read-only look through the owner's running backend at 22:28 PHT: the
-public list answers 200 with the one published project (`journey:
-null`, 7 photos), the website content 200 with nine documents, the
-admin routes 401, the development site 200. Nothing was saved there.
+Until 23:01 PHT that night the shared database had P3, not P4, and **a
+draft with a Build Journey could not be saved there**: the page said
+"The Build Journey cannot be saved on this system yet: a database
+update is still waiting. Use "Clear the Build Journey" to save the
+rest." Everything else worked as before. **Since the script ran (see
+"Shared stage for the Build Journey switch and descriptions" below) a
+draft with a Build Journey can be saved there.** Nobody has saved one
+yet. An upload made on a place of the card adds that photo to the
+project's photos at once (internal, like any upload).
+Read-only look through the owner's running backend at 22:28 PHT,
+before the script ran: the public list answers 200 with the one
+published project (`journey: null`, 7 photos), the website content
+200 with nine documents, the admin routes 401, the development site
+200. Nothing was saved there.
 
-### Database script P4 (PROPOSED; NOT approved; never run on the shared database)
+### Database script P4 (approved by the owner and applied on the shared database on 2026-12-23, 23:01 PHT; both files are final)
 
+- **Final since it ran there:** never edit the script or its rollback;
+  a later change of the rules needs a new, separately reviewed and
+  approved migration. The header inside both files still reads
+  "PROPOSED / NOT APPROVED": they were applied exactly as pinned, so
+  that text stays. The rollback has never run there and needs its own
+  approval.
 - `backend/sql/p4_project_journey_notes.sql` (SHA-256
   `12ef5e460ec7d2dc74e1c2528b05c487d949374634a6b48a2bb899ee3c8c7c69`,
   416 lines, final `COMMIT` on line 416) and
@@ -4134,6 +4146,68 @@ admin routes 401, the development site 200. Nothing was saved there.
   project's journey. The throwaway containers and their network were
   removed; Docker Desktop, started for the rehearsals, was stopped.
 
+### Shared stage for the Build Journey switch and descriptions, 2026-12-23, 22:55–23:02 PHT: PASS
+
+- **How it came to run.** At 22:44 PHT the owner was asked, with the
+  script explained (its Build Journey part shown in the message, the
+  complete file linked): approve the second database script and one
+  run of it on the shared database, a dry run first and then the real
+  change, and commit to `arvin` without pushing? The answer (about
+  22:45 PHT): **"yes go"**. Claude Code committed first (`35539a5`,
+  22:46 PHT, not pushed), opened the runner's console window
+  (`node tools/shared-db/apply.mjs --from=P24`, 22:46 PHT) and never
+  read it; **the owner pasted the connection string themselves** (the
+  run started at 22:55:49 PHT). Between the phases Claude Code read
+  each result file before letting the next phase start.
+- **P0 (to 22:56:27), read only:** the same database as after the P3
+  stage earlier that evening (structure `7e7eb0d5…e7f6b125dd`, roles
+  `2616c78e…dc31c558`; every row count as in that run); no check
+  failed; nothing waiting on a lock; backup copy saved (31 tables,
+  558,944 bytes).
+- **P24 (22:59:49–23:00:25), nothing kept:** readiness as expected
+  (the function has exactly its P3 text, md5 `ef39b60f…`, owner,
+  rights, settings and its one trigger; 2 drafts and 1 published copy,
+  none with a journey); the existing checks (inquiries, staff, BW001,
+  website) gave the same output as in the P3 stage and were rolled
+  back; dry run 0 errors, 0 notices, `ROLLBACK`, 1.7 s; afterwards
+  the snapshot, every table's rows and both exports were identical to
+  before.
+- **P25 (23:01:01–23:01:39):** readiness again, then `COMMIT` at
+  23:01:06 PHT (0 errors, 1.7 s; "committed: yes"). Seen from outside:
+  the function has the designed text (md5 `33a56a90…`) with the same
+  owner, rights, settings and trigger; the other 88 functions, the 31
+  tables, 35 roles, 29 memberships and the schema rights are
+  unchanged; all 31 tables are identical in row count and content
+  fingerprint before the change, after it and after the checks. The
+  existing checks passed again. The journey checks, acting as the real
+  administrator: a draft with a journey saved (seven keys, four
+  descriptions), published, read with the service key, switched off
+  (draft and published copy), and the journey taken out again; exactly
+  the 18 expected refusals (15 invalid journeys, a publish that is not
+  the saved draft, removing a photo that is on the website, a write
+  without rights); everything rolled back, 0 rows with a journey
+  afterwards. Structure export: 11 lines replaced by 32, all inside
+  the one function, as in the rehearsal; roles export unchanged.
+- **Shared structure after P4:**
+  `013e0dbe47d2e207b3ea04dfa6a6c22bc248a7a29fdd0f06922c103702ea5567`.
+  It differs from the rehearsed `c0d80cfd…6f7cb8f56b` in the same two
+  known lines (the two older CHECK constraints printed with nested
+  brackets; compared line by line that night: 10,466 lines each, 2
+  differ).
+- **Right after, through the owner's running backend (23:02 PHT, read
+  only):** the public project list answers 200 with the one published
+  project (`journey: null`, 7 photos); the website content 200 with
+  nine documents; the admin routes 401 without a login; the
+  development site 200.
+- A second run is refused by the readiness check ("already applied")
+  and needs the owner's new approval anyway. Results folder:
+  `tools/shared-db/.out/2026-12-23T14-55-49-507Z-shared` (git-ignored;
+  it holds `P0_backup.dump`, a copy of real company data: never read,
+  share, commit or delete it). Docker Desktop, started for the run, was
+  stopped again.
+- **Not done:** no Build Journey was saved, previewed or published
+  through the real signed-in page; no project has one.
+
 ### Decisions that were Claude Code's (the owner can overrule each)
 
 Listed in `PROJECT_DECISIONS.md`, "Build Journey rework: decisions of
@@ -4147,17 +4221,20 @@ instead of any change to P3.
 
 ### Not done, not verified
 
-- P4 has not run on the shared database (it needs the owner's approval,
-  and then runs only in the console window the owner types into).
-  Until then no Build Journey can be saved on the live system.
-- Nothing of this was used through the real signed-in admin page; the
-  upload on a place was exercised with the fake API only. A real
-  phone, Safari, Firefox; 768 and 1024 px for the card.
+- Nothing of this was used through the real signed-in admin page: no
+  Build Journey was saved, previewed or published there (the runner's
+  checks did it inside the database as the real administrator and
+  rolled it back), and the upload on a place was exercised with the
+  fake API only. A real phone, Safari, Firefox; 768 and 1024 px for
+  the card.
+- The P4 rollback has never run on the shared database (it needs its
+  own approval).
 - No project has a journey. Braunwork has to supply progress photos (a
   plan, the site, the finished space, and a before/after of the same
   spot where it exists). The home page's Build Journey pictures are
   labelled stock photos.
-- Not committed, not pushed (not asked).
+- Committed on `arvin` (`35539a5`, 22:46 PHT, and the record of the
+  stage); not pushed (pushing was not asked).
 
 ## Next steps
 
@@ -4168,12 +4245,13 @@ instead of any change to P3.
   shared database since 21:32 PHT; committed and pushed). After the
   owner's look it was reworked the same night (see "Build Journey
   reworked": four entries as in round 26, a switch, a description per
-  entry, uploads on the card; in the working tree, not committed).
-  Next: the owner's decision on the second database script (P4), which
-  is proposed and has not run on the shared database; until it has, no
-  Build Journey can be saved on the live system. Braunwork's own
-  photos, progress photos for a project's journey and an official
-  light logo are still needed.
+  entry, uploads on the card; committed on `arvin`, not pushed). Its
+  second database script (P4) is on the shared database since 23:01
+  PHT that night, so a Build Journey can be saved on the live system.
+  Next: the owner's look at the Build Journey card on a project
+  through the real signed-in page, and the push when they say so.
+  Braunwork's own photos, progress photos for a project's journey and
+  an official light logo are still needed.
 - **Execution order since 2026-12-12 (owner):** one Admin page at a time;
   Website Management first, then Projects, the Project Website tab and
   Portfolio, Customers, Dashboard, Staff/Settings/Audit, production
