@@ -170,10 +170,9 @@ one project record.
   stage runner; it ran on 2026-12-12, for W2 on 2026-12-13, for
   Projects on 2026-12-14, for the project website side on
   2026-12-15, for W3 that evening, for Customers on 2026-12-16 and
-  for the Activity history (A1) that night; a
-  further run needs the owner's
-  new approval,
-  see "Commands"),
+  for the Activity history (A1) that night, for the inquiry email (M2)
+  on 2026-12-17 and for the Build Journey (P3) on 2026-12-23; a
+  further run needs the owner's new approval, see "Commands"),
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generators, rehearsals and stack checks for the W2 and
   W3 SQL; throwaway containers only, see "Website pages (W2)" and
@@ -252,8 +251,8 @@ one project record.
   P18/P19 are the Activity history A1 (`--from=P18`; done 2026-12-16,
   `COMMIT` 21:42 PHT); P20/P21 are the inquiry email Migration 2
   (`--from=P20`; done 2026-12-17, finished 17:48 PHT); P22/P23 are the
-  Build Journey P3 (`--from=P22`; **PROPOSED on 2026-12-23, not
-  approved, never run on the shared database**). On a real run the runner looks the pooler
+  Build Journey P3 (`--from=P22`; done 2026-12-23, `COMMIT` 21:32
+  PHT). On a real run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
   and off that night.
@@ -455,7 +454,8 @@ Known state (verified from a structure-only export of the shared DB,
   tables (P2) and the W3 rule change, since 2026-12-16 the Customers
   tables and the `inquiries.customer_id` column (C1) and that night the
   Activity history (A1), and since 2026-12-17 the inquiry email
-  Migration 2 (M2), none of which this
+  Migration 2 (M2), and since 2026-12-23 the Build Journey text of one
+  function (P3), none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -1275,7 +1275,8 @@ Portfolio: decisions of 2026-12-15".
 - **One project record.** No second project list. The public side is
   two small tables on the project's ID: `public.project_website` (the
   draft) and `public.project_published` (the published copy, exists
-  only while published). Seven public fields, nothing else: the
+  only while published). Seven public fields, and since P3 the optional
+  Build Journey (see "Build Journey (P3)"), nothing else: the
   internal description, location, dates and notes are never copied.
 - **Who may do what:** active staff look; administrators and project
   editors save drafts; **only administrators publish and unpublish**.
@@ -1449,7 +1450,7 @@ Portfolio: decisions of 2026-12-15".
   by script does not notice displaced buttons, so the driver has a
   position check and screenshots are looked at.
 
-## Build Journey (P3): home page section and a journey per project — built and tested on this PC (2026-12-23); its database script is PROPOSED: not approved, never run on the shared database; not committed
+## Build Journey (P3): home page section and a journey per project — built and tested on this PC (2026-12-23); SQL applied on the shared database (2026-12-23, 21:32 PHT); committed on `arvin`, not pushed; no project has a journey yet
 
 Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
 `PROJECT_DECISIONS.md`, "Build Journey: decisions of 2026-12-23".
@@ -1482,9 +1483,14 @@ Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
 - **No switch.** On a database without the script a draft with a
   journey is refused by the database (23514) and the backend answers
   400 `JOURNEY_NOT_READY` with a plain hint; everything else works as
-  before. **The shared database does not have the script**, so that is
-  what the live system does today.
-- **SQL (PROPOSED; not approved; never run on the shared database):**
+  before. **The shared database has the script since 2026-12-23
+  (21:32 PHT)**, so a journey can be saved on the live system; the
+  local baseline does not have it.
+- **SQL (applied on the shared database on 2026-12-23, so both files
+  are final now, like the P2 files: never edit them; the rollback has
+  never run there and needs its own approval; the header inside still
+  reads "PROPOSED": they were applied exactly as pinned, so that text
+  stays):**
   `backend/sql/p3_project_journey.sql` (SHA-256
   `965297b4f064903ececfcdbba513ec1b786754594dcf81877c9da030b1a49fe9`,
   final `COMMIT` on line 340) and `p3_project_journey_rollback.sql`
@@ -1496,11 +1502,8 @@ Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
   function on a temporary table inside its own transaction, and
   compares everything around the function before and after. The
   rollback puts the P2 text back and refuses while any draft or
-  published project has a journey. Until the owner approves it, it may
-  still be changed; a change means new hashes in both files,
-  `CHANGES.journey`, `JOURNEY_FUNCTION_MD5`,
-  `LOCAL_EXPECTED.afterJourney` and the tests, from a new rehearsal.
-  Once approved and applied it is final like the others.
+  published project has a journey. A later change of the rules needs a new,
+  separately reviewed and approved migration.
 - **Runner:** P22 (readiness, the existing checks, dry run) and P23
   (`COMMIT`, a look from outside, the existing checks and the journey
   checks, rolled back): `tools/shared-db/sql/journey_snapshot.sql`,
@@ -1509,6 +1512,28 @@ Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
   replaced by 27). No check inside the transaction and no recovery
   report for this stage (the script checks itself; the runner stops and
   reports).
+- **Shared stage, 2026-12-23, 21:30–21:33 PHT: PASS**
+  (`node tools/shared-db/apply.mjs --from=P22` in a console window the
+  owner typed into; details in `PROJECT_STATUS.md`, "Shared stage for
+  the Build Journey"). Asked for approval with the complete script
+  shown, the owner answered "do what u think is best"; Claude Code
+  decided to run it, and the owner pasted the connection string
+  themselves. P0: same database as after the M2 stage
+  (`b0a40f3a…ccb00b75fcb`), backup saved (31 tables). P22: readiness
+  and the existing checks as expected; dry run 0 errors, `ROLLBACK`,
+  everything unchanged. P23: `COMMIT` at 21:32:57 PHT (1.3 s); only
+  the text of the one function differs (md5 `ef39b60f…`); every other
+  function, table, role and membership and all 31 tables' rows
+  unchanged; the existing checks and the journey checks (exactly the 12
+  expected refusals) passed and were rolled back; 2 export lines
+  replaced by 27; roles export unchanged. Shared structure after P3:
+  `7e7eb0d5…e7f6b125dd` (differs from the rehearsed `2afe72a4…` in the
+  same two known lines). A second run is refused by the readiness
+  check and needs the owner's new approval anyway.
+- **Not verified:** saving, previewing and publishing a journey
+  through the real signed-in page (the runner's checks did it in the
+  database as the real administrator and rolled it back); a real
+  phone, Safari, Firefox.
 - **Rehearsals (throwaway containers, fake data; need Docker
   Desktop):** bring `bw-rehearsal-db` to today's state
   (`setup-rehearsal.sh`, `tools/projects-sql/auth-uid.sql` as
@@ -2010,10 +2035,10 @@ only for work that is implemented and verified.
     upgrade, or another backup routine. Nothing changed.
 18. **Build Journey (P3), 2026-12-23:** built and tested on this PC
     (fake API in a browser, real backend code against a throwaway
-    PostgreSQL). Its database script is proposed only: until the owner
-    approves it and it runs through the stage runner (P22/P23), a
-    journey cannot be saved on the live system. No real progress photos
-    exist yet; the home section shows labelled samples. See "Build
+    PostgreSQL). Its database script is **on the shared database since
+    2026-12-23** (every phase as expected); a journey has not been saved
+    through the real signed-in page yet. No real progress photos exist
+    yet; the home section shows labelled samples. See "Build
     Journey (P3)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database

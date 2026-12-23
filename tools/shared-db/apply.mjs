@@ -126,8 +126,10 @@
 // nothing is undone automatically and no backend setting is changed
 // (EMAIL_PROVIDER stays as it is: Gmail).
 //
-// Build Journey, P3 (added 2026-12-23; PREPARED ONLY: written and rehearsed
-// on throwaway databases, NOT approved, never run on the shared database):
+// Build Journey, P3 (added 2026-12-23; run on the shared database the same
+// day, every phase as expected: the owner left the decision to Claude Code
+// and pasted the connection string themselves; a further run needs the
+// owner's new approval and the readiness check refuses it):
 // phases P22 and P23 apply backend/sql/p3_project_journey.sql. It replaces
 // the text of ONE function (the check of a project's website draft, which
 // then also accepts the optional "journey" field) and nothing else: no

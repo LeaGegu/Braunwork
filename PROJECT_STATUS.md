@@ -3760,15 +3760,16 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   (the rules that hid the sign on the open group are gone). Looked at
   on the development site at 1488 and 390 px.
 
-## Build Journey: back on the home page; per-project version built; database script (P3) PROPOSED, not approved, not applied — 2026-12-23 (about 18:30–20:30 PHT); not committed
+## Build Journey: back on the home page; per-project version built; database script (P3) applied on the shared database (2026-12-23, 21:32 PHT) — built 2026-12-23 (about 18:30–20:30 PHT); committed on `arvin` (`d2277c2`), not pushed
 
 The owner asked where the Build Journey of the mockups had gone (it had
 been left out of the rebuilt site without asking them) and whether each
 project should show its own progress. Asked for thoughts first, then:
 **"yes, bring it back and prepare the per-project version"**. That
 covers the home page section and PREPARING the per-project version with
-its database script for approval. **It does not cover running anything
-on the shared database, committing or pushing.**
+its database script for approval. **It did not cover running anything
+on the shared database, committing or pushing**; for those see "Shared
+stage for the Build Journey" below.
 
 ### What was built
 
@@ -3804,7 +3805,13 @@ on the shared database, committing or pushing.**
   this system yet. Set its photos to "Not shown" to save the rest."
   (400 `JOURNEY_NOT_READY`). Everything else works as before.
 
-### The database script (P3): PROPOSED, not approved, not applied
+### The database script (P3): applied on the shared database on 2026-12-23; both files are final now
+
+- Since the stage below, never edit either file; a later change of the
+  rules needs a new, separately reviewed and approved migration. The
+  rollback has never run on the shared database and needs its own
+  approval. The header inside still reads "PROPOSED": the files were
+  applied exactly as pinned, so that text stays.
 
 - `backend/sql/p3_project_journey.sql` (SHA-256
   `965297b4f064903ececfcdbba513ec1b786754594dcf81877c9da030b1a49fe9`,
@@ -3885,6 +3892,66 @@ on the shared database, committing or pushing.**
   admin preview was checked by the script only (the picture shows the
   top of the preview).
 
+### Shared stage for the Build Journey, 2026-12-23, 21:30–21:33 PHT: PASS
+
+- **How it came to run.** At 20:18 PHT the owner was shown the complete
+  script and asked two things: approve the script and one run of P22
+  and P23, and commit to `arvin` without pushing. The answer (about
+  21:25 PHT): **"do what u think is best"**. Claude Code took that as
+  leave to decide both and decided: commit first (`d2277c2`, not
+  pushed), then the stage. Claude Code opened the runner's console
+  window (`node tools/shared-db/apply.mjs --from=P22`, 21:29 PHT) and
+  never read it; **the owner pasted the connection string themselves**
+  (the run started at 21:30:28 PHT) and wrote "okay, continue" while
+  the dry run was running. Between the phases Claude Code read each
+  result file before letting the next phase start.
+- **P0 (to 21:30:57), read only:** the same database as after the M2
+  stage of 2026-12-17 (structure `b0a40f3a…ccb00b75fcb`, roles
+  `2616c78e…dc31c558`); no check failed; nothing waiting on a lock;
+  backup copy saved (31 tables, 557,392 bytes).
+- **P22 (to 21:32:11), nothing kept:** readiness as expected (the
+  function has exactly its P2 text, md5 `b6c235ca…`, owner, rights,
+  settings and its one trigger; 2 drafts and 1 published copy, none
+  with a journey, each with the seven fields); the existing checks
+  (inquiries, staff, BW001, website) gave the same output as on
+  2026-12-17 and were rolled back; dry run 0 errors, 0 notices,
+  `ROLLBACK`, 1.5 s; afterwards the snapshot, every table's rows and
+  both exports were identical to before.
+- **P23 (21:32:52–21:33:25):** readiness again, then `COMMIT` at
+  21:32:57 PHT (0 errors, 1.3 s; "committed: yes"). Seen from outside:
+  the function has the designed text (md5 `ef39b60f…`) with the same
+  owner, rights, settings and trigger; the other 88 functions, the 31
+  tables, 35 roles, 29 memberships and the schema rights are
+  unchanged; all 31 tables are identical in row count and content
+  fingerprint before the change, after it and after the checks. The
+  existing checks passed again. The journey checks, acting as the real
+  administrator: a draft with a journey saved, published, read with
+  the service key (five places, each a chosen photo), the journey
+  taken out again; exactly the 12 expected refusals (nine invalid
+  journeys, a publish that is not the saved draft, removing a photo
+  that is on the website, a write without rights); everything rolled
+  back, 0 rows with a journey afterwards. Structure export: 2 lines
+  replaced by 27, all inside the one function, as in the rehearsal;
+  roles export unchanged.
+- **Shared structure after P3:**
+  `7e7eb0d564930322305098a82298d0b98f5be4839071170bd87865e7f6b125dd`.
+  It differs from the rehearsed `2afe72a4…07773003` in the same two
+  known lines (the two older CHECK constraints printed with nested
+  brackets; compared line by line that night).
+- **Right after, through the owner's running backend (21:34 PHT, read
+  only):** the public project list answers 200 with the one published
+  project (`journey: null`, 7 photos); the website content 200 with
+  nine documents; the admin routes 401 without a login; the
+  development site 200.
+- A second run is refused by the readiness check ("already applied")
+  and needs the owner's new approval anyway. Results folder:
+  `tools/shared-db/.out/2026-12-23T13-30-28-378Z-shared` (git-ignored;
+  it holds `P0_backup.dump`, a copy of real company data: never read,
+  share, commit or delete it). Docker Desktop, started for the run, was
+  stopped again.
+- **Not done:** no journey was saved, previewed or published through
+  the real signed-in page; no project has one.
+
 ### Decisions that were Claude Code's (the owner can overrule each)
 
 One photo per stage; journey photos must be among the photos ticked for
@@ -3900,10 +3967,9 @@ journey is stored.
 
 ### Not done, not verified
 
-- **The script is not approved and was never run on the shared
-  database.** Until it is, a journey cannot be saved on the live system
-  (the page says so).
-- The signed-in real admin page (only the fake API's was seen); a real
+- A journey saved, previewed and published through the real signed-in
+  admin page (the runner's checks did it inside the database and rolled
+  it back; only the fake API's page was seen); a real
   phone, Safari, Firefox; 768 and 1024 px for the new section.
 - No project has a journey: Valle Verde Residence has none, and its
   nine photos are finished-work photos from the company profile.
@@ -3911,16 +3977,17 @@ journey is stored.
   finished space, and a before/after of the same spot where it exists).
 - The three sample photos of the home section are labelled stock photos
   to replace before launch.
-- Nothing of this is committed.
+- Committed on `arvin` (`d2277c2` and the record of the stage), not
+  pushed.
 
 ## Next steps
 
 - **2026-12-23:** the public website was rebuilt in the design the
   owner approved (see "Public website rebuilt in the approved dark
   design"; committed and pushed that day) and the Build Journey came
-  back that evening (see "Build Journey"; not committed). Next: the
-  owner's look at the Build Journey and their decision on its database
-  script (P22/P23); Braunwork's own photos, progress photos for a
+  back that evening (see "Build Journey"; its database script is on the
+  shared database since 21:32 PHT; committed, not pushed). Next: the
+  owner's look at the Build Journey; Braunwork's own photos, progress photos for a
   project's journey and an official light logo are still needed.
 - **Execution order since 2026-12-12 (owner):** one Admin page at a time;
   Website Management first, then Projects, the Project Website tab and

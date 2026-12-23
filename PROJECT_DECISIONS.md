@@ -957,6 +957,10 @@ decisions:
   owner's own paste of the connection string is the go-ahead for the
   run; without it nothing reaches the shared database). Pushing was not
   asked.
+- **Outcome (2026-12-23, 21:30–21:33 PHT):** the owner pasted the
+  connection string themselves and wrote "okay, continue" during the
+  dry run; P0, P22 and P23 passed, `COMMIT` at 21:32:57 PHT. Both
+  script files are final now; the rollback needs its own approval.
 - **Each project shows its own progress (owner's idea, agreed):** staff
   choose the photos on the project's Website tab; the home page shows
   one project's journey and leads to it.
