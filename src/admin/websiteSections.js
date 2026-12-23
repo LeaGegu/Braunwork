@@ -190,7 +190,7 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'reviews',
         title: 'Reviews',
-        where: 'The review cards. Visitors move through the row.',
+        where: 'The review cards. Visitors move through the row. The photo lies behind the whole section, darkened.',
         fields: ['reviews'],
         photos: [{ field: 'reviews' }],
         highlight: '.bw-rev-row',
@@ -298,7 +298,7 @@ const spotPlaces = {
   services: (index) => `.bw-tile-${index + 1}`,
   materials: (index) => `.bw-swatches > :nth-child(${index + 1})`,
   process: () => '.bw-pcard',
-  // The current design shows no photo in Reviews.
+  // The Reviews photo lies behind the whole section, faded.
   reviews: () => '#reviews',
   contact: () => '.bw-contact',
 }

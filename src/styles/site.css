@@ -935,7 +935,7 @@ html body .bw-site.js .svc16.fx .im16 img, html body .bw-site.js .pj16.fx .im16 
 html body .bw-site.js .svc16.fx.in .im16 img, html body .bw-site.js .pj16.fx.in .im16 img { transform: scale(1.001); }
 html body .bw-site.js .svc16.fx.in:hover .im16 img { transform: scale(1.06); transition: transform .9s cubic-bezier(.2,.6,.2,1); }
 html body .bw-site.js .pj16.fx.in:hover .im16 img { transform: scale(1.04); transition: transform .9s cubic-bezier(.2,.6,.2,1); }
-html body .bw-site .sec.rv17 { background: var(--bg3); }
+html body .bw-site .sec.rv17 { position: relative; overflow: hidden; background: var(--bg); }
 html body .bw-site .rv17 .rc { transition: border-color .3s, box-shadow .4s; }
 html body .bw-site .rv17 .rc:hover { border-color: rgba(var(--tpc), .6); box-shadow: 0 30px 50px -30px rgba(0,0,0,.9); }
 html body .bw-site .qm17 { color: var(--br); }
@@ -1074,11 +1074,12 @@ html body .bw-site.bw-site .ab17 .ph17::before { border-color: rgba(var(--gdc), 
 /*  ---- from the round 26 sheet ----  */
 html body .bw-site.bw-site .pg22 { background: var(--gd); }
 html body .bw-site #projects { overflow-x: clip; }
-html body .bw-site #projects .rl26 { --side: max(40px, calc((100vw - 1280px) / 2)); }
-html body .bw-site #projects .rl26 .pg16 { display: flex; gap: 28px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; margin-right: calc(-1 * var(--side)); padding-right: var(--side); }
+/* The row stays inside the page's column: two whole pictures side by side,
+   nothing cut off at the edge of the window (owner, 2026-12-23). */
+html body .bw-site #projects .rl26 .pg16 { display: flex; gap: 28px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
 html body .bw-site #projects .rl26 .pg16::-webkit-scrollbar { display: none; }
 html body .bw-site #projects .rl26 .pg16:focus-visible { outline: 2px solid var(--tp2); outline-offset: 6px; }
-html body .bw-site #projects .rl26 .pg16 .pj16 { flex: 0 0 clamp(300px, 41.5vw, 620px); grid-column: auto; grid-row: auto; scroll-snap-align: start; background: none; border: 0; }
+html body .bw-site #projects .rl26 .pg16 .pj16 { flex: 0 0 calc((100% - 28px) / 2); grid-column: auto; grid-row: auto; scroll-snap-align: start; background: none; border: 0; }
 html body .bw-site #projects .rl26 .pg16 .pj16::before { content: none; }
 html body .bw-site #projects .rl26 .pg16 .pj16 .im16 { aspect-ratio: 4 / 3; flex: none; min-height: 0; }
 html body .bw-site #projects .rl26 .pg16 .pj16 .tg16 { left: 14px; top: 14px; font-size: 11px; letter-spacing: .14em; padding: 8px 10px; }
@@ -1132,8 +1133,9 @@ html body .bw-site .nm26 b { display: block; font: 400 clamp(21px, 1.8vw, 26px)/
 html body .bw-site .nm26 i { display: block; margin-top: 6px; font: 600 11.5px/1.3 var(--body); font-style: normal; letter-spacing: .16em; text-transform: uppercase; color: var(--lb); }
 html body .bw-site .cap26 { margin-top: 14px; font-size: 13.5px; color: var(--mu); }
 @media (max-width: 900px) {
-  html body .bw-site #projects .rl26 { --side: 20px; }
-  html body .bw-site #projects .rl26 .pg16 { gap: 14px; }
+  /* On a phone or small tablet the row is swiped, so the next picture
+     shows a little at the right edge. */
+  html body .bw-site #projects .rl26 .pg16 { gap: 14px; margin-right: -20px; padding-right: 20px; }
   html body .bw-site #projects .rl26 .pg16 .pj16 { flex-basis: 82vw; grid-column: auto; }
   html body .bw-site #projects .rl26 .pg16 .pj16 .im16 { aspect-ratio: 4 / 3; }
   html body .bw-site #projects .rl26 .pg16 .pj16 .cp16 { grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; padding: 16px 0 0; }
@@ -1188,8 +1190,11 @@ html body .bw-site.s1 .sh16 { border-top: 1px solid var(--hl); padding-top: 26px
 }
 @media (min-width: 901px) {
   html body .bw-site.s1 #about { overflow-x: clip; }
-  html body .bw-site.s1 .ab17 .ph17 { margin-right: calc(-1 * max(40px, (100vw - 1280px) / 2)); }
-  html body .bw-site.s1 .ab17 .ph17::before { content: none; }
+  /* The photo ends with the page's column; its fine frame line steps out
+     to the left and below, never past the column (owner, 2026-12-23). */
+  html body .bw-site.s1 .ab17 .ph17::before { inset: 18px 18px -18px -18px; }
+  html body .bw-site.s1.mo24 .ab17 .ph17.fx::before { transform: translate(18px, -18px); }
+  html body .bw-site.s1.mo24 .ab17 .ph17.fx.in::before { transform: none; }
   html body .bw-site.s1 .ab17 .ph17 img { max-height: 640px; }
 }
 /*  ---- from the round 27 sheet ----  */
@@ -1358,3 +1363,29 @@ html body .bw-site .msg27 { margin-top: 22px; max-width: 40em; color: var(--soft
 html body .bw-site .msg27 p + p, html body .bw-site .msg27 .btn { margin-top: 22px; }
 html body .bw-site .nb19 .g.solo27 { grid-template-columns: minmax(0, 1fr); }
 html body .bw-site .vw19 .fr19 img { max-width: 100%; max-height: 100%; width: auto; height: auto; }
+
+/* The big photo behind a section (Process, Reviews, Contact) fades out
+   towards its top and bottom, so it sits in the page instead of on it
+   (owner, 2026-12-23). These sections share the page's ground, so nothing
+   steps where one ends and the next begins. The fade is the ground
+   colour laid over the photo (a mask left a hairline of photo at the
+   edge while the photo moves). */
+html body .bw-site { --fade: linear-gradient(to bottom, rgba(var(--bgc), 1) 0, rgba(var(--bgc), .8) 7%, rgba(var(--bgc), .48) 16%, rgba(var(--bgc), .16) 26%, rgba(var(--bgc), 0) 34%, rgba(var(--bgc), 0) 66%, rgba(var(--bgc), .16) 74%, rgba(var(--bgc), .48) 84%, rgba(var(--bgc), .8) 93%, rgba(var(--bgc), 1) 100%); }
+html body .bw-site .scene { background: var(--bg); }
+/* The moving photo is drawn on its own layer; two pixels in from the
+   section's edge keep a hairline of it from showing above the fade. */
+html body .bw-site .scene .bg { clip-path: inset(2px 0); }
+html body .bw-site .scene::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: var(--fade); }
+@media (max-width: 900px) {
+  /* On a phone the Contact photo covers only the top of the section. */
+  html body .bw-site .ctsc::before { bottom: auto; height: 560px; }
+}
+
+/* Reviews: the section's own photo (Website Management, Reviews) lies
+   behind the cards under a dark veil that keeps the quotes readable. Only
+   the cards move. */
+html body .bw-site .rv17 .bw-backdrop { position: absolute; inset: 0; max-width: 1920px; margin-inline: auto; pointer-events: none; }
+html body .bw-site .rv17 .bw-backdrop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; clip-path: inset(2px 0); }
+html body .bw-site .rv17 .bw-backdrop::after { content: ""; position: absolute; inset: 0; background: var(--fade), rgba(12,10,9,.72); }
+html body .bw-site .rv17 > .w { position: relative; z-index: 1; }
+html body .bw-site .rv17 > .bw-sample.src { z-index: 1; left: auto; right: 20px; top: auto; bottom: 20px; }

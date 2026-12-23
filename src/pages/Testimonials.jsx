@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import SampleTag from '../components/SampleTag.jsx'
 import { useSiteContent } from '../components/useSiteContent.js'
+import { useSitePhotos } from '../components/useSitePhotos.js'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
 import { navLabel } from '../site/navItems.js'
@@ -10,6 +12,8 @@ import { useRow } from '../site/useRow.js'
 // mentions follow in the same row, marked as such.
 function Testimonials() {
   const { reviews: content } = useSiteContent()
+  // The section's photo lies behind the cards, faded at its top and bottom.
+  const [backdrop] = useSitePhotos('reviews')
   // Hidden reviews and mentions never reach the page.
   const cards = [
     ...content.reviews.filter((item) => !item.hidden).map((item) => ({ ...item, mention: false })),
@@ -44,6 +48,11 @@ function Testimonials() {
 
   return (
     <section className="sec alt rv17" id="reviews">
+      {backdrop && (
+        <div aria-hidden="true" className="bw-backdrop">
+          <img alt="" loading="lazy" src={backdrop.photo.src} style={{ objectPosition: backdrop.position }} />
+        </div>
+      )}
       <div className="w">
         <Fx className="sh16 rh17 hb24 bw-rev-head">
           <div>
@@ -79,6 +88,7 @@ function Testimonials() {
           ))}
         </Fx>
       </div>
+      {backdrop && <SampleTag className="src" compact photo={backdrop.photo} />}
 
       {reading && (
         <dialog aria-label={`Review by ${reading.author}`} className="rd17" onClose={() => setReading(null)} ref={dialog}>

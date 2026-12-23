@@ -1655,6 +1655,11 @@ the earlier warm ivory and bronze look ("Contemporary Luxury", approved
   fine), no brown grounds and no orange-leaning clay, quiet motion, little
   text at rest, nothing that looks clickable and does nothing, no hollow
   space, the About page calm, and never the line "C.A.R.E. as our CORE".
+  After the first look at the built site (same day): photos end with the
+  page's column, never cut off at the right edge of the window (the
+  Projects row shows two whole pictures; on a phone the next one may
+  peek), and a big photo behind a section fades out at its top and bottom
+  so it blends into the page.
 - How it is built: every public page sits in one wrapper,
   `<div class="bw-site js …">` (`src/layouts/MainLayout.jsx`): `s1 q1 w1`
   home, `ab w1` the About page, `work` a project page; `js` switches the
@@ -1670,7 +1675,7 @@ the earlier warm ivory and bronze look ("Contemporary Luxury", approved
   `site.css`, and several parts must stay in the layout while hidden.
 - The small label above a section is the word in the top bar
   (`src/site/navItems.js`), so the stored `label` fields, Home's
-  `hero_kicker` and `hero_side`, Reviews' `intro` and photo and
+  `hero_kicker` and `hero_side`, Reviews' `intro` and
   `core_values_title` are not shown (Website Management says so beside
   each). The four further services show fixed sample photos chosen by
   name (`furtherServicePhotoKey`); real photos need new photo spots, which
@@ -1678,6 +1683,18 @@ the earlier warm ivory and bronze look ("Contemporary Luxury", approved
 - Materials: every item in a list is a button; it opens that material's
   close-up on the board when one exists and offers "Ask about this
   material" (the inquiry form with the material filled in).
+- Big photos behind a section: Process, Reviews and Contact each show
+  their photo spot from Website Management behind the content (Reviews
+  since 2026-12-23: `.bw-backdrop` in `Testimonials.jsx`, under a dark
+  veil; only the cards move). The fade is the page's ground colour laid
+  over the photo (`--fade`, `.scene::before`), not a mask: a mask left a
+  hairline of photo while the photo moves. These three sections share the
+  page's ground (`--bg`) so nothing steps where they meet. The owner likes
+  the sunlit wood floor from the kickoff video behind the reviews: such a
+  picture is uploaded into the Reviews photo spot, never put in the code.
+- The tab icon (`public/favicon.png`, `public/apple-touch-icon.png`) is
+  the two arches cut from the real logo file, colours unchanged; a cut,
+  not an official icon, so it needs the company's approval too.
 - The light logo on the dark pages
   (`src/assets/brand/braunwork-logo-on-dark.png`) is a recolour made for
   this design (same shape, lettering turned light), not an official file:

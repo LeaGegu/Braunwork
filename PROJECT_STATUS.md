@@ -3605,7 +3605,7 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   the testing mailbox's Google Account found no Braunwork access left.
   Details: `docs/email-communication-plan.md`, "Step 10 record".
 
-## Public website rebuilt in the approved dark design — 2026-12-23; built and tested on this PC; committed on `arvin` (not pushed)
+## Public website rebuilt in the approved dark design — 2026-12-23; built and tested on this PC; committed on `arvin` (pushed 17:22 PHT; the evening changes committed, not pushed)
 
 - **Request (owner, 2026-12-23).** After 27 rounds of mockups (static
   files in the owner's Documents folder, outside the repository; never
@@ -3659,8 +3659,9 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
 - **Decisions made by Claude Code (the owner can overrule each).**
   The small label above a section is the top-bar word, so the stored
   `label` fields, Home's `hero_kicker` and `hero_side`, Home facts 2
-  and 3, Reviews' `intro` and photo, and `core_values_title` are not
-  shown; the hero cards are the headline plus up to three highlights
+  and 3, Reviews' `intro` and `core_values_title` are not shown (the
+  Reviews photo was unused at first and lies behind the section since
+  the evening, see "After the owner's first look" below); the hero cards are the headline plus up to three highlights
   (published projects first, then Home cards); while fewer than three
   projects are published the reel shows more photos of each; the
   button wording "Start a project"; the form's head texts and the old
@@ -3707,8 +3708,43 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   admin Website page and project preview (only the fake-API pictures
   were seen); a production build on a host.
 - **Git.** Committed on `arvin` on 2026-12-23 at the owner's request
-  (not pushed); new: `src/site/`, `src/pages/AboutPage.jsx` and the
-  light logo.
+  (`9fcfa43`, pushed 17:22 PHT); new: `src/site/`,
+  `src/pages/AboutPage.jsx` and the light logo.
+- **After the owner's first look (2026-12-23, 17:28–17:53 PHT;
+  committed on `arvin`, not pushed).** The owner sent four screenshots
+  and asked for:
+  - *Photos "too pushed back in the right side".* The Projects row and
+    the About band photo ran off the right edge of the window on
+    purpose (a leftover of the mockup). Now the Projects row shows two
+    whole pictures inside the page's column (on a phone the next one
+    still peeks, for swiping), and the About band photo ends with the
+    column and has a fine frame line again, stepping out to the left
+    and below.
+  - *Big background photos should fade at top and bottom.* Process and
+    Contact fade into the page over about a third of their height at
+    each end (the ground colour laid over the photo, `--fade`); a first
+    try with a mask left a hairline of photo at the section's edge and
+    was replaced. Process, Reviews and Contact now share the page's
+    ground, so no step shows where sections meet.
+  - *The wood background behind the reviews.* It is a still from the
+    kickoff video (sunlight on the wood floor of the unit), used in
+    mockup rounds 13–16. The Reviews section now shows its own photo
+    spot behind the cards (faded, under a dark veil; only the cards
+    move). The still itself is **not** in the code: until it is
+    uploaded in Website Management (Reviews, Photos) the spot shows the
+    sample living-room photo with its "Sample" tag. Uploading and
+    publishing it needs the owner's sign-in and say-so.
+  - *The Braunwork logo in the browser tab.* `public/favicon.png` and
+    `public/apple-touch-icon.png` are the two arches cut from the real
+    logo file (colours unchanged); Vite's default icon is removed. A
+    cut, not an official icon: to confirm with the company.
+  Tests after these changes: frontend, shared and tools 349/349; lint
+  clean; build passes; browser checks 528/528 (25, 203, 21, 66, 76, 70,
+  37, 30). Looked at on the development site at 1488, 1920, 1024, 768
+  and 390 px, with enlarged pictures of the four places where sections
+  meet (no lines). A preview picture with the wood still swapped in
+  inside the test browser only (nothing uploaded) looked right. Not
+  checked: the tab icon in a real browser tab, Safari, Firefox.
 
 ## Next steps
 
