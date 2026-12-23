@@ -13,7 +13,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { validateWebsitePageContent, websiteOptionalFields, websitePageFields, websitePageKeys } from '../../shared/websiteContentSpec.js'
 import { projectLimits, projectSorts, projectStatuses, projectTypeKeys, validateProject } from '../../shared/projectSpec.js'
-import { projectSlug, projectWebsitePublishProblems, publicProject, validateProjectWebsite } from '../../shared/projectWebsiteSpec.js'
+import { projectGalleryPhotoIds, projectSlug, projectWebsitePublishProblems, publicProject, validateProjectWebsite } from '../../shared/projectWebsiteSpec.js'
 import { LOCAL_HOST, PORTS, REPO_ROOT } from './config.mjs'
 import { createCustomersMock } from './mock-customers.mjs'
 
@@ -171,7 +171,7 @@ async function api(req, res, url) {
     const shown = portfolioOn ? publishedProjects() : []
     if (p === '/api/website/projects') {
       if (!portfolioOn) return send(res, 200, { success: true, data: null })
-      return send(res, 200, { success: true, data: shown.map(({ description, photo_ids, published_at, ...rest }) => { void published_at; return { ...rest, summary: description.replace(/\s+/g, ' ').slice(0, 220), photo_count: photo_ids.length } }) })
+      return send(res, 200, { success: true, data: shown.map((item) => { const { description, photo_ids, published_at, ...rest } = item; void photo_ids; void published_at; return { ...rest, summary: description.replace(/\s+/g, ' ').slice(0, 220), photo_count: projectGalleryPhotoIds(item).length } }) })
     }
     const one = /^\/api\/website\/projects\/([a-z0-9-]{1,80})$/.exec(p)
     if (one) {
@@ -215,6 +215,9 @@ async function api(req, res, url) {
   if (p === '/__test/projects-touch') { const row = projects.find((item) => item.name === url.searchParams.get('name')); if (row) row.updated_at = projectTime(); return send(res, 200, { ok: Boolean(row) }) }
   // What the fake data holds for one project (for the checks only).
   if (p === '/__test/project-state') { const row = projects.find((item) => item.name === url.searchParams.get('name')); return send(res, 200, row ? { id: row.id, photo_ids: projectView(row).photos.map((ph) => ph.id), website: websiteOf(row.id) } : {}) }
+  // The next draft save that has a Build Journey is refused the way a
+  // database without the Build Journey script refuses it.
+  if (p === '/__test/journey-not-ready') { globalThis.journeyNotReady = true; return send(res, 200, { ok: true }) }
   // Someone else saves the website draft of a project meanwhile.
   if (p === '/__test/project-website-touch') { const row = projects.find((item) => item.name === url.searchParams.get('name')); const site = row && projectWebsites.get(row.id); if (site?.draft) site.draft.updated_at = projectTime(); return send(res, 200, { ok: Boolean(site?.draft) }) }
   if (p === '/__test/customers-state') return send(res, 200, customersMock.state(url))
@@ -485,6 +488,10 @@ async function projectsApi(req, res, url, me) {
       if (Object.keys(errors).length) return send(res, 400, { success: false, message: 'Check the website details.', errors })
       if (value.photo_ids.some((id) => !own.includes(id))) return send(res, 400, { success: false, message: 'Check the website details.', errors: { photo_ids: 'A chosen photo is not part of this project. Choose the photos again.' } })
       if (site.draft ? Date.parse(body.expected_updated_at) !== Date.parse(site.draft.updated_at) : body.expected_updated_at !== null) return changed()
+      if (value.journey && globalThis.journeyNotReady) {
+        globalThis.journeyNotReady = false
+        return send(res, 400, { success: false, code: 'JOURNEY_NOT_READY', message: 'The Build Journey cannot be saved on this system yet. Set its photos to "Not shown" to save the rest.' })
+      }
       const next = { draft: { content: stored(value), updated_at: projectTime() }, published: site.published }
       projectWebsites.set(target.id, next)
       return send(res, 200, { success: true, data: next })

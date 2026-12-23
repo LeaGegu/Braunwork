@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import MainLayout from './layouts/MainLayout.jsx'
 import SiteContentProvider from './components/SiteContentProvider.jsx'
 import Home from './pages/Home.jsx'
+import Journey from './pages/Journey.jsx'
 import { AboutBand } from './pages/About.jsx'
 import { MaterialsSection, ServicesSection } from './pages/Services.jsx'
 import Process from './pages/Process.jsx'
@@ -67,6 +68,7 @@ function App() {
         <ServicesSection />
         <MaterialsSection />
         <Projects />
+        <Journey />
         <Process />
         <Testimonials />
         <AboutBand />

@@ -1,40 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
+import { projectGalleryPhotoIds } from '../../shared/projectWebsiteSpec.js'
+import BuildJourney from '../site/BuildJourney.jsx'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
+import Photo from '../site/ProjectPhoto.jsx'
+import { journeyOfProject } from '../site/journey.js'
 import { splitDescription } from '../site/siteLogic.js'
 
 // One project as visitors see it: the title, a short text with the facts
-// beside the photos, and a full-screen viewer for the photos. Used by the
+// beside the photos, a full-screen viewer for the photos and, where the
+// project has one, its Build Journey (plan, work on site, turnover, a
+// before/after pair). Used by the
 // public project page and, with the draft and the staff member's own photo
 // addresses, by the admin preview, so the preview is the real layout.
 //
 // project: { title, description, category_label, location, year,
-//            cover_photo_id, photo_ids }
+//            cover_photo_id, photo_ids, journey? }
 // photoUrl(id): the photo's address; undefined while it loads, null when it
 //               cannot be shown.
 // children: what stands above the title (the way back to the projects).
 // actions: further buttons under "View all photos" (the public page's
 //          link to the inquiry form).
-
-function Photo({ alt, eager = false, url }) {
-  const [failedUrl, setFailedUrl] = useState(null)
-
-  if (url === undefined) {
-    return <span className="bw-pf-wait" role="status">Loading photo…</span>
-  }
-  if (url === null || failedUrl === url) {
-    return <span className="bw-pf-wait">Photo unavailable</span>
-  }
-  return (
-    <img
-      alt={alt}
-      decoding="async"
-      loading={eager ? 'eager' : 'lazy'}
-      onError={() => setFailedUrl(url)}
-      src={url}
-    />
-  )
-}
 
 function PortfolioProjectView({ project, photoUrl, children = null, actions = null }) {
   const [openIndex, setOpenIndex] = useState(null)
@@ -44,10 +30,13 @@ function PortfolioProjectView({ project, photoUrl, children = null, actions = nu
   const strip = useRef(null)
   const touch = useRef(null)
   const title = project.title || 'Untitled project'
+  // The gallery: the cover first. Photos that stand for the plan, the work
+  // on site and "before" in a Build Journey are shown there instead.
   const photoIds = [
     project.cover_photo_id,
-    ...project.photo_ids.filter((id) => id !== project.cover_photo_id),
+    ...projectGalleryPhotoIds(project).filter((id) => id !== project.cover_photo_id),
   ].filter(Boolean)
+  const journey = journeyOfProject(project, photoUrl)
   const { lead, rest } = splitDescription(project.description)
   const facts = [
     project.category_label && { label: 'Category', value: project.category_label },
@@ -210,6 +199,27 @@ function PortfolioProjectView({ project, photoUrl, children = null, actions = nu
           )}
         </div>
       </section>
+
+      {journey && (
+        <section className="sec jn27" id="project-journey">
+          <div className="w">
+            <Fx className="sh16 hb24">
+              <div>
+                <span className="kick">Build Journey</span>
+                {journey.stages.length > 0
+                  ? <Heading accent="to turnover." main="From groundbreaking" />
+                  : <Heading accent="and after." main="Before" />}
+              </div>
+              <p>
+                {journey.stages.length > 0
+                  ? 'How this project came about. Choose a stage to see it large.'
+                  : 'Drag the line across the picture to compare the same spot before and after.'}
+              </p>
+            </Fx>
+            <BuildJourney pair={journey.pair} stages={journey.stages} />
+          </div>
+        </section>
+      )}
 
       <dialog
         aria-label={`Photos: ${title}`}

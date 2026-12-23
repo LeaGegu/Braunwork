@@ -4,6 +4,7 @@ export const navItems = [
   { id: 'services', label: 'Services' },
   { id: 'materials', label: 'Materials' },
   { id: 'projects', label: 'Projects' },
+  { id: 'journey', label: 'Build Journey' },
   { id: 'process', label: 'Process' },
   { id: 'reviews', label: 'Reviews' },
   { id: 'about', label: 'About' },

@@ -4,6 +4,8 @@ import Icon from '../components/Icon.jsx'
 import PortfolioProjectView from '../components/PortfolioProjectView.jsx'
 import { projectTypeKeys, projectTypeLabel } from '../../shared/projectSpec.js'
 import {
+  projectJourneyKeys,
+  projectJourneyShown,
   projectWebsiteLimits,
   projectWebsitePublishProblems,
   projectWebsiteState,
@@ -19,7 +21,7 @@ import {
   unpublishProjectWebsite,
 } from './projectsApi.js'
 import { describeProjectError, formatProjectTimestamp } from './projects.js'
-import { contentFromWebsiteForm, websiteFormFrom } from './projectWebsite.js'
+import { contentFromWebsiteForm, journeyPlaces, websiteFormFrom } from './projectWebsite.js'
 import { useProjectPhotoUrls } from './useProjectPhotoUrls.js'
 import { pictureClass } from '../site/pageClasses.js'
 
@@ -29,6 +31,10 @@ import { pictureClass } from '../site/pageClasses.js'
 //   Preview      the project page as it would look, from what is on screen.
 //   Publish      (administrators) puts the SAVED draft on the public website.
 //   Unpublish    (administrators) takes it off again; nothing is deleted.
+//
+// Build Journey (optional): one of the ticked photos for each stage of the
+// project (plan, on site, turnover) and a before/after pair. It is part of
+// the same draft and becomes public with it.
 //
 // Only what is entered here and the photos ticked here can become public.
 // The internal description, notes, dates and the other photos never do.
@@ -131,6 +137,12 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
     return () => onDirtyChange(false)
   }, [dirty, onDirtyChange])
 
+  // The small pictures of the Build Journey's photos.
+  const journeyPhotos = projectJourneyKeys.map((key) => form.journey[key]).filter(Boolean).join('|')
+  useEffect(() => {
+    if (journeyPhotos) journeyPhotos.split('|').forEach(ensure)
+  }, [journeyPhotos, ensure])
+
   useEffect(() => {
     const dialog = preview.current
     if (!dialog) return
@@ -151,7 +163,7 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
 
   const togglePhoto = (photoId) => {
     setNotice('')
-    setFieldErrors((current) => ({ ...current, photo_ids: undefined, cover_photo_id: undefined }))
+    setFieldErrors((current) => ({ ...current, photo_ids: undefined, cover_photo_id: undefined, journey: undefined }))
     setForm((current) => {
       const chosen = new Set(current.photo_ids)
       if (chosen.has(photoId)) chosen.delete(photoId)
@@ -159,8 +171,17 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
       // Kept in the order of the project's photos.
       const photoIds = projectPhotoIds.filter((id) => chosen.has(id))
       const cover = photoIds.includes(current.cover_photo_id) ? current.cover_photo_id : (photoIds[0] ?? null)
-      return { ...current, photo_ids: photoIds, cover_photo_id: cover }
+      // A photo that is no longer shown leaves the Build Journey too.
+      const journey = { ...current.journey }
+      for (const key of projectJourneyKeys) {
+        if (!photoIds.includes(journey[key])) journey[key] = null
+      }
+      return { ...current, photo_ids: photoIds, cover_photo_id: cover, journey }
     })
+  }
+
+  const chooseJourneyPhoto = (place, photoId) => {
+    change('journey', { ...form.journey, [place]: photoId || null })
   }
 
   const openPreview = () => {
@@ -242,6 +263,11 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
     category_label: content.category ? projectTypeLabel(content.category) : '',
   }
   const chosenCount = form.photo_ids.length
+  const photoNumber = (photoId) => projectPhotoIds.indexOf(photoId) + 1
+  const journeyUsed = projectJourneyKeys.some((key) => form.journey[key])
+  const journeyShown = Boolean(projectJourneyShown(content))
+  let journeyNote = 'Optional · not used'
+  if (journeyUsed) journeyNote = journeyShown ? 'Shown on the project page' : 'Not shown yet'
   const publicPath = site.published ? portfolioProjectPath(site.published.slug) : ''
 
   return (
@@ -381,6 +407,62 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
                   />
                 ))}
               </ul>
+            )}
+          </div>
+        </section>
+
+        <section aria-labelledby="project-website-journey" className="adm-card adm-p-sect">
+          <div className="adm-card-h">
+            <h2 id="project-website-journey">Build Journey</h2>
+            <small>{journeyNote}</small>
+          </div>
+          <div className="adm-p-sect-b">
+            <p className="adm-help adm-ps-lead">
+              Show how the project came about. Pick one of the ticked photos for each stage, and a Before and
+              After photo of the same spot if you have them. Visitors see the Build Journey on the project page
+              once two stages have a photo, or a Before and After pair. Photos picked for Plan, On site and
+              Before are then shown there instead of in the gallery.
+            </p>
+            {fieldErrors.journey && <p className="adm-field-error">{fieldErrors.journey}</p>}
+            {chosenCount === 0 ? (
+              <p className="adm-p-none">Tick the photos for the website first.</p>
+            ) : (
+              <div className="adm-ps-journey">
+                {journeyPlaces.map((place) => {
+                  const photoId = form.journey[place.key]
+                  const url = photoId ? urls[photoId] : null
+                  return (
+                    <div className="adm-ps-stage" key={place.key}>
+                      <div className="pic">
+                        {url ? <img alt={`${place.label}: photo ${photoNumber(photoId)}`} src={url} /> : <span>{photoId ? 'Loading…' : 'No photo'}</span>}
+                      </div>
+                      <div>
+                        <label className="adm-label" htmlFor={`project-website-journey-${place.key}`}>{place.label}</label>
+                        <select
+                          aria-describedby={`project-website-journey-${place.key}-help`}
+                          aria-invalid={Boolean(fieldErrors.journey)}
+                          className="adm-select"
+                          disabled={locked}
+                          id={`project-website-journey-${place.key}`}
+                          onChange={(event) => chooseJourneyPhoto(place.key, event.target.value)}
+                          value={photoId ?? ''}
+                        >
+                          <option value="">Not shown</option>
+                          {form.photo_ids.map((id) => (
+                            <option key={id} value={id}>Photo {photoNumber(id)}</option>
+                          ))}
+                        </select>
+                        <p className="adm-help" id={`project-website-journey-${place.key}-help`}>{place.hint}</p>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            {journeyUsed && !journeyShown && (
+              <p className="adm-help" role="status">
+                Not shown yet: the Build Journey needs two stages, or both Before and After.
+              </p>
             )}
           </div>
         </section>

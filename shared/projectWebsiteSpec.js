@@ -34,6 +34,15 @@ export const projectWebsiteFields = Object.freeze([
   'photo_ids',
 ])
 
+// The Build Journey of a project: an optional eighth field, `journey`. It
+// names one of the chosen photos for each stage (plan, work on site,
+// turnover) and, where the project has one, a before/after pair of the same
+// spot. A public side without a journey simply has no such field, so
+// everything stored before this existed stays valid. The database accepts
+// the field once backend/sql/p3_project_journey.sql is applied.
+export const projectJourneyStages = Object.freeze(['plan', 'site', 'turnover'])
+export const projectJourneyKeys = Object.freeze([...projectJourneyStages, 'before', 'after'])
+
 const photoIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const slugPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const controlCharacters = /\p{Cc}/u
@@ -46,6 +55,47 @@ export function isProjectPhotoId(value) {
 
 export function isProjectSlug(value) {
   return typeof value === 'string' && value.length <= projectWebsiteLimits.slug && slugPattern.test(value)
+}
+
+// The journey of a public side with all five places, each a photo or empty
+// (all empty when the public side has no journey).
+export function projectJourneyOf(content) {
+  const stored = content?.journey
+  const journey = { plan: null, site: null, turnover: null, before: null, after: null }
+  if (stored !== null && typeof stored === 'object' && !Array.isArray(stored)) {
+    for (const key of projectJourneyKeys) {
+      if (isProjectPhotoId(stored[key])) journey[key] = stored[key]
+    }
+  }
+  return journey
+}
+
+// What the website shows of a journey: the stages that have a photo, in
+// their order, and the before/after pair when both photos are there. Null
+// when that is not enough for a Build Journey: it takes two things to
+// choose between, or the pair.
+export function projectJourneyShown(content) {
+  const journey = projectJourneyOf(content)
+  const stages = projectJourneyStages
+    .filter((key) => journey[key])
+    .map((key) => ({ key, photo_id: journey[key] }))
+  const pair = journey.before && journey.after ? { before: journey.before, after: journey.after } : null
+  if (!pair && stages.length < 2) return null
+  return { stages, pair }
+}
+
+// The photos of the project page's gallery, in their order. While a Build
+// Journey is shown, the photos that stand there for the plan, the work on
+// site and "before" are left out of the gallery: it shows the finished
+// work. The cover, the turnover photo and "after" always stay.
+export function projectGalleryPhotoIds(content) {
+  const photoIds = Array.isArray(content?.photo_ids) ? content.photo_ids : []
+  const shown = projectJourneyShown(content)
+  if (!shown) return [...photoIds]
+  const journey = projectJourneyOf(content)
+  const stay = new Set([content.cover_photo_id, journey.turnover, shown.pair?.after].filter(Boolean))
+  const leave = new Set([journey.plan, journey.site, shown.pair?.before].filter((id) => id && !stay.has(id)))
+  return photoIds.filter((id) => !leave.has(id))
 }
 
 // What the Website tab starts with for a project that has no public side
@@ -68,15 +118,20 @@ export function startingProjectWebsite(project = null) {
 // Checks the public side as a person entered it. Returns { value, errors };
 // value is the cleaned record and only meaningful when errors is empty. A
 // draft may be incomplete (no title yet, no photos yet): what publishing
-// needs is checked by projectWebsitePublishProblems.
+// needs is checked by projectWebsitePublishProblems. `journey` may be
+// missing; value.journey exists only when a journey photo is chosen.
 export function validateProjectWebsite(input) {
   const errors = {}
   const value = {}
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     return { value, errors: { form: 'The website details are invalid.' } }
   }
+  // The seven fields, and nothing else but the optional journey.
   const keys = Object.keys(input)
-  if (keys.length !== projectWebsiteFields.length || keys.some((key) => !projectWebsiteFields.includes(key))) {
+  if (
+    projectWebsiteFields.some((key) => !keys.includes(key)) ||
+    keys.some((key) => key !== 'journey' && !projectWebsiteFields.includes(key))
+  ) {
     return { value, errors: { form: 'The website details are invalid.' } }
   }
 
@@ -126,6 +181,33 @@ export function validateProjectWebsite(input) {
   else if (!isProjectPhotoId(input.cover_photo_id)) errors.cover_photo_id = 'Choose a cover photo.'
   else if (value.photo_ids && !value.photo_ids.includes(input.cover_photo_id)) errors.cover_photo_id = 'The cover photo must be one of the chosen photos.'
   else value.cover_photo_id = input.cover_photo_id
+
+  // The Build Journey, when there is one: five places, each one of the
+  // chosen photos or empty. A journey with nothing in it is left out, so
+  // "no journey" is stored in one way only.
+  if (keys.includes('journey')) {
+    const journey = input.journey
+    const shaped = journey !== null && typeof journey === 'object' && !Array.isArray(journey)
+      && Object.keys(journey).length === projectJourneyKeys.length
+      && projectJourneyKeys.every((key) => journey[key] === null || isProjectPhotoId(journey[key]))
+    if (!shaped) {
+      errors.journey = 'Choose the Build Journey photos again.'
+    } else {
+      const used = projectJourneyKeys.map((key) => journey[key]).filter(Boolean)
+      const stagePhotos = projectJourneyStages.map((key) => journey[key]).filter(Boolean)
+      if (value.photo_ids && used.some((id) => !value.photo_ids.includes(id))) {
+        errors.journey = 'A Build Journey photo must be one of the photos chosen for the website.'
+      } else if (new Set(stagePhotos).size !== stagePhotos.length) {
+        errors.journey = 'Use a different photo for each stage of the Build Journey.'
+      } else if (Boolean(journey.before) !== Boolean(journey.after)) {
+        errors.journey = 'Choose both a Before and an After photo, or neither.'
+      } else if (journey.before && journey.before === journey.after) {
+        errors.journey = 'Before and After need two different photos.'
+      } else if (used.length > 0) {
+        value.journey = Object.fromEntries(projectJourneyKeys.map((key) => [key, journey[key]]))
+      }
+    }
+  }
 
   return { value, errors }
 }
@@ -179,6 +261,7 @@ export function publicProject(slug, content, publishedAt = null) {
     year: value.year,
     cover_photo_id: value.cover_photo_id,
     photo_ids: value.photo_ids,
+    journey: value.journey ?? null,
     published_at: typeof publishedAt === 'string' ? publishedAt : null,
   }
 }
@@ -186,9 +269,11 @@ export function publicProject(slug, content, publishedAt = null) {
 // Draft and published copy hold the same thing?
 export function sameProjectWebsite(a, b) {
   if (!a || !b) return false
+  const journeyA = projectJourneyOf(a)
+  const journeyB = projectJourneyOf(b)
   return projectWebsiteFields.every((key) => (key === 'photo_ids'
     ? Array.isArray(a.photo_ids) && Array.isArray(b.photo_ids) && a.photo_ids.length === b.photo_ids.length && a.photo_ids.every((id, i) => id === b.photo_ids[i])
-    : a[key] === b[key]))
+    : a[key] === b[key])) && projectJourneyKeys.every((key) => journeyA[key] === journeyB[key])
 }
 
 // The label staff see for the public side of a project.

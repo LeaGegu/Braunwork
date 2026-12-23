@@ -5,6 +5,7 @@
 // While nothing is published, or the Portfolio is not switched on, or the
 // backend cannot be reached, the Projects section keeps its built-in
 // "coming soon" content.
+import { projectJourneyKeys, projectJourneyOf } from '../../shared/projectWebsiteSpec.js'
 
 export const portfolioPath = '/api/website/projects'
 
@@ -26,6 +27,19 @@ export function portfolioProjectPath(slug) {
 }
 
 const text = (value) => (typeof value === 'string' ? value : '')
+
+// The Build Journey of an answer (see shared/projectWebsiteSpec.js), or
+// null when it has none. With `known`, only photos the answer itself
+// names are kept.
+function journeyOf(item, known = null) {
+  const journey = projectJourneyOf(item)
+  if (known) {
+    for (const key of projectJourneyKeys) {
+      if (journey[key] && !known.has(journey[key])) journey[key] = null
+    }
+  }
+  return projectJourneyKeys.some((key) => journey[key]) ? journey : null
+}
 
 function commonFields(item) {
   if (item === null || typeof item !== 'object' || Array.isArray(item)) return null
@@ -51,6 +65,7 @@ export function normalizePortfolioCard(item) {
   return {
     ...common,
     summary: text(item.summary),
+    journey: journeyOf(item),
     photo_count: Number.isInteger(item.photo_count) && item.photo_count > 0 ? item.photo_count : 1,
   }
 }
@@ -68,7 +83,12 @@ export function normalizePortfolioProject(data) {
   if (!common || !Array.isArray(data.photo_ids)) return null
   const photoIds = [...new Set(data.photo_ids.filter((id) => portfolioPhotoUrl(id)))]
   if (!photoIds.includes(common.cover_photo_id)) return null
-  return { ...common, description: text(data.description), photo_ids: photoIds }
+  return {
+    ...common,
+    description: text(data.description),
+    photo_ids: photoIds,
+    journey: journeyOf(data, new Set(photoIds)),
+  }
 }
 
 async function readData(response) {

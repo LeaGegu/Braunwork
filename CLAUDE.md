@@ -58,7 +58,8 @@ one project record.
 ## Layout
 
 - `src/pages/` public sections (rendered together on `/` by `src/App.jsx`
-  in the order Home, Services, Materials, Projects, Process, Reviews, a
+  in the order Home, Services, Materials, Projects, Build Journey
+  (`Journey.jsx`, since 2026-12-23), Process, Reviews, a
   short About band, Contact; the About page itself is `/about`,
   `src/pages/AboutPage.jsx` around the default export of `About.jsx`);
   `src/site/` the public design's own helpers since 2026-12-23 (wrapper
@@ -66,7 +67,9 @@ one project record.
   `Heading.jsx`, `AskLink.jsx`, `SectionLink.jsx`, `navItems.js`,
   `useRow.js` for a sideways row, `CategoryList.jsx` the sliding inquiry
   category list, `siteLogic.js` the rules that need no browser, with
-  tests); see "Public website design";
+  tests; `BuildJourney.jsx`, `journey.js` and `ProjectPhoto.jsx` for
+  the Build Journey, see "Build Journey (P3)"); see "Public website
+  design";
   `src/components/` Navbar, Footer, shared UI (`Icon`, `PlanLines`,
   `SampleTag`), and the W1 content provider (`SiteContentProvider.jsx`,
   `siteContentContext.js`, `useSiteContent.js`); `src/data/` static data
@@ -130,7 +133,7 @@ one project record.
   rules all come from it; `projectSpec.js`, the rules for project
   fields, statuses, types, sorting and limits; `projectWebsiteSpec.js`,
   the rules for a project's public side: the seven public fields, the
-  publish requirements, the public address).
+  optional Build Journey, the publish requirements, the public address).
 - `backend/server.js` wires routers and services.
 - `backend/routes/`: `auth`, `staff` (`/api/admin/staff`), `inquiries`
   (`/api/admin/inquiries`: list, summary, assignees, detail, attachment
@@ -175,9 +178,10 @@ one project record.
   `website-sql/` (generators, rehearsals and stack checks for the W2 and
   W3 SQL; throwaway containers only, see "Website pages (W2)" and
   "Website later fields (W3)"),
-  `projects-sql/` (rehearsals and stack checks for the Projects SQL
-  and the project website SQL; throwaway containers only, see "Projects
-  (P1)" and "Project Website tab and Portfolio (P2)").
+  `projects-sql/` (rehearsals and stack checks for the Projects SQL,
+  the project website SQL and the Build Journey SQL; throwaway
+  containers only, see "Projects (P1)", "Project Website tab and
+  Portfolio (P2)" and "Build Journey (P3)").
 
 ## Commands
 
@@ -247,7 +251,9 @@ one project record.
   Migration 1 (`--from=P16`; done 2026-12-16, `COMMIT` 16:55 PHT);
   P18/P19 are the Activity history A1 (`--from=P18`; done 2026-12-16,
   `COMMIT` 21:42 PHT); P20/P21 are the inquiry email Migration 2
-  (`--from=P20`; done 2026-12-17, finished 17:48 PHT). On a real run the runner looks the pooler
+  (`--from=P20`; done 2026-12-17, finished 17:48 PHT); P22/P23 are the
+  Build Journey P3 (`--from=P22`; **PROPOSED on 2026-12-23, not
+  approved, never run on the shared database**). On a real run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
   and off that night.
@@ -1443,6 +1449,84 @@ Portfolio: decisions of 2026-12-15".
   by script does not notice displaced buttons, so the driver has a
   position check and screenshots are looked at.
 
+## Build Journey (P3): home page section and a journey per project — built and tested on this PC (2026-12-23); its database script is PROPOSED: not approved, never run on the shared database; not committed
+
+Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
+`PROJECT_DECISIONS.md`, "Build Journey: decisions of 2026-12-23".
+
+- **What exists:** the home page section `#journey` between Projects
+  and Process (`src/pages/Journey.jsx`; "Build Journey" in the top
+  bar): the picture of the chosen stage beside the stages Plan, On
+  site, Turnover (`src/site/BuildJourney.jsx`; words and logic in
+  `src/site/journey.js`). While no published project has a journey it
+  shows three labelled sample photos and says "here with sample
+  images" (no before/after there); once one has, it shows the newest
+  such project with "View project". On a project's Website tab a
+  "Build Journey" card has five places (Plan, On site, Turnover,
+  Before, After), each "Not shown" or one of the ticked photos
+  (`src/admin/ProjectWebsite.jsx`, `journeyPlaces` in
+  `projectWebsite.js`). The project page shows it as
+  `#project-journey` (`src/components/PortfolioProjectView.jsx`); a
+  Before and After photo share one frame with a line to drag (a range
+  input, so it works by keyboard).
+- **Rules** (`shared/projectWebsiteSpec.js`): an optional eighth
+  public field `journey` with exactly the keys `plan`, `site`,
+  `turnover`, `before`, `after`; each `null` or one of `photo_ids`;
+  the three stages different photos; Before and After both or neither,
+  and different. A journey with nothing chosen is not stored (the field
+  is absent). It is SHOWN with two stages or the pair
+  (`projectJourneyShown`); while shown, the Plan, On site and Before
+  photos leave the gallery (`projectGalleryPhotoIds`; the public
+  list's `photo_count` is the gallery's). The public routes answer
+  `journey: null` for a project without one.
+- **No switch.** On a database without the script a draft with a
+  journey is refused by the database (23514) and the backend answers
+  400 `JOURNEY_NOT_READY` with a plain hint; everything else works as
+  before. **The shared database does not have the script**, so that is
+  what the live system does today.
+- **SQL (PROPOSED; not approved; never run on the shared database):**
+  `backend/sql/p3_project_journey.sql` (SHA-256
+  `965297b4f064903ececfcdbba513ec1b786754594dcf81877c9da030b1a49fe9`,
+  final `COMMIT` on line 340) and `p3_project_journey_rollback.sql`
+  (`167e2865…a169d93ce`). It replaces the text of ONE function,
+  `braunwork_private.project_website_stamp()` (the draft check of P2,
+  with the journey allowed and checked), and nothing else: no table,
+  row, policy, grant or role. It runs only on the exact P2 text
+  (md5 `b6c235ca…`; the P3 text is `ef39b60f…`), tests the new
+  function on a temporary table inside its own transaction, and
+  compares everything around the function before and after. The
+  rollback puts the P2 text back and refuses while any draft or
+  published project has a journey. Until the owner approves it, it may
+  still be changed; a change means new hashes in both files,
+  `CHANGES.journey`, `JOURNEY_FUNCTION_MD5`,
+  `LOCAL_EXPECTED.afterJourney` and the tests, from a new rehearsal.
+  Once approved and applied it is final like the others.
+- **Runner:** P22 (readiness, the existing checks, dry run) and P23
+  (`COMMIT`, a look from outside, the existing checks and the journey
+  checks, rolled back): `tools/shared-db/sql/journey_snapshot.sql`,
+  `verify_journey.sql`; structure after it in the rehearsals
+  `2afe72a4…07773003` (`LOCAL_EXPECTED.afterJourney`; 2 export lines
+  replaced by 27). No check inside the transaction and no recovery
+  report for this stage (the script checks itself; the runner stops and
+  reports).
+- **Rehearsals (throwaway containers, fake data; need Docker
+  Desktop):** bring `bw-rehearsal-db` to today's state
+  (`setup-rehearsal.sh`, `tools/projects-sql/auth-uid.sql` as
+  `supabase_admin`, the runner with `--rehearsal --auto-go --from=P8`),
+  then `node tools/projects-sql/rehearse-p3.mjs` (42 checks; leaves P3
+  rolled back and one fake published project),
+  `node tools/projects-sql/stack-check-p3.mjs` (22 checks: the real
+  backend routes through PostgREST without and with the script; needs
+  P3 not applied; empties the project tables) and the runner with
+  `--rehearsal --auto-go --from=P22 [--backup]`. Remove the container
+  and network after.
+- **Content:** the stage sentences and the heading are fixed text in
+  `src/site/journey.js` and `Journey.jsx`. The three home page photos
+  are labelled samples. No project has a journey; Valle Verde's photos
+  are finished-work photos, so Braunwork has to supply progress photos.
+  Choosing and publishing a journey for a real project changes the
+  live website: only when the owner asks.
+
 ## Customers (C1): Migration 1 — built and tested locally; committed on `arvin` 2026-12-16 (not pushed); SQL applied on the shared database (2026-12-16, 16:55 PHT); SWITCHED ON (2026-12-16, 18:03 PHT); real-use test on the live system passed (18:03–18:10 PHT)
 
 Details: `PROJECT_STATUS.md`, "Customers (Migration 1)".
@@ -1680,6 +1764,10 @@ the earlier warm ivory and bronze look ("Contemporary Luxury", approved
   each). The four further services show fixed sample photos chosen by
   name (`furtherServicePhotoKey`); real photos need new photo spots, which
   is a database change and the owner's decision.
+- Build Journey (back since 2026-12-23, the owner's request; it had been
+  left out of the rebuild without asking): see "Build Journey (P3)". It
+  has no before/after while it shows samples (owner, mockup phase:
+  "before and after should only be applicable if there is any").
 - Materials: a group opens with a click and closes with the next one
   (owner, 2026-12-23: "collapseable and uncollapseable"; plus while
   closed, minus while open). Every item in a list is a button; it opens that material's
@@ -1920,6 +2008,13 @@ only for work that is implemented and verified.
     The only copies are the shared-stage runner's `P0_backup.dump`
     files (never read or share them). Decide before go-live (owner):
     upgrade, or another backup routine. Nothing changed.
+18. **Build Journey (P3), 2026-12-23:** built and tested on this PC
+    (fake API in a browser, real backend code against a throwaway
+    PostgreSQL). Its database script is proposed only: until the owner
+    approves it and it runs through the stage runner (P22/P23), a
+    journey cannot be saved on the live system. No real progress photos
+    exist yet; the home section shows labelled samples. See "Build
+    Journey (P3)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

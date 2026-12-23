@@ -12,6 +12,7 @@ import { createPortfolioPublicRouter } from './portfolioPublic.js';
 
 const photoA = '20000000-0000-4000-8000-00000000000a';
 const photoB = '20000000-0000-4000-8000-00000000000b';
+const photoC = '20000000-0000-4000-8000-00000000000c';
 const privatePhoto = '20000000-0000-4000-8000-0000000000ff';
 const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(20)]);
 const longText = `${'A calm kitchen in walnut and stone. '.repeat(12)}End.`;
@@ -27,6 +28,18 @@ function publishedSet() {
       cover_photo_id: photoA,
       photo_ids: [photoA, photoB],
     }, '2026-12-15T01:00:00+00:00'),
+    // A project with a Build Journey: its plan photo is shown there, not
+    // in the gallery.
+    publicProject('garden-house', {
+      title: 'Garden house',
+      description: 'From plan to turnover.',
+      category: 'renovation',
+      location: 'Pasig City',
+      year: 2025,
+      cover_photo_id: photoA,
+      photo_ids: [photoA, photoB, photoC],
+      journey: { plan: photoC, site: null, turnover: photoB, before: null, after: null },
+    }, '2026-12-16T01:00:00+00:00'),
   ];
   return {
     projects,
@@ -87,12 +100,19 @@ test('the list holds the public fields of each published project, nothing else',
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
       const { data } = await response.json();
-      assert.equal(data.length, 1);
+      assert.equal(data.length, 2);
       assert.deepEqual(Object.keys(data[0]), [
         'slug', 'title', 'category', 'category_label', 'location', 'year', 'summary', 'cover_photo_id', 'photo_count',
+        'journey',
       ]);
       assert.equal(data[0].slug, 'hillside-kitchen');
       assert.equal(data[0].photo_count, 2);
+      assert.equal(data[0].journey, null);
+      // The Build Journey of a project comes with its card; its plan photo
+      // is not counted as a gallery photo.
+      assert.equal(data[1].slug, 'garden-house');
+      assert.deepEqual(data[1].journey, { plan: photoC, site: null, turnover: photoB, before: null, after: null });
+      assert.equal(data[1].photo_count, 2);
       assert.ok([...data[0].summary].length <= 221 && data[0].summary.endsWith('…'), data[0].summary);
     },
   });
@@ -106,9 +126,16 @@ test('one project: by its public address only', async () => {
       const { data } = await response.json();
       assert.deepEqual(Object.keys(data), [
         'slug', 'title', 'category', 'category_label', 'location', 'year', 'description', 'cover_photo_id', 'photo_ids',
+        'journey',
       ]);
       assert.equal(data.description, longText);
       assert.deepEqual(data.photo_ids, [photoA, photoB]);
+      assert.equal(data.journey, null);
+      const garden = (await (await fetch(`${url}/projects/garden-house`)).json()).data;
+      assert.deepEqual(garden.photo_ids, [photoA, photoB, photoC]);
+      assert.deepEqual(garden.journey, { plan: photoC, site: null, turnover: photoB, before: null, after: null });
+      // A journey photo is a published photo like the others.
+      assert.equal((await fetch(`${url}/project-photos/${photoC}`)).status, 200);
       for (const guess of [
         'not-published', 'Hillside-Kitchen', '10000000-0000-4000-8000-000000000001', '..%2F..%2Fadmin',
         'hillside-kitchen%00', 'a'.repeat(81),

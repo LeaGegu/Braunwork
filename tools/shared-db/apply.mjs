@@ -126,6 +126,23 @@
 // nothing is undone automatically and no backend setting is changed
 // (EMAIL_PROVIDER stays as it is: Gmail).
 //
+// Build Journey, P3 (added 2026-12-23; PREPARED ONLY: written and rehearsed
+// on throwaway databases, NOT approved, never run on the shared database):
+// phases P22 and P23 apply backend/sql/p3_project_journey.sql. It replaces
+// the text of ONE function (the check of a project's website draft, which
+// then also accepts the optional "journey" field) and nothing else: no
+// table, column, row, policy, grant, role or other function. P22: readiness
+// (sql/journey_snapshot.sql: the function has exactly its P2 text, owner
+// and settings; no stored draft or published copy has a journey), the
+// existing checks (rolled back) and a dry run (the file tests its new
+// function on a temporary table inside its own transaction). P23: readiness
+// again, COMMIT, a look from outside (only that function's text differs),
+// the existing checks and the journey checks (sql/verify_journey.sql), all
+// rolled back. Start there with --from=P22. If a check after the COMMIT
+// fails, P23 stops and says so; nothing is undone automatically (the
+// reviewed rollback backend/sql/p3_project_journey_rollback.sql puts the
+// earlier text back and needs the owner's own approval).
+//
 // psql, pg_dump and pg_dumpall run in the pinned local image
 // (docker run --rm, no published ports, --pull never). One phase at a time;
 // after each phase the runner writes its results to
@@ -198,6 +215,10 @@ export const CHANGES = Object.freeze({
   // runner adds its check inside the transaction (composeM2).
   m2: Object.freeze({ file: 'backend/sql/m2_inquiry_email.sql', sha256: 'de601d17197a3b95c7ae162ce7ddd94902fa9fdc92d853ae12b25fa04d4f37b5', commitLine: 1304, commitText: 'COMMIT;   -- ROLLBACK; for a dry run',
     notices: Object.freeze(['M2 pre-commit check passed']) }),
+  // The Build Journey of a project's public side, P3 (written by hand,
+  // 2026-12-23, and rehearsed on throwaway databases). PROPOSED: not
+  // approved; never run on the shared database.
+  journey: Object.freeze({ file: 'backend/sql/p3_project_journey.sql', sha256: '965297b4f064903ececfcdbba513ec1b786754594dcf81877c9da030b1a49fe9', commitLine: 340, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
 });
 
 // Activity history (A1): what the change adds, and nothing else. Expected
@@ -686,6 +707,10 @@ export const LOCAL_EXPECTED = Object.freeze({
   // rehearsals of 2026-12-17 (throwaway containers; one run from P1 on a
   // bare baseline, one run from P20 on a database in use).
   afterM2: '18a76aa6697c5bcdf9dbda9374deccddd4a7c3967d3da8a77812ce15bd674811',
+  // After the Build Journey change (P3) on top of that: the runner
+  // rehearsal of 2026-12-23 (throwaway container, from P22, on a database
+  // with a stored draft and a published project).
+  afterJourney: '2afe72a4840d9888502617783391e1e089811f3661257801657ac99d07773003',
 });
 // M2 changes three existing tables, so the schema export after it is not
 // "the one before plus new lines": a few existing lines are rewritten (a
@@ -2106,6 +2131,131 @@ export function firstConnectionProblem(pre) {
     ? '. The database password was not accepted: do not try again several times in a row, tell Claude Code first' : ''}`;
 }
 
+// ---- Build Journey (P3): P22/P23 ----
+
+// The one function P3 replaces, with the hash of its text before (P2) and
+// after (P3), as the two SQL files hold them (a test recomputes both).
+export const JOURNEY_FUNCTION = 'braunwork_private.project_website_stamp()';
+export const JOURNEY_FUNCTION_MD5 = Object.freeze({ p2: 'b6c235ca6a28706e50ce28e691bc4312', p3: 'ef39b60f78dc82e67227ea31e186255c' });
+// How many lines of the schema export the change removes and adds (lines of
+// that function only; from the rehearsals of 2026-12-23).
+export const JOURNEY_SCHEMA_DIFF = Object.freeze({ removed: 2, added: 27 });
+// What a snapshot after the change must show exactly as before it.
+const JOURNEY_UNCHANGED = Object.freeze(['j_other_functions', 'j_tables', 'j_roles', 'j_memberships', 'j_schema_rights', 'j_leftovers']);
+const JOURNEY_FUNCTION_SETTINGS = Object.freeze(['owner', 'acl', 'config', 'security_definer', 'search_path_empty', 'volatility', 'returns', 'arguments', 'api_roles_may_call', 'triggers']);
+
+// What must hold for the function whatever its text is: owned by postgres,
+// the caller's rights, an empty search path, callable by no API role, and
+// used by the one trigger on the drafts.
+function journeyFunctionProblems(f) {
+  if (!isRecord(f) || f.count !== 1) return ['the check of a project\'s website draft was not found (the project website side is not applied)'];
+  const problems = [];
+  if (f.owner !== 'postgres') problems.push(`the function is owned by ${f.owner}, not postgres`);
+  if (f.security_definer !== false || f.search_path_empty !== true || f.volatility !== 'v' || f.returns !== 'trigger' || f.arguments !== 0) problems.push('the settings of the function are not the designed ones');
+  if (f.api_roles_may_call !== false) problems.push('an API role may call the function directly');
+  if (!isDeepStrictEqual(f.triggers, ['public.project_website:project_website_stamp:O'])) problems.push(`the function is not used by exactly the one draft trigger: ${JSON.stringify(f.triggers ?? null)}`);
+  return problems;
+}
+
+// Before the change is even tried as a dry run: s is the result of
+// sql/journey_snapshot.sql. The function must have exactly its P2 text, no
+// stored draft or published copy may have a journey, and every stored one
+// must have exactly the seven fields. The state after the change is "not
+// ready" (a second run stops here).
+export function journeyReadiness(s) {
+  if (!isRecord(s) || !isRecord(s.j_function) || !isRecord(s.j_rows) || !isRecord(s.j_uses) || !isRecord(s.j_shapes)) return ['the Build Journey snapshot could not be read'];
+  const problems = journeyFunctionProblems(s.j_function);
+  if (s.j_function.md5 === JOURNEY_FUNCTION_MD5.p3) problems.push('the Build Journey is already applied (the function has its P3 text)');
+  else if (s.j_function.count === 1 && s.j_function.md5 !== JOURNEY_FUNCTION_MD5.p2) problems.push('the function does not have its P2 text');
+  if (s.j_uses.drafts !== 0 || s.j_uses.published !== 0) problems.push(`stored rows that already have a journey: ${JSON.stringify(s.j_uses)}`);
+  if (!Number.isInteger(s.j_rows.drafts) || !Number.isInteger(s.j_rows.published) || s.j_shapes.drafts !== s.j_rows.drafts || s.j_shapes.published !== s.j_rows.published) {
+    problems.push(`a stored draft or published copy does not have exactly the seven fields: ${JSON.stringify({ rows: s.j_rows, shapes: s.j_shapes })}`);
+  }
+  if (s.j_leftovers?.count !== 0) problems.push('a table named p3_selftest exists');
+  for (const k of JOURNEY_UNCHANGED) if (s[k] === undefined) problems.push(`${k} could not be read`);
+  if (!isRecord(s.j_data) || Object.keys(s.j_data).length === 0) problems.push('the stored rows could not be read');
+  return problems;
+}
+
+// Evidence: the tables whose stored rows differ between two snapshots
+// (counts and hashes only). The change itself writes no row; people may be
+// working while it runs.
+export function journeyDataChanges(pre, post) {
+  const a = pre?.j_data;
+  const b = post?.j_data;
+  if (!isRecord(a) || !isRecord(b)) return ['the stored rows could not be read'];
+  const changes = [];
+  for (const t of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    if (!isDeepStrictEqual(a[t], b[t])) changes.push(`${t}: ${JSON.stringify(a[t] ?? null)} → ${JSON.stringify(b[t] ?? null)}`);
+  }
+  return changes;
+}
+
+// Is the change on the database? Told by the text of the function alone.
+export function journeyCommitted(s) {
+  const md5 = s?.j_function?.md5;
+  return md5 === JOURNEY_FUNCTION_MD5.p3 ? 'yes' : md5 === JOURNEY_FUNCTION_MD5.p2 ? 'no' : 'unknown';
+}
+
+// What the read-only snapshots around the change must show (pre, post: the
+// results of sql/journey_snapshot.sql right before and right after it). A
+// second look from outside: the function has the P3 text of the file with
+// owner, rights, settings and trigger as before; every other function,
+// every table, the roles and the schema rights are as they were; every
+// stored draft and published copy still has the fields the rules allow.
+// (The stored rows themselves are compared as evidence, journeyDataChanges.)
+export function judgeJourney(pre, post) {
+  const problems = journeyReadiness(pre).map((p) => `before the change: ${p}`);
+  if (!isRecord(post) || !isRecord(post.j_function)) return [...problems, 'the Build Journey snapshot after the change could not be read'];
+  problems.push(...journeyFunctionProblems(post.j_function));
+  if (post.j_function.md5 !== JOURNEY_FUNCTION_MD5.p3) problems.push('the function does not have the P3 text of the file');
+  for (const k of JOURNEY_FUNCTION_SETTINGS) if (!isDeepStrictEqual(pre?.j_function?.[k], post.j_function[k])) problems.push(`the function's ${k} changed`);
+  for (const k of JOURNEY_UNCHANGED) if (post[k] === undefined || !isDeepStrictEqual(pre?.[k], post[k])) problems.push(`${k} differs from the state before the change (or could not be read)`);
+  if (!isRecord(post.j_rows) || !isRecord(post.j_shapes) || post.j_shapes.drafts !== post.j_rows.drafts || post.j_shapes.published !== post.j_rows.published) {
+    problems.push('a stored draft or published copy does not have the fields the rules allow (or could not be read)');
+  }
+  return problems;
+}
+
+// What the functional checks of the journey (sql/verify_journey.sql) must
+// show. v: the result of that run; before, after: j_data of the snapshots
+// taken right before and right after it (nothing may be kept: the four
+// project tables hold as many rows as before).
+export const JOURNEY_VERIFY_ERRORS = Object.freeze({
+  shape: 'The website details of the project are invalid.',
+  notTheDraft: 'Only the saved draft of a project can be published.',
+  photoOnWebsite: 'This photo is shown on the website.',
+  deniedDrafts: 'permission denied for table project_website',
+});
+export const JOURNEY_VERIFY_TABLES = Object.freeze(['public.project_photos', 'public.project_published', 'public.project_website', 'public.projects']);
+export function judgeJourneyVerify(v, before, after) {
+  const problems = [];
+  const val = v?.values ?? {};
+  const is = (key, want) => { if (!isDeepStrictEqual(val[key], want)) problems.push(`${key}: ${JSON.stringify(val[key] ?? null)}, expected ${JSON.stringify(want)}`); };
+  if (v?.status !== 0) problems.push(`psql exit ${v?.status}`);
+  if (val.vj_people?.admin !== true) return [...problems, `no active administrator to check with: ${JSON.stringify(val.vj_people ?? null)}`];
+  is('vj_photos', { rows: 5 });
+  is('vj_plain_draft', { rows: 1, creator_is_caller: true, seven_fields: true });
+  is('vj_journey_saved', { rows: 1, editor_is_caller: true, eight_fields: true, as_sent: true });
+  is('vj_draft_kept', { rows: 1, journey_as_sent: true });
+  is('vj_publish', { rows: 1, publisher_is_caller: true, journey_as_sent: true });
+  is('vj_other_photo_removed', { rows: 1 });
+  is('vj_service_read', { rows: 1, eight_fields: true, five_places: true, places_are_chosen_photos: true });
+  is('vj_journey_removed', { rows: 1, seven_fields: true });
+  is('vj_published_without', { rows: 1, seven_fields: true });
+  is('vj_rows_inside', { own_drafts: 1, own_published: 1, own_with_journey: 0 });
+  if ('vj_service_drafts' in val) problems.push('vj_service_drafts: the service key was allowed to read the drafts');
+  // Exactly the expected refusals, nothing else: nine wrong journeys, a
+  // publish that is not the saved draft, the photo guard, the closed drafts.
+  const E = JOURNEY_VERIFY_ERRORS;
+  const want = [...Array.from({ length: 9 }, () => E.shape), E.notTheDraft, E.photoOnWebsite, E.deniedDrafts];
+  if (!isDeepStrictEqual(v?.errors ?? [], want)) problems.push(`refusals: ${JSON.stringify(v?.errors ?? [])}, expected ${JSON.stringify(want)}`.slice(0, 900));
+  for (const t of JOURNEY_VERIFY_TABLES) {
+    if (!Number.isInteger(before?.[t]?.rows) || before[t].rows !== after?.[t]?.rows) problems.push(`${t} does not hold as many rows as before the checks: ${JSON.stringify(before?.[t]?.rows ?? null)} → ${JSON.stringify(after?.[t]?.rows ?? null)}`);
+  }
+  return problems;
+}
+
 // ---- Process plumbing ----
 
 export function makeRunner({ conn, out, spawn = spawnSync, log = console.log }) {
@@ -2389,6 +2539,8 @@ export const PHASES = Object.freeze([
   { id: 'P19', title: 'Activity history: the check inside the transaction, then COMMIT (recording starts); then the checks from outside: inquiries, staff, website, activity history (rolled back); a recovery report if any of them fails' },
   { id: 'P20', title: 'Inquiry email (M2): readiness check, the existing checks (rolled back), and dry run with the check inside the transaction (ends in ROLLBACK; nothing kept)' },
   { id: 'P21', title: 'Inquiry email: the check inside the transaction, then COMMIT; then the checks from outside: inquiries, staff, website, inquiry email (rolled back); a recovery report if any of them fails' },
+  { id: 'P22', title: 'Build Journey (P3): readiness check, the existing checks (rolled back), and dry run (ends in ROLLBACK; nothing kept)' },
+  { id: 'P23', title: 'Build Journey (COMMIT), then the checks from outside: inquiries, staff, website, Build Journey (rolled back)' },
 ]);
 
 // The record of a stopped phase: its data, then ok: false and the problems
@@ -2993,6 +3145,76 @@ async function main() {
         stopIf('P21', [...data.steps.apply.problems, ...(data.m2Problems ?? []), ...(data.verifyProblems ?? []), ...(data.m2VerifyProblems ?? []),
           ...(data.steps.apply.problems.length === 0 ? data.schemaDiffProblems : [])], data);
         p21.done = true;
+        exportLabels.beforeJourney = 'E10_after_m2';
+      } else if (ph.id === 'P22') {
+        // The export to compare with: the one after M2 from this run, or,
+        // when the run starts here, the one P0 has just taken.
+        const base = exports.E10 ?? (from === 'P22' ? exports.E0 : null);
+        const ready = run.readOnly('P22_journey_snapshot', sql('journey_snapshot.sql'));
+        data.journey = ready.values;
+        data.journeyErrors = ready.errors;
+        data.readinessProblems = journeyReadiness(ready.values);
+        say(`  readiness: ${data.readinessProblems.length ? `PROBLEM: ${data.readinessProblems.join('; ')}` : 'as expected (the draft check has exactly its P2 text and settings; no stored draft or published copy has a journey; each has the seven fields)'}`);
+        stopIf('P22', data.readinessProblems, data);
+        // The existing checks first (inquiries, staff, website; everything
+        // rolled back): a fault that has nothing to do with this change
+        // stops here, before anything is tried.
+        verify('P22', 5, data);
+        stopIf('P22', data.verifyProblems, data);
+        data.steps.dry = change('P22', 'journey', 'dry');
+        stopIf('P22', data.steps.dry.problems, data);
+        data.state = state('P22_state').values;
+        data.journeyAfter = run.readOnly('P22_journey_snapshot_after', sql('journey_snapshot.sql')).values;
+        data.export = exports.E10b = run.exportE('E10_after_journey_dry_run');
+        // The dry run must leave everything as it was: the function text,
+        // every fingerprint and every stored row (per table).
+        data.dataChanges = journeyDataChanges(data.journey, data.journeyAfter);
+        say(`  stored rows after the dry run: ${data.dataChanges.length ? `PROBLEM: ${data.dataChanges.join('; ')}` : 'every table as before'}`);
+        stopIf('P22', isDeepStrictEqual(data.journeyAfter, data.journey) ? [] : ['the Build Journey snapshot after the dry run differs from the one before it (if people were working at that moment, start again later)'], data);
+        if (base) stopIf('P22', sameAs(exports.E10b, base) ? [] : ['the export after the Build Journey dry run differs from the export before it'], data);
+        else data.exportNotCompared = 'no export from before the dry run in this run';
+      } else if (ph.id === 'P23') {
+        data.before = run.readOnly('P23_before_journey', sql('journey_snapshot.sql')).values;
+        // Readiness again, right before the COMMIT: nothing is applied a
+        // second time or onto a database in an unexpected state.
+        data.readinessProblems = journeyReadiness(data.before);
+        say(`  readiness right before the change: ${data.readinessProblems.length ? `PROBLEM: ${data.readinessProblems.join('; ')}` : 'as expected'}`);
+        stopIf('P23', data.readinessProblems, data);
+        data.steps.apply = change('P23', 'journey', 'apply');
+        data.after = run.readOnly('P23_after_journey', sql('journey_snapshot.sql')).values;
+        data.committed = journeyCommitted(data.after);
+        say(`  committed: ${data.committed}`);
+        if (data.steps.apply.problems.length === 0) {
+          data.journeyProblems = judgeJourney(data.before, data.after);
+          say(`  Build Journey seen from outside: ${data.journeyProblems.length ? `PROBLEM: ${data.journeyProblems.join('; ')}` : 'as expected (only the text of the one function differs)'}`);
+          // Evidence (people may be working while this runs): the stored
+          // rows of every table, per table, before and after.
+          data.dataChanges = journeyDataChanges(data.before, data.after);
+          say(`  stored rows: ${data.dataChanges.length ? `CHANGED, compare by hand (people may have been working): ${data.dataChanges.join('; ')}` : 'every table as before'}`);
+          // The existing checks (inquiries, staff, website read paths).
+          verify('P23', 5, data);
+          say('  Build Journey checks: running…');
+          const v = run.readOnly('P23_verify_journey', sql('verify_journey.sql'));
+          data.verifyJourney = v.values;
+          data.verifyJourneyErrors = v.errors;
+          data.afterChecks = run.readOnly('P23_after_checks_journey', sql('journey_snapshot.sql')).values;
+          data.journeyVerifyProblems = judgeJourneyVerify(v, data.after?.j_data, data.afterChecks?.j_data);
+          say(`  Build Journey checks: ${data.journeyVerifyProblems.length ? `PROBLEM: ${data.journeyVerifyProblems.join('; ')}` : 'as expected, nothing kept'}`);
+        } else data.state = state('P23_state').values;
+        data.export = exports.E11 = run.exportE('E11_after_journey');
+        // Line by line: the change rewrites lines of one function; how many
+        // it removes and adds is known from the rehearsal.
+        const beforeText = run.savedSchema(exportLabels.beforeJourney ?? (from === 'P22' || from === 'P23' ? 'E0' : ''));
+        const afterText = run.savedSchema('E11_after_journey');
+        data.schemaDiff = beforeText && afterText ? lineDiff(beforeText, afterText) : null;
+        const diffAsExpected = isDeepStrictEqual(data.schemaDiff, { ...JOURNEY_SCHEMA_DIFF });
+        if (data.steps.apply.problems.length === 0) {
+          say(`  schema export: ${data.schemaDiff ? `${data.schemaDiff.removed} line(s) replaced by ${data.schemaDiff.added}${diffAsExpected ? ', as in the rehearsal' : ` — PROBLEM: the rehearsal had ${JOURNEY_SCHEMA_DIFF.removed} and ${JOURNEY_SCHEMA_DIFF.added}`}` : 'could not be compared line by line'}`);
+        }
+        data.localComparison = { expectedSchema: LOCAL_EXPECTED.afterJourney, matches: exports.E11.schema === LOCAL_EXPECTED.afterJourney };
+        say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (… + M2 + Build Journey)`);
+        stopIf('P23', [...data.steps.apply.problems, ...(data.journeyProblems ?? []), ...(data.verifyProblems ?? []), ...(data.journeyVerifyProblems ?? []),
+          ...(data.steps.apply.problems.length === 0 && !diffAsExpected ? ['the schema export after the Build Journey change does not differ from the export before it in the expected number of lines'] : [])], data);
       }
       phaseResult(ph.id, data);
       say(`  ${ph.id} done.`);

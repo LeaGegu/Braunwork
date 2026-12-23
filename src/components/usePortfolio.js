@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { projectGalleryPhotoIds } from '../../shared/projectWebsiteSpec.js'
 import { loadPortfolioProject, sharedPortfolio, sharedPortfolioProject } from '../data/portfolio.js'
 
 // The published projects for the Projects section.
@@ -47,7 +48,8 @@ export function usePortfolioProject(slug) {
   }
 }
 
-// The photos of the given projects, as far as their answers have arrived:
+// The gallery photos of the given projects (not the plan and site photos
+// of a Build Journey), as far as their answers have arrived:
 // { [slug]: [photoId, ...] }. Used where a part of the page shows more of a
 // project than its cover.
 export function usePortfolioPhotos(projects) {
@@ -60,7 +62,7 @@ export function usePortfolioPhotos(projects) {
     for (const slug of slugs.split('|')) {
       sharedPortfolioProject(slug).then((result) => {
         if (!active || result.status !== 'found') return
-        setPhotos((current) => (current[slug] ? current : { ...current, [slug]: result.project.photo_ids }))
+        setPhotos((current) => (current[slug] ? current : { ...current, [slug]: projectGalleryPhotoIds(result.project) }))
       })
     }
     return () => { active = false }

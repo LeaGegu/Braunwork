@@ -28,8 +28,10 @@ const card = (overrides = {}) => ({
   summary: 'A warm kitchen.',
   cover_photo_id: photoA,
   photo_count: 2,
+  journey: null,
   ...overrides,
 })
+const noJourney = { plan: null, site: null, turnover: null, before: null, after: null }
 
 function answer(status, payload) {
   const calls = []
@@ -71,6 +73,13 @@ test('the list: unusable entries are left out; anything but a list means "not av
   assert.deepEqual(list[1], card({ slug: 'second', year: null, photo_count: 1, summary: '', location: '' }))
   // Unknown extra fields from the server are not carried along.
   assert.equal('internal_notes' in normalizePortfolioCard({ ...card(), internal_notes: 'x' }), false)
+  // A Build Journey comes along with its well-formed photos only; an empty one is none.
+  assert.deepEqual(
+    normalizePortfolioCard(card({ journey: { plan: photoA, turnover: photoB, site: 'https://example.com/x.gif' } })).journey,
+    { ...noJourney, plan: photoA, turnover: photoB },
+  )
+  assert.equal(normalizePortfolioCard(card({ journey: noJourney })).journey, null)
+  assert.equal(normalizePortfolioCard(card({ journey: 'plan' })).journey, null)
 })
 
 test('one project: needs its photos, with the cover among them', () => {
@@ -79,6 +88,14 @@ test('one project: needs its photos, with the cover among them', () => {
   assert.deepEqual(project.photo_ids, [photoA, photoB])
   assert.equal(project.description, 'One.\n\nTwo.')
   assert.equal('summary' in project, false)
+  assert.equal(project.journey, null)
+  // A Build Journey keeps only photos the project itself names.
+  const other = '20000000-0000-4000-8000-00000000000c'
+  assert.deepEqual(
+    normalizePortfolioProject({ ...full, journey: { ...noJourney, plan: photoA, site: other, turnover: photoB } }).journey,
+    { ...noJourney, plan: photoA, turnover: photoB },
+  )
+  assert.equal(normalizePortfolioProject({ ...full, journey: { ...noJourney, plan: other } }).journey, null)
   assert.equal(normalizePortfolioProject({ ...full, photo_ids: [photoB] }), null)
   assert.equal(normalizePortfolioProject({ ...full, photo_ids: undefined }), null)
   assert.equal(normalizePortfolioProject(null), null)

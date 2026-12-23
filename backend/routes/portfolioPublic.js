@@ -1,6 +1,6 @@
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { isProjectSlug } from '../../shared/projectWebsiteSpec.js';
+import { isProjectSlug, projectGalleryPhotoIds } from '../../shared/projectWebsiteSpec.js';
 import {
   isWebsitePhotoId,
   WEBSITE_PHOTO_STORED_TYPE,
@@ -14,7 +14,9 @@ import {
 //   GET /project-photos/:photoId  a project photo, only while a published
 //                                 project names it
 // Only the published copies are read (services/portfolioStore.js): no
-// internal project field, no draft, no internal id. With the Portfolio
+// internal project field, no draft, no internal id. A project's Build
+// Journey (which of its published photos stand for the plan, the work on
+// site and the turnover, and a before/after pair) is part of that copy. With the Portfolio
 // switched off, /projects answers data: null (the site keeps its built-in
 // "coming soon" section), a single project and every photo answer 404.
 
@@ -43,7 +45,10 @@ function card(project) {
     year: project.year,
     summary: summaryOf(project.description),
     cover_photo_id: project.cover_photo_id,
-    photo_count: project.photo_ids.length,
+    // The photos of the gallery (a Build Journey's plan and site photos
+    // are shown in the journey, not there).
+    photo_count: projectGalleryPhotoIds(project).length,
+    journey: project.journey,
   };
 }
 
@@ -58,6 +63,7 @@ function detail(project) {
     description: project.description,
     cover_photo_id: project.cover_photo_id,
     photo_ids: project.photo_ids,
+    journey: project.journey,
   };
 }
 

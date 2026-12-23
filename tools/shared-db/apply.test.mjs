@@ -24,6 +24,8 @@ import {
   M2_ACL, M2_ALTERED_DELTA, M2_ALTERED_TABLES, M2_COMPOSED, M2_FUNCTIONS, M2_GATE_ERROR, M2_GATE_EXACT, M2_GATE_NOTICE, M2_GATE_UNCHANGED, M2_GRANTS,
   M2_NEW_TABLES, M2_SCHEMA_DIFF, M2_VERIFY_ERRORS, composeM2, judgeM2, judgeM2Verify, m2AlteredAfter, m2Committed, m2ComposeProblems, m2DataChanges,
   m2Expected, m2Readiness, m2RecoveryReport, m2SchemaDiffProblems, customersExpectedAfterA1,
+  JOURNEY_FUNCTION, JOURNEY_FUNCTION_MD5, JOURNEY_SCHEMA_DIFF, JOURNEY_VERIFY_ERRORS, JOURNEY_VERIFY_TABLES, journeyCommitted, journeyDataChanges, journeyReadiness,
+  judgeJourney, judgeJourneyVerify,
   stoppedRecord, lookupAddress, toolErrorLine,
 } from './apply.mjs';
 
@@ -47,9 +49,14 @@ const builtInPageContent = W2_INPUTS.seed;
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
 
-test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, then M2)', () => {
+test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, M2, then the Build Journey)', () => {
   assert.deepEqual(pinProblems(), []);
-  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2']);
+  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2', 'journey']);
+  // Build Journey (P3): the hand-written file that was rehearsed (proposed; not approved for the shared database).
+  assert.equal(CHANGES.journey.file, 'backend/sql/p3_project_journey.sql');
+  assert.equal(CHANGES.journey.sha256, '965297b4f064903ececfcdbba513ec1b786754594dcf81877c9da030b1a49fe9');
+  assert.equal(CHANGES.journey.commitLine, 340);
+  assert.deepEqual({ ...JOURNEY_SCHEMA_DIFF }, { removed: 2, added: 27 });
   // M2 (inquiry email): the hand-written file that was reviewed and rehearsed (not approved for the shared database).
   assert.equal(CHANGES.m2.file, 'backend/sql/m2_inquiry_email.sql');
   assert.equal(CHANGES.m2.sha256, 'de601d17197a3b95c7ae162ce7ddd94902fa9fdc92d853ae12b25fa04d4f37b5');
@@ -94,9 +101,10 @@ test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, P
     afterCustomers: '3cc420b952b319a16a56f7655909a7c7e57b0f47450770761215192f05b2d139',
     afterActivity: '6cd2dc2c7573bc0cf65b621da6b6cc1f3865fce5101f084a68670eed2b98da20',
     afterM2: '18a76aa6697c5bcdf9dbda9374deccddd4a7c3967d3da8a77812ce15bd674811',
+    afterJourney: '2afe72a4840d9888502617783391e1e089811f3661257801657ac99d07773003',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
-  assert.equal(pinProblems(REPO, changed).length, 10);
+  assert.equal(pinProblems(REPO, changed).length, 11);
 });
 
 test('dry runs: exact copies with only the final COMMIT line changed to ROLLBACK (line endings kept), no COMMIT left', () => {
@@ -316,7 +324,7 @@ test('verify.sql: the staff check runs as service_role inside a savepoint that i
 });
 
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
-  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21']);
+  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23']);
   // Customers: P16 runs the existing checks (rolled back) after its readiness
   // check and before its dry run, so a fault unrelated to Customers stops
   // there, before any change; P17 marks the change as started (for the
@@ -342,13 +350,26 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   const p20 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P20') {"), runnerSource.indexOf("} else if (ph.id === 'P21') {"));
   const order20 = ["stopIf('P20', data.readinessProblems, data);", "verify('P20', 5, data);", "stopIf('P20', data.verifyProblems, data);", "change('P20', 'm2', 'dry')"].map((s) => p20.indexOf(s));
   assert.ok(order20.every((i, k) => i > 0 && (k === 0 || i > order20[k - 1])), JSON.stringify(order20));
-  const p21 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P21') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const p21 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P21') {"), runnerSource.indexOf("} else if (ph.id === 'P22') {"));
   assert.ok(p21.indexOf("stopIf('P21', data.readinessProblems, data);") > 0);
   assert.ok(p21.indexOf("stopIf('P21', data.readinessProblems, data);") < p21.indexOf('p21.started = true;'));
   assert.ok(p21.indexOf('p21.started = true;') < p21.indexOf("change('P21', 'm2', 'apply')"));
   assert.ok(p21.lastIndexOf('p21.done = true;') > p21.lastIndexOf("stopIf('P21'"));
+  // The Build Journey: P22 runs the readiness check, then the existing checks, then its dry run, and stops on any
+  // difference afterwards; P23 checks readiness again right before the change and judges it from outside after it.
+  const p22 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P22') {"), runnerSource.indexOf("} else if (ph.id === 'P23') {"));
+  const order22 = ["stopIf('P22', data.readinessProblems, data);", "verify('P22', 5, data);", "stopIf('P22', data.verifyProblems, data);", "change('P22', 'journey', 'dry')",
+    "stopIf('P22', data.steps.dry.problems, data);", "stopIf('P22', isDeepStrictEqual(data.journeyAfter, data.journey)"].map((x) => p22.indexOf(x));
+  assert.ok(order22.every((i, k) => i > 0 && (k === 0 || i > order22[k - 1])), JSON.stringify(order22));
+  assert.ok(!p22.includes("'apply'"));
+  const p23 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P23') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const order23 = ["data.readinessProblems = journeyReadiness(data.before);", "stopIf('P23', data.readinessProblems, data);", "change('P23', 'journey', 'apply')",
+    'judgeJourney(data.before, data.after)', "verify('P23', 5, data);", "sql('verify_journey.sql')", 'judgeJourneyVerify(v, data.after?.j_data, data.afterChecks?.j_data)',
+    "stopIf('P23', [...data.steps.apply.problems, ...(data.journeyProblems ?? []), ...(data.verifyProblems ?? []), ...(data.journeyVerifyProblems ?? [])"].map((x) => p23.indexOf(x));
+  assert.ok(order23.every((i, k) => i > 0 && (k === 0 || i > order23[k - 1])), JSON.stringify(order23));
+  assert.equal(p23.split("change('P23'").length, 2);
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
-  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql']) {
+  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql', 'journey_snapshot.sql']) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
     assert.match(code, /^BEGIN READ ONLY;$/m, f);
@@ -363,7 +384,7 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(!/\b(TRUNCATE|DROP|ALTER|GRANT|REVOKE|DELETE)\b/i.test(vcode.replace(/'[^']*'/g, "''")));
   // The checks of Projects and of its website side: one transaction that
   // is always rolled back; they work only on rows they make themselves.
-  for (const f of ['verify_projects.sql', 'verify_portfolio.sql', 'verify_customers.sql', 'verify_activity.sql']) {
+  for (const f of ['verify_projects.sql', 'verify_portfolio.sql', 'verify_customers.sql', 'verify_activity.sql', 'verify_journey.sql']) {
     const text = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = text.split('\n').filter((l) => !/^\s*--/.test(l)).map((l) => l.replace(/\s+-- EXPECTED error.*$/, '')).join('\n');
     assert.match(code, /^BEGIN;$/m, f);
@@ -2359,6 +2380,195 @@ test('M2 SQL and its checks: one transaction; the checks keep nothing and name n
   for (const line of vcode.split('\n').filter((l) => /^SELECT 'vm_\w+'/.test(l))) assert.match(line, /^SELECT 'vm_\w+', jsonb_build_object\(/, line);
   assert.ok(!/INSERT INTO public\.(inquiries|staff_profiles|customers)\b/.test(vcode));
   assert.ok(!/\bUPDATE\b|\bDELETE\b/i.test(vcode.replace(/'[^']*'/g, "''")));
+});
+
+// ---- Build Journey (P3): P22/P23 ----
+
+// sql/journey_snapshot.sql before the change (shape as read in the rehearsal of 2026-12-23; the long lists shortened).
+const journeyBefore = () => ({
+  j_function: { count: 1, owner: 'postgres', acl: '{postgres=X/postgres}', config: '{search_path=""}', security_definer: false, search_path_empty: true, volatility: 'v',
+    returns: 'trigger', arguments: 0, api_roles_may_call: false, triggers: ['public.project_website:project_website_stamp:O'], md5: JOURNEY_FUNCTION_MD5.p2 },
+  j_other_functions: { count: 2, md5: 'f' }, j_tables: { count: 31, md5: 't' }, j_roles: { md5: 'r' }, j_memberships: { md5: 'm' }, j_schema_rights: { md5: 's' },
+  j_rows: { drafts: 2, published: 1 }, j_uses: { drafts: 0, published: 0 }, j_shapes: { drafts: 2, published: 1 }, j_leftovers: { count: 0 },
+  j_data: { 'public.projects': { rows: 2, md5: 'a' }, 'public.project_website': { rows: 2, md5: 'b' }, 'public.project_published': { rows: 1, md5: 'c' },
+    'public.project_photos': { rows: 9, md5: 'd' }, 'public.inquiries': { rows: 4, md5: 'e' } },
+});
+const journeyAfter = () => { const s = journeyBefore(); s.j_function.md5 = JOURNEY_FUNCTION_MD5.p3; return s; };
+
+test('Build Journey readiness: the draft check has exactly its P2 text and settings, no stored row has a journey; a second run stops here', () => {
+  assert.deepEqual(journeyReadiness(journeyBefore()), []);
+  const bad = (change, match) => {
+    const s = journeyBefore();
+    change(s);
+    const problems = journeyReadiness(s);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((s) => { s.j_function = { count: 0 }; }, /was not found \(the project website side is not applied\)/);
+  bad((s) => { s.j_function.md5 = 'other'; }, /does not have its P2 text/);
+  bad((s) => { s.j_function.owner = 'supabase_admin'; }, /owned by supabase_admin, not postgres/);
+  bad((s) => { s.j_function.security_definer = true; }, /settings of the function/);
+  bad((s) => { s.j_function.search_path_empty = false; }, /settings of the function/);
+  bad((s) => { s.j_function.api_roles_may_call = true; }, /an API role may call the function directly/);
+  bad((s) => { s.j_function.triggers.push('public.projects:other:O'); }, /not used by exactly the one draft trigger/);
+  bad((s) => { s.j_function.triggers = ['public.project_website:project_website_stamp:D']; }, /not used by exactly the one draft trigger/);
+  bad((s) => { s.j_uses.drafts = 1; }, /stored rows that already have a journey/);
+  bad((s) => { s.j_uses.published = 1; }, /stored rows that already have a journey/);
+  bad((s) => { s.j_shapes.drafts = 1; }, /does not have exactly the seven fields/);
+  bad((s) => { s.j_rows.published = null; }, /does not have exactly the seven fields/);
+  bad((s) => { s.j_leftovers.count = 1; }, /a table named p3_selftest exists/);
+  bad((s) => { delete s.j_roles; }, /j_roles could not be read/);
+  bad((s) => { s.j_data = {}; }, /the stored rows could not be read/);
+  assert.deepEqual(journeyReadiness(undefined), ['the Build Journey snapshot could not be read']);
+  assert.deepEqual(journeyReadiness({}), ['the Build Journey snapshot could not be read']);
+  // After the change: a second run stops at the readiness check, and nothing else is reported.
+  assert.deepEqual(journeyReadiness(journeyAfter()), ['the Build Journey is already applied (the function has its P3 text)']);
+});
+
+test('Build Journey: whether the change is there is told by the function text alone; stored rows compared table by table', () => {
+  assert.equal(journeyCommitted(journeyBefore()), 'no');
+  assert.equal(journeyCommitted(journeyAfter()), 'yes');
+  assert.equal(journeyCommitted({ j_function: { md5: 'other' } }), 'unknown');
+  assert.equal(journeyCommitted(undefined), 'unknown');
+  assert.deepEqual(journeyDataChanges(journeyBefore(), journeyAfter()), []);
+  const busy = journeyAfter();
+  busy.j_data['public.inquiries'] = { rows: 5, md5: 'z' };
+  delete busy.j_data['public.project_photos'];
+  assert.deepEqual(journeyDataChanges(journeyBefore(), busy), [
+    'public.inquiries: {"rows":4,"md5":"e"} → {"rows":5,"md5":"z"}', 'public.project_photos: {"rows":9,"md5":"d"} → null']);
+  assert.deepEqual(journeyDataChanges(undefined, journeyAfter()), ['the stored rows could not be read']);
+});
+
+test('judging the Build Journey from outside: the one function has the P3 text with owner, rights, settings and trigger as before; everything else as before', () => {
+  assert.deepEqual(judgeJourney(journeyBefore(), journeyAfter()), []);
+  // People working while it runs: more rows are not a problem of the change (they are reported as evidence).
+  const busy = journeyAfter();
+  busy.j_rows = { drafts: 3, published: 1 };
+  busy.j_shapes = { drafts: 3, published: 1 };
+  busy.j_uses = { drafts: 1, published: 0 };
+  busy.j_data['public.project_website'] = { rows: 3, md5: 'n' };
+  assert.deepEqual(judgeJourney(journeyBefore(), busy), []);
+  const bad = (change, match) => {
+    const a = journeyBefore();
+    const b = journeyAfter();
+    change(b, a);
+    const problems = judgeJourney(a, b);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((b) => { b.j_function.md5 = JOURNEY_FUNCTION_MD5.p2; }, /does not have the P3 text of the file/);
+  bad((b) => { b.j_function.md5 = 'other'; }, /does not have the P3 text of the file/);
+  bad((b) => { b.j_function.acl = '{postgres=X/postgres,anon=X/postgres}'; }, /the function's acl changed/);
+  bad((b) => { b.j_function.config = null; }, /the function's config changed/);
+  bad((b) => { b.j_function.owner = 'supabase_admin'; }, /owned by supabase_admin/);
+  bad((b) => { b.j_function.security_definer = true; }, /the function's security_definer changed/);
+  bad((b) => { b.j_function.triggers = []; }, /the function's triggers changed/);
+  for (const k of ['j_other_functions', 'j_tables', 'j_roles', 'j_memberships', 'j_schema_rights', 'j_leftovers']) {
+    bad((b) => { b[k] = { changed: true }; }, new RegExp(`${k} differs`));
+    bad((b) => { delete b[k]; }, new RegExp(`${k} differs`));
+  }
+  bad((b) => { b.j_shapes.drafts = 1; }, /does not have the fields the rules allow/);
+  bad((b, a) => { a.j_function.md5 = JOURNEY_FUNCTION_MD5.p3; }, /before the change: the Build Journey is already applied/);
+  assert.ok(judgeJourney(journeyBefore(), undefined).some((p) => /after the change could not be read/.test(p)));
+  assert.ok(judgeJourney(undefined, undefined).length >= 2);
+});
+
+test('judging the Build Journey checks: exact answers and exactly the twelve expected refusals; nothing kept', () => {
+  const E = JOURNEY_VERIFY_ERRORS;
+  const rows = () => Object.fromEntries(JOURNEY_VERIFY_TABLES.map((t, i) => [t, { rows: i, md5: 'x' }]));
+  const good = () => ({ status: 0, values: {
+    vj_people: { admin: true }, vj_photos: { rows: 5 }, vj_plain_draft: { rows: 1, creator_is_caller: true, seven_fields: true },
+    vj_journey_saved: { rows: 1, editor_is_caller: true, eight_fields: true, as_sent: true }, vj_draft_kept: { rows: 1, journey_as_sent: true },
+    vj_publish: { rows: 1, publisher_is_caller: true, journey_as_sent: true }, vj_other_photo_removed: { rows: 1 },
+    vj_service_read: { rows: 1, eight_fields: true, five_places: true, places_are_chosen_photos: true }, vj_journey_removed: { rows: 1, seven_fields: true },
+    vj_published_without: { rows: 1, seven_fields: true }, vj_rows_inside: { own_drafts: 1, own_published: 1, own_with_journey: 0 } },
+  errors: [...Array.from({ length: 9 }, () => E.shape), E.notTheDraft, E.photoOnWebsite, E.deniedDrafts] });
+  assert.equal(good().errors.length, 12);
+  assert.deepEqual(judgeJourneyVerify(good(), rows(), rows()), []);
+  const bad = (change, match, before = rows(), after = rows()) => {
+    const v = good();
+    change(v);
+    const problems = judgeJourneyVerify(v, before, after);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((v) => { v.status = 3; }, /psql exit 3/);
+  bad((v) => { v.values.vj_people.admin = false; }, /no active administrator/);
+  bad((v) => { v.values.vj_photos.rows = 4; }, /vj_photos/);
+  bad((v) => { v.values.vj_plain_draft.seven_fields = false; }, /vj_plain_draft/);
+  bad((v) => { v.values.vj_journey_saved.as_sent = false; }, /vj_journey_saved/);
+  bad((v) => { delete v.values.vj_journey_saved; }, /vj_journey_saved: null/);
+  bad((v) => { v.values.vj_draft_kept.journey_as_sent = false; }, /vj_draft_kept/);
+  bad((v) => { v.values.vj_publish.rows = 0; }, /vj_publish/);
+  bad((v) => { v.values.vj_other_photo_removed.rows = 0; }, /vj_other_photo_removed/);
+  bad((v) => { v.values.vj_service_read.places_are_chosen_photos = false; }, /vj_service_read/);
+  bad((v) => { v.values.vj_journey_removed.seven_fields = false; }, /vj_journey_removed/);
+  bad((v) => { v.values.vj_published_without.rows = 0; }, /vj_published_without/);
+  bad((v) => { v.values.vj_rows_inside.own_with_journey = 1; }, /vj_rows_inside/);
+  bad((v) => { v.values.vj_service_drafts = { rows: 1 }; }, /the service key was allowed to read the drafts/);
+  // A wrong journey that was accepted is one refusal fewer; any other error text is one too many.
+  bad((v) => { v.errors.shift(); }, /refusals: /);
+  bad((v) => { v.errors.pop(); }, /refusals: /);
+  bad((v) => { v.errors.push('syntax error at or near "x"'); }, /refusals: /);
+  bad((v) => { v.errors[9] = E.shape; }, /refusals: /);
+  bad(() => {}, /public\.project_website does not hold as many rows as before the checks: 2 → 3/, rows(), { ...rows(), 'public.project_website': { rows: 3, md5: 'y' } });
+  bad(() => {}, /does not hold as many rows as before the checks: null/, null, null);
+  assert.ok(judgeJourneyVerify(undefined, undefined, undefined).length >= 2);
+});
+
+test('Build Journey SQL: one transaction that replaces one function; the pinned hashes are the texts in the files; the rollback holds the P2 text; the checks keep nothing and name nobody', () => {
+  const md5 = (t) => createHash('md5').update(t).digest('hex');
+  // The text of the function as PostgreSQL stores it: everything between the two $$ marks.
+  const body = (text, statement) => {
+    const at = text.indexOf(`${statement} braunwork_private.project_website_stamp()\n`);
+    assert.ok(at > 0, statement);
+    assert.equal(text.indexOf(`${statement} braunwork_private.project_website_stamp()\n`, at + 1), -1, statement);
+    const open = text.indexOf('AS $$', at);
+    const close = text.indexOf('\n$$;', open);
+    assert.ok(open > at && close > open, statement);
+    return text.slice(open + 'AS $$'.length, close + 1);
+  };
+  const sqlText = bytes('journey').toString('utf8');
+  assert.ok(!sqlText.includes('\r'));
+  assert.equal(JOURNEY_FUNCTION, 'braunwork_private.project_website_stamp()');
+  const lines = sqlText.split('\n');
+  assert.equal(lines.filter((l) => l === 'BEGIN;').length, 1);
+  assert.equal(lines[CHANGES.journey.commitLine - 1], CHANGES.journey.commitText);
+  assert.equal(lines.filter((l) => /^(COMMIT|ROLLBACK)\b/.test(l)).length, 1);
+  const p2Body = body(bytes('projectWebsite').toString('utf8').replace(/\r\n/g, '\n'), 'CREATE FUNCTION');
+  const p3Body = body(sqlText, 'CREATE OR REPLACE FUNCTION');
+  assert.equal(md5(p2Body), JOURNEY_FUNCTION_MD5.p2);
+  assert.equal(md5(p3Body), JOURNEY_FUNCTION_MD5.p3);
+  // The script itself checks for the same two texts: the P2 text before (the P3 text there means "already applied"), the P3 text after.
+  const uses = (text, hash) => text.split(`'${hash}'`).length - 1;
+  assert.deepEqual([uses(sqlText, JOURNEY_FUNCTION_MD5.p2), uses(sqlText, JOURNEY_FUNCTION_MD5.p3)], [1, 2]);
+  // Outside the function text and the self-test's temporary table, the script creates, alters, grants and drops nothing.
+  assert.equal(sqlText.split(p3Body).length, 2);
+  const code = sqlText.replace(p3Body, '').split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.deepEqual(code.match(/\b(CREATE|DROP|ALTER|GRANT|REVOKE|TRUNCATE)\b[^\n]*/g).map((l) => l.replace(/\s+/g, ' ').trim()), [
+    'CREATE OR REPLACE FUNCTION braunwork_private.project_website_stamp()',
+    'CREATE TEMPORARY TABLE p3_selftest (',
+    'DROP;', // the end of that statement: ") ON COMMIT DROP;"
+    'CREATE TRIGGER p3_selftest_stamp BEFORE INSERT OR UPDATE ON pg_temp.p3_selftest',
+    'DROP TABLE pg_temp.p3_selftest;',
+  ]);
+  assert.ok(!/\b(DELETE FROM|UPDATE|INSERT INTO) (public|braunwork_private|auth|storage)\./.test(code));
+  // The rollback: one transaction, refuses while a journey is stored, and holds the P2 text character for character.
+  const back = fs.readFileSync(path.join(REPO, 'backend', 'sql', 'p3_project_journey_rollback.sql'), 'utf8');
+  assert.ok(!back.includes('\r'));
+  assert.equal(createHash('sha256').update(back).digest('hex'), '167e2865487032a3c5926d1c6a7ab5173fc18721cc43fa28f2b9477a169d93ce');
+  assert.equal(back.split('\n').filter((l) => l === 'BEGIN;').length, 1);
+  assert.equal(back.split('\n').filter((l) => /^(COMMIT|ROLLBACK)\b/.test(l)).length, 1);
+  assert.equal(body(back, 'CREATE OR REPLACE FUNCTION'), p2Body);
+  assert.deepEqual([uses(back, JOURNEY_FUNCTION_MD5.p3), uses(back, JOURNEY_FUNCTION_MD5.p2)], [1, 2]);
+  assert.match(back, /RAISE EXCEPTION 'P3 rollback refused: % website draft\(s\) and % published project\(s\) have a Build Journey\. This script never deletes them\.'/);
+  const backCode = back.replace(p2Body, '').split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.deepEqual(backCode.match(/\b(CREATE|DROP|ALTER|GRANT|REVOKE|TRUNCATE|DELETE|UPDATE|INSERT)\b[^\n]*/g).map((l) => l.replace(/\s+/g, ' ').trim()),
+    ['CREATE OR REPLACE FUNCTION braunwork_private.project_website_stamp()']);
+  // The checks: one transaction that is always rolled back, roles set back, every refusal marked.
+  const v = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', 'verify_journey.sql'), 'utf8').replace(/\r\n/g, '\n');
+  const vcode = v.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.equal([...v.matchAll(/-- EXPECTED error/g)].length, 12);
+  assert.equal(vcode.split('SET LOCAL ROLE ').length - 1, vcode.split('RESET ROLE;').length - 1);
+  for (const line of vcode.split('\n').filter((l) => /^SELECT 'vj_\w+'/.test(l))) assert.match(line, /^SELECT 'vj_\w+', jsonb_build_object\(/, line);
+  assert.ok(!/@(?!>)|\b[0-9a-f]{8}-[0-9a-f]{4}-/.test(vcode), 'no address and no fixed ID in the checks');
 });
 
 test('a stopped phase is recorded as not ok, with its problems', () => {

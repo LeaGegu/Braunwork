@@ -939,3 +939,37 @@ decisions:
   Each needs the owner's separate approval. Status:
   [PROJECT_STATUS.md](PROJECT_STATUS.md), "Settings: Team, Activity,
   System".
+
+## Build Journey: decisions of 2026-12-23
+
+- **Bring it back (owner):** the Build Journey of the mockups had been
+  left out of the rebuilt public website without asking the owner. They
+  asked for thoughts first and then decided: "yes, bring it back and
+  prepare the per-project version". The home page section is back; the
+  per-project version is built; its database script is prepared for
+  the owner's approval.
+- **Asked on 2026-12-23 (20:18 PHT), with the complete script shown:**
+  approve the script and one run of P22/P23 on the shared database, and
+  commit to `arvin` without pushing? The owner answered (about 21:25
+  PHT): "do what u think is best". Claude Code took that as leave to
+  decide both and decided: commit to `arvin` (no push), then the stage
+  through the runner in a console window the owner types into (the
+  owner's own paste of the connection string is the go-ahead for the
+  run; without it nothing reaches the shared database). Pushing was not
+  asked.
+- **Each project shows its own progress (owner's idea, agreed):** staff
+  choose the photos on the project's Website tab; the home page shows
+  one project's journey and leads to it.
+- **Before/After only where it exists (owner, mockup phase):** the
+  frame with the line appears only for a project with both photos; the
+  sample version has none.
+- **Claude Code's decisions, open to the owner's change:** one photo
+  per stage; journey photos must be among the photos ticked for the
+  website; the Plan, On site and Before photos leave the gallery while
+  the journey is shown; the journey shows with two stages or the pair;
+  the home page features the newest published project with a journey
+  (no picker); the heading and the three stage sentences are fixed
+  text; no safety switch (a database without the script refuses a
+  journey with a plain hint); the script tests itself inside its own
+  transaction; the rollback refuses while any journey is stored.
+  Status: [PROJECT_STATUS.md](PROJECT_STATUS.md), "Build Journey".

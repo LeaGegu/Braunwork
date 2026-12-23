@@ -54,6 +54,9 @@ const websiteDisabledResponse = {
 const WEBSITE_UNAVAILABLE = 'Unable to load the website details right now. Please try again.';
 const WEBSITE_SAVE_UNAVAILABLE = 'The website details could not be saved right now. Please try again.';
 const WEBSITE_CONFLICT = 'Someone else changed the website details in the meantime. Reload them and try again.';
+// The Build Journey is a later field (backend/sql/p3_project_journey.sql);
+// a database without it refuses a draft that has one.
+const JOURNEY_NOT_READY = 'The Build Journey cannot be saved on this system yet. Set its photos to "Not shown" to save the rest.';
 const PUBLISH_FORBIDDEN = 'Only an administrator can publish or unpublish a project.';
 const PUBLISH_UNAVAILABLE = 'The project could not be published right now. Nothing on the website changed. Please try again.';
 const photoMessages = {
@@ -379,7 +382,9 @@ export function createProjectsRouter({
         return res.status(403).json({ success: false, message: FORBIDDEN });
       }
       if (saved.error.code === '23514') {
-        return res.status(400).json({ success: false, message: 'The website details are invalid.' });
+        return res.status(400).json(value.journey
+          ? { success: false, code: 'JOURNEY_NOT_READY', message: JOURNEY_NOT_READY }
+          : { success: false, message: 'The website details are invalid.' });
       }
       if (saved.error.code === '23503') {
         return res.status(404).json({ success: false, message: NOT_FOUND });

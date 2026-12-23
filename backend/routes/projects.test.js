@@ -591,6 +591,46 @@ test('draft save: refused bodies, foreign photos and a draft someone else change
   }
 });
 
+test('save draft: the Build Journey is stored with the draft; an empty one is not stored', async () => {
+  const none = { plan: null, site: null, turnover: null, before: null, after: null };
+  const journey = { ...none, plan: photoB, turnover: photoId };
+  const two = websiteContent({ photo_ids: [photoId, photoB] });
+  await withServer({
+    portfolio: true,
+    storeResults: { get: withPhotos, saveWebsiteDraft: { data: draftOf(), error: null } },
+    run: async (url, { calls }) => {
+      const saved = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: { ...two, journey } });
+      assert.equal(saved.status, 200);
+      assert.deepEqual(calls.at(-1), { method: 'saveWebsiteDraft', args: [projectId, null, { ...two, journey }] });
+      // Nothing chosen: the seven fields are stored, as before the journey existed.
+      const empty = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: { ...two, journey: none } });
+      assert.equal(empty.status, 200);
+      assert.deepEqual(calls.at(-1), { method: 'saveWebsiteDraft', args: [projectId, null, two] });
+      // A journey photo must be one of the chosen photos.
+      const before = writes(calls).length;
+      const refused = await send(`${url}/${projectId}/website`, 'PUT', {
+        expected_updated_at: null,
+        content: { ...websiteContent(), journey },
+      });
+      assert.equal(refused.status, 400);
+      assert.ok((await refused.json()).errors.journey);
+      assert.equal(writes(calls).length, before);
+    },
+  });
+  // A database that does not have the field yet refuses it: a plain hint.
+  await withServer({
+    portfolio: true,
+    storeResults: { get: withPhotos, saveWebsiteDraft: { data: null, error: { code: '23514' } } },
+    run: async (url) => {
+      const response = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: { ...two, journey } });
+      assert.equal(response.status, 400);
+      const body = await response.json();
+      assert.equal(body.code, 'JOURNEY_NOT_READY');
+      assert.match(body.message, /Build Journey/);
+    },
+  });
+});
+
 test('publish: administrators only; a project editor cannot publish', async () => {
   for (const options of [{ role: 'staff' }, { role: 'staff', canManageProjects: true }]) {
     await withServer({

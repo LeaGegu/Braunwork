@@ -263,7 +263,7 @@ try {
   const list1 = await visitor(ON, '/api/website/projects')
   const page1 = await visitor(ON, '/api/website/projects/sample-closet-build')
   check('public list: the project with its public fields only',
-    list1.body.data.length === 1 && JSON.stringify(Object.keys(list1.body.data[0]).sort()) === JSON.stringify(['category', 'category_label', 'cover_photo_id', 'location', 'photo_count', 'slug', 'summary', 'title', 'year']), list1.body.data)
+    list1.body.data.length === 1 && JSON.stringify(Object.keys(list1.body.data[0]).sort()) === JSON.stringify(['category', 'category_label', 'cover_photo_id', 'journey', 'location', 'photo_count', 'slug', 'summary', 'title', 'year']) && list1.body.data[0].journey === null, list1.body.data)
   check('public page data: no internal id, notes, dates or status',
     page1.status === 200 && !JSON.stringify(page1.body).includes(before.id) && !/internal_notes|start_date|expected_completion|status|created_|updated_/.test(JSON.stringify(page1.body)) &&
     !JSON.stringify(page1.body).includes('Sample closet.'), page1.body)
@@ -356,7 +356,9 @@ try {
   await sleep(700)
   check('project page: the main menu leads back to the home page sections', (await js(`Math.abs(document.getElementById('contact').getBoundingClientRect().top) < 60`)))
   await js(`[...document.querySelectorAll('.bw-nav-links a')].find((b) => b.textContent.trim() === 'Projects').click()`)
-  await sleep(900)
+  // (The scroll takes about a second on the long home page: wait for the landing, not for a fixed time.)
+  await waitFor(`Math.abs(document.getElementById('projects').getBoundingClientRect().top) < 60`, 4000)
+  await sleep(300)
   check('home: the Projects menu item still scrolls to the section', (await js(`Math.abs(document.getElementById('projects').getBoundingClientRect().top) < 60`)))
 
   // A failing backend: the visitor gets a clear state, never a broken page.
@@ -445,6 +447,203 @@ try {
   check('unpublish: the home page is back to "coming soon"', (await has('Portfolio coming soon.')) && !(await has('Walnut closet build')))
   await open(`${ON}/portfolio/sample-closet-build`)
   check('unpublish: the old project address says "not found"', await waitText('Project not found'))
+
+  // ================= Build Journey =================
+  // Nothing is published at this point: the home page shows the three
+  // stages with labelled sample pictures.
+  const [j1, j2, j3] = before.photo_ids
+  const sameJourney = (found, want) => Boolean(found) && Object.keys(found).length === 5 && ['plan', 'site', 'turnover', 'before', 'after'].every((key) => found[key] === want[key])
+  const fullJourney = { plan: j1, site: j2, turnover: j3, before: j1, after: j3 }
+  const journeyChoices = (root) => js(`[...document.querySelectorAll(${q(root + ' .ls17 button')})].map((b) => b.querySelector('strong').textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : ''))`)
+  const journeyFrames = (root) => js(`[...document.querySelectorAll(${q(root + ' .vw17 > .pc17')})].map((f) => (f.hasAttribute('data-hidden') || getComputedStyle(f).visibility === 'hidden' ? 'h' : 's')).join('')`)
+  // The picture frame and the list beside it: width and height of each, and whether the frame's coming-in has ended.
+  const journeyBox = (root) => js(`(() => { const f = document.querySelector(${q(root + ' .vw17')}); const l = document.querySelector(${q(root + ' .ls17')}); const a = f.getBoundingClientRect(); const b = l.getBoundingClientRect(); return { frame: [Math.round(a.width), Math.round(a.height)], list: [Math.round(b.width), Math.round(b.height)], moving: f.getAnimations().some((x) => x.playState === 'running') } })()`)
+  const pressChoice = (root, index) => js(`(() => { const b = document.querySelectorAll(${q(root + ' .ls17 button')})[${index}]; if (!b) return false; b.click(); return true })()`)
+  await open(`${ON}/`)
+  await waitFor(`document.querySelector('#journey .bw-journey .st17')`)
+  await scrollTo('#journey .bw-journey')
+  await waitFor(`(() => { const img = document.querySelector('#journey .pc17:not([data-hidden]) img'); return Boolean(img && img.complete && img.naturalWidth > 0) })()`, 8000)
+  check('journey, home with nothing published: the section sits between Projects and Process, with its label and heading',
+    (await js(`Boolean(document.getElementById('projects').compareDocumentPosition(document.getElementById('journey')) & 4) && Boolean(document.getElementById('journey').compareDocumentPosition(document.getElementById('process')) & 4)`)) &&
+    (await text('#journey .kick')) === 'Build Journey' && (await text('#journey .sh16')).includes('From groundbreaking') && (await text('#journey .sh16')).includes('to turnover.'))
+  check('journey, home with nothing published: three stages, the first one shown, labelled sample pictures, no project named and no before/after',
+    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Plan*', 'On site', 'Turnover']) && (await journeyFrames('#journey')) === 'shh' && (await has('here with sample images')) &&
+    (await js(`document.querySelectorAll('#journey .pc17 .bw-sample').length`)) === 3 && !(await js(`Boolean(document.querySelector('#journey a.jl27, #journey .cmp'))`)), await journeyChoices('#journey'))
+  await pressChoice('#journey', 1)
+  await sleep(500)
+  check('journey, home: choosing a stage shows its picture and marks the choice',
+    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Plan', 'On site*', 'Turnover']) && (await journeyFrames('#journey')) === 'hsh' &&
+    (await text('#journey .pc17:not([data-hidden]) .tg17')) === '02 · On site', [await journeyChoices('#journey'), await journeyFrames('#journey')])
+  check('journey, home: no sideways scrolling', await noOverflow())
+  await sleep(1500)
+  const homeBox = await journeyBox('#journey')
+  check('journey, home: the picture is a 3:2 frame and the list beside it is exactly as tall (no hollow space)',
+    !homeBox.moving && Math.abs(homeBox.frame[1] - homeBox.frame[0] * 2 / 3) <= 2 && Math.abs(homeBox.frame[1] - homeBox.list[1]) <= 2 && homeBox.frame[0] > homeBox.list[0], homeBox)
+  await shot('journey-1440-home-sample')
+  await js('window.scrollTo(0, 0)')
+  await js(`[...document.querySelectorAll('.bw-nav-links a')].find((b) => b.textContent.trim() === 'Build Journey').click()`)
+  await waitFor(`Math.abs(document.getElementById('journey').getBoundingClientRect().top) < 60`, 4000)
+  await sleep(300)
+  check('journey, home: "Build Journey" in the top bar leads to the section', (await js(`Math.abs(document.getElementById('journey').getBoundingClientRect().top) < 60`)), await js(`document.getElementById('journey').getBoundingClientRect().top`))
+
+  // ---- The Build Journey card of the Website tab ----
+  const place = (key) => `document.getElementById('project-website-journey-${key}')`
+  const choosePlace = (key, photoId) => js(`(() => { const el = ${place(key)}; if (!el || el.disabled || ![...el.options].some((o) => o.value === ${q(photoId)})) return false; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, ${q(photoId)}); el.dispatchEvent(new Event('change', { bubbles: true })); return true })()`)
+  const placeValues = () => js(`['plan', 'site', 'turnover', 'before', 'after'].map((key) => document.getElementById('project-website-journey-' + key)?.value ?? null)`)
+  const journeyNote = () => js(`document.getElementById('project-website-journey')?.parentElement.querySelector('small')?.textContent ?? null`)
+  await login(ON, 'admin@example.com')
+  await openProject()
+  await openWebsiteTab()
+  await waitFor(`document.querySelectorAll('.adm-ps-photo').length === 3`)
+  check('journey card: five places, each "Not shown" at first, offering only the photos chosen for the website',
+    (await js(`[...document.querySelectorAll('.adm-ps-journey label')].map((l) => l.textContent.trim()).join('|')`)) === 'Plan|On site|Turnover|Before|After' &&
+    JSON.stringify(await placeValues()) === JSON.stringify(['', '', '', '', '']) && (await journeyNote()) === 'Optional · not used' &&
+    (await js(`[...${place('plan')}.options].map((o) => o.value).sort().join()`)) === ['', j1, j3].sort().join(), [await placeValues(), await journeyNote()])
+  if ((await chosen())[1] === 'off') await tick(1)
+  await waitFor(`${place('plan')}.options.length === 4`)
+  await choosePlace('plan', j1)
+  check('journey card: one photo alone is "not shown yet", and the page says what is missing',
+    (await journeyNote()) === 'Not shown yet' && (await has('Not shown yet: the Build Journey needs two stages, or both Before and After.')), await journeyNote())
+  await choosePlace('site', j1)
+  await clickButton('Save draft')
+  await waitText('Use a different photo for each stage of the Build Journey.')
+  check('journey card: the same photo for two stages is refused with a message; nothing saved',
+    (await has('Use a different photo for each stage of the Build Journey.')) && !(await state(ON, PROJECT)).website.draft.content.journey)
+  await choosePlace('site', j2)
+  await choosePlace('turnover', j3)
+  await choosePlace('before', j1)
+  await clickButton('Save draft')
+  await waitText('Choose both a Before and an After photo, or neither.')
+  check('journey card: a Before photo without an After photo is refused with a message; nothing saved',
+    (await has('Choose both a Before and an After photo, or neither.')) && !(await state(ON, PROJECT)).website.draft.content.journey)
+  await choosePlace('after', j3)
+  check('journey card: with the stages and the pair chosen it says "Shown on the project page", each place with its small picture',
+    (await journeyNote()) === 'Shown on the project page' && JSON.stringify(await placeValues()) === JSON.stringify([j1, j2, j3, j1, j3]) &&
+    (await waitFor(`document.querySelectorAll('.adm-ps-stage .pic img').length === 5`)), [await journeyNote(), await placeValues()])
+  // A photo that is taken off the website leaves the journey too.
+  await tick(1)
+  await sleep(200)
+  check('journey card: unticking a photo empties the place that used it', JSON.stringify(await placeValues()) === JSON.stringify([j1, '', j3, j1, j3]), await placeValues())
+  await tick(1)
+  await waitFor(`${place('site')}.options.length === 4`)
+  await choosePlace('site', j2)
+  await shot('journey-1440-tab-card')
+  // A database that does not have the Build Journey script yet refuses it.
+  await js(`fetch(${q(`${ON}/__test/journey-not-ready`)})`)
+  await clickButton('Save draft')
+  await waitText('The Build Journey cannot be saved on this system yet.')
+  check('journey card: a system without the database change says so plainly; nothing saved, the choices stay',
+    (await has('Set its photos to "Not shown" to save the rest.')) && !(await state(ON, PROJECT)).website.draft.content.journey &&
+    JSON.stringify(await placeValues()) === JSON.stringify([j1, j2, j3, j1, j3]))
+  await clickButton('Save draft')
+  await waitText('Draft saved. Nothing is public yet.')
+  const journeyDraft = (await state(ON, PROJECT)).website
+  check('journey card: saved with the draft, exactly as chosen; nothing public',
+    sameJourney(journeyDraft.draft.content.journey, fullJourney) && journeyDraft.published === null &&
+    (await visitor(ON, '/api/website/projects')).body.data.length === 0, journeyDraft.draft.content)
+
+  // ---- Preview ----
+  await clickButton('Preview')
+  await waitFor(`document.querySelector('dialog.adm-ps-preview[open] #project-journey .st17')`)
+  const inPreview = 'dialog.adm-ps-preview[open] #project-journey'
+  check('journey preview: the three stages and the before/after choice, the first stage shown',
+    JSON.stringify(await journeyChoices(inPreview)) === JSON.stringify(['Plan*', 'On site', 'Turnover', 'Before / After']) && (await journeyFrames(inPreview)) === 'shhh' &&
+    (await text(inPreview + ' .kick')) === 'Build Journey', [await journeyChoices(inPreview), await journeyFrames(inPreview)])
+  check('journey preview: the gallery leaves the plan, site and "before" photos to the journey (the cover stays)',
+    (await js(`document.querySelectorAll('dialog.adm-ps-preview[open] .bw-pf-gallery .ph19').length`)) === 1)
+  await shot('journey-1440-preview')
+  await clickDialog('Close preview')
+  await sleep(200)
+
+  // ---- Publish, then the public site ----
+  // (Published again under its new title, the project gets a new public address.)
+  await clickButton('Publish')
+  await waitFor(`document.querySelector('dialog[open]')`)
+  await clickDialog('Publish')
+  const journeyWentPublic = await waitText('Published. The project is on the public website now.')
+  check('journey: a draft with a Build Journey can be published', journeyWentPublic && (await websiteState()) === 'Published', [await websiteState(), await buttonState('Publish'), (await text('dialog[open]')).slice(0, 200), (await text('.adm-alert, [role=alert]')).slice(0, 200)])
+  const journeyList = await visitor(ON, '/api/website/projects')
+  const journeyPage = await visitor(ON, '/api/website/projects/walnut-closet-build')
+  check('journey published: visitors get the five places with the list and the page; the photo count is the gallery\'s',
+    sameJourney(journeyList.body.data?.[0]?.journey, fullJourney) && journeyList.body.data[0].photo_count === 1 &&
+    sameJourney(journeyPage.body.data?.journey, fullJourney) && journeyPage.body.data.photo_ids.length === 3, [journeyList.body, journeyPage.body])
+  const journeyPhotos = await Promise.all([j1, j2, j3].map((id) => visitor(ON, `/api/website/project-photos/${id}`)))
+  check('journey published: its photos are served to visitors', journeyPhotos.every((a) => a.status === 200 && a.type.startsWith('image/')), journeyPhotos.map((a) => a.status))
+  await openProjectTab()
+  await waitFor(`document.querySelectorAll('.adm-p-photo').length === 3`)
+  const journeyMarks = await js(`[...document.querySelectorAll('.adm-p-photo')].map((li) => (li.querySelector('.adm-tag.rm') ? 'website' : li.querySelector('button.rm') ? 'remove' : 'none'))`)
+  check('journey published: none of its photos can be removed from the project', JSON.stringify(journeyMarks) === JSON.stringify(['website', 'website', 'website']), journeyMarks)
+
+  await open(`${ON}/`)
+  await waitFor(`document.querySelector('#journey a.jl27')`)
+  await scrollTo('#journey .bw-journey')
+  await waitFor(`(() => { const img = document.querySelector('#journey .pc17:not([data-hidden]) img'); return Boolean(img && img.complete && img.naturalWidth > 0) })()`, 8000)
+  check('journey, home with a published journey: the section shows that project and leads to its page; no sample label, no "sample images" line',
+    (await text('#journey .sh16 p')).startsWith('Walnut closet build.') && (await js(`document.querySelector('#journey a.jl27').getAttribute('href')`)) === '/portfolio/walnut-closet-build' &&
+    !(await js(`Boolean(document.querySelector('#journey .bw-sample'))`)) && !(await has('here with sample images')) &&
+    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Plan*', 'On site', 'Turnover', 'Before / After']) &&
+    (await js(`document.querySelector('#journey .pc17:not([data-hidden]) img').src`)).includes(j1), [await text('#journey .sh16 p'), await journeyChoices('#journey')])
+  await shot('journey-1440-home-project')
+  await pressChoice('#journey', 3)
+  await waitFor(`(() => { const all = [...document.querySelectorAll('#journey .cmp img')]; return all.length === 2 && all.every((img) => img.complete && img.naturalWidth > 0) })()`, 8000)
+  const slider = `document.querySelector('#journey .cmp input[type=range]')`
+  const cutAt = () => js(`document.querySelector('#journey .cmp').style.getPropertyValue('--cut')`)
+  const cutBefore = await cutAt()
+  await js(`(() => { const el = ${slider}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '20'); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+  await sleep(200)
+  check('journey, home: "Before / After" shows both photos in one frame with a line that can be moved (also by keyboard: it is a slider)',
+    (await journeyFrames('#journey')) === 'hhhs' && cutBefore === '50%' && (await cutAt()) === '20%' && (await js(`${slider}.getAttribute('aria-label')`)) === 'Drag to compare before and after' &&
+    (await js(`[...document.querySelectorAll('#journey .cmp .tg')].map((x) => x.textContent).join('|')`)) === 'Before|After' &&
+    (await js(`document.querySelector('#journey .cmp .b img').src`)).includes(j1) && (await js(`document.querySelector('#journey .cmp .a img').src`)).includes(j3), [cutBefore, await cutAt(), await journeyFrames('#journey')])
+  await sleep(1200)
+  await shot('journey-1440-home-compare')
+  await js(`document.querySelector('#journey a.jl27').click()`)
+  await waitFor(`location.pathname === '/portfolio/walnut-closet-build' && document.querySelector('#project-journey .st17')`)
+  await scrollTo('#project-journey .bw-journey')
+  await waitFor(`(() => { const img = document.querySelector('#project-journey .pc17:not([data-hidden]) img'); return Boolean(img && img.complete && img.naturalWidth > 0) })()`, 8000)
+  check('journey, project page: "View project" leads there; the page has the journey with its stages and the pair, and the gallery without the journey\'s own photos',
+    JSON.stringify(await journeyChoices('#project-journey')) === JSON.stringify(['Plan*', 'On site', 'Turnover', 'Before / After']) && (await text('#project-journey .kick')) === 'Build Journey' &&
+    (await js(`document.querySelectorAll('.bw-pf-gallery .ph19').length`)) === 1 && !(await js(`Boolean(document.querySelector('#project-journey .bw-sample'))`)), await journeyChoices('#project-journey'))
+  await pressChoice('#project-journey', 2)
+  await sleep(500)
+  check('journey, project page: choosing "Turnover" shows the finished space', (await journeyFrames('#project-journey')) === 'hhsh' &&
+    (await js(`document.querySelector('#project-journey .pc17:not([data-hidden]) img').src`)).includes(j3) && (await noOverflow()), await journeyFrames('#project-journey'))
+  await sleep(1500)
+  const pageBox = await journeyBox('#project-journey')
+  check('journey, project page: the picture frame and the list of four choices are equally tall (no hollow space)',
+    !pageBox.moving && Math.abs(pageBox.frame[1] - pageBox.list[1]) <= 2 && pageBox.frame[1] >= Math.round(pageBox.frame[0] * 2 / 3) - 2, pageBox)
+  await shot('journey-1440-project')
+  await phone()
+  await open(`${ON}/portfolio/walnut-closet-build`)
+  await waitFor(`document.querySelector('#project-journey .st17')`)
+  await scrollTo('#project-journey .bw-journey')
+  await sleep(500)
+  await pressChoice('#project-journey', 3)
+  await sleep(500)
+  check('journey, phone: the project page has no sideways scrolling, and the choices work', (await noOverflow()) && (await journeyFrames('#project-journey')) === 'hhhs', await journeyFrames('#project-journey'))
+  await sleep(1200)
+  await shot('journey-390-project')
+  await open(`${ON}/`)
+  await waitFor(`document.querySelector('#journey a.jl27')`)
+  await scrollTo('#journey .bw-journey')
+  await sleep(600)
+  check('journey, phone: the home page has no sideways scrolling', await noOverflow())
+  await sleep(1200)
+  await shot('journey-390-home')
+  await desktop()
+
+  // ---- Taken off again: the home page goes back to its sample pictures ----
+  await login(ON, 'admin@example.com')
+  await openProject()
+  await openWebsiteTab()
+  await clickButton('Unpublish')
+  await waitFor(`document.querySelector('dialog[open]')`)
+  await clickDialog('Unpublish')
+  await waitText('Unpublished. The project is no longer on the public website.')
+  await open(`${ON}/`)
+  await waitFor(`document.querySelector('#projects .bw-soon')`)
+  check('journey, unpublished: the home page shows the sample stages again, and the journey photos are private again',
+    (await has('here with sample images')) && !(await js(`Boolean(document.querySelector('#journey a.jl27'))`)) && (await visitor(ON, `/api/website/project-photos/${j2}`)).status === 404)
 
   // ================= Signed out =================
   const anonymous = await js(`Promise.all([['GET', '/website'], ['PUT', '/website'], ['POST', '/website/publish'], ['POST', '/website/unpublish']].map(([method, suffix]) =>

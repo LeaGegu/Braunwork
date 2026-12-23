@@ -3672,8 +3672,9 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   page's closing band.
 - **Differs from the mockup, on purpose.** The sections still show
   labelled sample photos until Braunwork's own are uploaded; the
-  mockup's Build Journey and video reviews are left out (no real
-  content); the four further services show fixed sample photos chosen
+  mockup's video reviews are left out (no real content); its Build
+  Journey was left out too at first and came back the same evening at
+  the owner's request (see "Build Journey"); the four further services show fixed sample photos chosen
   by name (their own photo spots would be a database change, the
   owner's decision); a Home card's own photo is no longer visible
   inside the admin's Home picture (its photo editor still shows it).
@@ -3750,7 +3751,7 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   inside the test browser only (nothing uploaded) looked right. Not
   checked: the tab icon in a real browser tab, Safari, Firefox.
 - **Materials list opens and closes (2026-12-23, 18:05 PHT; committed
-  on `arvin`, not pushed).** The owner asked for the groups to be "collapseable and
+  as `598e12d` and pushed 18:06 PHT; browser checks 528/528).** The owner asked for the groups to be "collapseable and
   uncollapseable": a click on the open group closes it again (it shows
   a minus while open, a plus while closed); opening another group still
   closes the one that was open; all four may be closed. Before, the
@@ -3759,14 +3760,168 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   (the rules that hid the sign on the open group are gone). Looked at
   on the development site at 1488 and 390 px.
 
+## Build Journey: back on the home page; per-project version built; database script (P3) PROPOSED, not approved, not applied — 2026-12-23 (about 18:30–20:30 PHT); not committed
+
+The owner asked where the Build Journey of the mockups had gone (it had
+been left out of the rebuilt site without asking them) and whether each
+project should show its own progress. Asked for thoughts first, then:
+**"yes, bring it back and prepare the per-project version"**. That
+covers the home page section and PREPARING the per-project version with
+its database script for approval. **It does not cover running anything
+on the shared database, committing or pushing.**
+
+### What was built
+
+- **Home page section "Build Journey"** (`src/pages/Journey.jsx`,
+  between Projects and Process; "Build Journey" in the top bar). The
+  picture of the chosen stage and, beside it, the stages to choose from:
+  Plan, On site, Turnover (`src/site/BuildJourney.jsx`, words and rules
+  in `src/site/journey.js`). While no published project has a journey it
+  shows three labelled sample photos and says so ("here with sample
+  images"); it has no before/after there. Once a published project has a
+  journey, the section shows the newest such project with "View
+  project".
+- **Per project (Website tab):** a "Build Journey" card with five places
+  (Plan, On site, Turnover, Before, After), each "Not shown" or one of
+  the photos ticked for the website. The card says whether the journey
+  is used, "not shown yet" (it takes two stages, or the Before/After
+  pair) or shown. Unticking a photo empties its place.
+- **Project page:** a Build Journey section (`#project-journey`) with
+  the chosen stages and, with a Before and After photo, both in one
+  frame with a line to drag (a slider, so it works by keyboard too).
+  While the journey is shown, the Plan, On site and Before photos are
+  left out of the gallery (the cover, Turnover and After stay).
+- **Rules, in one place** (`shared/projectWebsiteSpec.js`): an optional
+  eighth public field `journey` with exactly the five places; each empty
+  or one of the chosen photos; the three stages different photos; Before
+  and After both or neither, and different. A journey with nothing
+  chosen is not stored at all. The backend checks the same
+  (`backend/routes/projects.js`), and the public routes hand the journey
+  to visitors (`backend/routes/portfolioPublic.js`; the photo count of
+  the list is the gallery's).
+- **No switch.** A database without the script refuses a draft that has
+  a journey; the page then says "The Build Journey cannot be saved on
+  this system yet. Set its photos to "Not shown" to save the rest."
+  (400 `JOURNEY_NOT_READY`). Everything else works as before.
+
+### The database script (P3): PROPOSED, not approved, not applied
+
+- `backend/sql/p3_project_journey.sql` (SHA-256
+  `965297b4f064903ececfcdbba513ec1b786754594dcf81877c9da030b1a49fe9`,
+  340 lines, final `COMMIT` on line 340) and
+  `p3_project_journey_rollback.sql` (`167e2865…a169d93ce`, 156 lines).
+- **It changes one thing:** the text of the one function that checks a
+  project's website draft, `braunwork_private.project_website_stamp()`
+  (the P2 text with three changes: the journey is allowed as an eighth
+  field and checked). No table, column, row, policy, grant, role or
+  other function changes; no stored draft or published project is
+  touched, and every stored one stays valid.
+- **Safeguards inside the script:** it runs only if the function has
+  exactly its P2 text, settings and owner and no stored row has a
+  journey; it tests the new function on a temporary table (20 journeys,
+  4 wrong field sets, an update) and stops on any wrong answer; it
+  compares owner, rights, settings, triggers and every other function
+  before and after; one transaction.
+- **Rollback:** puts the P2 text back character for character; refuses
+  while any draft or published project has a journey (it deletes
+  nothing).
+- **Runner:** phases P22 (readiness, the existing checks, dry run) and
+  P23 (`COMMIT`, a look from outside, the existing checks and the
+  journey checks, all rolled back) in `tools/shared-db/apply.mjs`
+  (`--from=P22`), with `tools/shared-db/sql/journey_snapshot.sql` and
+  `verify_journey.sql`. Structure after it in the rehearsals:
+  `2afe72a4…07773003` (`LOCAL_EXPECTED.afterJourney`; 2 lines of the
+  export replaced by 27).
+
+### Tests performed (this PC only; fake API; one throwaway container with fake data)
+
+- Frontend, shared and tools **366/366**
+  (`node --test src shared tools/website-sql tools/shared-db`); backend
+  **488/488**; lint clean; build passes; `git diff --check` clean.
+- Browser checks against the fake API **556/556** (Public 25, Website
+  page 203, Staff list 21, Projects 66, Project Website tab and
+  Portfolio 104, Customers 70, Dashboard 37, Settings 30). The portfolio
+  suite has 28 more checks: the home section with samples and with a
+  published journey, the card and its refusals, the "cannot be saved
+  yet" hint, preview, publish, the project page, the before/after line,
+  phone width, and taking it off again. Two older-style checks waited a
+  fixed 0.9 s for a top-bar scroll; the page is one section longer now
+  and the scroll takes a little over a second (measured: it lands
+  exactly on the section, no layout shift), so they wait for the landing
+  instead.
+- **Rehearsal on a throwaway container** (`bw-rehearsal-db`, brought to
+  today's state by the runner from P8: every stage "EQUALS the locally
+  tested state" through M2):
+  - `node tools/projects-sql/rehearse-p3.mjs`: **42/42**. Among them:
+    without the script a journey is refused; the dry run changes
+    nothing; the apply changes only the function text; a second run is
+    refused; **all 3,125 ways to fill the five places: the database
+    accepts exactly the 237 the website's rules accept and refuses the
+    other 2,888**; publish rules, the photo guard and the service key's
+    read cover the journey; the rollback refuses while a journey is
+    stored and afterwards gives the structure from before, byte for
+    byte.
+  - The runner `--rehearsal --auto-go --from=P22 --backup`: every line
+    as expected (dry run 0.6–0.8 s, apply 0.6 s, "committed: yes", every
+    table's rows as before, both check sets "as expected, nothing
+    kept"). A second run on the same container stopped at P22's
+    readiness check ("already applied"). After the rollback, a third run
+    ended "EQUALS the locally tested state" with the pinned hash.
+  - `node tools/projects-sql/stack-check-p3.mjs` (the real backend
+    routes through PostgREST, first without and then with the script):
+    **22/22**. Its first run showed 19/22: three checks of my own
+    expected five empty places where the backend rightly answers
+    `journey: null`; the checks were corrected, no backend change.
+  - The container and its network were removed afterwards; Docker
+    Desktop, started for this, was stopped again.
+- **Read-only look at the owner's running backend** (new code, the
+  shared database without the script; 20:13 PHT): the public list
+  answers with the one published project, `journey: null`, 7 photos.
+  Nothing was saved or changed there.
+- Looked at: the home section on the development site at 1440 and
+  390 px; in the fake-API pictures the card, the home section with
+  samples, the before/after frame of a project on the home page, and
+  the project page's journey at 1440 and 390 px. The journey inside the
+  admin preview was checked by the script only (the picture shows the
+  top of the preview).
+
+### Decisions that were Claude Code's (the owner can overrule each)
+
+One photo per stage; journey photos must be among the photos ticked for
+the website; Plan, On site and Before photos leave the gallery while the
+journey is shown; the journey shows with two stages or the pair; the
+home page features the newest published project with a journey (no
+picker); the sample version has no before/after; the heading and the
+three stage sentences are fixed text in the code; no safety switch; the
+script tests itself inside its own transaction; no check inside the
+runner's transaction and no recovery-report file for P23 (it stops and
+reports; the reviewed rollback exists); the rollback refuses while any
+journey is stored.
+
+### Not done, not verified
+
+- **The script is not approved and was never run on the shared
+  database.** Until it is, a journey cannot be saved on the live system
+  (the page says so).
+- The signed-in real admin page (only the fake API's was seen); a real
+  phone, Safari, Firefox; 768 and 1024 px for the new section.
+- No project has a journey: Valle Verde Residence has none, and its
+  nine photos are finished-work photos from the company profile.
+  Braunwork has to supply progress photos (a plan, the site, the
+  finished space, and a before/after of the same spot where it exists).
+- The three sample photos of the home section are labelled stock photos
+  to replace before launch.
+- Nothing of this is committed.
+
 ## Next steps
 
 - **2026-12-23:** the public website was rebuilt in the design the
   owner approved (see "Public website rebuilt in the approved dark
-  design"; committed on `arvin` at the owner's request, not pushed);
-  next: the owner's look at it on this PC and any changes they ask
-  for; Braunwork's own photos and an official light logo are still
-  needed.
+  design"; committed and pushed that day) and the Build Journey came
+  back that evening (see "Build Journey"; not committed). Next: the
+  owner's look at the Build Journey and their decision on its database
+  script (P22/P23); Braunwork's own photos, progress photos for a
+  project's journey and an official light logo are still needed.
 - **Execution order since 2026-12-12 (owner):** one Admin page at a time;
   Website Management first, then Projects, the Project Website tab and
   Portfolio, Customers, Dashboard, Staff/Settings/Audit, production
