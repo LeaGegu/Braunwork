@@ -1233,9 +1233,8 @@ html body .bw-site .ls26 li { padding: 10px 0 11px; border-top: 1px solid var(--
 html body .bw-site .ls26 li::before { content: none; }
 html body .bw-site .ls26 li:first-child { border-top: 0; padding-top: 0; }
 html body .bw-site .ls26 li:last-child { padding-bottom: 26px; }
-html body .bw-site .it26.on .x { opacity: 0; }
-html body .bw-site .it26 .x { transition: opacity .25s; }
-html body .bw-site .it26.on > button { cursor: default; }
+/* An open group shows a minus (the plus with its upright bar turned flat)
+   and closes with a click. */
 @keyframes r27row { from { opacity: 0; transform: translateY(9px); } }
 html body .bw-site.mo24 .it26.on .ls26 li { animation: r27row .55s cubic-bezier(.2,.7,.2,1) calc(var(--k, 0) * 65ms + .18s) backwards; }
 html body .bw-site.mo24 .ddp[data-hidden] { display: block !important; visibility: hidden; pointer-events: none; opacity: 0; clip-path: inset(0 -40px 100% -40px); transform: translateY(-8px); transition: clip-path .2s cubic-bezier(.4,0,.7,.4), opacity .18s ease, transform .2s ease, visibility 0s .2s; }

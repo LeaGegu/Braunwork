@@ -1680,7 +1680,9 @@ the earlier warm ivory and bronze look ("Contemporary Luxury", approved
   each). The four further services show fixed sample photos chosen by
   name (`furtherServicePhotoKey`); real photos need new photo spots, which
   is a database change and the owner's decision.
-- Materials: every item in a list is a button; it opens that material's
+- Materials: a group opens with a click and closes with the next one
+  (owner, 2026-12-23: "collapseable and uncollapseable"; plus while
+  closed, minus while open). Every item in a list is a button; it opens that material's
   close-up on the board when one exists and offers "Ask about this
   material" (the inquiry form with the material filled in).
 - Big photos behind a section: Process, Reviews and Contact each show

@@ -3605,7 +3605,7 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   the testing mailbox's Google Account found no Braunwork access left.
   Details: `docs/email-communication-plan.md`, "Step 10 record".
 
-## Public website rebuilt in the approved dark design — 2026-12-23; built and tested on this PC; committed on `arvin` (pushed 17:22 PHT; the evening changes committed, not pushed)
+## Public website rebuilt in the approved dark design — 2026-12-23; built and tested on this PC; committed on `arvin` and pushed (17:22 PHT; the evening changes 18:02 PHT)
 
 - **Request (owner, 2026-12-23).** After 27 rounds of mockups (static
   files in the owner's Documents folder, outside the repository; never
@@ -3711,8 +3711,8 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   (`9fcfa43`, pushed 17:22 PHT); new: `src/site/`,
   `src/pages/AboutPage.jsx` and the light logo.
 - **After the owner's first look (2026-12-23, 17:28–17:53 PHT;
-  committed on `arvin`, not pushed).** The owner sent four screenshots
-  and asked for:
+  `91e41db` and `b3c18f0`, pushed 18:02 PHT).** The owner sent four
+  screenshots and asked for:
   - *Photos "too pushed back in the right side".* The Projects row and
     the About band photo ran off the right edge of the window on
     purpose (a leftover of the mockup). Now the Projects row shows two
@@ -3749,6 +3749,15 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   meet (no lines). A preview picture with the wood still swapped in
   inside the test browser only (nothing uploaded) looked right. Not
   checked: the tab icon in a real browser tab, Safari, Firefox.
+- **Materials list opens and closes (2026-12-23, 18:05 PHT; committed
+  on `arvin`, not pushed).** The owner asked for the groups to be "collapseable and
+  uncollapseable": a click on the open group closes it again (it shows
+  a minus while open, a plus while closed); opening another group still
+  closes the one that was open; all four may be closed. Before, the
+  open group could not be closed and showed no sign. Changed:
+  `src/pages/Services.jsx` (the click toggles) and `src/styles/site.css`
+  (the rules that hid the sign on the open group are gone). Looked at
+  on the development site at 1488 and 390 px.
 
 ## Next steps
 

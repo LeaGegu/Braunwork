@@ -98,7 +98,8 @@ export function ServicesSection() {
   )
 }
 
-// The materials: the groups as a list that opens one at a time, and beside
+// The materials: the groups as a list that opens one at a time (a click on
+// the open group closes it again), and beside
 // it the close-up photos as a sample board. Every material in the list can
 // be chosen: its close-up opens on the board (where there is one) and a
 // link asks about exactly that material.
@@ -128,7 +129,9 @@ export function MaterialsSection() {
     }
   }
 
-  const openGroup = (group) => setChoice({ open: group, shown, picked })
+  // A group opens with a click and closes with the next one; opening
+  // another group closes the one that was open.
+  const toggleGroup = (group) => setChoice({ open: open === group ? null : group, shown, picked })
 
   const pickItem = (group, item) => {
     const index = swatchOf(group, item)
@@ -165,7 +168,7 @@ export function MaterialsSection() {
                   <button
                     aria-controls={`bw-materials-${group}`}
                     aria-expanded={isOpen}
-                    onClick={() => openGroup(group)}
+                    onClick={() => toggleGroup(group)}
                     type="button"
                   >
                     <span aria-hidden="true" className="n">{twoDigits(group + 1)}</span>
