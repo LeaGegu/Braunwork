@@ -950,6 +950,10 @@ html body .bw-site .ctsc .ct dt { color: var(--lb); }
 html body .bw-site .ct input:focus, html body .bw-site .ct textarea:focus, html body .bw-site .ct .ddb:focus-visible { border-bottom-color: var(--tp); }
 html body .bw-site footer { background: var(--ft); border-top: 1px solid rgba(var(--brc), .5); }
 html body .bw-site footer h4 { color: var(--lb); }
+/* The company's wordmark as the sign-off of every page, between the lists and the last line. */
+html body .bw-site footer .sign { display: flex; justify-content: center; margin-top: 64px; }
+html body .bw-site footer .sign img { display: block; width: min(100%, 560px); height: auto; opacity: .9; }
+html body .bw-site footer .sign + .base { margin-top: 48px; }
 html body .bw-site .pk19 button::before, html body .bw-site .rl19 i::after { background: var(--tp); }
 html body .bw-site .rl19 button[aria-pressed="true"]::before { box-shadow: 0 0 0 5px rgba(var(--tpc), .2); }
 html body .bw-site .ph19::after { background: var(--tp); color: var(--on-tp); }

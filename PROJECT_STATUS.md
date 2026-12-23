@@ -4236,6 +4236,49 @@ instead of any change to P3.
 - Committed on `arvin` (`35539a5`, 22:46 PHT, and the record of the
   stage); not pushed (pushing was not asked).
 
+## Company wordmark in the footer — 2026-12-24 (01:05–01:17 PHT); the owner confirmed its spelling; committed on `arvin`, not pushed
+
+The owner sent a wordmark file (black lettering on white: the company
+name over a rule, then "CONSTRUCT • DESIGN • MODULAR CABINETS") and
+asked: "add this cool logo somewhere on the website as well".
+
+- **What was done.** The file is kept unchanged as
+  `src/assets/brand/corporate-wordmark.jpg`. For the dark pages a
+  light version was made from it,
+  `src/assets/brand/corporate-wordmark-on-dark.png`: the same shapes,
+  each pixel's darkness turned into the opacity of light ink; nothing
+  was redrawn. The footer of every public page shows it as a sign-off,
+  centred between the lists and the last line, 560 px wide on a desktop
+  and as wide as the column on a phone (`src/components/Footer.jsx`,
+  `.sign` in `src/styles/site.css`). It also appears in the admin's
+  picture of the Footer, which draws the same footer. No backend, SQL
+  or stored content changed.
+- **Claude Code's decisions (the owner can overrule each):** the
+  footer as the place (a sign-off on every page; it does not compete
+  with the Braunwork logo in the top bar); centred; the lettering
+  turned light, as was done for the main logo.
+- **The spelling, asked and answered:** the file spells the name
+  "BROWNWORK BUILDERS CORPORATION". The logo, the domain and every
+  text of the site say "Braunwork", the spelling the owner confirmed
+  on 2026-12-13, and the wordmark stands right above "© 2026 Braunwork
+  Builders Corporation". It was placed exactly as the file has it.
+  Asked whether "BROWNWORK" is the intended spelling for this wordmark
+  (keep it and commit, or take it out until the company sends a
+  corrected file), **the owner answered "yes proceed"** (2026-12-24,
+  about 01:18 PHT). So it stays, and the site's own texts stay
+  "Braunwork". The lettering of a logo is never changed here: a
+  different spelling needs a new file from the company. The light
+  version is, like the light main logo, not an official file.
+- **Tests performed:** lint clean; frontend and shared tests
+  (`node --test src shared`) 302/302; build passed; browser checks
+  against the fake API 575/575 (25 + 203 + 21 + 66 + 123 + 70 + 37 +
+  30). Looked at on the development site at 1440 and 390 px (no
+  sideways overflow).
+- **Committed on `arvin`, not pushed** (Claude Code read "yes
+  proceed" as leave to commit, since the question offered "keep it and
+  commit"; pushing was not asked). Not looked at: a real phone,
+  Safari, Firefox.
+
 ## Next steps
 
 - **2026-12-23:** the public website was rebuilt in the design the

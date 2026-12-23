@@ -1944,6 +1944,22 @@ the earlier warm ivory and bronze look ("Contemporary Luxury", approved
   this design (same shape, lettering turned light), not an official file:
   it needs the company's approval or an official light logo. The original
   `braunwork-logo.png` is unchanged.
+- The wordmark in the footer (since 2026-12-24, the owner's request:
+  "add this cool logo somewhere on the website as well"; where it goes
+  was Claude Code's choice): the owner's file is
+  `src/assets/brand/corporate-wordmark.jpg` (black on white, kept
+  unchanged); the footer shows `corporate-wordmark-on-dark.png`, the
+  same shapes with the lettering turned light (each pixel's darkness
+  became its opacity; nothing redrawn), as the sign-off of every page
+  between the lists and the last line (`.sign` in
+  `src/components/Footer.jsx`). **The file spells the name "BROWNWORK
+  BUILDERS CORPORATION"**, while the logo, the domain and the rest of
+  the site say "Braunwork" (the spelling the owner confirmed on
+  2026-12-13). Asked whether that spelling is intended for this
+  wordmark, the owner answered "yes proceed" (2026-12-24): it stays
+  as the file has it, and the site's own texts stay "Braunwork". Never
+  change the lettering of a logo: a different spelling needs a new
+  file from the company.
 - Type: editorial serif for selected headings, clean sans for body, strong
   hierarchy, nothing tiny.
 - Layout: strong alignment, large imagery, varied sections (not identical

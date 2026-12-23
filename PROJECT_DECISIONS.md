@@ -1075,3 +1075,24 @@ decisions:
     2026-12-23, 23:01 PHT.)
   Status: [PROJECT_STATUS.md](PROJECT_STATUS.md), "Build Journey
   reworked".
+
+## Company wordmark in the footer: decision of 2026-12-24
+
+- **Owner's request:** with a wordmark file (the company name over a
+  rule, then "CONSTRUCT • DESIGN • MODULAR CABINETS"): "add this cool
+  logo somewhere on the website as well".
+- **Owner's decision on the spelling:** the file spells the name
+  "BROWNWORK BUILDERS CORPORATION"; the logo, the domain and the site's
+  texts say "Braunwork" (confirmed by the owner on 2026-12-13). Asked
+  whether "BROWNWORK" is the intended spelling for this wordmark, the
+  owner answered **"yes proceed"** (2026-12-24, about 01:18 PHT). The
+  wordmark stays exactly as the file has it; the site's own texts stay
+  "Braunwork".
+- **Claude Code's decisions, open to the owner's change:** the footer
+  of every public page as the place, as a centred sign-off between the
+  lists and the last line; the lettering turned light for the dark
+  ground (same shapes, nothing redrawn; not an official file, like the
+  light main logo); "yes proceed" read as leave to commit to `arvin`
+  without pushing.
+  Status: [PROJECT_STATUS.md](PROJECT_STATUS.md), "Company wordmark in
+  the footer".

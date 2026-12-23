@@ -1,5 +1,8 @@
 import { Link, useLocation } from 'react-router-dom'
 import logo from '../assets/brand/braunwork-logo-on-dark.png'
+// The company's wordmark (the owner's file of 2026-12-24, corporate-wordmark.jpg,
+// black on white): the same shapes with the lettering turned light for this ground.
+import wordmark from '../assets/brand/corporate-wordmark-on-dark.png'
 import Fx from '../site/Fx.jsx'
 import SectionLink from '../site/SectionLink.jsx'
 import {
@@ -65,6 +68,17 @@ function Footer() {
               <li>{contact.location}</li>
             </ul>
           </div>
+        </Fx>
+
+        {/* The sign-off of every page. The alt text says what the file says, letter for letter. */}
+        <Fx className="sign bw-f-sign">
+          <img
+            alt="Brownwork Builders Corporation. Construct, Design, Modular Cabinets."
+            height="345"
+            loading="lazy"
+            src={wordmark}
+            width="2676"
+          />
         </Fx>
 
         <div className="base bw-f-base">
