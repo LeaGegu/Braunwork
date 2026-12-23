@@ -206,15 +206,9 @@ function PortfolioProjectView({ project, photoUrl, children = null, actions = nu
             <Fx className="sh16 hb24">
               <div>
                 <span className="kick">Build Journey</span>
-                {journey.stages.length > 0
-                  ? <Heading accent="to turnover." main="From groundbreaking" />
-                  : <Heading accent="and after." main="Before" />}
+                <Heading accent="to turnover." main="From groundbreaking" />
               </div>
-              <p>
-                {journey.stages.length > 0
-                  ? 'How this project came about. Choose a stage to see it large.'
-                  : 'Drag the line across the picture to compare the same spot before and after.'}
-              </p>
+              <p>How this project came about. Choose a stage to see it large.</p>
             </Fx>
             <BuildJourney pair={journey.pair} stages={journey.stages} />
           </div>

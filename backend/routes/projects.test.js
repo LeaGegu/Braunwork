@@ -592,8 +592,9 @@ test('draft save: refused bodies, foreign photos and a draft someone else change
 });
 
 test('save draft: the Build Journey is stored with the draft; an empty one is not stored', async () => {
-  const none = { plan: null, site: null, turnover: null, before: null, after: null };
-  const journey = { ...none, plan: photoB, turnover: photoId };
+  const noNotes = { plan: '', site: '', turnover: '', compare: '' };
+  const none = { plan: null, site: null, turnover: null, before: null, after: null, shown: false, notes: noNotes };
+  const journey = { ...none, plan: photoB, turnover: photoId, notes: { ...noNotes, plan: 'Drawn with the family.' } };
   const two = websiteContent({ photo_ids: [photoId, photoB] });
   await withServer({
     portfolio: true,
@@ -606,6 +607,25 @@ test('save draft: the Build Journey is stored with the draft; an empty one is no
       const empty = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: { ...two, journey: none } });
       assert.equal(empty.status, 200);
       assert.deepEqual(calls.at(-1), { method: 'saveWebsiteDraft', args: [projectId, null, two] });
+      // A description is stored trimmed; the earlier shape (the five places alone) is refused.
+      const typed = await send(`${url}/${projectId}/website`, 'PUT', {
+        expected_updated_at: null,
+        content: { ...two, journey: { ...journey, notes: { ...noNotes, plan: '  Drawn with the family.  ' } } },
+      });
+      assert.equal(typed.status, 200);
+      assert.deepEqual(calls.at(-1), { method: 'saveWebsiteDraft', args: [projectId, null, { ...two, journey }] });
+      const stored = writes(calls).length;
+      for (const bad of [
+        { plan: photoB, site: null, turnover: photoId, before: null, after: null },
+        // Switched on without a photo for every stage.
+        { ...journey, shown: true },
+        { ...journey, notes: { ...noNotes, site: 'x'.repeat(201) } },
+      ]) {
+        const response = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: { ...two, journey: bad } });
+        assert.equal(response.status, 400, JSON.stringify(bad));
+        assert.ok((await response.json()).errors.journey);
+      }
+      assert.equal(writes(calls).length, stored);
       // A journey photo must be one of the chosen photos.
       const before = writes(calls).length;
       const refused = await send(`${url}/${projectId}/website`, 'PUT', {

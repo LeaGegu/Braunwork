@@ -5,10 +5,31 @@ import {
   startingProjectWebsite,
   validateProjectWebsite,
 } from '../../shared/projectWebsiteSpec.js'
-import { contentFromWebsiteForm, journeyPlaces, websiteFormFrom, websiteTabMark } from './projectWebsite.js'
+import {
+  clearJourney,
+  contentFromWebsiteForm,
+  journeyPlaces,
+  journeyRows,
+  journeyStatus,
+  journeyUseOf,
+  listInWords,
+  placeJourneyPhoto,
+  setJourneyNote,
+  setJourneyShown,
+  toggleWebsitePhoto,
+  websiteFormFrom,
+  websiteFormPruned,
+  websiteTabMark,
+} from './projectWebsite.js'
 
 const photoA = '20000000-0000-4000-8000-00000000000a'
 const photoB = '20000000-0000-4000-8000-00000000000b'
+const photoC = '20000000-0000-4000-8000-00000000000c'
+const photoD = '20000000-0000-4000-8000-00000000000d'
+const photoE = '20000000-0000-4000-8000-00000000000e'
+const noNotes = { plan: '', site: '', turnover: '', compare: '' }
+const noJourney = { plan: null, site: null, turnover: null, before: null, after: null, shown: false, notes: noNotes }
+const journey = (places = {}, notes = {}) => ({ ...noJourney, ...places, notes: { ...noNotes, ...notes } })
 const stored = {
   title: 'Hillside kitchen',
   description: 'One.\n\nTwo.',
@@ -56,32 +77,127 @@ test('what is typed is cleaned; a year that is not a number is refused by the ru
 test('nothing usable stored: an empty form, never a crash', () => {
   assert.deepEqual(websiteFormFrom(null, [photoA]), {
     title: '', description: '', category: '', location: '', year: '', cover_photo_id: null, photo_ids: [],
-    journey: { plan: null, site: null, turnover: null, before: null, after: null },
+    journey: noJourney,
   })
 })
 
-test('the Build Journey: stored only when a photo is chosen for it, and it follows the photos', () => {
+test('the Build Journey: stored only when it holds something, and it follows the photos', () => {
   // Without a journey the stored shape is the seven fields, as it always was.
   const plain = contentFromWebsiteForm(websiteFormFrom(stored, [photoA, photoB]))
   assert.equal('journey' in plain, false)
   assert.equal(Object.keys(plain).length, 7)
 
-  const withJourney = { ...stored, journey: { plan: photoA, site: null, turnover: photoB, before: null, after: null } }
-  const form = websiteFormFrom(withJourney, [photoA, photoB])
+  const all = [photoA, photoB, photoC, photoD]
+  const withJourney = {
+    ...stored,
+    photo_ids: all,
+    journey: journey({ plan: photoA, site: photoC, turnover: photoB, shown: true }, { site: 'Tiles going in.' }),
+  }
+  const form = websiteFormFrom(withJourney, all)
   assert.deepEqual(form.journey, withJourney.journey)
   const content = contentFromWebsiteForm(form)
   assert.deepEqual(content.journey, withJourney.journey)
   assert.deepEqual(validateProjectWebsite(content).errors, {})
   assert.ok(sameProjectWebsite(content, withJourney))
-  assert.equal(sameProjectWebsite(content, stored), false)
+  assert.equal(sameProjectWebsite(content, { ...stored, photo_ids: all }), false)
 
-  // A photo that left the project leaves the journey too.
-  const afterRemoval = websiteFormFrom(withJourney, [photoB])
-  assert.deepEqual(afterRemoval.journey, { plan: null, site: null, turnover: photoB, before: null, after: null })
-  // Clearing every place stores no journey at all.
-  const cleared = contentFromWebsiteForm({ ...form, journey: { plan: null, site: null, turnover: null, before: null, after: null } })
-  assert.equal('journey' in cleared, false)
+  // A photo that left the project leaves the journey too, and the switch goes off with it.
+  const afterRemoval = websiteFormFrom(withJourney, [photoB, photoC, photoD])
+  assert.deepEqual(afterRemoval.journey, journey({ site: photoC, turnover: photoB }, { site: 'Tiles going in.' }))
+  // What is typed into a description is stored trimmed; a description alone is kept.
+  const typed = contentFromWebsiteForm(setJourneyNote(websiteFormFrom(stored, [photoA, photoB]), 'plan', '  Drawn first.  '))
+  assert.deepEqual(typed.journey, journey({}, { plan: 'Drawn first.' }))
+  assert.deepEqual(validateProjectWebsite(typed).errors, {})
+  // Nothing in it: no journey is stored at all.
+  assert.equal('journey' in contentFromWebsiteForm({ ...form, journey: journey({}, { plan: '   ' }) }), false)
   assert.deepEqual(journeyPlaces.map((place) => place.key), ['plan', 'site', 'turnover', 'before', 'after'])
+  assert.deepEqual(journeyRows.map((row) => row.key), ['plan', 'site', 'turnover', 'compare'])
+})
+
+test('putting a photo into the Build Journey ticks it; taking it out never fills the gallery', () => {
+  const all = [photoA, photoB, photoC, photoD]
+  const start = websiteFormFrom(stored, all) // A and B ticked, B is the cover
+  // A photo that was not ticked is ticked with it, in the order of the project's photos.
+  const planned = placeJourneyPhoto(start, 'plan', photoC, all)
+  assert.deepEqual(planned.photo_ids, [photoA, photoB, photoC])
+  assert.equal(planned.journey.plan, photoC)
+  assert.equal(planned.cover_photo_id, photoB)
+  assert.deepEqual(journeyUseOf(planned, photoC), { label: 'Plan', only: true })
+  assert.deepEqual(journeyUseOf(planned, photoA), { label: '', only: false })
+  // Replacing it: the photo that stood there goes back to "not on the website".
+  const replaced = placeJourneyPhoto(planned, 'plan', photoD, all)
+  assert.deepEqual(replaced.photo_ids, [photoA, photoB, photoD])
+  // Emptying the place: the same.
+  assert.deepEqual(placeJourneyPhoto(replaced, 'plan', null, all).photo_ids, [photoA, photoB])
+  // ...unless another place still uses it, or it is the cover.
+  const twice = placeJourneyPhoto(placeJourneyPhoto(start, 'site', photoC, all), 'before', photoC, all)
+  assert.deepEqual(placeJourneyPhoto(twice, 'site', null, all).photo_ids, [photoA, photoB, photoC])
+  assert.deepEqual(placeJourneyPhoto(placeJourneyPhoto(start, 'plan', photoB, all), 'plan', null, all).photo_ids, [photoA, photoB])
+  // Turnover and After are finished work: such a photo stays ticked when it leaves the place.
+  const finished = placeJourneyPhoto(start, 'turnover', photoD, all)
+  assert.deepEqual(journeyUseOf(finished, photoD), { label: 'Turnover', only: false })
+  assert.deepEqual(placeJourneyPhoto(finished, 'turnover', null, all).photo_ids, [photoA, photoB, photoD])
+  // A photo uploaded this moment is not in the project's list yet: it comes last.
+  const uploaded = placeJourneyPhoto(start, 'site', photoE, all)
+  assert.deepEqual(uploaded.photo_ids, [photoA, photoB, photoE])
+  // Choosing the same photo again changes nothing.
+  assert.equal(placeJourneyPhoto(planned, 'plan', photoC, all), planned)
+  // With only journey photos ticked there is no cover yet: it is not picked from them.
+  const empty = websiteFormFrom({ ...stored, photo_ids: [], cover_photo_id: null }, all)
+  const onlyJourney = placeJourneyPhoto(empty, 'plan', photoA, all)
+  assert.deepEqual(onlyJourney.photo_ids, [photoA])
+  assert.equal(onlyJourney.cover_photo_id, null)
+  assert.equal(placeJourneyPhoto(onlyJourney, 'turnover', photoB, all).cover_photo_id, photoB)
+})
+
+test('the switch goes on only with a photo for every stage, and off when one leaves', () => {
+  const all = [photoA, photoB, photoC, photoD]
+  let form = websiteFormFrom(stored, all)
+  assert.deepEqual(journeyStatus(form), { state: 'empty', missing: ['Plan', 'On site', 'Turnover'] })
+  assert.equal(setJourneyShown(form, true).journey.shown, false)
+  form = placeJourneyPhoto(form, 'plan', photoC, all)
+  assert.deepEqual(journeyStatus(form), { state: 'incomplete', missing: ['On site', 'Turnover'] })
+  form = placeJourneyPhoto(placeJourneyPhoto(form, 'site', photoD, all), 'turnover', photoA, all)
+  assert.deepEqual(journeyStatus(form), { state: 'ready', missing: [] })
+  form = setJourneyShown(form, true)
+  assert.equal(journeyStatus(form).state, 'on')
+  assert.deepEqual(validateProjectWebsite(contentFromWebsiteForm(form)).errors, {})
+  // Unticking a stage photo empties its place and switches the journey off.
+  const unticked = toggleWebsitePhoto(form, photoD, all)
+  assert.equal(unticked.journey.site, null)
+  assert.equal(unticked.journey.shown, false)
+  assert.deepEqual(journeyStatus(unticked), { state: 'incomplete', missing: ['On site'] })
+  // Emptying a place does the same; so does a photo that left the project.
+  assert.equal(placeJourneyPhoto(form, 'plan', null, all).journey.shown, false)
+  const pruned = websiteFormPruned({ ...form, title: 'Typed, not saved' }, [photoA, photoB, photoC])
+  assert.equal(pruned.journey.site, null)
+  assert.equal(pruned.journey.shown, false)
+  assert.equal(pruned.title, 'Typed, not saved')
+  assert.deepEqual(pruned.photo_ids, [photoA, photoB, photoC])
+  // A photo that was added to the project changes nothing in the form.
+  assert.deepEqual(websiteFormPruned(form, [...all, photoE]), form)
+  // Ticking keeps the order of the project's photos and gives a first photo the cover.
+  const fresh = websiteFormFrom({ ...stored, photo_ids: [], cover_photo_id: null }, all)
+  assert.equal(toggleWebsitePhoto(fresh, photoC, all).cover_photo_id, photoC)
+  assert.deepEqual(toggleWebsitePhoto(toggleWebsitePhoto(fresh, photoC, all), photoA, all).photo_ids, [photoA, photoC])
+})
+
+test('clearing the Build Journey takes its photos off the website and keeps the gallery', () => {
+  const all = [photoA, photoB, photoC, photoD]
+  let form = websiteFormFrom(stored, all)
+  for (const [place, id] of [['plan', photoC], ['site', photoD], ['turnover', photoA], ['before', photoD], ['after', photoA]]) {
+    form = placeJourneyPhoto(form, place, id, all)
+  }
+  form = setJourneyNote(setJourneyShown(form, true), 'compare', 'The same corner.')
+  const cleared = clearJourney(form)
+  assert.deepEqual(cleared.journey, noJourney)
+  assert.deepEqual(cleared.photo_ids, [photoA, photoB])
+  assert.equal(cleared.cover_photo_id, photoB)
+  assert.equal('journey' in contentFromWebsiteForm(cleared), false)
+  assert.equal(listInWords([]), '')
+  assert.equal(listInWords(['Plan']), 'Plan')
+  assert.equal(listInWords(['Plan', 'On site']), 'Plan and On site')
+  assert.equal(listInWords(['Plan', 'On site', 'Turnover']), 'Plan, On site and Turnover')
 })
 
 test('the mark on the Website tab', () => {

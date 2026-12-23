@@ -247,7 +247,7 @@ try {
   await clickButton('Publish')
   await waitFor(`document.querySelector('dialog[open]')`)
   check('publish: asks first and says what becomes public',
-    (await text('dialog[open]')).includes('Publish this project on the website?') && (await text('dialog[open]')).includes('2 chosen photos') &&
+    (await text('dialog[open]')).includes('Publish this project on the website?') && (await text('dialog[open]')).includes('2 gallery photos') &&
     (await text('dialog[open]')).includes('Notes, dates and the other photos stay internal.'))
   await clickDialog('Cancel')
   await sleep(200)
@@ -450,15 +450,28 @@ try {
 
   // ================= Build Journey =================
   // Nothing is published at this point: the home page shows the three
-  // stages with labelled sample pictures.
+  // stages and the comparison with labelled sample pictures.
   const [j1, j2, j3] = before.photo_ids
-  const sameJourney = (found, want) => Boolean(found) && Object.keys(found).length === 5 && ['plan', 'site', 'turnover', 'before', 'after'].every((key) => found[key] === want[key])
-  const fullJourney = { plan: j1, site: j2, turnover: j3, before: j1, after: j3 }
+  const journeyPlaceKeys = ['plan', 'site', 'turnover', 'before', 'after']
+  const journeyNoteKeys = ['plan', 'site', 'turnover', 'compare']
+  // (The fake API stores keys in the database's order, so compare field by field.)
+  const sameJourney = (found, want) => Boolean(found) && Object.keys(found).length === 7 &&
+    journeyPlaceKeys.every((key) => found[key] === want[key]) && found.shown === want.shown &&
+    Boolean(found.notes) && Object.keys(found.notes).length === 4 && journeyNoteKeys.every((key) => found.notes[key] === want.notes[key])
   const journeyChoices = (root) => js(`[...document.querySelectorAll(${q(root + ' .ls17 button')})].map((b) => b.querySelector('strong').textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : ''))`)
+  const journeyTexts = (root) => js(`[...document.querySelectorAll(${q(root + ' .ls17 button .tx17 > span')})].map((s) => s.textContent)`)
   const journeyFrames = (root) => js(`[...document.querySelectorAll(${q(root + ' .vw17 > .pc17')})].map((f) => (f.hasAttribute('data-hidden') || getComputedStyle(f).visibility === 'hidden' ? 'h' : 's')).join('')`)
   // The picture frame and the list beside it: width and height of each, and whether the frame's coming-in has ended.
   const journeyBox = (root) => js(`(() => { const f = document.querySelector(${q(root + ' .vw17')}); const l = document.querySelector(${q(root + ' .ls17')}); const a = f.getBoundingClientRect(); const b = l.getBoundingClientRect(); return { frame: [Math.round(a.width), Math.round(a.height)], list: [Math.round(b.width), Math.round(b.height)], moving: f.getAnimations().some((x) => x.playState === 'running') } })()`)
   const pressChoice = (root, index) => js(`(() => { const b = document.querySelectorAll(${q(root + ' .ls17 button')})[${index}]; if (!b) return false; b.click(); return true })()`)
+  const moveSlider = (root, value) => js(`(() => { const el = document.querySelector(${q(root + ' .cmp input[type=range]')}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${q(String(value))}); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+  const cutAt = (root) => js(`document.querySelector(${q(root + ' .cmp')}).style.getPropertyValue('--cut')`)
+  const standard = {
+    plan: 'The drawings and measurements, agreed before work begins.',
+    site: 'Construction and installation on site.',
+    turnover: 'The finished space, handed over to the client.',
+    compare: 'Drag the line across the picture to compare the same spot before and after.',
+  }
   await open(`${ON}/`)
   await waitFor(`document.querySelector('#journey .bw-journey .st17')`)
   await scrollTo('#journey .bw-journey')
@@ -466,113 +479,252 @@ try {
   check('journey, home with nothing published: the section sits between Projects and Process, with its label and heading',
     (await js(`Boolean(document.getElementById('projects').compareDocumentPosition(document.getElementById('journey')) & 4) && Boolean(document.getElementById('journey').compareDocumentPosition(document.getElementById('process')) & 4)`)) &&
     (await text('#journey .kick')) === 'Build Journey' && (await text('#journey .sh16')).includes('From groundbreaking') && (await text('#journey .sh16')).includes('to turnover.'))
-  check('journey, home with nothing published: three stages, the first one shown, labelled sample pictures, no project named and no before/after',
-    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Plan*', 'On site', 'Turnover']) && (await journeyFrames('#journey')) === 'shh' && (await has('here with sample images')) &&
-    (await js(`document.querySelectorAll('#journey .pc17 .bw-sample').length`)) === 3 && !(await js(`Boolean(document.querySelector('#journey a.jl27, #journey .cmp'))`)), await journeyChoices('#journey'))
+  check('journey, home with nothing published: four choices as in the approved design (three stages and "Before / After"), the first one shown, every picture a labelled sample, no project named',
+    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Plan*', 'On site', 'Turnover', 'Before / After']) && (await journeyFrames('#journey')) === 'shhh' && (await has('here with sample images')) &&
+    (await js(`document.querySelectorAll('#journey .pc17 .bw-sample').length`)) === 4 && !(await js(`Boolean(document.querySelector('#journey a.jl27'))`)), [await journeyChoices('#journey'), await js(`document.querySelectorAll('#journey .pc17 .bw-sample').length`)])
   await pressChoice('#journey', 1)
   await sleep(500)
   check('journey, home: choosing a stage shows its picture and marks the choice',
-    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Plan', 'On site*', 'Turnover']) && (await journeyFrames('#journey')) === 'hsh' &&
+    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Plan', 'On site*', 'Turnover', 'Before / After']) && (await journeyFrames('#journey')) === 'hshh' &&
     (await text('#journey .pc17:not([data-hidden]) .tg17')) === '02 · On site', [await journeyChoices('#journey'), await journeyFrames('#journey')])
   check('journey, home: no sideways scrolling', await noOverflow())
   await sleep(1500)
   const homeBox = await journeyBox('#journey')
-  check('journey, home: the picture is a 3:2 frame and the list beside it is exactly as tall (no hollow space)',
+  check('journey, home: the picture is a 3:2 frame and the list of four beside it is exactly as tall (no hollow space)',
     !homeBox.moving && Math.abs(homeBox.frame[1] - homeBox.frame[0] * 2 / 3) <= 2 && Math.abs(homeBox.frame[1] - homeBox.list[1]) <= 2 && homeBox.frame[0] > homeBox.list[0], homeBox)
   await shot('journey-1440-home-sample')
+  await pressChoice('#journey', 3)
+  await waitFor(`(() => { const all = [...document.querySelectorAll('#journey .cmp img')]; return all.length === 2 && all.every((img) => img.complete && img.naturalWidth > 0) })()`, 8000)
+  await moveSlider('#journey', 35)
+  await sleep(300)
+  check('journey, home samples: "Before / After" compares two labelled sample pictures, and its sentence does not call them the same spot',
+    (await journeyFrames('#journey')) === 'hhhs' && (await cutAt('#journey')) === '35%' && (await js(`Boolean(document.querySelector('#journey .cmp .bw-sample'))`)) &&
+    (await js(`[...document.querySelectorAll('#journey .cmp .tg')].map((x) => x.textContent).join('|')`)) === 'Before|After' &&
+    (await journeyTexts('#journey'))[3] === 'Drag the line across the picture. A real project compares the same spot before and after.', await journeyTexts('#journey'))
+  await sleep(900)
+  await shot('journey-1440-home-sample-compare')
   await js('window.scrollTo(0, 0)')
   await js(`[...document.querySelectorAll('.bw-nav-links a')].find((b) => b.textContent.trim() === 'Build Journey').click()`)
   await waitFor(`Math.abs(document.getElementById('journey').getBoundingClientRect().top) < 60`, 4000)
   await sleep(300)
   check('journey, home: "Build Journey" in the top bar leads to the section', (await js(`Math.abs(document.getElementById('journey').getBoundingClientRect().top) < 60`)), await js(`document.getElementById('journey').getBoundingClientRect().top`))
 
-  // ---- The Build Journey card of the Website tab ----
-  const place = (key) => `document.getElementById('project-website-journey-${key}')`
-  const choosePlace = (key, photoId) => js(`(() => { const el = ${place(key)}; if (!el || el.disabled || ![...el.options].some((o) => o.value === ${q(photoId)})) return false; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, ${q(photoId)}); el.dispatchEvent(new Event('change', { bubbles: true })); return true })()`)
-  const placeValues = () => js(`['plan', 'site', 'turnover', 'before', 'after'].map((key) => document.getElementById('project-website-journey-' + key)?.value ?? null)`)
-  const journeyNote = () => js(`document.getElementById('project-website-journey')?.parentElement.querySelector('small')?.textContent ?? null`)
+  // ---- Website Management: the Build Journey has its own card and tab ----
+  const websiteTab = (name) => `[...document.querySelectorAll('.adm-w-tab')].find((b) => b.textContent.trim() === ${q(name)})`
+  const openJourneyTab = async () => {
+    await js(`[...document.querySelectorAll('a')].find((a) => a.textContent.includes('Website Management')).click()`)
+    await waitFor(`location.pathname === '/admin/website'`)
+    await waitFor(websiteTab('Build Journey'), 8000)
+    await waitFor(`[...document.querySelectorAll('.adm-wv-card .adm-wv-card-t')].some((t) => t.textContent === 'Build Journey')`, 8000)
+  }
+  const journeyCardChip = () => js(`[...document.querySelectorAll('.adm-wv-card')].find((c) => c.querySelector('.adm-wv-card-t')?.textContent === 'Build Journey')?.querySelector('.adm-wv-chip')?.textContent.trim() ?? null`)
   await login(ON, 'admin@example.com')
+  await openJourneyTab()
+  await waitFor(`[...document.querySelectorAll('.adm-wv-card')].find((c) => c.querySelector('.adm-wv-card-t')?.textContent === 'Build Journey')?.querySelector('.adm-wv-chip')?.textContent.trim() === 'Sample images'`, 6000)
+  const overviewTitles = await js(`[...document.querySelectorAll('.adm-wv-card .adm-wv-card-t')].map((t) => t.textContent)`)
+  check('website management: the Overview has a "Build Journey" card right after "Projects"; with nothing published it says "Sample images"',
+    overviewTitles.indexOf('Build Journey') === overviewTitles.indexOf('Projects') + 1 && (await journeyCardChip()) === 'Sample images', [overviewTitles, await journeyCardChip()])
+  await js(`${websiteTab('Build Journey')}.click()`)
+  await waitFor(`document.getElementById('website-journey-heading')`)
+  check('website management: the "Build Journey" tab says what the home page shows now, how to set it, and leads to Project Management',
+    (await js(`document.querySelector('.adm-wj-now').dataset.journeySource`)) === 'samples' && (await has('Sample images, labelled as samples.')) &&
+    (await js(`document.querySelectorAll('.adm-wj-steps li').length`)) === 4 &&
+    (await js(`document.querySelector('.adm-w-journey a.adm-btn').getAttribute('href')`)) === '/admin/projects')
+  await shot('journey-1440-website-management')
+
+  // ---- The Build Journey card of the Website tab ----
+  const placePhoto = (key) => js(`document.querySelector('[data-journey-place="${key}"] .pic img')?.alt ?? ''`)
+  const placePhotos = async () => { const all = []; for (const key of journeyPlaceKeys) all.push(await placePhoto(key)); return all }
+  const pickPlace = async (key, photoId) => {
+    await js(`document.getElementById('project-website-journey-pick-${key}').click()`)
+    await waitFor(`document.querySelector('#project-website-journey-picker [data-photo-id="${photoId}"]')`)
+    return js(`(() => { const b = document.querySelector('#project-website-journey-picker [data-photo-id="${photoId}"]'); if (!b || b.disabled) return false; b.click(); return true })()`)
+  }
+  const uploadPlace = (key, name, shade) => js(`(async () => {
+    const input = document.getElementById('project-website-journey-file-${key}')
+    if (!input || input.disabled) return false
+    const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 480
+    const c = canvas.getContext('2d'); c.fillStyle = ${q(shade)}; c.fillRect(0, 0, 640, 480); c.fillStyle = '#e9dfd0'; c.fillRect(60, 240, 520, 180)
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
+    const data = new DataTransfer(); data.items.add(new File([blob], ${q(name)}, { type: 'image/jpeg' }))
+    input.files = data.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    return true
+  })()`)
+  const typeNote = (row, value) => js(`(() => { const el = document.getElementById('project-website-journey-note-${row}'); if (!el || el.disabled) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${q(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+  const noteValue = (row) => js(`document.getElementById('project-website-journey-note-${row}')?.value ?? null`)
+  const journeyHead = () => js(`document.getElementById('project-website-journey')?.parentElement.querySelector('small')?.textContent ?? null`)
+  const journeyStatus = () => text('#project-website-journey-status')
+  const journeySwitch = () => js(`(() => { const el = document.getElementById('project-website-journey-shown'); return el ? (el.checked ? 'on' : 'off') + (el.disabled ? ' disabled' : '') : null })()`)
+  const flipSwitch = () => js(`(() => { const el = document.getElementById('project-website-journey-shown'); if (!el || el.disabled) return false; el.click(); return true })()`)
+  const photoMarks = () => js(`[...document.querySelectorAll('.adm-ps-photo')].map((li) => li.querySelector('.adm-ps-jmark')?.textContent.trim() ?? '')`)
+  const savedJourney = async () => (await state(ON, PROJECT)).website.draft.content.journey ?? null
   await openProject()
   await openWebsiteTab()
   await waitFor(`document.querySelectorAll('.adm-ps-photo').length === 3`)
-  check('journey card: five places, each "Not shown" at first, offering only the photos chosen for the website',
-    (await js(`[...document.querySelectorAll('.adm-ps-journey label')].map((l) => l.textContent.trim()).join('|')`)) === 'Plan|On site|Turnover|Before|After' &&
-    JSON.stringify(await placeValues()) === JSON.stringify(['', '', '', '', '']) && (await journeyNote()) === 'Optional · not used' &&
-    (await js(`[...${place('plan')}.options].map((o) => o.value).sort().join()`)) === ['', j1, j3].sort().join(), [await placeValues(), await journeyNote()])
-  if ((await chosen())[1] === 'off') await tick(1)
-  await waitFor(`${place('plan')}.options.length === 4`)
-  await choosePlace('plan', j1)
-  check('journey card: one photo alone is "not shown yet", and the page says what is missing',
-    (await journeyNote()) === 'Not shown yet' && (await has('Not shown yet: the Build Journey needs two stages, or both Before and After.')), await journeyNote())
-  await choosePlace('site', j1)
+  check('journey card: laid out like the public list (Plan, On site, Turnover, Before / After); nothing chosen, the switch off and not available yet',
+    (await js(`[...document.querySelectorAll('.adm-ps-jrow .name b')].map((b) => b.textContent).join('|')`)) === 'Plan|On site|Turnover|Before / After' &&
+    (await js(`[...document.querySelectorAll('[data-journey-place]')].map((p) => p.dataset.journeyPlace).join('|')`)) === journeyPlaceKeys.join('|') &&
+    JSON.stringify(await placePhotos()) === JSON.stringify(['', '', '', '', '']) && (await journeySwitch()) === 'off disabled' && (await journeyHead()) === 'Optional · not used' &&
+    (await journeyStatus()).includes('once Plan, On site and Turnover each have a photo') && !(await js(`Boolean(document.getElementById('project-website-journey-clear'))`)),
+    [await placePhotos(), await journeySwitch(), await journeyHead(), await journeyStatus()])
+  check('journey card: each entry has a description box that shows the standard sentence while it is empty',
+    (await js(`['plan', 'site', 'turnover', 'compare'].map((row) => document.getElementById('project-website-journey-note-' + row)?.placeholder ?? '').join('|')`)) === journeyNoteKeys.map((key) => standard[key]).join('|') &&
+    (await js(`document.getElementById('project-website-journey-note-plan').maxLength`)) === 200)
+  // Photo 2 is not ticked for the website yet: choosing it for a stage ticks it.
+  check('journey card: before anything is chosen, photo 2 is not on the website', (await chosen())[1] === 'off', await chosen())
+  await pickPlace('plan', j2)
+  await waitFor(`document.querySelector('[data-journey-place="plan"] .pic img')`)
+  check('journey card: "Choose from this project\'s photos" puts the photo in the place and ticks it for the website, marked as shown in the Build Journey only',
+    (await placePhoto('plan')) === 'Plan: photo 2' && (await chosen())[1] === 'on' && (await photoMarks())[1] === 'Build Journey · Plan · not in the gallery' &&
+    !(await js(`Boolean(document.getElementById('project-website-journey-picker'))`)), [await placePhoto('plan'), await chosen(), await photoMarks()])
+  check('journey card: with one stage it is "not complete", says which photos are still needed, and the switch stays unavailable',
+    (await journeyHead()) === 'Not complete yet · off' && (await journeyStatus()) === 'Off. Still needed to switch it on: a photo for On site and Turnover.' && (await journeySwitch()) === 'off disabled' &&
+    (await js(`Boolean(document.getElementById('project-website-journey-clear'))`)), [await journeyHead(), await journeyStatus(), await journeySwitch()])
+  await pickPlace('site', j2)
   await clickButton('Save draft')
   await waitText('Use a different photo for each stage of the Build Journey.')
   check('journey card: the same photo for two stages is refused with a message; nothing saved',
-    (await has('Use a different photo for each stage of the Build Journey.')) && !(await state(ON, PROJECT)).website.draft.content.journey)
-  await choosePlace('site', j2)
-  await choosePlace('turnover', j3)
-  await choosePlace('before', j1)
+    (await has('Use a different photo for each stage of the Build Journey.')) && !(await savedJourney()))
+  // A description typed before an upload must still be there after it.
+  await typeNote('site', 'Carcasses going in.')
+  await uploadPlace('site', 'site-progress.jpg', '#6f7f8a')
+  await waitFor(`document.querySelector('[data-journey-place="site"] .pic img')?.alt === 'On site: photo 4'`, 8000)
+  const afterUpload = await state(ON, PROJECT)
+  const j4 = afterUpload.photo_ids[3]
+  check('journey card: "Upload photo" adds the photo to the project, puts it in the place and ticks it; what was typed and chosen before stays',
+    afterUpload.photo_ids.length === 4 && (await placePhoto('site')) === 'On site: photo 4' && (await placePhoto('plan')) === 'Plan: photo 2' && (await noteValue('site')) === 'Carcasses going in.' &&
+    (await js(`document.querySelectorAll('.adm-ps-photo').length`)) === 4 && (await chosen())[3] === 'on' && (await photoMarks())[3] === 'Build Journey · On site · not in the gallery' &&
+    !(await savedJourney()), [afterUpload.photo_ids.length, await placePhotos(), await noteValue('site'), await chosen(), await photoMarks()])
+  await pickPlace('turnover', j3)
+  await waitFor(`document.querySelector('[data-journey-place="turnover"] .pic img')`)
+  check('journey card: with a photo for each stage it is "ready", and the switch can be used; the turnover photo stays a gallery photo',
+    (await journeyHead()) === 'Ready · switched off' && (await journeySwitch()) === 'off' && (await journeyStatus()).includes('Everything it needs is here') &&
+    (await photoMarks())[2] === 'Build Journey · Turnover', [await journeyHead(), await journeySwitch(), await photoMarks()])
+  await pickPlace('before', j4)
   await clickButton('Save draft')
   await waitText('Choose both a Before and an After photo, or neither.')
   check('journey card: a Before photo without an After photo is refused with a message; nothing saved',
-    (await has('Choose both a Before and an After photo, or neither.')) && !(await state(ON, PROJECT)).website.draft.content.journey)
-  await choosePlace('after', j3)
-  check('journey card: with the stages and the pair chosen it says "Shown on the project page", each place with its small picture',
-    (await journeyNote()) === 'Shown on the project page' && JSON.stringify(await placeValues()) === JSON.stringify([j1, j2, j3, j1, j3]) &&
-    (await waitFor(`document.querySelectorAll('.adm-ps-stage .pic img').length === 5`)), [await journeyNote(), await placeValues()])
-  // A photo that is taken off the website leaves the journey too.
+    (await has('Choose both a Before and an After photo, or neither.')) && !(await savedJourney()))
+  await pickPlace('after', j3)
+  await typeNote('compare', '  The same wall, before and after.  ')
+  await flipSwitch()
+  check('journey card: switched on, it says so and what that means; every place shows its small picture',
+    (await journeySwitch()) === 'on' && (await journeyHead()) === 'Switched on' && (await journeyStatus()).startsWith('On. Visitors see it on the project’s page once this draft is published.') &&
+    (await js(`document.querySelector('[aria-labelledby="project-website-journey"]').dataset.journeyState`)) === 'on' &&
+    (await waitFor(`document.querySelectorAll('[data-journey-place] .pic img').length === 5`)) &&
+    JSON.stringify(await placePhotos()) === JSON.stringify(['Plan: photo 2', 'On site: photo 4', 'Turnover: photo 3', 'Before: photo 4', 'After: photo 3']), [await journeySwitch(), await journeyHead(), await placePhotos()])
+  // A photo that is taken off the website leaves the journey too, and the switch goes off with it.
   await tick(1)
   await sleep(200)
-  check('journey card: unticking a photo empties the place that used it', JSON.stringify(await placeValues()) === JSON.stringify([j1, '', j3, j1, j3]), await placeValues())
-  await tick(1)
-  await waitFor(`${place('site')}.options.length === 4`)
-  await choosePlace('site', j2)
+  check('journey card: unticking a stage photo empties its place and switches the journey off',
+    (await placePhoto('plan')) === '' && (await journeySwitch()) === 'off disabled' && (await journeyStatus()) === 'Off. Still needed to switch it on: a photo for Plan.', [await placePhotos(), await journeySwitch(), await journeyStatus()])
+  await pickPlace('plan', j2)
+  await waitFor(`document.querySelector('[data-journey-place="plan"] .pic img')`)
+  await flipSwitch()
+  await js(`document.querySelector('.adm-ps-jrows').scrollIntoView({ block: 'center' })`)
+  await sleep(400)
   await shot('journey-1440-tab-card')
-  // A database that does not have the Build Journey script yet refuses it.
+  // A database that does not have the second Build Journey script yet refuses it.
   await js(`fetch(${q(`${ON}/__test/journey-not-ready`)})`)
   await clickButton('Save draft')
-  await waitText('The Build Journey cannot be saved on this system yet.')
-  check('journey card: a system without the database change says so plainly; nothing saved, the choices stay',
-    (await has('Set its photos to "Not shown" to save the rest.')) && !(await state(ON, PROJECT)).website.draft.content.journey &&
-    JSON.stringify(await placeValues()) === JSON.stringify([j1, j2, j3, j1, j3]))
+  await waitText('The Build Journey cannot be saved on this system yet')
+  check('journey card: a system without the database change says so plainly; nothing saved, everything entered stays',
+    (await has('Use "Clear the Build Journey" to save the rest.')) && !(await savedJourney()) && (await journeySwitch()) === 'on' &&
+    (await noteValue('site')) === 'Carcasses going in.' && (await placePhoto('before')) === 'Before: photo 4')
+
+  // ---- First with the switch OFF: saved, published, and nothing of it public ----
+  await flipSwitch()
   await clickButton('Save draft')
   await waitText('Draft saved. Nothing is public yet.')
-  const journeyDraft = (await state(ON, PROJECT)).website
-  check('journey card: saved with the draft, exactly as chosen; nothing public',
-    sameJourney(journeyDraft.draft.content.journey, fullJourney) && journeyDraft.published === null &&
-    (await visitor(ON, '/api/website/projects')).body.data.length === 0, journeyDraft.draft.content)
+  const journeyNotes = { plan: '', site: 'Carcasses going in.', turnover: '', compare: 'The same wall, before and after.' }
+  const journeyOff = { plan: j2, site: j4, turnover: j3, before: j4, after: j3, shown: false, notes: journeyNotes }
+  const journeyOn = { ...journeyOff, shown: true }
+  const shutDraft = (await state(ON, PROJECT)).website
+  check('journey card: saved with the draft exactly as entered (descriptions trimmed), switched off; nothing public',
+    sameJourney(shutDraft.draft.content.journey, journeyOff) && shutDraft.published === null && (await visitor(ON, '/api/website/projects')).body.data.length === 0, shutDraft.draft.content)
+  await clickButton('Preview')
+  await waitFor(`document.querySelector('dialog.adm-ps-preview[open] .bw-pf-gallery .ph19')`)
+  check('journey preview, switched off: the project page has no Build Journey, and the gallery has the two finished-work photos only',
+    !(await js(`Boolean(document.querySelector('dialog.adm-ps-preview[open] #project-journey'))`)) &&
+    (await js(`document.querySelectorAll('dialog.adm-ps-preview[open] .bw-pf-gallery .ph19').length`)) === 2, await js(`document.querySelectorAll('dialog.adm-ps-preview[open] .bw-pf-gallery .ph19').length`))
+  await clickDialog('Close preview')
+  await sleep(200)
+  // (Published again under its new title, the project gets a new public address.)
+  await clickButton('Publish')
+  await waitFor(`document.querySelector('dialog[open]')`)
+  const shutDialog = await text('dialog[open]')
+  await clickDialog('Publish')
+  const shutWentPublic = await waitText('Published. The project is on the public website now.')
+  const shutList = await visitor(ON, '/api/website/projects')
+  const shutPage = await visitor(ON, '/api/website/projects/walnut-closet-build')
+  const shutPhotos = await Promise.all([j1, j2, j3, j4].map((id) => visitor(ON, `/api/website/project-photos/${id}`)))
+  check('journey switched off, published: the dialog names the two gallery photos and no Build Journey',
+    shutWentPublic && shutDialog.includes('2 gallery photos') && !shutDialog.includes('Build Journey'), shutDialog.slice(0, 300))
+  check('journey switched off, published: visitors get no journey, no description of it, and only the gallery photos',
+    shutList.body.data?.[0]?.journey === null && shutList.body.data[0].photo_count === 2 && shutPage.body.data?.journey === null &&
+    JSON.stringify(shutPage.body.data.photo_ids) === JSON.stringify([j1, j3]) && !JSON.stringify([shutList.body, shutPage.body]).includes('Carcasses') &&
+    JSON.stringify(shutPhotos.map((a) => a.status)) === JSON.stringify([200, 404, 200, 404]), [shutList.body, shutPage.body, shutPhotos.map((a) => a.status)])
+  await open(`${ON}/`)
+  await waitFor(`document.querySelector('#projects .pj16')`)
+  await scrollTo('#journey .bw-journey')
+  check('journey switched off, published: the home page still shows the sample Build Journey, and the project is in Projects',
+    (await has('here with sample images')) && !(await js(`Boolean(document.querySelector('#journey a.jl27'))`)) && (await has('Walnut closet build')))
+  await open(`${ON}/portfolio/walnut-closet-build`)
+  await waitFor(`document.querySelector('.bw-pf-gallery .ph19')`)
+  check('journey switched off, published: the project page has no Build Journey section',
+    !(await js(`Boolean(document.getElementById('project-journey'))`)) && (await js(`document.querySelectorAll('.bw-pf-gallery .ph19').length`)) === 2)
 
-  // ---- Preview ----
+  // ---- Switched ON: saved, previewed, published ----
+  await login(ON, 'admin@example.com')
+  await openProject()
+  await openWebsiteTab()
+  await waitFor(`document.querySelectorAll('[data-journey-place] .pic img').length === 5`)
+  check('journey card: opened again, it shows what was saved (photos, descriptions, switch off)',
+    (await journeySwitch()) === 'off' && (await noteValue('site')) === 'Carcasses going in.' && (await noteValue('compare')) === 'The same wall, before and after.' &&
+    (await journeyHead()) === 'Ready · switched off', [await journeySwitch(), await noteValue('compare'), await journeyHead()])
+  await flipSwitch()
+  await clickButton('Save draft')
+  await waitText('Draft saved. The public website still shows the published version')
+  check('journey card: switching it on is a change of the draft only, until it is published',
+    sameJourney(await savedJourney(), journeyOn) && (await visitor(ON, '/api/website/projects')).body.data[0].journey === null && (await websiteState()).includes('changes not published'), await websiteState())
   await clickButton('Preview')
   await waitFor(`document.querySelector('dialog.adm-ps-preview[open] #project-journey .st17')`)
   const inPreview = 'dialog.adm-ps-preview[open] #project-journey'
   check('journey preview: the three stages and the before/after choice, the first stage shown',
     JSON.stringify(await journeyChoices(inPreview)) === JSON.stringify(['Plan*', 'On site', 'Turnover', 'Before / After']) && (await journeyFrames(inPreview)) === 'shhh' &&
     (await text(inPreview + ' .kick')) === 'Build Journey', [await journeyChoices(inPreview), await journeyFrames(inPreview)])
-  check('journey preview: the gallery leaves the plan, site and "before" photos to the journey (the cover stays)',
-    (await js(`document.querySelectorAll('dialog.adm-ps-preview[open] .bw-pf-gallery .ph19').length`)) === 1)
+  check('journey preview: each entry shows its own description, or the standard sentence where none was written',
+    JSON.stringify(await journeyTexts(inPreview)) === JSON.stringify([standard.plan, 'Carcasses going in.', standard.turnover, 'The same wall, before and after.']), await journeyTexts(inPreview))
+  check('journey preview: the gallery is the same as with the switch off (the plan, site and "before" photos are in the journey only)',
+    (await js(`document.querySelectorAll('dialog.adm-ps-preview[open] .bw-pf-gallery .ph19').length`)) === 2)
   await shot('journey-1440-preview')
   await clickDialog('Close preview')
   await sleep(200)
-
-  // ---- Publish, then the public site ----
-  // (Published again under its new title, the project gets a new public address.)
-  await clickButton('Publish')
+  await clickButton('Publish changes')
   await waitFor(`document.querySelector('dialog[open]')`)
-  await clickDialog('Publish')
+  await clickDialog('Publish changes')
   const journeyWentPublic = await waitText('Published. The project is on the public website now.')
-  check('journey: a draft with a Build Journey can be published', journeyWentPublic && (await websiteState()) === 'Published', [await websiteState(), await buttonState('Publish'), (await text('dialog[open]')).slice(0, 200), (await text('.adm-alert, [role=alert]')).slice(0, 200)])
+  check('journey: a draft with the Build Journey switched on can be published', journeyWentPublic && (await websiteState()) === 'Published', [await websiteState(), (await text('dialog[open]')).slice(0, 200), (await text('.adm-alert, [role=alert]')).slice(0, 200)])
   const journeyList = await visitor(ON, '/api/website/projects')
   const journeyPage = await visitor(ON, '/api/website/projects/walnut-closet-build')
-  check('journey published: visitors get the five places with the list and the page; the photo count is the gallery\'s',
-    sameJourney(journeyList.body.data?.[0]?.journey, fullJourney) && journeyList.body.data[0].photo_count === 1 &&
-    sameJourney(journeyPage.body.data?.journey, fullJourney) && journeyPage.body.data.photo_ids.length === 3, [journeyList.body, journeyPage.body])
-  const journeyPhotos = await Promise.all([j1, j2, j3].map((id) => visitor(ON, `/api/website/project-photos/${id}`)))
-  check('journey published: its photos are served to visitors', journeyPhotos.every((a) => a.status === 200 && a.type.startsWith('image/')), journeyPhotos.map((a) => a.status))
+  check('journey published: visitors get the journey with its descriptions, with the list and the page; the photo count is the gallery\'s',
+    sameJourney(journeyList.body.data?.[0]?.journey, journeyOn) && journeyList.body.data[0].photo_count === 2 &&
+    sameJourney(journeyPage.body.data?.journey, journeyOn) && journeyPage.body.data.photo_ids.length === 4, [journeyList.body, journeyPage.body])
+  const journeyPhotos = await Promise.all([j1, j2, j3, j4].map((id) => visitor(ON, `/api/website/project-photos/${id}`)))
+  check('journey published: its photos are served to visitors now', journeyPhotos.every((a) => a.status === 200 && a.type.startsWith('image/')), journeyPhotos.map((a) => a.status))
   await openProjectTab()
-  await waitFor(`document.querySelectorAll('.adm-p-photo').length === 3`)
+  await waitFor(`document.querySelectorAll('.adm-p-photo').length === 4`)
   const journeyMarks = await js(`[...document.querySelectorAll('.adm-p-photo')].map((li) => (li.querySelector('.adm-tag.rm') ? 'website' : li.querySelector('button.rm') ? 'remove' : 'none'))`)
-  check('journey published: none of its photos can be removed from the project', JSON.stringify(journeyMarks) === JSON.stringify(['website', 'website', 'website']), journeyMarks)
+  check('journey published: none of its photos can be removed from the project', JSON.stringify(journeyMarks) === JSON.stringify(['website', 'website', 'website', 'website']), journeyMarks)
+  await openJourneyTab()
+  await waitFor(`[...document.querySelectorAll('.adm-wv-card')].find((c) => c.querySelector('.adm-wv-card-t')?.textContent === 'Build Journey')?.querySelector('.adm-wv-chip')?.textContent.trim() === 'From a project'`, 6000)
+  const overviewChip = await journeyCardChip()
+  await js(`${websiteTab('Build Journey')}.click()`)
+  await waitFor(`document.querySelector('.adm-wj-stages img')`)
+  check('website management: with a journey published, the card and the tab name the project and show its three stage photos',
+    overviewChip === 'From a project' && (await js(`document.querySelector('.adm-wj-now').dataset.journeySource`)) === 'project' && (await has('The Build Journey of “Walnut closet build”')) &&
+    (await js(`document.querySelectorAll('.adm-wj-stages img').length`)) === 3 && (await has('Build Journey on')), overviewChip)
 
   await open(`${ON}/`)
   await waitFor(`document.querySelector('#journey a.jl27')`)
@@ -582,19 +734,21 @@ try {
     (await text('#journey .sh16 p')).startsWith('Walnut closet build.') && (await js(`document.querySelector('#journey a.jl27').getAttribute('href')`)) === '/portfolio/walnut-closet-build' &&
     !(await js(`Boolean(document.querySelector('#journey .bw-sample'))`)) && !(await has('here with sample images')) &&
     JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Plan*', 'On site', 'Turnover', 'Before / After']) &&
-    (await js(`document.querySelector('#journey .pc17:not([data-hidden]) img').src`)).includes(j1), [await text('#journey .sh16 p'), await journeyChoices('#journey')])
+    (await js(`document.querySelector('#journey .pc17:not([data-hidden]) img').src`)).includes(j2), [await text('#journey .sh16 p'), await journeyChoices('#journey')])
+  check('journey, home with a published journey: the project\'s own descriptions stand under its photos',
+    JSON.stringify(await journeyTexts('#journey')) === JSON.stringify([standard.plan, 'Carcasses going in.', standard.turnover, 'The same wall, before and after.']), await journeyTexts('#journey'))
+  await sleep(1500)
   await shot('journey-1440-home-project')
   await pressChoice('#journey', 3)
   await waitFor(`(() => { const all = [...document.querySelectorAll('#journey .cmp img')]; return all.length === 2 && all.every((img) => img.complete && img.naturalWidth > 0) })()`, 8000)
   const slider = `document.querySelector('#journey .cmp input[type=range]')`
-  const cutAt = () => js(`document.querySelector('#journey .cmp').style.getPropertyValue('--cut')`)
-  const cutBefore = await cutAt()
-  await js(`(() => { const el = ${slider}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '20'); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+  const cutBefore = await cutAt('#journey')
+  await moveSlider('#journey', 20)
   await sleep(200)
   check('journey, home: "Before / After" shows both photos in one frame with a line that can be moved (also by keyboard: it is a slider)',
-    (await journeyFrames('#journey')) === 'hhhs' && cutBefore === '50%' && (await cutAt()) === '20%' && (await js(`${slider}.getAttribute('aria-label')`)) === 'Drag to compare before and after' &&
+    (await journeyFrames('#journey')) === 'hhhs' && cutBefore === '50%' && (await cutAt('#journey')) === '20%' && (await js(`${slider}.getAttribute('aria-label')`)) === 'Drag to compare before and after' &&
     (await js(`[...document.querySelectorAll('#journey .cmp .tg')].map((x) => x.textContent).join('|')`)) === 'Before|After' &&
-    (await js(`document.querySelector('#journey .cmp .b img').src`)).includes(j1) && (await js(`document.querySelector('#journey .cmp .a img').src`)).includes(j3), [cutBefore, await cutAt(), await journeyFrames('#journey')])
+    (await js(`document.querySelector('#journey .cmp .b img').src`)).includes(j4) && (await js(`document.querySelector('#journey .cmp .a img').src`)).includes(j3), [cutBefore, await cutAt('#journey'), await journeyFrames('#journey')])
   await sleep(1200)
   await shot('journey-1440-home-compare')
   await js(`document.querySelector('#journey a.jl27').click()`)
@@ -603,7 +757,8 @@ try {
   await waitFor(`(() => { const img = document.querySelector('#project-journey .pc17:not([data-hidden]) img'); return Boolean(img && img.complete && img.naturalWidth > 0) })()`, 8000)
   check('journey, project page: "View project" leads there; the page has the journey with its stages and the pair, and the gallery without the journey\'s own photos',
     JSON.stringify(await journeyChoices('#project-journey')) === JSON.stringify(['Plan*', 'On site', 'Turnover', 'Before / After']) && (await text('#project-journey .kick')) === 'Build Journey' &&
-    (await js(`document.querySelectorAll('.bw-pf-gallery .ph19').length`)) === 1 && !(await js(`Boolean(document.querySelector('#project-journey .bw-sample'))`)), await journeyChoices('#project-journey'))
+    (await js(`document.querySelectorAll('.bw-pf-gallery .ph19').length`)) === 2 && !(await js(`Boolean(document.querySelector('#project-journey .bw-sample'))`)) &&
+    (await journeyTexts('#project-journey'))[1] === 'Carcasses going in.', await journeyChoices('#project-journey'))
   await pressChoice('#project-journey', 2)
   await sleep(500)
   check('journey, project page: choosing "Turnover" shows the finished space', (await journeyFrames('#project-journey')) === 'hhsh' &&
@@ -630,6 +785,14 @@ try {
   check('journey, phone: the home page has no sideways scrolling', await noOverflow())
   await sleep(1200)
   await shot('journey-390-home')
+  await login(ON, 'admin@example.com')
+  await openProject()
+  await openWebsiteTab()
+  await waitFor(`document.querySelectorAll('[data-journey-place]').length === 5`)
+  await js(`document.querySelector('.adm-ps-jrows').scrollIntoView({ block: 'start' })`)
+  await sleep(500)
+  check('journey card, phone: no sideways scrolling', await noOverflow())
+  await shot('journey-390-tab-card')
   await desktop()
 
   // ---- Taken off again: the home page goes back to its sample pictures ----

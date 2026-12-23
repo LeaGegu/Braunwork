@@ -237,9 +237,9 @@ try {
   // ---- Overview ----
   await login(ON, 'admin@example.com')
   await waitFor(overviewReady)
-  check('overview: the page opens on the overview; tabs follow the website, with Projects in its place', (await tabTitles()) === 'Overview,Home,About,Services,Materials,Process,Projects,Reviews,Contact,Footer', await tabTitles())
+  check('overview: the page opens on the overview; tabs follow the website, with Projects and Build Journey in their place', (await tabTitles()) === 'Overview,Home,About,Services,Materials,Process,Projects,Build Journey,Reviews,Contact,Footer', await tabTitles())
   const cardTitles = await js(`[...document.querySelectorAll('.adm-wv-card-t')].map((h) => h.textContent).join(',')`)
-  check('overview: one card per section in website order', cardTitles === 'Home,About,Services,Materials,Process,Projects,Reviews,Contact,Footer', cardTitles)
+  check('overview: one card per section in website order', cardTitles === 'Home,About,Services,Materials,Process,Projects,Build Journey,Reviews,Contact,Footer', cardTitles)
   await waitFor(`document.querySelectorAll('.adm-wv-card .adm-w-live-view').length === 8`)
   check('overview: every section card shows the real public section, drawn small and not usable', (await count('.adm-wv-card .adm-w-live-view')) === 8 && (await js(`[...document.querySelectorAll('.adm-wv-card .adm-w-live-view')].every((el) => el.inert)`)))
   check('overview: the Home card is a picture of the real hero', (await text('.adm-wv-card .adm-w-live-view .bw-hero-title')).includes('Built on experience.'))
@@ -825,7 +825,7 @@ try {
   if (W1ONLY) {
     await login(W1ONLY, 'admin@example.com')
     await waitFor(overviewReady)
-    check('w1 only: the overview, Projects, and just the Contact and Footer tabs', (await tabTitles()) === 'Overview,Projects,Contact,Footer', await tabTitles())
+    check('w1 only: the overview, Projects, Build Journey, and just the Contact and Footer tabs', (await tabTitles()) === 'Overview,Projects,Build Journey,Contact,Footer', await tabTitles())
     await openSection('Contact')
     check('w1 only: Contact opens, without photos', (await partTitles()) === 'Contact details' && (await count('.adm-wv-map .adm-wv-entry')) === 0)
     await send('Page.navigate', { url: `${W1ONLY}/` })

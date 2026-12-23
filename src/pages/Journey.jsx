@@ -8,18 +8,22 @@ import Heading from '../site/Heading.jsx'
 import { featuredJourneyProject, journeyOfProject, journeyOfSamples } from '../site/journey.js'
 import { navLabel } from '../site/navItems.js'
 
-// The stand-in pictures until a published project has a journey of its
-// own: labelled sample photos, like the other sections' samples.
+// The stand-in pictures until a published project shows a journey of its
+// own: labelled sample photos, like the other sections' samples. The
+// comparison uses two of them, so the fourth choice can be tried out.
 const samplePhotos = {
   plan: sitePhotos.blueprint,
   site: sitePhotos.constructionSite,
   turnover: sitePhotos.kitchenBright,
+  before: sitePhotos.constructionSite,
+  after: sitePhotos.kitchenBright,
 }
 
 // Build Journey on the home page: one project from plan to turnover. It
-// shows the newest published project that has a journey (chosen on the
+// shows the newest published project whose journey is switched on (on the
 // project's Website tab) and leads to that project's page. While no
-// published project has one, it shows the three stages with sample photos.
+// published project shows one, it shows the stages and the comparison with
+// sample photos.
 function Journey() {
   const projects = usePortfolio()
   const featured = featuredJourneyProject(projects)
@@ -28,7 +32,7 @@ function Journey() {
     ? journeyOfProject(featured, portfolioPhotoUrl)
     : journeyOfSamples(waiting ? {} : samplePhotos)
 
-  let lede = 'Three stages of a project, here with sample images. Choose a stage to see it large.'
+  let lede = 'Three stages of one project, here with sample images. Choose a stage to see it large.'
   if (waiting) lede = 'Choose a stage to see it large.'
   if (featured) lede = `${featured.title}. Choose a stage to see it large.`
 

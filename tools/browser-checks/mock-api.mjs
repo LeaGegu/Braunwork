@@ -490,7 +490,7 @@ async function projectsApi(req, res, url, me) {
       if (site.draft ? Date.parse(body.expected_updated_at) !== Date.parse(site.draft.updated_at) : body.expected_updated_at !== null) return changed()
       if (value.journey && globalThis.journeyNotReady) {
         globalThis.journeyNotReady = false
-        return send(res, 400, { success: false, code: 'JOURNEY_NOT_READY', message: 'The Build Journey cannot be saved on this system yet. Set its photos to "Not shown" to save the rest.' })
+        return send(res, 400, { success: false, code: 'JOURNEY_NOT_READY', message: 'The Build Journey cannot be saved on this system yet: a database update is still waiting. Use "Clear the Build Journey" to save the rest.' })
       }
       const next = { draft: { content: stored(value), updated_at: projectTime() }, published: site.published }
       projectWebsites.set(target.id, next)

@@ -13,6 +13,14 @@ import { createPortfolioPublicRouter } from './portfolioPublic.js';
 const photoA = '20000000-0000-4000-8000-00000000000a';
 const photoB = '20000000-0000-4000-8000-00000000000b';
 const photoC = '20000000-0000-4000-8000-00000000000c';
+const photoD = '20000000-0000-4000-8000-00000000000d';
+// A photo that only a switched-off Build Journey uses.
+const photoE = '20000000-0000-4000-8000-00000000000e';
+const noNotes = { plan: '', site: '', turnover: '', compare: '' };
+const gardenJourney = {
+  plan: photoC, site: photoD, turnover: photoB, before: null, after: null, shown: true,
+  notes: { ...noNotes, site: 'Tiles going in.' },
+};
 const privatePhoto = '20000000-0000-4000-8000-0000000000ff';
 const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(20)]);
 const longText = `${'A calm kitchen in walnut and stone. '.repeat(12)}End.`;
@@ -28,8 +36,8 @@ function publishedSet() {
       cover_photo_id: photoA,
       photo_ids: [photoA, photoB],
     }, '2026-12-15T01:00:00+00:00'),
-    // A project with a Build Journey: its plan photo is shown there, not
-    // in the gallery.
+    // A project with a Build Journey that is switched on: its plan and
+    // site photos are shown there, not in the gallery.
     publicProject('garden-house', {
       title: 'Garden house',
       description: 'From plan to turnover.',
@@ -37,9 +45,24 @@ function publishedSet() {
       location: 'Pasig City',
       year: 2025,
       cover_photo_id: photoA,
-      photo_ids: [photoA, photoB, photoC],
-      journey: { plan: photoC, site: null, turnover: photoB, before: null, after: null },
+      photo_ids: [photoA, photoB, photoC, photoD],
+      journey: gardenJourney,
     }, '2026-12-16T01:00:00+00:00'),
+    // A project whose Build Journey is prepared but switched off: nothing
+    // of it is public, and neither is the photo only the journey uses.
+    publicProject('quiet-house', {
+      title: 'Quiet house',
+      description: 'Not telling yet.',
+      category: 'renovation',
+      location: 'Pasig City',
+      year: 2025,
+      cover_photo_id: photoA,
+      photo_ids: [photoA, photoB, photoE],
+      journey: {
+        plan: photoE, site: null, turnover: photoB, before: null, after: null, shown: false,
+        notes: { ...noNotes, plan: 'A description that is not public.' },
+      },
+    }, '2026-12-17T01:00:00+00:00'),
   ];
   return {
     projects,
@@ -100,7 +123,7 @@ test('the list holds the public fields of each published project, nothing else',
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
       const { data } = await response.json();
-      assert.equal(data.length, 2);
+      assert.equal(data.length, 3);
       assert.deepEqual(Object.keys(data[0]), [
         'slug', 'title', 'category', 'category_label', 'location', 'year', 'summary', 'cover_photo_id', 'photo_count',
         'journey',
@@ -108,11 +131,17 @@ test('the list holds the public fields of each published project, nothing else',
       assert.equal(data[0].slug, 'hillside-kitchen');
       assert.equal(data[0].photo_count, 2);
       assert.equal(data[0].journey, null);
-      // The Build Journey of a project comes with its card; its plan photo
-      // is not counted as a gallery photo.
+      // The Build Journey of a project comes with its card, descriptions
+      // included; its plan and site photos are not counted as gallery photos.
       assert.equal(data[1].slug, 'garden-house');
-      assert.deepEqual(data[1].journey, { plan: photoC, site: null, turnover: photoB, before: null, after: null });
+      assert.deepEqual(data[1].journey, gardenJourney);
       assert.equal(data[1].photo_count, 2);
+      // Switched off: no journey in the card, and nothing of it in the answer.
+      assert.equal(data[2].slug, 'quiet-house');
+      assert.equal(data[2].journey, null);
+      assert.equal(data[2].photo_count, 2);
+      assert.equal(JSON.stringify(data).includes('not public'), false);
+      assert.equal(JSON.stringify(data).includes(photoE), false);
       assert.ok([...data[0].summary].length <= 221 && data[0].summary.endsWith('…'), data[0].summary);
     },
   });
@@ -132,10 +161,19 @@ test('one project: by its public address only', async () => {
       assert.deepEqual(data.photo_ids, [photoA, photoB]);
       assert.equal(data.journey, null);
       const garden = (await (await fetch(`${url}/projects/garden-house`)).json()).data;
-      assert.deepEqual(garden.photo_ids, [photoA, photoB, photoC]);
-      assert.deepEqual(garden.journey, { plan: photoC, site: null, turnover: photoB, before: null, after: null });
+      assert.deepEqual(garden.photo_ids, [photoA, photoB, photoC, photoD]);
+      assert.deepEqual(garden.journey, gardenJourney);
       // A journey photo is a published photo like the others.
       assert.equal((await fetch(`${url}/project-photos/${photoC}`)).status, 200);
+      assert.equal((await fetch(`${url}/project-photos/${photoD}`)).status, 200);
+      // A journey that is switched off: the project page gets the gallery
+      // only, and the photo the journey alone uses is not served.
+      const quietResponse = await fetch(`${url}/projects/quiet-house`);
+      const quiet = (await quietResponse.json()).data;
+      assert.deepEqual(quiet.photo_ids, [photoA, photoB]);
+      assert.equal(quiet.journey, null);
+      assert.equal(JSON.stringify(quiet).includes('not public'), false);
+      assert.equal((await fetch(`${url}/project-photos/${photoE}`)).status, 404);
       for (const guess of [
         'not-published', 'Hillside-Kitchen', '10000000-0000-4000-8000-000000000001', '..%2F..%2Fadmin',
         'hillside-kitchen%00', 'a'.repeat(81),

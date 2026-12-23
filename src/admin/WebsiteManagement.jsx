@@ -5,6 +5,7 @@ import ConfirmationDialog from '../components/ConfirmationDialog.jsx'
 import { usePortfolio } from '../components/usePortfolio.js'
 import { completePageContent, loadSiteContent } from '../data/siteContent.js'
 import { portfolioPhotoUrl } from '../data/portfolio.js'
+import { featuredJourneyProject, journeyStageText } from '../site/journey.js'
 import { useAuth } from '../auth/useAuth.js'
 import AdminLayout from './AdminLayout.jsx'
 import { PageHeader } from './AdminUi.jsx'
@@ -44,6 +45,7 @@ import {
   spotHighlight,
   textRole,
   websiteOverviewOrder,
+  websiteProjectFedTabs,
 } from './websiteSections.js'
 import { AdminPhotosContext, hasSamplePhoto, useAdminPhotos } from './websiteMedia.js'
 import { FieldEditor, LiveView, PhotoEditor, PublicPreview, SpotPicture, SpotTag, VideoEditor } from './WebsiteVisual.jsx'
@@ -167,6 +169,95 @@ function ProjectsCard({ onOpen }) {
   )
 }
 
+// The Build Journey on the Overview: what the home page shows now.
+function JourneyCard({ onOpen }) {
+  const projects = usePortfolio()
+  const featured = featuredJourneyProject(projects)
+  const picture = featured ? portfolioPhotoUrl(featured.journey.turnover) : ''
+  return (
+    <li className="adm-wv-card">
+        <span className="adm-wv-card-pic adm-wv-proj">
+          {picture ? <img alt="" src={picture} /> : <span className="adm-wv-none"><Icon name="project" /></span>}
+          {featured && <span className="adm-wv-proj-name">{featured.title}</span>}
+        </span>
+        <span className="adm-wv-card-b">
+          <span className="adm-wv-card-t">Build Journey</span>
+          <span className="adm-wv-chip is-plain">
+            {projects === undefined ? '…' : featured ? 'From a project' : 'Sample images'}
+          </span>
+        </span>
+        <span className="adm-wv-card-m"><span>Set per project in Project Management</span></span>
+      <button aria-label="Open Build Journey" className="adm-wv-card-btn" onClick={onOpen} type="button" />
+    </li>
+  )
+}
+
+// The Build Journey of the website is fed by Project Management too: each
+// project has its own, on its "Website · public" tab. This tab says what
+// the home page shows now and leads there.
+function WebsiteJourneyInfo() {
+  const projects = usePortfolio()
+  const shown = Array.isArray(projects) ? projects : []
+  const featured = featuredJourneyProject(projects)
+  return (
+    <section aria-labelledby="website-journey-heading" className="adm-card adm-w-projects adm-w-journey">
+      <div className="adm-card-h">
+        <h2 id="website-journey-heading">Build Journey on the website</h2>
+      </div>
+      <div className="adm-w-pad">
+        <div className="adm-wj-now" data-journey-source={featured ? 'project' : 'samples'}>
+          <b>On the home page now</b>
+          {projects === undefined ? (
+            <p className="adm-help" role="status">Loading…</p>
+          ) : featured ? (
+            <>
+              <p className="adm-help">
+                The Build Journey of “{featured.title}”, the newest published project that has it switched on.
+              </p>
+              <ul className="adm-wj-stages">
+                {Object.keys(journeyStageText).map((key) => (
+                  <li key={key}>
+                    <img alt="" src={portfolioPhotoUrl(featured.journey[key])} />
+                    <span>{journeyStageText[key].title}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="adm-help">
+              Sample images, labelled as samples. They stay until a published project has its Build Journey
+              switched on.
+            </p>
+          )}
+        </div>
+        {shown.length > 0 && (
+          <ul className="adm-wv-projlist adm-wj-list">
+            {shown.map((project) => (
+              <li key={project.slug}>
+                <img alt="" src={portfolioPhotoUrl(project.cover_photo_id)} />
+                <b>{project.title}</b>
+                <span className={`adm-tag ${project.journey ? 'is-admin' : 'is-plan'}`}>
+                  {project.journey ? 'Build Journey on' : 'No Build Journey shown'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <ol className="adm-wj-steps">
+          <li>Open Project Management and the project.</li>
+          <li>Go to its “Website · public” tab and find the “Build Journey” card.</li>
+          <li>Upload a photo for Plan, On site and Turnover (Before / After is optional) and add a description to each if you like.</li>
+          <li>Switch “Show the Build Journey on this project’s page” on, save the draft, and publish.</li>
+        </ol>
+        <Link className="adm-btn adm-btn-dark" to="/admin/projects">
+          <Icon name="arrow" />
+          Open Project Management
+        </Link>
+      </div>
+    </section>
+  )
+}
+
 // The Projects section of the website is fed by Project Management.
 function WebsiteProjectsInfo() {
   const projects = usePortfolio()
@@ -214,7 +305,7 @@ function WebsiteManagement() {
   // What is on the website now, and the saved photo draft.
   const [published, setPublished] = useState(null)
   const [savedPhotos, setSavedPhotos] = useState(null)
-  // 'overview', 'projects' or a section of the website.
+  // 'overview', 'projects', 'journey' or a section of the website.
   const [section, setSection] = useState('overview')
   // The item open in a section: null (the whole section), { kind: 'text',
   // block }, { kind: 'entry', field, index } or { kind: 'spot', field, index }.
@@ -632,7 +723,7 @@ function WebsiteManagement() {
     )
   }
 
-  const available = websiteOverviewOrder.filter((key) => key === 'projects' || summaries.some((entry) => entry.doc_key === key))
+  const available = websiteOverviewOrder.filter((key) => key in websiteProjectFedTabs || summaries.some((entry) => entry.doc_key === key))
   const sectionChanged = (key) => {
     const summary = summaries.find((entry) => entry.doc_key === key)
     const photoChanged = savedPhotos && published?.photos ? changedPhotoSections(savedPhotos, published.photos).includes(key) : false
@@ -641,7 +732,7 @@ function WebsiteManagement() {
 
   // ---- Overview ---------------------------------------------------------
   const overview = () => {
-    const sections = available.filter((key) => key !== 'projects')
+    const sections = available.filter((key) => !(key in websiteProjectFedTabs))
     const withDrafts = sections.filter(sectionChanged)
     const needs = sections.reduce((sum, key) => {
       const counts = sectionPhotoCounts(key, published?.photos, hasSamplePhoto)
@@ -658,7 +749,9 @@ function WebsiteManagement() {
         <ul className="adm-wv-cards">
           {available.map((key) => (key === 'projects'
             ? <ProjectsCard key={key} onOpen={() => openSection('projects')} />
-            : (
+            : key === 'journey'
+              ? <JourneyCard key={key} onOpen={() => openSection('journey')} />
+              : (
               <OverviewCard
                 content={published}
                 key={key}
@@ -1244,8 +1337,8 @@ function WebsiteManagement() {
             role="tab"
             type="button"
           >
-            {key === 'projects' ? 'Projects' : sectionTitleOf(key)}
-            {key !== 'projects' && sectionChanged(key) && <span aria-label="draft changes" className="adm-wv-tabdot" />}
+            {websiteProjectFedTabs[key] ?? sectionTitleOf(key)}
+            {!(key in websiteProjectFedTabs) && sectionChanged(key) && <span aria-label="draft changes" className="adm-wv-tabdot" />}
           </button>
         ))}
       </div>
@@ -1268,6 +1361,7 @@ function WebsiteManagement() {
       {section === 'overview' && summaries.length === 0 && !loadError && <p className="adm-empty" role="status">Loading the website sections…</p>}
       {section === 'overview' && summaries.length > 0 && overview()}
       {section === 'projects' && <WebsiteProjectsInfo />}
+      {section === 'journey' && <WebsiteJourneyInfo />}
 
       {isSection && (
         <>

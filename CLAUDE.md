@@ -252,7 +252,9 @@ one project record.
   `COMMIT` 21:42 PHT); P20/P21 are the inquiry email Migration 2
   (`--from=P20`; done 2026-12-17, finished 17:48 PHT); P22/P23 are the
   Build Journey P3 (`--from=P22`; done 2026-12-23, `COMMIT` 21:32
-  PHT). On a real run the runner looks the pooler
+  PHT); P24/P25 are the Build Journey switch and descriptions P4
+  (`--from=P24`; **PROPOSED, not approved, never run on the shared
+  database**). On a real run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
   and off that night.
@@ -1450,7 +1452,7 @@ Portfolio: decisions of 2026-12-15".
   by script does not notice displaced buttons, so the driver has a
   position check and screenshots are looked at.
 
-## Build Journey (P3): home page section and a journey per project — built and tested on this PC (2026-12-23); SQL applied on the shared database (2026-12-23, 21:32 PHT); committed on `arvin`, not pushed; no project has a journey yet
+## Build Journey (P3): home page section and a journey per project — built and tested on this PC (2026-12-23); SQL applied on the shared database (2026-12-23, 21:32 PHT); committed and pushed (`d057e9a`); no project has a journey yet; REWORKED the same evening: read "Build Journey rework (P4)" below first
 
 Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
 `PROJECT_DECISIONS.md`, "Build Journey: decisions of 2026-12-23".
@@ -1551,6 +1553,102 @@ Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
   are finished-work photos, so Braunwork has to supply progress photos.
   Choosing and publishing a journey for a real project changes the
   live website: only when the owner asks.
+
+## Build Journey rework (P4): four entries as in round 26, a switch, a description per entry, uploads on the card — built and tested on this PC (2026-12-23, late evening); SQL PROPOSED, NOT approved, NOT applied; in the working tree, not committed
+
+Details: `PROJECT_STATUS.md`, "Build Journey reworked"; decisions:
+`PROJECT_DECISIONS.md`, "Build Journey rework: decisions of
+2026-12-23". Where this section and "Build Journey (P3)" differ, this
+one counts.
+
+- **Why:** the owner's look at the first build ("it should be like
+  this bro. look at round 26"; a toggle; uploads; a description per
+  photo), then "yes, build it this way". Not covered: any run on the
+  shared database, a commit, a push.
+- **What exists:** the public list has four entries (Plan, On site,
+  Turnover, "Before / After"), also for the home page's samples (two
+  labelled sample photos, with their own sentence
+  `journeyCompareText.sampleText`: never call samples "the same
+  spot"). Each entry shows the project's own description or the
+  standard sentence (`journeyText` in `src/site/journey.js`). The
+  card on a project's Website tab (`src/admin/ProjectWebsite.jsx`;
+  logic in `src/admin/projectWebsite.js`: `journeyRows`,
+  `placeJourneyPhoto`, `setJourneyNote`, `setJourneyShown`,
+  `clearJourney`, `journeyStatus`, `journeyUseOf`,
+  `websiteFormPruned`) has the switch
+  `#project-website-journey-shown`, per place an upload (its own
+  file input `#project-website-journey-file-<place>`; the photo goes
+  to the project's photos at once, like an upload on the Project tab)
+  or a choice from the project's photos, a description box per entry
+  and "Clear the Build Journey". Website Management has a "Build
+  Journey" card and tab (`WebsiteJourneyInfo` in
+  `WebsiteManagement.jsx`, `websiteProjectFedTabs` in
+  `websiteSections.js`): information and a link only; the journey is
+  edited on the project (one project record).
+- **Rules now** (`shared/projectWebsiteSpec.js`; they replace the
+  "Rules" of the P3 section): `journey` has exactly seven keys: the
+  five places, `shown` (true or false; true only while plan, site and
+  turnover each have a photo) and `notes` (exactly `plan`, `site`,
+  `turnover`, `compare`; one line each, trimmed, at most 200
+  characters). A journey with no place and no description is not
+  stored. It is SHOWN only while `shown` is true
+  (`projectJourneyShown`). The gallery is `photo_ids` without the
+  Plan, On site and Before photos, whether the switch is on or off
+  (`projectGalleryPhotoIds`). While it is off, `publicProject` hands
+  visitors `journey: null` and the gallery photos only, so the
+  journey's own photos answer 404. The earlier five-key form is refused
+  by `validateProjectWebsite` (read as "off, no descriptions" by
+  `projectJourneyOf`).
+- **Until P4 is on a database** (the shared database has P3, NOT P4;
+  the local baseline has neither): a draft WITH a Build Journey is
+  refused there (23514) and the backend answers 400
+  `JOURNEY_NOT_READY` with a plain hint ("Clear the Build Journey"
+  lets the rest be saved). Everything else works. So on the live
+  system no journey can be saved yet.
+- **SQL (PROPOSED; not approved; never run on the shared database;
+  once it is applied there both files are final like the P3 files):**
+  `backend/sql/p4_project_journey_notes.sql` (SHA-256
+  `12ef5e460ec7d2dc74e1c2528b05c487d949374634a6b48a2bb899ee3c8c7c69`,
+  final `COMMIT` on line 416) and
+  `p4_project_journey_notes_rollback.sql` (`758e4c3a…894e4fc0f2`).
+  It replaces the text of the same ONE function,
+  `braunwork_private.project_website_stamp()` (P3 text md5
+  `ef39b60f…`, P4 text `33a56a90…`), and nothing else. It runs only
+  on the exact P3 text and **only while no stored draft or published
+  copy has a journey** (the five-key form would become invalid and the
+  script never rewrites a row); it holds the two project website
+  tables against writes while it runs (5 s lock timeout), tests the new
+  function on a temporary table inside its own transaction and
+  compares everything around the function before and after. The
+  rollback puts the P3 text back, refuses while any journey is stored
+  and must run before a P3 rollback. Never edit the P3 files. If the
+  P4 file is changed before its approval, update the pins in
+  `tools/shared-db/apply.mjs` (`CHANGES.journeyNotes`,
+  `JOURNEY_NOTES_FUNCTION_MD5`, `LOCAL_EXPECTED.afterJourneyNotes`,
+  `JOURNEY_NOTES_SCHEMA_DIFF`) from a new rehearsal.
+- **Runner:** P24 (readiness, the existing checks, dry run) and P25
+  (`COMMIT`, a look from outside, the existing checks and the journey
+  checks, rolled back): `tools/shared-db/sql/journey_notes_snapshot.sql`,
+  `verify_journey_notes.sql`; structure after it in the rehearsals
+  `c0d80cfd…6f7cb8f56b` (11 export lines replaced by 32). A run needs
+  the owner's approval and their own paste of the connection string.
+- **Rehearsals (throwaway containers, fake data; need Docker
+  Desktop):** bring `bw-rehearsal-db` to the P3 state (the chain of
+  "Build Journey (P3)", the runner through P23), then
+  `node tools/projects-sql/rehearse-p4.mjs` (49 checks),
+  `node tools/projects-sql/stack-check-p4.mjs` (30 checks) and the
+  runner with `--rehearsal --auto-go --from=P24 [--backup]`.
+  `shared/projectJourneySql.test.js` compares the SQL files with the
+  rules file. Remove the container and network after.
+- **Tests (2026-12-23):** frontend, shared and tools 380/380; backend
+  488/488; browser checks 575/575 (Portfolio 123, Website 203);
+  rehearsal 49/49; stack check 30/30; runner rehearsal every phase as
+  expected.
+- **Browser-check lesson:** a full page load of an admin address signs
+  the test window out; go there through the sidebar link.
+- **Content:** the home page's Build Journey pictures are labelled
+  samples; no project has a journey; choosing and publishing one for a
+  real project changes the live website: only when the owner asks.
 
 ## Customers (C1): Migration 1 — built and tested locally; committed on `arvin` 2026-12-16 (not pushed); SQL applied on the shared database (2026-12-16, 16:55 PHT); SWITCHED ON (2026-12-16, 18:03 PHT); real-use test on the live system passed (18:03–18:10 PHT)
 
@@ -2039,7 +2137,11 @@ only for work that is implemented and verified.
     2026-12-23** (every phase as expected); a journey has not been saved
     through the real signed-in page yet. No real progress photos exist
     yet; the home section shows labelled samples. See "Build
-    Journey (P3)".
+    Journey (P3)". Reworked that night (a switch, a description per
+    entry, uploads on the card): its second script P4 is PROPOSED
+    and not on the shared database, so **no Build Journey can be
+    saved on the live system until the owner approves P4 and it
+    runs**. See "Build Journey rework (P4)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

@@ -26,15 +26,18 @@ import {
   spotStatus,
   textRole,
   websiteOverviewOrder,
+  websiteProjectFedTabs,
   websiteSectionGuide,
 } from './websiteSections.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-test('every section tab has a guide, in the overview in website order with Projects in its place', () => {
+test('every section tab has a guide, in the overview in website order with Projects and the Build Journey in their place', () => {
   assert.deepEqual(Object.keys(websiteSectionGuide), websiteSectionTabs)
-  assert.deepEqual(websiteOverviewOrder.filter((key) => key !== 'projects'), websiteSectionTabs)
+  assert.deepEqual(websiteOverviewOrder.filter((key) => !(key in websiteProjectFedTabs)), websiteSectionTabs)
   assert.equal(websiteOverviewOrder.indexOf('projects'), websiteOverviewOrder.indexOf('process') + 1)
+  assert.equal(websiteOverviewOrder.indexOf('journey'), websiteOverviewOrder.indexOf('projects') + 1)
+  assert.deepEqual(websiteProjectFedTabs, { projects: 'Projects', journey: 'Build Journey' })
 })
 
 test('every field of a section belongs to exactly one part', () => {

@@ -977,3 +977,86 @@ decisions:
   journey with a plain hint); the script tests itself inside its own
   transaction; the rollback refuses while any journey is stored.
   Status: [PROJECT_STATUS.md](PROJECT_STATUS.md), "Build Journey".
+
+## Build Journey rework: decisions of 2026-12-23 (late evening)
+
+- **Owner's feedback on the first build** (with a screenshot of the
+  round 26 mockup's list: 01 Plan, 02 On site, 03 Turnover, and a
+  "Before / After" entry): "it should be like this bro. look at round
+  26"; a project's page should contain its Build Journey; the photos
+  should be uploadable in the admin; "it can be a toggle on or off
+  depending if it has the whole build journey or not"; "each photo
+  could have description as well not just the whole thing". They asked
+  for suggestions first.
+- **Owner's decision (after the suggestion):** "yes, build it this way
+  but as mention, i want you to think for me and do what is best! so
+  always think outside the box when doing anything for this website".
+  It covers: the round 26 look with four entries (also for the home
+  page's samples); one "Build Journey" card on each project's
+  "Website · public" tab with a switch, an upload or a choice per
+  place, and a description per entry; a shortcut in Website Management;
+  and PREPARING a second database script for approval. **It does not
+  cover** running anything on the shared database, committing or
+  pushing.
+- **Asked on 2026-12-23 (22:44 PHT)**, with the script explained, its
+  Build Journey part shown in the message and the complete file
+  linked: approve the second database script and one run of it on the
+  shared database (a dry run first, then the real change), and commit
+  to `arvin` without pushing? **The owner answered (about 22:45 PHT):
+  "yes go".** The run goes through the runner in a console window the
+  owner types into (P24, then P25); pushing was not asked.
+- **Standing wish (owner, 2026-12-23):** think for them and do what is
+  best. Applied as: choose the best option, add improvements that
+  clearly serve the goal, compare with the approved mockups before
+  building, and say in a line or two what was chosen and why. Every
+  built-in gate stays (shared-database runs only in the console window
+  the owner types into; pushing needs their word; live content changes
+  only when they ask; no invented company claims).
+- **Two earlier points are replaced by this:**
+  - "The sample version has no before/after" (mockup phase: "before
+    and after should only be applicable if there is any"). The owner
+    now wants the round 26 list, so the home page's sample version has
+    the fourth entry too: two labelled sample photos in one frame,
+    with a sentence that does not call them the same spot ("A real
+    project compares the same spot before and after."). For a real
+    project the rule stays: a Before / After only where both photos
+    exist.
+  - "The journey shows with two stages or the pair" is replaced by the
+    switch.
+- **Claude Code's decisions, open to the owner's change:**
+  - The switch can be on only while Plan, On site and Turnover each
+    have a photo (the owner's "whole build journey"); Before / After
+    stays optional.
+  - Descriptions: one for each stage and ONE for the Before / After
+    pair (the two photos are one entry in the list), one line, at most
+    200 characters; an empty one shows the standard sentence.
+  - The Plan, On site and Before photos are never in the gallery,
+    whether the switch is on or off, so switching never reshuffles the
+    gallery. While the switch is off, those photos are not public at
+    all (not listed, not served), and neither is any description.
+  - Choosing or uploading a photo for a place ticks it for the website;
+    taking it out of a place that is "Build Journey only" unticks it
+    again (unless another place uses it or it is the cover); unticking
+    a photo empties its place; the switch goes off when a stage loses
+    its photo; the cover is never picked from the journey's own photos
+    by itself.
+  - "Upload photo" on a place adds the photo to the project's photos
+    at once (the same limits and cleaning as on the Project tab; it is
+    internal until published); its place in the journey is part of the
+    draft and is saved with "Save draft".
+  - The home page shows the newest published project whose Build
+    Journey is switched on (no picker).
+  - Website Management gets a "Build Journey" card and tab that say
+    what the home page shows now and lead to Project Management. The
+    journey itself is edited on the project (one project record, no
+    second place to keep it).
+  - A second database script (P4) instead of any change to P3, which
+    is final. The journey is stored as seven keys (the five places,
+    `shown`, `notes`); the earlier five-key shape is no longer
+    accepted (no stored row has one, and the script refuses to run
+    otherwise).
+  - No safety switch: until P4 is on a database, a save with a Build
+    Journey is refused there with a plain hint, and "Clear the Build
+    Journey" lets the rest be saved.
+  Status: [PROJECT_STATUS.md](PROJECT_STATUS.md), "Build Journey
+  reworked".

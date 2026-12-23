@@ -232,9 +232,12 @@ export const websiteSectionGuide = Object.freeze({
 })
 
 // The sections in the order visitors meet them, with the Projects section
-// in its place. Projects has no fields here: its content lives in each
-// project's Website tab in Project Management.
-export const websiteOverviewOrder = Object.freeze(['home', 'about', 'services', 'materials', 'process', 'projects', 'reviews', 'contact', 'footer'])
+// and the Build Journey in their place. Those two have no fields here:
+// their content lives in each project's Website tab in Project Management.
+export const websiteOverviewOrder = Object.freeze(['home', 'about', 'services', 'materials', 'process', 'projects', 'journey', 'reviews', 'contact', 'footer'])
+
+// The entries of that list that are fed by Project Management.
+export const websiteProjectFedTabs = Object.freeze({ projects: 'Projects', journey: 'Build Journey' })
 
 // The part of each public section its Overview card shows.
 export const overviewFocus = Object.freeze({

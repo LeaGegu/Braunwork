@@ -54,9 +54,11 @@ const websiteDisabledResponse = {
 const WEBSITE_UNAVAILABLE = 'Unable to load the website details right now. Please try again.';
 const WEBSITE_SAVE_UNAVAILABLE = 'The website details could not be saved right now. Please try again.';
 const WEBSITE_CONFLICT = 'Someone else changed the website details in the meantime. Reload them and try again.';
-// The Build Journey is a later field (backend/sql/p3_project_journey.sql);
-// a database without it refuses a draft that has one.
-const JOURNEY_NOT_READY = 'The Build Journey cannot be saved on this system yet. Set its photos to "Not shown" to save the rest.';
+// The Build Journey is a later field: its photo places came with
+// backend/sql/p3_project_journey.sql, the switch and the descriptions with
+// backend/sql/p4_project_journey_notes.sql. A database without the second
+// one refuses a draft that has a journey.
+const JOURNEY_NOT_READY = 'The Build Journey cannot be saved on this system yet: a database update is still waiting. Use "Clear the Build Journey" to save the rest.';
 const PUBLISH_FORBIDDEN = 'Only an administrator can publish or unpublish a project.';
 const PUBLISH_UNAVAILABLE = 'The project could not be published right now. Nothing on the website changed. Please try again.';
 const photoMessages = {

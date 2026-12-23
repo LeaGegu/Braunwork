@@ -5,7 +5,7 @@
 // While nothing is published, or the Portfolio is not switched on, or the
 // backend cannot be reached, the Projects section keeps its built-in
 // "coming soon" content.
-import { projectJourneyKeys, projectJourneyOf } from '../../shared/projectWebsiteSpec.js'
+import { projectJourneyKeys, projectJourneyOf, projectJourneyShown } from '../../shared/projectWebsiteSpec.js'
 
 export const portfolioPath = '/api/website/projects'
 
@@ -29,8 +29,10 @@ export function portfolioProjectPath(slug) {
 const text = (value) => (typeof value === 'string' ? value : '')
 
 // The Build Journey of an answer (see shared/projectWebsiteSpec.js), or
-// null when it has none. With `known`, only photos the answer itself
-// names are kept.
+// null when it has none to show: the backend hands a journey out only while
+// it is switched on, and an answer that is not a whole journey (a stage
+// without a photo) counts as none. With `known`, only photos the answer
+// itself names are kept.
 function journeyOf(item, known = null) {
   const journey = projectJourneyOf(item)
   if (known) {
@@ -38,7 +40,12 @@ function journeyOf(item, known = null) {
       if (journey[key] && !known.has(journey[key])) journey[key] = null
     }
   }
-  return projectJourneyKeys.some((key) => journey[key]) ? journey : null
+  // Before and After only as a pair.
+  if (!journey.before || !journey.after) {
+    journey.before = null
+    journey.after = null
+  }
+  return projectJourneyShown({ journey }) ? journey : null
 }
 
 function commonFields(item) {

@@ -3,9 +3,14 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { projectTypeKeys } from './projectSpec.js'
 import {
+  emptyProjectJourney,
   isProjectSlug,
   projectGalleryPhotoIds,
+  projectJourneyFields,
+  projectJourneyHasContent,
   projectJourneyKeys,
+  projectJourneyMissingStages,
+  projectJourneyNoteKeys,
   projectJourneyOf,
   projectJourneyShown,
   projectJourneyStages,
@@ -25,8 +30,12 @@ const photoA = '20000000-0000-4000-8000-00000000000a'
 const photoB = '20000000-0000-4000-8000-00000000000b'
 const photoC = '20000000-0000-4000-8000-00000000000c'
 const photoD = '20000000-0000-4000-8000-00000000000d'
-const noJourney = { plan: null, site: null, turnover: null, before: null, after: null }
-const journey = (overrides = {}) => ({ ...noJourney, ...overrides })
+const noNotes = { plan: '', site: '', turnover: '', compare: '' }
+const noJourney = { plan: null, site: null, turnover: null, before: null, after: null, shown: false, notes: noNotes }
+// A journey as it is stored: the five places, the switch, the descriptions.
+const journey = (overrides = {}, notes = {}) => ({ ...noJourney, ...overrides, notes: { ...noNotes, ...notes } })
+// The five places only: the shape of the earlier script (P3).
+const fivePlaces = { plan: null, site: null, turnover: null, before: null, after: null }
 
 function content(overrides = {}) {
   return {
@@ -154,8 +163,7 @@ test('what a visitor gets holds the public fields only', () => {
     'cover_photo_id', 'photo_ids', 'journey', 'published_at',
   ])
   assert.equal(shown.journey, null)
-  const withJourney = publicProject('ok', content({ journey: journey({ plan: photoA, turnover: photoB }) }))
-  assert.deepEqual(withJourney.journey, journey({ plan: photoA, turnover: photoB }))
+  assert.deepEqual(shown.photo_ids, [photoA, photoB])
   // A journey that names a photo which is not published with the project: not shown at all.
   assert.equal(publicProject('ok', content({ journey: journey({ plan: photoC, turnover: photoB }) })), null)
   assert.equal(shown.slug, 'hillside-kitchen')
@@ -218,25 +226,43 @@ test('the Build Journey script (P3) checks the same five places and keeps every 
   assert.deepEqual([...projectJourneyKeys], [...projectJourneyStages, 'before', 'after'])
 })
 
-test('the Build Journey: optional, five places, each one of the chosen photos', () => {
+test('the Build Journey: optional; five places, the switch and four descriptions', () => {
   const four = [photoA, photoB, photoC, photoD]
   const check = (value) => validateProjectWebsite(content({ photo_ids: four, journey: value }))
-  const full = journey({ plan: photoB, site: photoC, turnover: photoA, before: photoC, after: photoD })
+  const full = journey(
+    { plan: photoB, site: photoC, turnover: photoA, before: photoC, after: photoD, shown: true },
+    { plan: 'Drawn with the family.', compare: 'The same corner.' },
+  )
   assert.deepEqual(check(full).errors, {})
   assert.deepEqual(check(full).value.journey, full)
-  assert.deepEqual(Object.keys(check(full).value.journey), projectJourneyKeys)
+  assert.deepEqual(Object.keys(check(full).value.journey), projectJourneyFields)
+  assert.deepEqual(Object.keys(check(full).value.journey.notes), projectJourneyNoteKeys)
+  assert.deepEqual([...projectJourneyFields], [...projectJourneyKeys, 'shown', 'notes'])
+  assert.deepEqual([...projectJourneyNoteKeys], [...projectJourneyStages, 'compare'])
+  assert.deepEqual(emptyProjectJourney(), noJourney)
   // Without a journey the cleaned record has the seven fields, as before.
   assert.equal('journey' in validateProjectWebsite(content()).value, false)
   // A journey with nothing in it is the same as none.
   assert.deepEqual(check(journey()).errors, {})
   assert.equal('journey' in check(journey()).value, false)
-  // The shape: exactly the five places, a photo or empty in each.
+  assert.equal('journey' in check(journey({}, { plan: '   ' })).value, false)
+  // A description alone is kept (the photo may follow later); it is stored trimmed.
+  assert.deepEqual(check(journey({}, { site: '  Tiles going in.  ' })).value.journey, journey({}, { site: 'Tiles going in.' }))
+  // The shape: exactly these seven keys, and exactly the four descriptions.
   for (const bad of [
-    null, [], 'plan', 7, {}, { plan: photoA }, { ...journey(), extra: null },
+    null, [], 'plan', 7, {}, { plan: photoA }, fivePlaces, { ...journey(), extra: null },
     journey({ plan: 'photo' }), journey({ plan: photoA.toUpperCase() }), journey({ site: '' }), journey({ after: 3 }),
+    journey({ shown: 'yes' }), journey({ shown: null }), journey({ shown: 1 }),
+    { ...journey(), notes: null }, { ...journey(), notes: [] }, { ...journey(), notes: { plan: '', site: '', turnover: '' } },
+    { ...journey(), notes: { ...noNotes, before: '' } }, journey({}, { plan: null }), journey({}, { compare: 5 }),
   ]) {
     assert.deepEqual(Object.keys(check(bad).errors), ['journey'], JSON.stringify(bad))
   }
+  // Descriptions: short, one line.
+  assert.deepEqual(check(journey({ plan: photoA }, { plan: 'x'.repeat(projectWebsiteLimits.journeyNote) })).errors, {})
+  assert.match(check(journey({ plan: photoA }, { plan: 'x'.repeat(projectWebsiteLimits.journeyNote + 1) })).errors.journey, /200 characters/)
+  assert.match(check(journey({ plan: photoA }, { turnover: 'one\ntwo' })).errors.journey, /line breaks/)
+  assert.match(check(journey({ plan: photoA }, { compare: 'tab\there' })).errors.journey, /line breaks/)
   // Only photos that are chosen for the website.
   assert.match(validateProjectWebsite(content({ journey: journey({ plan: photoC, turnover: photoA }) })).errors.journey, /chosen/)
   // A different photo for each stage; Before and After as a pair of two photos.
@@ -246,6 +272,12 @@ test('the Build Journey: optional, five places, each one of the chosen photos', 
   assert.match(check(journey({ before: photoA, after: photoA })).errors.journey, /two different/)
   // The finished space may stand as Turnover and as After, the site photo as Before.
   assert.deepEqual(check(journey({ site: photoB, turnover: photoA, before: photoB, after: photoA })).errors, {})
+  // The switch: only with a photo for each of the three stages.
+  assert.match(check(journey({ plan: photoA, site: photoB, shown: true })).errors.journey, /Plan, On site and Turnover/)
+  assert.match(check(journey({ before: photoA, after: photoB, shown: true })).errors.journey, /Plan, On site and Turnover/)
+  assert.match(check(journey({ shown: true })).errors.journey, /Plan, On site and Turnover/)
+  assert.deepEqual(check(journey({ plan: photoA, site: photoB, turnover: photoC, shown: true })).errors, {})
+  assert.deepEqual(check(journey({ plan: photoA, site: photoB, turnover: photoC, shown: false })).errors, {})
   // Nothing else may ride along with it.
   assert.ok(validateProjectWebsite({ ...content({ journey: full }), internal_notes: 'x' }).errors.form)
 })
@@ -255,27 +287,44 @@ test('the Build Journey: what is read from a stored record', () => {
   assert.deepEqual(projectJourneyOf(content()), noJourney)
   assert.deepEqual(projectJourneyOf({ journey: { plan: photoA, site: 'x', other: photoB } }), journey({ plan: photoA }))
   assert.deepEqual(projectJourneyOf({ journey: [photoA] }), noJourney)
+  // The five places of the earlier shape read as a journey that is switched off.
+  assert.deepEqual(projectJourneyOf({ journey: { ...fivePlaces, plan: photoA } }), journey({ plan: photoA }))
+  // Only a real "true" switches it on; descriptions that are not text are dropped.
+  assert.equal(projectJourneyOf({ journey: { ...journey(), shown: 'true' } }).shown, false)
+  assert.deepEqual(projectJourneyOf({ journey: { ...journey(), notes: { plan: 'A', site: 4 } } }).notes, { ...noNotes, plan: 'A' })
+  assert.deepEqual(projectJourneyMissingStages(content()), ['plan', 'site', 'turnover'])
+  assert.deepEqual(projectJourneyMissingStages({ journey: journey({ site: photoA }) }), ['plan', 'turnover'])
+  assert.deepEqual(projectJourneyMissingStages({ journey: journey({ plan: photoA, site: photoB, turnover: photoC }) }), [])
+  assert.equal(projectJourneyHasContent(content()), false)
+  assert.equal(projectJourneyHasContent({ journey: journey({}, { compare: ' ' }) }), false)
+  assert.equal(projectJourneyHasContent({ journey: journey({}, { compare: 'x' }) }), true)
+  assert.equal(projectJourneyHasContent({ journey: journey({ after: photoA }) }), true)
 })
 
-test('the Build Journey shows with two stages or a before/after pair, not with less', () => {
+test('the Build Journey shows only while it is switched on and has its three stages', () => {
+  const three = { plan: photoA, site: photoB, turnover: photoC }
   assert.equal(projectJourneyShown(content()), null)
-  assert.equal(projectJourneyShown({ journey: journey({ plan: photoA }) }), null)
-  assert.equal(projectJourneyShown({ journey: journey({ before: photoA }) }), null)
-  assert.deepEqual(projectJourneyShown({ journey: journey({ turnover: photoB, plan: photoA }) }), {
-    stages: [{ key: 'plan', photo_id: photoA }, { key: 'turnover', photo_id: photoB }],
+  // Complete but switched off: not shown.
+  assert.equal(projectJourneyShown({ journey: journey(three) }), null)
+  assert.equal(projectJourneyShown({ journey: journey({ ...three, before: photoA, after: photoD }) }), null)
+  // Switched on but a stage is missing (a stored record that should not exist): not shown.
+  assert.equal(projectJourneyShown({ journey: journey({ plan: photoA, site: photoB, shown: true }) }), null)
+  assert.equal(projectJourneyShown({ journey: journey({ before: photoA, after: photoB, shown: true }) }), null)
+  assert.deepEqual(projectJourneyShown({ journey: journey({ ...three, shown: true }, { site: 'Tiles going in.' }) }), {
+    stages: [
+      { key: 'plan', photo_id: photoA, note: '' },
+      { key: 'site', photo_id: photoB, note: 'Tiles going in.' },
+      { key: 'turnover', photo_id: photoC, note: '' },
+    ],
     pair: null,
   })
-  assert.deepEqual(projectJourneyShown({ journey: journey({ before: photoA, after: photoB }) }), {
-    stages: [],
-    pair: { before: photoA, after: photoB },
-  })
-  assert.deepEqual(projectJourneyShown({ journey: journey({ site: photoC, before: photoA, after: photoB }) }), {
-    stages: [{ key: 'site', photo_id: photoC }],
-    pair: { before: photoA, after: photoB },
-  })
+  assert.deepEqual(
+    projectJourneyShown({ journey: journey({ ...three, before: photoB, after: photoD, shown: true }, { compare: 'The same corner.' }) }).pair,
+    { before: photoB, after: photoD, note: 'The same corner.' },
+  )
 })
 
-test('the gallery leaves the plan, site and "before" photos to a shown Build Journey', () => {
+test('the gallery never holds the plan, site and "before" photos of a Build Journey', () => {
   const four = [photoA, photoB, photoC, photoD]
   const gallery = (value, extra = {}) => projectGalleryPhotoIds(content({ photo_ids: four, journey: value, ...extra }))
   assert.deepEqual(projectGalleryPhotoIds(content()), [photoA, photoB])
@@ -288,16 +337,41 @@ test('the gallery leaves the plan, site and "before" photos to a shown Build Jou
   assert.deepEqual(gallery(journey({ plan: photoA, site: photoB })), [photoA, photoC, photoD])
   // A photo that is also the turnover or "after" photo stays.
   assert.deepEqual(gallery(journey({ site: photoB, turnover: photoC, before: photoB, after: photoC })), [photoA, photoC, photoD])
-  // A journey that is not shown takes nothing out of the gallery.
-  assert.deepEqual(gallery(journey({ plan: photoB })), four)
-  assert.deepEqual(gallery(journey({ plan: photoB, before: photoC })), four)
+  // The switch changes nothing in the gallery.
+  const complete = { plan: photoB, site: photoC, turnover: photoD }
+  assert.deepEqual(gallery(journey({ ...complete, shown: true })), gallery(journey(complete)))
+  assert.deepEqual(gallery(journey({ plan: photoB })), [photoA, photoC, photoD])
+})
+
+test('a visitor gets a Build Journey only while it is switched on, and then its photos too', () => {
+  const four = [photoA, photoB, photoC, photoD]
+  const complete = { plan: photoB, site: photoC, turnover: photoD }
+  const off = publicProject('ok', content({ photo_ids: four, journey: journey(complete, { plan: 'Not public yet.' }) }))
+  // Switched off: no journey, and the photos that belong to it alone are not handed out.
+  assert.equal(off.journey, null)
+  assert.deepEqual(off.photo_ids, [photoA, photoD])
+  assert.equal(JSON.stringify(off).includes('Not public yet.'), false)
+  assert.equal(JSON.stringify(off).includes(photoB), false)
+  // Switched on: the journey with its descriptions, and every chosen photo.
+  const stored = journey({ ...complete, shown: true }, { plan: 'Drawn with the family.' })
+  const on = publicProject('ok', content({ photo_ids: four, journey: stored }))
+  assert.deepEqual(on.journey, stored)
+  assert.deepEqual(on.photo_ids, four)
+  assert.deepEqual(projectGalleryPhotoIds(on), [photoA, photoD])
+  assert.deepEqual(projectGalleryPhotoIds(off), [photoA, photoD])
+  // A stored copy in the earlier five-place shape is not what it should be: not shown at all.
+  assert.equal(publicProject('ok', content({ photo_ids: four, journey: { ...fivePlaces, plan: photoB } })), null)
 })
 
 test('draft and published copy differ when only the Build Journey differs', () => {
-  const a = content({ journey: journey({ plan: photoA, turnover: photoB }) })
+  const places = { plan: photoA, site: photoB, turnover: photoC }
+  const a = content({ journey: journey(places) })
   assert.equal(sameProjectWebsite(a, content()), false)
-  assert.equal(sameProjectWebsite(a, content({ journey: journey({ plan: photoA, turnover: photoB }) })), true)
-  assert.equal(sameProjectWebsite(a, content({ journey: journey({ plan: photoB, turnover: photoA }) })), false)
+  assert.equal(sameProjectWebsite(a, content({ journey: journey(places) })), true)
+  assert.equal(sameProjectWebsite(a, content({ journey: journey({ ...places, plan: photoD }) })), false)
+  // The switch and a description count as a difference.
+  assert.equal(sameProjectWebsite(a, content({ journey: journey({ ...places, shown: true }) })), false)
+  assert.equal(sameProjectWebsite(a, content({ journey: journey(places, { site: 'Tiles going in.' }) })), false)
   // No journey and an empty one are the same thing.
   assert.equal(sameProjectWebsite(content({ journey: journey() }), content()), true)
   assert.equal(projectWebsiteState(a, content()), 'changed')

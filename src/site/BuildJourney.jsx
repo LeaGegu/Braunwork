@@ -10,8 +10,10 @@ import { twoDigits } from './siteLogic.js'
 // both pictures in one frame and a line to drag across them.
 //
 // stages: [{ key, title, text, photo: { src, alt, sample? } | null }]
-// pair:   { before: { src, alt }, after: { src, alt } } | null
-// With nothing but a pair, the frame stands alone at full width.
+// pair:   { before: { src, alt, sample? }, after: { src, alt, sample? }, text? } | null
+// `text` is the sentence under the choice (a project's own description, or
+// the standard one). With nothing but a pair, the frame stands alone at
+// full width.
 // A photo's `src` may be undefined (still being fetched) or null (cannot be
 // shown); `photo: null` leaves the frame empty (the answer is not in yet).
 
@@ -21,6 +23,7 @@ function Compare({ pair }) {
     <div className="cmp" style={{ '--cut': `${cut}%` }}>
       <div className="b"><ProjectPhoto alt={pair.before.alt} url={pair.before.src} /></div>
       <div className="a"><ProjectPhoto alt={pair.after.alt} url={pair.after.src} /></div>
+      <SampleTag photo={pair.before.sample ? pair.before : pair.after} />
       <span className="tg l">Before</span>
       <span className="tg r">After</span>
       <span aria-hidden="true" className="ln" />
@@ -60,7 +63,9 @@ function Choice({ entry, number, pressed, first, last, onChoose }) {
 }
 
 function BuildJourney({ stages, pair = null }) {
-  const entries = pair ? [...stages, { key: 'compare', ...journeyCompareText }] : stages
+  const entries = pair
+    ? [...stages, { key: 'compare', title: journeyCompareText.title, text: pair.text || journeyCompareText.text }]
+    : stages
   const [chosen, setChosen] = useState(entries[0]?.key ?? '')
   const current = entries.some((entry) => entry.key === chosen) ? chosen : (entries[0]?.key ?? '')
   const alone = entries.length < 2

@@ -31,7 +31,11 @@ const card = (overrides = {}) => ({
   journey: null,
   ...overrides,
 })
-const noJourney = { plan: null, site: null, turnover: null, before: null, after: null }
+const photoC = '20000000-0000-4000-8000-00000000000c'
+const photoD = '20000000-0000-4000-8000-00000000000d'
+const noNotes = { plan: '', site: '', turnover: '', compare: '' }
+const noJourney = { plan: null, site: null, turnover: null, before: null, after: null, shown: false, notes: noNotes }
+const shownJourney = { ...noJourney, plan: photoA, site: photoB, turnover: photoC, shown: true }
 
 function answer(status, payload) {
   const calls = []
@@ -73,11 +77,17 @@ test('the list: unusable entries are left out; anything but a list means "not av
   assert.deepEqual(list[1], card({ slug: 'second', year: null, photo_count: 1, summary: '', location: '' }))
   // Unknown extra fields from the server are not carried along.
   assert.equal('internal_notes' in normalizePortfolioCard({ ...card(), internal_notes: 'x' }), false)
-  // A Build Journey comes along with its well-formed photos only; an empty one is none.
+  // A Build Journey comes along whole (switched on, a photo for each stage), with its descriptions.
+  const told = { ...shownJourney, notes: { ...noNotes, site: 'Tiles going in.' } }
+  assert.deepEqual(normalizePortfolioCard(card({ journey: told })).journey, told)
   assert.deepEqual(
-    normalizePortfolioCard(card({ journey: { plan: photoA, turnover: photoB, site: 'https://example.com/x.gif' } })).journey,
-    { ...noJourney, plan: photoA, turnover: photoB },
+    normalizePortfolioCard(card({ journey: { ...shownJourney, notes: { site: 7 }, extra: 'x' } })).journey,
+    shownJourney,
   )
+  // A lone Before or After is dropped; anything less than a whole journey is none.
+  assert.deepEqual(normalizePortfolioCard(card({ journey: { ...shownJourney, before: photoD } })).journey, shownJourney)
+  assert.equal(normalizePortfolioCard(card({ journey: { ...shownJourney, site: 'https://example.com/x.gif' } })).journey, null)
+  assert.equal(normalizePortfolioCard(card({ journey: { ...shownJourney, shown: false } })).journey, null)
   assert.equal(normalizePortfolioCard(card({ journey: noJourney })).journey, null)
   assert.equal(normalizePortfolioCard(card({ journey: 'plan' })).journey, null)
 })
@@ -90,12 +100,14 @@ test('one project: needs its photos, with the cover among them', () => {
   assert.equal('summary' in project, false)
   assert.equal(project.journey, null)
   // A Build Journey keeps only photos the project itself names.
-  const other = '20000000-0000-4000-8000-00000000000c'
+  const three = { ...full, photo_ids: [photoA, photoB, photoC] }
+  assert.deepEqual(normalizePortfolioProject({ ...three, journey: shownJourney }).journey, shownJourney)
   assert.deepEqual(
-    normalizePortfolioProject({ ...full, journey: { ...noJourney, plan: photoA, site: other, turnover: photoB } }).journey,
-    { ...noJourney, plan: photoA, turnover: photoB },
+    normalizePortfolioProject({ ...three, journey: { ...shownJourney, before: photoB, after: photoD } }).journey,
+    shownJourney,
   )
-  assert.equal(normalizePortfolioProject({ ...full, journey: { ...noJourney, plan: other } }).journey, null)
+  // A stage whose photo the project does not name: no journey at all.
+  assert.equal(normalizePortfolioProject({ ...full, journey: shownJourney }).journey, null)
   assert.equal(normalizePortfolioProject({ ...full, photo_ids: [photoB] }), null)
   assert.equal(normalizePortfolioProject({ ...full, photo_ids: undefined }), null)
   assert.equal(normalizePortfolioProject(null), null)

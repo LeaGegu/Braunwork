@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import ConfirmationDialog from '../components/ConfirmationDialog.jsx'
 import Icon from '../components/Icon.jsx'
 import PortfolioProjectView from '../components/PortfolioProjectView.jsx'
-import { projectTypeKeys, projectTypeLabel } from '../../shared/projectSpec.js'
+import { projectLimits, projectTypeKeys, projectTypeLabel } from '../../shared/projectSpec.js'
 import {
+  projectGalleryPhotoIds,
+  projectJourneyHasContent,
   projectJourneyKeys,
   projectJourneyShown,
   projectWebsiteLimits,
@@ -19,10 +21,25 @@ import {
   publishProjectWebsite,
   saveProjectWebsite,
   unpublishProjectWebsite,
+  uploadProjectPhoto,
 } from './projectsApi.js'
-import { describeProjectError, formatProjectTimestamp } from './projects.js'
-import { contentFromWebsiteForm, journeyPlaces, websiteFormFrom } from './projectWebsite.js'
+import { describeProjectError, formatProjectTimestamp, photoFileProblem, projectPhotoTypes } from './projects.js'
+import {
+  clearJourney,
+  contentFromWebsiteForm,
+  journeyRows,
+  journeyStatus,
+  journeyUseOf,
+  listInWords,
+  placeJourneyPhoto,
+  setJourneyNote,
+  setJourneyShown,
+  toggleWebsitePhoto,
+  websiteFormFrom,
+  websiteFormPruned,
+} from './projectWebsite.js'
 import { useProjectPhotoUrls } from './useProjectPhotoUrls.js'
+import { journeyText } from '../site/journey.js'
 import { pictureClass } from '../site/pageClasses.js'
 
 // The Website tab of a project: what visitors may see of it.
@@ -32,16 +49,18 @@ import { pictureClass } from '../site/pageClasses.js'
 //   Publish      (administrators) puts the SAVED draft on the public website.
 //   Unpublish    (administrators) takes it off again; nothing is deleted.
 //
-// Build Journey (optional): one of the ticked photos for each stage of the
-// project (plan, on site, turnover) and a before/after pair. It is part of
-// the same draft and becomes public with it.
+// Build Journey (optional): a photo for each stage of the project (plan, on
+// site, turnover) and a before/after pair, each with a short description,
+// and a switch that shows it on the project's page. A photo is uploaded
+// right in the card or chosen from the project's photos. It is part of the
+// same draft and becomes public with it, and only while the switch is on.
 //
 // Only what is entered here and the photos ticked here can become public.
 // The internal description, notes, dates and the other photos never do.
 
 // One project photo that can be ticked for the website. The picture is
 // fetched when the tile comes into view.
-function ChoiceTile({ photo, number, url, ensure, retry, chosen, isCover, disabled, canAdd, onToggle, onCover }) {
+function ChoiceTile({ photo, number, url, ensure, retry, chosen, isCover, disabled, canAdd, journeyUse, onToggle, onCover }) {
   const tile = useRef(null)
 
   useEffect(() => {
@@ -84,6 +103,11 @@ function ChoiceTile({ photo, number, url, ensure, retry, chosen, isCover, disabl
         />
         Show photo {number} on the website
       </label>
+      {journeyUse.label && (
+        <p className="adm-ps-jmark">
+          Build Journey · {journeyUse.label}{journeyUse.only ? ' · not in the gallery' : ''}
+        </p>
+      )}
       {chosen && !isCover && !disabled && (
         <button className="adm-link" onClick={() => onCover(photo.id)} type="button">
           Use as cover
@@ -93,7 +117,121 @@ function ChoiceTile({ photo, number, url, ensure, retry, chosen, isCover, disabl
   )
 }
 
-function ProjectWebsite({ project, access, request, site, onSiteChange, onReload, onDirtyChange }) {
+// One photo place of the Build Journey: the picture (or an empty frame)
+// and what can be done with it.
+function JourneyPlace({ place, labelled, photoId, number, url, retry, locked, canUpload, uploading, picking, onUploadStart, onFile, onPick, onClear }) {
+  const fileInput = useRef(null)
+  return (
+    <div className={`adm-ps-jplace${photoId ? ' has-photo' : ''}`} data-journey-place={place.key}>
+      <div className="pic">
+        {!photoId ? (
+          <span>No photo yet<small>{place.hint}</small></span>
+        ) : url ? (
+          <img alt={`${place.label}: photo ${number}`} src={url} />
+        ) : url === null ? (
+          <span>
+            Could not load
+            <button className="adm-link" onClick={() => retry(photoId)} type="button">Try again</button>
+          </span>
+        ) : (
+          <span role="status">Loading…</span>
+        )}
+        {labelled && <b className="adm-tag is-admin">{place.label}</b>}
+      </div>
+      <div className="acts">
+        <button
+          className="adm-btn adm-btn-soft adm-btn-sm"
+          disabled={locked || !canUpload}
+          id={`project-website-journey-upload-${place.key}`}
+          onClick={() => { if (onUploadStart()) fileInput.current?.click() }}
+          type="button"
+        >
+          {uploading ? 'Uploading…' : photoId ? 'Upload another' : 'Upload photo'}
+        </button>
+        <input
+          accept={projectPhotoTypes.join(',')}
+          aria-label={`Photo file for ${place.label}`}
+          disabled={locked || !canUpload}
+          hidden
+          id={`project-website-journey-file-${place.key}`}
+          onChange={onFile}
+          ref={fileInput}
+          type="file"
+        />
+        <button
+          aria-expanded={picking}
+          className="adm-link"
+          disabled={locked}
+          id={`project-website-journey-pick-${place.key}`}
+          onClick={onPick}
+          type="button"
+        >
+          Choose from this project’s photos
+        </button>
+        {photoId && (
+          <button
+            className="adm-link"
+            disabled={locked}
+            id={`project-website-journey-clear-${place.key}`}
+            onClick={onClear}
+            type="button"
+          >
+            Remove
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// The project's photos to choose one from, for one place of the journey.
+function JourneyPicker({ place, photos, urls, ensure, form, locked, full, onChoose, onClose }) {
+  useEffect(() => {
+    photos.forEach((photo) => ensure(photo.id))
+  }, [photos, ensure])
+
+  return (
+    <div className="adm-ps-jpick" id="project-website-journey-picker">
+      <div className="head">
+        <b>Choose the photo for “{place.label}”</b>
+        <button className="adm-link" onClick={onClose} type="button">Close</button>
+      </div>
+      {photos.length === 0 ? (
+        <p className="adm-p-none">This project has no photos yet. Use “Upload photo”.</p>
+      ) : (
+        <ul>
+          {photos.map((photo, index) => {
+            const current = form.journey[place.key] === photo.id
+            const use = journeyUseOf(form, photo.id)
+            const ticked = form.photo_ids.includes(photo.id)
+            return (
+              <li key={photo.id}>
+                <button
+                  aria-label={`Photo ${index + 1}${use.label ? `, used for ${use.label}` : ''}`}
+                  aria-pressed={current}
+                  data-photo-id={photo.id}
+                  disabled={locked || (full && !ticked)}
+                  onClick={() => onChoose(photo.id)}
+                  type="button"
+                >
+                  {urls[photo.id] ? <img alt="" src={urls[photo.id]} /> : <span>Photo {index + 1}</span>}
+                  {use.label && <small>{use.label}</small>}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {full && (
+        <p className="adm-help">
+          {projectWebsiteLimits.photos} photos are on the website already, so only those can be chosen here.
+        </p>
+      )}
+    </div>
+  )
+}
+
+function ProjectWebsite({ project, access, request, site, onSiteChange, onReload, onDirtyChange, onPhotosChanged }) {
   const projectPhotoIds = useMemo(() => project.photos.map((photo) => photo.id), [project.photos])
   const saved = site.draft?.content ?? null
   const base = useMemo(
@@ -104,6 +242,7 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
   )
   const [form, setForm] = useState(base)
   const [formBase, setFormBase] = useState(base)
+  const [formSaved, setFormSaved] = useState(saved)
   const [fieldErrors, setFieldErrors] = useState({})
   const [notice, setNotice] = useState('')
   const [error, setError] = useState(null) // { message, conflict }
@@ -111,13 +250,25 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
   const [confirm, setConfirm] = useState('') // 'publish' | 'unpublish'
   const [confirmError, setConfirmError] = useState('')
   const [previewOpen, setPreviewOpen] = useState(false)
+  // Build Journey: the place whose photo chooser is open, the place a photo
+  // is being uploaded for, and what went wrong with an upload.
+  const [picker, setPicker] = useState('')
+  const [uploading, setUploading] = useState('')
+  const [journeyProblem, setJourneyProblem] = useState('')
   const preview = useRef(null)
   const { urls, ensure, retry } = useProjectPhotoUrls(request, project.id)
 
-  // A newer saved draft (after a save or a reload) replaces what is on screen.
+  // A newer saved draft (after a save or a reload) replaces what is on
+  // screen. When only the project's photos changed (one was uploaded right
+  // here, or removed), what was typed stays and the photos follow.
   if (formBase !== base) {
     setFormBase(base)
-    setForm(base)
+    if (formSaved !== saved) {
+      setFormSaved(saved)
+      setForm(base)
+    } else {
+      setForm((current) => websiteFormPruned(current, projectPhotoIds))
+    }
   }
 
   const content = contentFromWebsiteForm(form)
@@ -150,8 +301,13 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
     if (!previewOpen && dialog.open) dialog.close()
   }, [previewOpen])
 
+  // "Check the marked fields." goes once something is changed (a notice
+  // that someone else changed the draft stays until it is reloaded).
+  const clearCheckNote = () => setError((current) => (current && !current.conflict ? null : current))
+
   const change = (field, value) => {
     setNotice('')
+    clearCheckNote()
     setForm((current) => ({ ...current, [field]: value }))
     setFieldErrors((current) => {
       if (!current[field]) return current
@@ -161,27 +317,66 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
     })
   }
 
-  const togglePhoto = (photoId) => {
+  // A change of the photos or of the Build Journey: the marks on those
+  // fields go, the form changes.
+  const changePhotos = (update) => {
     setNotice('')
+    clearCheckNote()
+    setJourneyProblem('')
     setFieldErrors((current) => ({ ...current, photo_ids: undefined, cover_photo_id: undefined, journey: undefined }))
-    setForm((current) => {
-      const chosen = new Set(current.photo_ids)
-      if (chosen.has(photoId)) chosen.delete(photoId)
-      else chosen.add(photoId)
-      // Kept in the order of the project's photos.
-      const photoIds = projectPhotoIds.filter((id) => chosen.has(id))
-      const cover = photoIds.includes(current.cover_photo_id) ? current.cover_photo_id : (photoIds[0] ?? null)
-      // A photo that is no longer shown leaves the Build Journey too.
-      const journey = { ...current.journey }
-      for (const key of projectJourneyKeys) {
-        if (!photoIds.includes(journey[key])) journey[key] = null
-      }
-      return { ...current, photo_ids: photoIds, cover_photo_id: cover, journey }
-    })
+    setForm(update)
+  }
+
+  const togglePhoto = (photoId) => {
+    changePhotos((current) => toggleWebsitePhoto(current, photoId, projectPhotoIds))
   }
 
   const chooseJourneyPhoto = (place, photoId) => {
-    change('journey', { ...form.journey, [place]: photoId || null })
+    changePhotos((current) => placeJourneyPhoto(current, place, photoId, projectPhotoIds))
+    setPicker('')
+  }
+
+  // "Upload photo" on a place of the Build Journey: the file goes to the
+  // project's photos (like an upload on the Project tab) and straight into
+  // that place. Is there room for one more? (Says why when there is not.)
+  const startJourneyUpload = (place) => {
+    if (locked) return false
+    setJourneyProblem('')
+    if (project.photos.length >= projectLimits.photosPerProject) {
+      setJourneyProblem(`A project can have at most ${projectLimits.photosPerProject} photos. Remove one on the Project tab, or choose from this project’s photos.`)
+      return false
+    }
+    if (form.photo_ids.length >= projectWebsiteLimits.photos && !form.journey[place]) {
+      setJourneyProblem(`At most ${projectWebsiteLimits.photos} photos can be on the website. Untick one under “Website photos” first.`)
+      return false
+    }
+    return true
+  }
+
+  const uploadJourneyPhoto = async (place, event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !startJourneyUpload(place)) return
+    setNotice('')
+    setJourneyProblem('')
+    const problem = photoFileProblem(file)
+    if (problem) {
+      setJourneyProblem(`${file.name}: ${problem}`)
+      return
+    }
+    setBusy('upload')
+    setUploading(place)
+    try {
+      const photo = await uploadProjectPhoto(request, project.id, file)
+      onPhotosChanged((current) => [...current, photo])
+      changePhotos((current) => placeJourneyPhoto(current, place, photo.id, projectPhotoIds))
+      setPicker('')
+    } catch (failure) {
+      setJourneyProblem(describeProjectError(failure, 'The photo could not be uploaded. Please try again.'))
+    } finally {
+      setBusy('')
+      setUploading('')
+    }
   }
 
   const openPreview = () => {
@@ -264,10 +459,24 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
   }
   const chosenCount = form.photo_ids.length
   const photoNumber = (photoId) => projectPhotoIds.indexOf(photoId) + 1
-  const journeyUsed = projectJourneyKeys.some((key) => form.journey[key])
-  const journeyShown = Boolean(projectJourneyShown(content))
-  let journeyNote = 'Optional · not used'
-  if (journeyUsed) journeyNote = journeyShown ? 'Shown on the project page' : 'Not shown yet'
+  const journey = journeyStatus(form)
+  const journeyHead = {
+    empty: 'Optional · not used',
+    incomplete: 'Not complete yet · off',
+    ready: 'Ready · switched off',
+    on: 'Switched on',
+  }[journey.state]
+  const journeyLine = {
+    empty: 'Off. It can be switched on once Plan, On site and Turnover each have a photo.',
+    incomplete: `Off. Still needed to switch it on: a photo for ${listInWords(journey.missing)}.`,
+    ready: 'Off. Everything it needs is here: switch it on to show it.',
+    on: 'On. Visitors see it on the project’s page once this draft is published. The home page shows the Build Journey of the newest published project that has it on.',
+  }[journey.state]
+  const websiteFull = form.photo_ids.length >= projectWebsiteLimits.photos
+  const pickerPlace = journeyRows.flatMap((row) => row.places).find((place) => place.key === picker) ?? null
+  // What a visitor would get of the saved draft: the gallery, and the journey while it is on.
+  const savedGalleryCount = saved ? projectGalleryPhotoIds(saved).length : 0
+  const savedJourneyOn = Boolean(saved && projectJourneyShown(saved))
   const publicPath = site.published ? portfolioProjectPath(site.published.slug) : ''
 
   return (
@@ -397,6 +606,7 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
                     disabled={locked}
                     ensure={ensure}
                     isCover={form.cover_photo_id === photo.id}
+                    journeyUse={journeyUseOf(form, photo.id)}
                     key={photo.id}
                     number={index + 1}
                     onCover={(photoId) => change('cover_photo_id', photoId)}
@@ -411,59 +621,121 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
           </div>
         </section>
 
-        <section aria-labelledby="project-website-journey" className="adm-card adm-p-sect">
+        <section aria-labelledby="project-website-journey" className="adm-card adm-p-sect" data-journey-state={journey.state}>
           <div className="adm-card-h">
             <h2 id="project-website-journey">Build Journey</h2>
-            <small>{journeyNote}</small>
+            <small>{journeyHead}</small>
           </div>
           <div className="adm-p-sect-b">
+            <label className={`adm-ps-switch${journey.state === 'on' ? ' is-on' : ''}`}>
+              <input
+                aria-describedby="project-website-journey-status"
+                checked={form.journey.shown}
+                disabled={locked || journey.missing.length > 0}
+                id="project-website-journey-shown"
+                onChange={(event) => changePhotos((current) => setJourneyShown(current, event.target.checked))}
+                role="switch"
+                type="checkbox"
+              />
+              <span aria-hidden="true" className="track" />
+              <span className="txt">
+                <b>Show the Build Journey on this project’s page</b>
+                <small id="project-website-journey-status" role="status">{journeyLine}</small>
+              </span>
+            </label>
             <p className="adm-help adm-ps-lead">
-              Show how the project came about. Pick one of the ticked photos for each stage, and a Before and
-              After photo of the same spot if you have them. Visitors see the Build Journey on the project page
-              once two stages have a photo, or a Before and After pair. Photos picked for Plan, On site and
-              Before are then shown there instead of in the gallery.
+              How the project came about, from plan to turnover. Upload a photo for each stage or choose one of
+              this project’s photos, and add a short description if you like. Photos for Plan, On site and
+              Before appear in the Build Journey only, never in the gallery. While the switch is off, nothing
+              of it is public.
             </p>
-            {fieldErrors.journey && <p className="adm-field-error">{fieldErrors.journey}</p>}
-            {chosenCount === 0 ? (
-              <p className="adm-p-none">Tick the photos for the website first.</p>
-            ) : (
-              <div className="adm-ps-journey">
-                {journeyPlaces.map((place) => {
-                  const photoId = form.journey[place.key]
-                  const url = photoId ? urls[photoId] : null
-                  return (
-                    <div className="adm-ps-stage" key={place.key}>
-                      <div className="pic">
-                        {url ? <img alt={`${place.label}: photo ${photoNumber(photoId)}`} src={url} /> : <span>{photoId ? 'Loading…' : 'No photo'}</span>}
+            {fieldErrors.journey && <p className="adm-field-error" role="alert">{fieldErrors.journey}</p>}
+            {journeyProblem && <p className="adm-field-error" id="project-website-journey-problem" role="alert">{journeyProblem}</p>}
+            <ol className="adm-ps-jrows">
+              {journeyRows.map((row) => {
+                const note = form.journey.notes[row.key]
+                return (
+                  <li className="adm-ps-jrow" data-journey-row={row.key} key={row.key}>
+                    <span aria-hidden="true" className="no">{row.mark}</span>
+                    <div className="body">
+                      <p className="name">
+                        <b>{row.label}</b>
+                        {row.optional && <span className="adm-tag is-plan">Optional</span>}
+                      </p>
+                      <div className={`places${row.places.length > 1 ? ' two' : ''}`}>
+                        {row.places.map((place) => {
+                          const photoId = form.journey[place.key]
+                          return (
+                            <JourneyPlace
+                              canUpload={canEdit}
+                              key={place.key}
+                              labelled={row.places.length > 1}
+                              locked={locked}
+                              number={photoId ? photoNumber(photoId) : 0}
+                              onClear={() => chooseJourneyPhoto(place.key, null)}
+                              onFile={(event) => uploadJourneyPhoto(place.key, event)}
+                              onPick={() => setPicker(picker === place.key ? '' : place.key)}
+                              onUploadStart={() => startJourneyUpload(place.key)}
+                              photoId={photoId}
+                              picking={picker === place.key}
+                              place={place}
+                              retry={retry}
+                              uploading={uploading === place.key}
+                              url={photoId ? urls[photoId] : undefined}
+                            />
+                          )
+                        })}
                       </div>
-                      <div>
-                        <label className="adm-label" htmlFor={`project-website-journey-${place.key}`}>{place.label}</label>
-                        <select
-                          aria-describedby={`project-website-journey-${place.key}-help`}
-                          aria-invalid={Boolean(fieldErrors.journey)}
-                          className="adm-select"
+                      {pickerPlace && row.places.includes(pickerPlace) && (
+                        <JourneyPicker
+                          ensure={ensure}
+                          form={form}
+                          full={websiteFull}
+                          locked={locked}
+                          onChoose={(photoId) => chooseJourneyPhoto(pickerPlace.key, photoId)}
+                          onClose={() => setPicker('')}
+                          photos={project.photos}
+                          place={pickerPlace}
+                          urls={urls}
+                        />
+                      )}
+                      <div className="note">
+                        <label className="adm-label" htmlFor={`project-website-journey-note-${row.key}`}>
+                          Description <span>optional · {[...note].length} of {projectWebsiteLimits.journeyNote}</span>
+                        </label>
+                        <input
+                          className="adm-input"
                           disabled={locked}
-                          id={`project-website-journey-${place.key}`}
-                          onChange={(event) => chooseJourneyPhoto(place.key, event.target.value)}
-                          value={photoId ?? ''}
-                        >
-                          <option value="">Not shown</option>
-                          {form.photo_ids.map((id) => (
-                            <option key={id} value={id}>Photo {photoNumber(id)}</option>
-                          ))}
-                        </select>
-                        <p className="adm-help" id={`project-website-journey-${place.key}-help`}>{place.hint}</p>
+                          id={`project-website-journey-note-${row.key}`}
+                          maxLength={projectWebsiteLimits.journeyNote}
+                          onChange={(event) => changePhotos((current) => setJourneyNote(current, row.key, event.target.value))}
+                          placeholder={journeyText(row.key)}
+                          type="text"
+                          value={note}
+                        />
                       </div>
                     </div>
-                  )
-                })}
-              </div>
-            )}
-            {journeyUsed && !journeyShown && (
-              <p className="adm-help" role="status">
-                Not shown yet: the Build Journey needs two stages, or both Before and After.
-              </p>
-            )}
+                  </li>
+                )
+              })}
+            </ol>
+            <p className="adm-help">
+              An empty description shows the standard sentence (the grey text in the box).
+              {canEdit && projectJourneyHasContent(form) && (
+                <>
+                  {' '}
+                  <button
+                    className="adm-link"
+                    disabled={locked}
+                    id="project-website-journey-clear"
+                    onClick={() => { changePhotos(clearJourney); setPicker('') }}
+                    type="button"
+                  >
+                    Clear the Build Journey
+                  </button>
+                </>
+              )}
+            </p>
           </div>
         </section>
 
@@ -493,7 +765,7 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
             <button
               className="adm-btn adm-btn-text"
               disabled={Boolean(busy)}
-              onClick={() => { setForm(base); setFieldErrors({}); setError(null); setNotice('') }}
+              onClick={() => { setForm(base); setFieldErrors({}); setError(null); setNotice(''); setJourneyProblem(''); setPicker('') }}
               type="button"
             >
               Discard changes
@@ -619,7 +891,7 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
           ? 'The project disappears from the public Projects section and its page stops working.'
           : site.published
             ? 'The public page is replaced with the saved draft.'
-            : `The project appears in the public Projects section with the saved title, details and ${saved?.photo_ids.length ?? 0} chosen ${saved?.photo_ids.length === 1 ? 'photo' : 'photos'}.`}
+            : `The project appears in the public Projects section with the saved title, details and ${savedGalleryCount} gallery ${savedGalleryCount === 1 ? 'photo' : 'photos'}${savedJourneyOn ? ', and its Build Journey' : ''}.`}
         error={confirmError}
         isProcessing={busy === 'publish' || busy === 'unpublish'}
         onCancel={() => setConfirm('')}

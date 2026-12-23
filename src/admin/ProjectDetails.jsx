@@ -482,6 +482,7 @@ function ProjectDetails({ projectId, access, request, onBack, initialNotice = ''
           <ProjectWebsite
             access={access}
             onDirtyChange={setWebsiteDirty}
+            onPhotosChanged={setPhotos}
             onReload={() => { load(); loadSite() }}
             onSiteChange={setSite}
             project={project}

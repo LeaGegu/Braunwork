@@ -16,7 +16,10 @@ import {
 // Only the published copies are read (services/portfolioStore.js): no
 // internal project field, no draft, no internal id. A project's Build
 // Journey (which of its published photos stand for the plan, the work on
-// site and the turnover, and a before/after pair) is part of that copy. With the Portfolio
+// site and the turnover, a before/after pair, and a short description of
+// each) is part of that copy, and is handed out only while it is switched
+// on: a switched-off journey and the photos that belong to it alone are not
+// in what the store gives these routes (publicProject). With the Portfolio
 // switched off, /projects answers data: null (the site keeps its built-in
 // "coming soon" section), a single project and every photo answer 404.
 
@@ -45,8 +48,8 @@ function card(project) {
     year: project.year,
     summary: summaryOf(project.description),
     cover_photo_id: project.cover_photo_id,
-    // The photos of the gallery (a Build Journey's plan and site photos
-    // are shown in the journey, not there).
+    // The photos of the gallery (a Build Journey's plan, site and "before"
+    // photos are shown in the journey, not there).
     photo_count: projectGalleryPhotoIds(project).length,
     journey: project.journey,
   };
