@@ -3732,8 +3732,12 @@ Decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
     spot behind the cards (faded, under a dark veil; only the cards
     move). The still itself is **not** in the code: until it is
     uploaded in Website Management (Reviews, Photos) the spot shows the
-    sample living-room photo with its "Sample" tag. Uploading and
-    publishing it needs the owner's sign-in and say-so.
+    sample living-room photo with its "Sample" tag. **Owner's decision
+    (18:01 PHT): keep the photo shown now** ("i like the current photo
+    used"). The wood still was not uploaded; a sign-in window opened for
+    it at 18:00 PHT was closed again unused (nobody signed in, nothing
+    on the live system changed). The living-room photo is still a
+    labelled sample to replace before launch.
   - *The Braunwork logo in the browser tab.* `public/favicon.png` and
     `public/apple-touch-icon.png` are the two arches cut from the real
     logo file (colours unchanged); Vite's default icon is removed. A

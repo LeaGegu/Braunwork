@@ -1689,9 +1689,12 @@ the earlier warm ivory and bronze look ("Contemporary Luxury", approved
   veil; only the cards move). The fade is the page's ground colour laid
   over the photo (`--fade`, `.scene::before`), not a mask: a mask left a
   hairline of photo while the photo moves. These three sections share the
-  page's ground (`--bg`) so nothing steps where they meet. The owner likes
-  the sunlit wood floor from the kickoff video behind the reviews: such a
-  picture is uploaded into the Reviews photo spot, never put in the code.
+  page's ground (`--bg`) so nothing steps where they meet. The owner first
+  liked the sunlit wood floor from the kickoff video behind the reviews,
+  then decided (2026-12-23, 18:01 PHT) to keep the photo the spot shows
+  now, the sample living room: nothing was uploaded. It is still a labelled
+  sample to replace before launch; any other picture goes in through the
+  Reviews photo spot, never into the code.
 - The tab icon (`public/favicon.png`, `public/apple-touch-icon.png`) is
   the two arches cut from the real logo file, colours unchanged; a cut,
   not an official icon, so it needs the company's approval too.
