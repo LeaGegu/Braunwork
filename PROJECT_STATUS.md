@@ -4279,7 +4279,7 @@ asked: "add this cool logo somewhere on the website as well".
   commit"; pushing was not asked). Not looked at: a real phone,
   Safari, Firefox.
 
-## Several pictures per service and material, a photo per further service (W4) — built and tested on this PC (2026-12-24, morning); database script W4 PROPOSED: not approved, not applied on the shared database; nothing uploaded or published; not committed
+## Several pictures per service and material, a photo per further service (W4) — built and tested on this PC (2026-12-24, morning); database script W4 applied on the shared database (2026-12-24, 08:54 PHT); committed on `arvin` (`04b5a46`), not pushed; nothing uploaded or published
 
 **Why.** The owner asked for a review of the company's own photos and
 videos (the folder `Downloads\Braunwork` on this PC, read only). The
@@ -4351,15 +4351,23 @@ look professional as usual!"**
   fields already; `photoIdsOf` walks every list, so a published
   further picture is served by the existing public photo route and a
   draft one is not.
-- **State of the live system.** The shared database does NOT have W4:
-  saving a further picture or a further service's photo there is
-  refused, with the plain hint; everything else works as before.
-  Looked at on this PC's development site with the real published
+- **State of the live system.** Until 08:54 PHT on 2026-12-24 the
+  shared database did not have W4, and saving a further picture or a
+  further service's photo there was refused, with the plain hint.
+  **Since the script ran (see "Shared stage for W4" below) they can
+  be saved there.** Nobody has saved one yet. Before the run, looked
+  at on this PC's development site with the real published
   content (hidden test browser, reading only, 08:20 PHT): six tiles
   with one picture each, the four further services with their samples,
   no page error. **Nothing was uploaded and nothing was published.**
-- **Database script (PROPOSED, not approved, never run on the shared
-  database):** `backend/sql/w4_website_more_photos.sql` (SHA-256
+- **Database script (approved by the owner and applied on the shared
+  database on 2026-12-24, 08:54 PHT; both files are final: never edit
+  or regenerate them, and never change `w4-inputs.json`; a later
+  change of the rules needs a new, separately reviewed and approved
+  migration; the header inside both files still reads "PROPOSED / NOT
+  APPROVED": they were applied exactly as pinned, so that text stays;
+  the rollback has never run there and needs its own approval):**
+  `backend/sql/w4_website_more_photos.sql` (SHA-256
   `511dab97dca76bda01380de02ea8ffd0b2c4e006b84ad319bd1c527ce7d41f04`,
   902 lines, final `COMMIT` on line 902) and
   `w4_website_more_photos_rollback.sql` (`b48767fa…fc4d99df`, 716
@@ -4395,6 +4403,69 @@ look professional as usual!"**
   only the backend's own database login save a website draft, so save,
   preview and publish with the new fields are covered by the rehearsal
   and the stack check, not by the runner.
+- **Shared stage for W4, 2026-12-24, 08:52–08:55 PHT: PASS.**
+  - **How it came to run.** At 08:48 PHT the owner was asked, with
+    the script explained and the complete file linked: approve the
+    database script and one run of it on the shared database through
+    the runner (a dry run first, then the real change), and commit to
+    `arvin` without pushing? The answer: **"go"**. Claude Code
+    committed first (`04b5a46`, 08:49 PHT, not pushed), started
+    Docker Desktop, opened the runner's console window
+    (`node tools/shared-db/apply.mjs --from=P26`, 08:51 PHT) and
+    never read it; **the owner pasted the connection string
+    themselves** (the run started at 08:52:37 PHT). Between the
+    phases Claude Code read each result file before letting the next
+    phase start.
+  - **P0 (to 08:53:04), read only:** the same database as after the
+    P4 stage of the night before (structure `013e0dbe…3702ea5567`,
+    roles `2616c78e…dc31c558`; every row count as in that run); no
+    check failed; nothing waiting on a lock; backup copy saved (31
+    tables, 560,346 bytes).
+  - **P26 (08:53:31–08:54:01), nothing kept:** readiness as expected
+    (the rule lists none of the new names; the two functions have
+    exactly their W3 text, md5 `d2f0e250…` and `de31f0c5…`, with
+    owner, rights and settings; no stored version uses a new field;
+    the largest stored Photos version has 1,534 bytes; all 25 stored
+    versions pass the rules); the existing checks (inquiries, staff,
+    BW001, website) gave the same output as in the P4 stage and were
+    rolled back; dry run 0 errors, 0 notices, `ROLLBACK`, 1.7 s;
+    afterwards the snapshot, every table's rows and both exports were
+    identical to before.
+  - **P27 (08:54:27–08:55:01):** readiness again, then `COMMIT` at
+    08:54:32 PHT (0 errors, 1.8 s; "committed: yes"). Seen from
+    outside: the rule lists the 13 new names; the two functions have
+    the generated text (md5 `d3108b45…` and `821ce3ae…`) with the
+    same owner, rights and settings; the other 87 functions, the 31
+    tables, 35 roles, 29 memberships, the schema rights and the nine
+    published documents are unchanged; all 31 tables are identical in
+    row count and content fingerprint before the change, after it and
+    after the checks. The existing checks passed again. The W4 rules,
+    asked directly and read only: 8 contents accepted (without the new
+    fields, one further picture of a service, one of a material, a
+    further service's photo, empty lists, full lists, a long
+    description, a size between the two limits), exactly the 9
+    expected refusals; only the server key may call the save
+    function, nobody the check itself, as before. Structure export: 5
+    lines replaced by 5, as in the rehearsal; roles export unchanged.
+  - **Shared structure after W4:**
+    `f66326cf4faa2d30055cd9fed14aa18e671b50511e404cc92aec9dd0a03ab800`.
+    It differs from the rehearsed `4be8721a…806f7f4d` in the same two
+    known lines (the two older CHECK constraints printed with nested
+    brackets; compared line by line: 10,465 lines each, 2 differ).
+  - **Right after, through the owner's running backend (08:55 PHT,
+    read only):** the website content answers 200 with nine documents
+    (the Photos document has no new field stored; the Home video is
+    still published), an unknown photo 404, the public project list
+    200, the admin website route 401 without a login.
+  - A second run is refused by the readiness check ("W4 is already
+    applied") and needs the owner's new approval anyway. Results
+    folder: `tools/shared-db/.out/2026-12-24T00-52-37-034Z-shared`
+    (git-ignored; it holds `P0_backup.dump`, a copy of real company
+    data: never read, share, commit or delete it). Docker Desktop,
+    started for the run, was stopped again (08:56 PHT).
+  - **Not done:** no further picture and no further service's photo
+    was saved, previewed or published through the real signed-in
+    page; none is stored.
 - **Tests performed** (this PC; fake API in a browser; throwaway
   containers with fake data; the shared database not touched):
   `node --test src shared tools/website-sql tools/shared-db` 399/399
@@ -4449,23 +4520,25 @@ look professional as usual!"**
   place full and every description at full length in accented letters
   would be too large (38617 bytes; in plain letters 23357), which the
   page says before sending.
-- **Not verified:** the real signed-in page, the shared database and
-  real Storage with the new lists; a real phone, Safari, Firefox; the
-  look with reduced motion; a screen reader.
-- **Open, the owner's:** approval of the W4 script and one run of it
-  (P26, then P27); which review pictures to upload and publish (the
+- **Not verified:** saving, previewing and publishing further
+  pictures through the real signed-in page and real Storage (the
+  runner asked the database's rules directly and only read); a real
+  phone, Safari, Firefox; the look with reduced motion; a screen
+  reader.
+- **Open, the owner's:** which review pictures to upload and publish (the
   clients' agreement for pictures of their shops, the material names,
   two pictures that need an edge trimmed). An upload and a publish
   change the live website: only on the owner's word, in a window they
-  sign in to. Not committed.
+  sign in to. A push was not asked.
 
 ## Next steps
 
 - **2026-12-24:** several pictures per service and material are built
-  and tested on this PC (see "Several pictures per service and
-  material"). Next: the owner's approval of the database script W4 and
-  its run (P26/P27), then the choice of pictures and, on the owner's
-  word, their upload and publishing.
+  and tested on this PC, committed on `arvin` (`04b5a46`, not
+  pushed), and the database script W4 is on the shared database since
+  08:54 PHT (see "Several pictures per service and material"). Next:
+  the owner's choice of pictures and, on the owner's word, their
+  upload and publishing in a window the owner signs in to.
 - **2026-12-23:** the public website was rebuilt in the design the
   owner approved (see "Public website rebuilt in the approved dark
   design"; committed and pushed that day) and the Build Journey came

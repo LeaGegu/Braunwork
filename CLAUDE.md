@@ -175,8 +175,9 @@ one project record.
   Projects on 2026-12-14, for the project website side on
   2026-12-15, for W3 that evening, for Customers on 2026-12-16 and
   for the Activity history (A1) that night, for the inquiry email (M2)
-  on 2026-12-17, for the Build Journey (P3) on 2026-12-23 and for
-  its switch and descriptions (P4) that night; a
+  on 2026-12-17, for the Build Journey (P3) on 2026-12-23, for
+  its switch and descriptions (P4) that night and for the website's
+  further pictures (W4) on 2026-12-24; a
   further run needs the owner's new approval, see "Commands"),
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generators, rehearsals and stack checks for the W2,
@@ -259,9 +260,8 @@ one project record.
   Build Journey P3 (`--from=P22`; done 2026-12-23, `COMMIT` 21:32
   PHT); P24/P25 are the Build Journey switch and descriptions P4
   (`--from=P24`; done 2026-12-23, `COMMIT` 23:01 PHT); P26/P27 are
-  the website's further pictures W4 (`--from=P26`; **prepared and
-  rehearsed on 2026-12-24, NOT run on the shared database: the script
-  is not approved yet**). On a real
+  the website's further pictures W4 (`--from=P26`; done 2026-12-24,
+  `COMMIT` 08:54 PHT). On a real
   run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
@@ -464,8 +464,9 @@ Known state (verified from a structure-only export of the shared DB,
   tables (P2) and the W3 rule change, since 2026-12-16 the Customers
   tables and the `inquiries.customer_id` column (C1) and that night the
   Activity history (A1), and since 2026-12-17 the inquiry email
-  Migration 2 (M2), and since 2026-12-23 the Build Journey text of one
-  function (P3, and P4 that night), none of which this
+  Migration 2 (M2), since 2026-12-23 the Build Journey text of one
+  function (P3, and P4 that night), and since 2026-12-24 the W4 rule
+  change, none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -1171,7 +1172,7 @@ editing by section, Home video and core values: decisions of
   public repository: a video belongs in Website Management, not in
   the code.
 
-## Website more pictures (W4): several pictures per service and material, a photo per further service — built and tested on this PC (2026-12-24); database script W4 PROPOSED: not approved, not applied on the shared database; nothing uploaded or published; not committed
+## Website more pictures (W4): several pictures per service and material, a photo per further service — built and tested on this PC (2026-12-24); SQL applied on the shared database (2026-12-24, 08:54 PHT); committed on `arvin` (`04b5a46`), not pushed; nothing uploaded or published
 
 Details: `PROJECT_STATUS.md`, "Several pictures per service and
 material, a photo per further service (W4)"; decisions:
@@ -1182,8 +1183,9 @@ decisions of 2026-12-24".
   photos" below) the owner chose "2. add yup! just make it look
   professional as usual!" (2026-12-24): each service and material may
   show several pictures instead of one. That covers building it; it
-  does NOT cover uploading or publishing any picture, and not the
-  database run.
+  did NOT cover uploading or publishing any picture, nor the
+  database run; the run and a commit without a push came with the
+  owner's "go" the same morning.
 - **What exists (public, `src/pages/Services.jsx`):** a service tile
   with more than one picture shows them in its own frame
   (`src/site/PictureStack.jsx`: arrows, fine lines, an "N photos"
@@ -1229,12 +1231,15 @@ decisions of 2026-12-24".
   draft one is not.
 - **No switch.** A database without W4 refuses a save that uses a new
   field (the page shows a plain hint); ordinary saves work.
-  **The shared database does NOT have W4**, so today further pictures
-  and a further service's photo cannot be saved on the live system;
-  the local baseline does not have it either.
-- **SQL (PROPOSED: not approved, never run on the shared database;
-  until it is applied the files may be regenerated, afterwards they
-  are final like the W3 files):**
+  **The shared database has W4 since 2026-12-24 (08:54 PHT)**, so
+  further pictures and a further service's photo can be saved on the
+  live system; the local baseline does not have it.
+- **SQL (approved by the owner and applied on the shared database on
+  2026-12-24, so both files are final now, like the W3 files: never
+  edit or regenerate them, and never change `w4-inputs.json`; the
+  rollback has never run there and needs its own approval; the header
+  inside still reads "PROPOSED / NOT APPROVED": they were applied
+  exactly as pinned, so that text stays):**
   `backend/sql/w4_website_more_photos.sql` (SHA-256
   `511dab97dca76bda01380de02ea8ffd0b2c4e006b84ad319bd1c527ce7d41f04`,
   final `COMMIT` on line 902) and
@@ -1242,10 +1247,12 @@ decisions of 2026-12-24".
   **generated** by `node tools/website-sql/build-w4.mjs` from
   `tools/website-sql/w4-inputs.json` and pieces the W3 generator
   exports (the W2 and W3 files stay byte for byte as pinned:
-  `build-w2.mjs --check`, `build-w3.mjs --check`). Never edit the SQL
-  by hand. If the rules in `shared/websiteContentSpec.js` change
-  before the run, `build-w4.test.mjs` fails: redo the inputs, the
-  SQL, the pins in `tools/shared-db/apply.mjs` and the rehearsals.
+  `build-w2.mjs --check`, `build-w3.mjs --check`,
+  `build-w4.mjs --check`). A later change of the rules in
+  `shared/websiteContentSpec.js` makes `build-w4.test.mjs` fail on
+  purpose: it needs a new, separately reviewed and approved migration,
+  built the way W4 was built on W3 (frozen inputs of its own, new pins
+  in `tools/shared-db/apply.mjs`, new rehearsals).
   Like W3 it changes three things and **no stored row**: the CHECK
   constraint `website_versions_fields_check` (13 more names), the
   validator `braunwork_private.website_validate_content` (the new
@@ -1259,15 +1266,36 @@ decisions of 2026-12-24".
   state and refuses a second run. The rollback puts the W3 state back
   and refuses while any stored version uses a new field or a Photos
   version is above the earlier limit.
-- **Runner (prepared, NOT run on the shared database):** P26
+- **Runner:** P26
   (readiness, the existing checks, dry run) and P27 (`COMMIT`, a look
   from outside, the existing checks, the W4 rules asked read-only: 8
   contents accepted, exactly 9 refused), `--from=P26`;
   `tools/shared-db/sql/w4_snapshot.sql`, `verify_w4.sql`; structure
   after it in the rehearsals `4be8721a…806f7f4d`
-  (`LOCAL_EXPECTED.afterW4`; 5 export lines replaced by 5). **A run
-  needs the owner's approval of the script first**, like every shared
-  stage.
+  (`LOCAL_EXPECTED.afterW4`; 5 export lines replaced by 5). P27's
+  own W4 checks only read: W1's guard lets only the backend's own
+  database login save a website draft.
+- **Shared stage, 2026-12-24, 08:52–08:55 PHT: PASS**
+  (`node tools/shared-db/apply.mjs --from=P26` in a console window the
+  owner typed into; details in `PROJECT_STATUS.md`, "Shared stage for
+  W4"). Asked with the script explained, the owner answered "go" and
+  pasted the connection string themselves. P0: same database as after
+  the P4 stage (`013e0dbe…3702ea5567`), backup saved (31 tables).
+  P26: readiness and the existing checks as expected; dry run 0
+  errors, `ROLLBACK`, everything unchanged. P27: `COMMIT` at 08:54:32
+  PHT (1.8 s); the rule lists the 13 new names and only the text of
+  the two functions differs (md5 `d3108b45…`, `821ce3ae…`; owner and
+  rights as before); every other function, table, role and membership,
+  the nine published documents and all 31 tables' rows unchanged; the
+  existing checks passed and were rolled back; the W4 rules asked
+  read-only: 8 accepted, exactly the 9 expected refusals; 5 export
+  lines replaced by 5; roles export unchanged. Shared structure after
+  W4: `f66326cf…d0a03ab800` (differs from the rehearsed `4be8721a…`
+  in the same two known lines, compared line by line). Through the
+  owner's running backend right after: the content route answers with
+  the nine documents (no new field stored), the admin routes 401. A
+  second run is refused by the readiness check and needs the owner's
+  new approval anyway.
 - **Rehearsals (throwaway containers, fake data; need Docker
   Desktop):** bring `bw-rehearsal-db` to today's state
   (`setup-rehearsal.sh`, `tools/projects-sql/auth-uid.sql` as
@@ -1282,8 +1310,10 @@ decisions of 2026-12-24".
 - **Tests (2026-12-24):** frontend, shared and tools 399/399; backend
   488/488; browser checks 617/617 (Website 245); rehearsal
   82/82; stack check 36/36; runner rehearsal every phase as expected.
-- **Not verified:** the real signed-in page, the shared database and
-  real Storage with the new lists; a real phone, Safari, Firefox.
+- **Not verified:** saving, previewing and publishing further
+  pictures through the real signed-in page and real Storage (the
+  runner asked the database's rules directly and only read); a real
+  phone, Safari, Firefox.
 - **Company photos (2026-12-24):** the company's own photos and videos
   are in `Downloads\Braunwork` on this PC: READ ONLY, never change,
   move or delete anything there, and never copy any of it into this
@@ -2052,8 +2082,9 @@ the earlier warm ivory and bronze look ("Contemporary Luxury", approved
   each). The four further services show sample photos chosen by
   name (`furtherServicePhotoKey`) until a photo is published for them:
   since 2026-12-24 each has its own photo place in Website Management
-  (Services → Other services), which the shared database accepts only
-  once W4 is applied (see "Website more pictures (W4)").
+  (Services → Other services), which the shared database accepts
+  since W4 was applied that morning (see "Website more pictures
+  (W4)").
 - Several pictures in one frame (since 2026-12-24, the owner's "2. add
   yup! just make it look professional as usual!"): a service tile or a
   material close-up with more than one picture keeps its one frame;
@@ -2333,9 +2364,10 @@ only for work that is implemented and verified.
 19. **Website more pictures (W4), 2026-12-24:** several pictures per
     service and material and a photo per further service are built
     and tested on this PC (fake API in a browser, real backend code
-    against a throwaway PostgreSQL). Its database script is PROPOSED
-    only: **not on the shared database**, so such a save is refused
-    there with a plain hint. No company picture is uploaded or
+    against a throwaway PostgreSQL). Its database script W4 is **on
+    the shared database since 2026-12-24 (08:54 PHT)** (every phase as
+    expected); a further picture has not been saved through the real
+    signed-in page yet. No company picture is uploaded or
     published; the clients' agreement for pictures of their shops is
     not confirmed; uploads are re-encoded, not malware-scanned;
     replaced photo files are never deleted. See "Website more

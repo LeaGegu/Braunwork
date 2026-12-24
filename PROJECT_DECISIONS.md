@@ -1121,8 +1121,12 @@ decisions:
   real change, and a commit to `arvin` without a push? **The owner
   answered "go" (2026-12-24, about 08:49 PHT).** That covers this one
   script, one run of it and the commit; not a push, and not uploading
-  or publishing any picture. Once applied, the files in
-  `backend/sql/w4_*.sql` are final like the earlier ones.
+  or publishing any picture. **The run: 2026-12-24, 08:52–08:55 PHT,
+  every phase as expected** (`COMMIT` 08:54:32 PHT; the owner pasted
+  the connection string themselves; details in `PROJECT_STATUS.md`,
+  "Shared stage for W4"). The files in `backend/sql/w4_*.sql` and
+  `tools/website-sql/w4-inputs.json` are final now, like the earlier
+  ones.
 - **Still the owner's, each on its own word:** which pictures go
   where; the clients' agreement for pictures taken in their shops; the
   names of the materials shown; the upload and the publish (they
