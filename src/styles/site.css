@@ -1515,6 +1515,25 @@ html body .bw-site .svc16:hover .set28 .ct28, html body .bw-site .set28 .op28:fo
 }
 html body .bw-site dialog.vw19 .fr19 { position: relative; }
 html body .bw-site dialog.vw19 .fr19 .bw-sample { left: 50%; top: 14px; transform: translateX(-50%); }
+/* The photo full screen is always shown whole. It used to sit in the flow of
+   its frame, whose row took its height from the photo itself, so the
+   "at most 100% high" limit was no limit: a photo larger than the screen (the
+   first 2400 px uploads, 2026-12-24) grew past the frame and was cut at the
+   top and bottom. Laid inside the frame instead, the frame's own size is the
+   limit; the photo keeps its shape, is never enlarged past its own size, and
+   the dark room around it still closes the view on a click. */
+html body .bw-site dialog.vw19 .st19 { grid-template-rows: minmax(0, 1fr); }
+html body .bw-site dialog.vw19 .st19 figure { align-self: stretch; height: auto; min-width: 0; }
+html body .bw-site dialog.vw19 .fr19 img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+/* On a low screen (a laptop window) the row of small photos and the room
+   around the photo give way, so the photo itself stays large. */
+@media (max-height: 760px) and (min-width: 901px) {
+  html body .bw-site dialog.vw19 .tb19 { padding-top: 8px; padding-bottom: 8px; }
+  html body .bw-site dialog.vw19 .st19 figure { padding: 14px 0 8px; }
+  html body .bw-site dialog.vw19 .st19 figcaption { padding-top: 10px; min-height: 30px; }
+  html body .bw-site dialog.vw19 .th19 { padding: 8px 24px 10px; }
+  html body .bw-site dialog.vw19 .th19 button { width: 64px; }
+}
 
 html body .bw-site .sp26.more28[aria-pressed="true"] { cursor: pointer; }
 html body .bw-site.js .sp26.more28 .cu26 { animation: r17fade .5s both; }

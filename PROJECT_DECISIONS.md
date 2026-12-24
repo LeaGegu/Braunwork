@@ -1171,3 +1171,47 @@ decisions:
     altogether.
   Status: [PROJECT_STATUS.md](PROJECT_STATUS.md), "Several pictures
   per service and material".
+
+## Asset integration: decisions of 2026-12-24 (afternoon)
+
+- **The owner's brief:** three shop projects from a new folder, a
+  company reel as the Home background video, the kickoff footage
+  behind Process ("Do not confuse these two assignments"), a real fix
+  for service photos that looked cropped when clicked, Services as
+  selected photographs and Projects as the complete stories, a simple
+  Website Management, and: "Before making any shared database, SQL,
+  migration, security, environment, production, or destructive
+  changes, stop and explain the proposed change. Wait for my explicit
+  approval." and "Do not publish unapproved project content."
+- **Approved by the owner on 2026-12-24** (to one question naming two
+  actions on the live system; answer: "all good just make the [studio
+  picture] with the logo be the cover photo"): replacing and publishing the
+  Home video with the cut from the day-two reel and the caption "On
+  site, day two"; creating the three projects with their pictures as
+  unpublished drafts. Both done that afternoon (15:21 and 15:23–15:24
+  PHT).
+- **Not approved, so not done:** publishing any of the three
+  projects; any database change.
+- **Staff pictures (owner, 2026-12-24):** the staff agree to appear;
+  no names, positions or sentences about them. Claude Code's
+  proposal, which the owner let stand: no new page; the About page's
+  team frame holds several pictures, chosen in Website Management →
+  About. It needs a database change and is not built.
+- **Claude Code's decisions, open to the owner's change:**
+  - The service pictures full screen are always shown whole (never
+    cropped, never stretched); the fix is in the style sheet alone.
+  - The Home clip is rooms only (nobody in view), 12.6 seconds, one
+    shot trimmed at its edge.
+  - The kickoff footage does not become a project or a gallery (the
+    brief); its cut for Process holds only shots of the team in the
+    black uniform, and leaves out two shots of men working without
+    gloves or eye protection.
+  - A Build Journey only where the pictures show one (the matcha
+    shop); no before/after was forced on any project.
+  - Emoji stay out of website text; the owner's captions keep their
+    wording.
+  - The three business names stay out of this public repository until
+    the projects are published.
+  Status: [PROJECT_STATUS.md](PROJECT_STATUS.md), "Services
+  full-screen view fixed; Home video replaced; three commercial
+  projects saved as drafts".

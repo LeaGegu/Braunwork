@@ -4608,8 +4608,164 @@ look professional as usual!"**
   the published pictures without the owner asking. A push was not
   asked.
 
+## Services full-screen view fixed; Home video replaced; three commercial projects saved as drafts — 2026-12-24 (afternoon); the Home video PUBLISHED at the owner's request (15:21 PHT); the three projects are UNPUBLISHED drafts; the code change not committed yet
+
+The owner's brief of the afternoon ("Asset Integration, Services
+Gallery Improvement & Three Commercial Projects") asked for: a review
+of a new folder with three shop projects, the two video assignments
+(a company reel as the Home background, the kickoff footage behind
+Process), a fix for service photos that "appear cropped" when
+clicked, and the Projects, Services and Website Management side of
+it, with a stop before any database change and no unapproved project
+content published. Decisions:
+[PROJECT_DECISIONS.md](PROJECT_DECISIONS.md), "Asset integration:
+decisions of 2026-12-24 (afternoon)".
+
+### Service photos cut off full screen: cause and fix
+
+- **Cause (measured, not guessed):** in the full-screen view
+  (`src/site/PhotoViewer.jsx`, shared by the Services sets and the
+  project page) the picture sat in a grid row that sized itself to
+  its content, so the picture's "at most the frame's height" had
+  nothing to measure against. A wide picture fitted by its width; a
+  tall or square one kept its full height, ran past the frame and was
+  cut at the bottom, worst on a laptop-height window.
+- **Fix (`src/styles/site.css` only):** the view's picture row takes
+  the height that is left (`minmax(0, 1fr)`), the frame stretches to
+  it, and the picture is laid inside it whole (`object-fit: contain`,
+  never stretched, never cropped). On a low window (under 760 px
+  high) the bars, the caption and the row of small pictures take less
+  room so the picture itself stays large. No component changed; the
+  caption still comes from the same entry as the picture, so the two
+  cannot drift apart.
+- **Checked:** a look-only measurement of every picture of the six
+  service sets (25 pictures) full screen at 1707×860, 1366×650,
+  1280×600 and 390×844: each picture lies whole inside its frame,
+  keeps its own proportions, and its caption is the description of
+  that picture; two screenshots looked at (laptop, phone). `npm run
+  lint` exit 0; `node --test src shared tools/website-sql
+  tools/shared-db` 399/399; `npm run check:browser` 617/617 (25 +
+  245 + 21 + 66 + 123 + 70 + 37 + 30), no problems.
+- **Not verified:** the project page's full-screen view was not
+  measured again on its own (same component, same rules; its browser
+  checks pass); a real phone, Safari, Firefox.
+
+### Review of the three shop projects (recommendations, outside the repository)
+
+- The new folder holds 9 progress pictures and 4 videos; the
+  professional pictures of the three shops were already among the
+  company's 2025 and 2026 folders. Claude Code's review page (which
+  pictures belong to which project, the proposed cover and order, the
+  videos and their usable parts, what not to publish, with the
+  original file names and folders) is a local page beside the earlier
+  asset review, outside this public repository, and is not published.
+- **Found:** all 9 progress pictures show the matcha shop being
+  built, so that project can carry a Build Journey; neither of the
+  other two has footage that clearly supports a before/after or a
+  journey, so none was forced. One video shows a board with a
+  person's name: that part is not to be used.
+- The three business names, their captions and locations are the
+  owner's. Until the projects are published they are not written in
+  this public repository ("a pilates studio, a matcha shop, a café").
+
+### Home video replaced and published — 2026-12-24, 15:21 PHT
+
+- **Asked by the owner** (the afternoon brief; then "all good" to the
+  question naming the action). Done in a separate Edge window the
+  owner signed in to; the signed-in tab was never reloaded.
+- **The clip:** a 12.6-second silent cut from the company's reel of
+  the second day on a site (five parts, rooms only, nobody in view);
+  one shot is trimmed at its right edge, where a removed fixture
+  stood. Made with `ffmpeg` into a new folder outside the
+  repository; the company's file is untouched.
+- **Rehearsed first on the fake API** (upload, save, preview,
+  publish), then on the live system: uploaded in Home → "Photos &
+  video" (the backend cleaned it to 1600×900, 13 s), description
+  "Empty rooms with tall windows on the second day of a renovation",
+  caption "On site, day two", "Photos saved"; the public content was
+  unchanged by the draft; the preview showed it muted and looping.
+- **Published at 15:21:56 PHT** with "Publish all photos" (its
+  question named "Goes live: Home." and nothing else).
+- **Checked right after, without a login:** the other eight documents
+  and every other photo field are unchanged; the new video answers in
+  parts as `video/mp4` (1.6 MB) and its still picture 200; the
+  earlier kickoff clip and its still picture answer 404. As a visitor
+  on the development site (hidden test browser, 1440×900 and
+  390×844): the hero plays the new clip muted and looping with its
+  caption, the hero text stays readable, no sideways overflow, no
+  page error. The photos remain the fallback.
+- **Left in private Storage:** the earlier kickoff clip and one first
+  upload of this cut (before the edge was trimmed; never published).
+  Replaced files are never deleted.
+- **Rule:** never remove or replace the published video without the
+  owner asking.
+
+### Three commercial projects saved as drafts — 2026-12-24, 15:23–15:24 PHT (nothing published)
+
+- **Asked by the owner** (same question, "all good just make the
+  [studio picture] with the logo be the cover photo"). Created through
+  the Projects page in the same signed-in window, after a full
+  rehearsal of one of them on the fake API.
+- **What exists now:** three more project records with their pictures
+  (2400 px copies of the company's files, uploaded one at a time; 8,
+  11 and 9 pictures), each with a saved Website draft: public title,
+  category, general location, a short text built from the owner's
+  caption (emoji left out, wording kept), the chosen pictures and the
+  cover (for the studio the picture with its logo, as the owner
+  asked). The matcha shop's draft also has a Build Journey (Plan, On
+  site, Turnover from its progress pictures, a description each, the
+  switch on); two of its progress pictures are uploaded but not on
+  the website draft. Each page answered "Draft saved. Nothing is
+  public yet." and shows "Draft · not published"; the three previews
+  were looked at.
+- **Checked:** after each, the public project list still holds only
+  the one project published on 2026-12-15. The window was then signed
+  out and closed and its throwaway profile deleted.
+- **Internal details:** status Completed, no dates (none are
+  confirmed), no customer link; the year is empty.
+- **Rule:** the three drafts are published only when the owner asks.
+
+### Claude Code's decisions (the owner can overrule each)
+
+- Which parts of the reel make the Home clip, the trimmed edge, the
+  caption and the description.
+- The cover and order of each project's pictures (the studio's cover
+  as the owner asked), the wording that joins the owner's caption
+  with the location, and leaving emoji out of website text.
+- A Build Journey only for the project whose pictures show it.
+- Status Completed without dates for all three; the public text of
+  the studio keeps the owner's "Opening soon".
+- The business names stay out of this repository until the projects
+  are published.
+
+### Open, said to the owner
+
+- The clients' agreement to show their shops; the year and scope of
+  each project; whether "Opening soon" is still right when the studio
+  is published; the collaborator's credit as the owner supplied it.
+- One work-in-progress video was matched to the café by eye.
+
+### Not done (each needs a database change the owner has to approve first)
+
+- **Process:** the kickoff clip is cut (7.9 s, only shots of the team
+  in the black uniform) but not on the website: only Home has a place
+  for a video.
+- **Home cards 2 to 4 chosen in Website Management**, **several team
+  pictures on About**, **project videos played on a click** and **a
+  caption per project picture**.
+
 ## Next steps
 
+- **2026-12-24 (afternoon):** the full-screen view of the service
+  pictures is fixed (not committed yet), the Home video is the cut
+  from the company's day-two reel (published 15:21 PHT at the owner's
+  request) and three commercial projects are saved as unpublished
+  drafts (see "Services full-screen view fixed; Home video replaced;
+  three commercial projects saved as drafts"). Next: the owner's look
+  at the three previews and their word to publish; then the parts
+  that need a database change (a video behind Process, the Home cards
+  chosen in Website Management, team pictures on About, project
+  videos), each explained and approved before it runs.
 - **2026-12-24:** several pictures per service and material are built
   and tested on this PC, committed on `arvin` (`04b5a46`, not
   pushed), and the database script W4 is on the shared database since

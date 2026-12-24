@@ -92,7 +92,9 @@ one project record.
   `tools/hero-video/build-loop.mjs` cuts a short silent loop from a
   source video (needs `ffmpeg`; the source is not in the repository).
   The photos stay the fallback. The published clip
-  shows a kickoff day, not finished work: keep any caption to that. The
+  (since 2026-12-24 a cut from the company's reel of the second day on
+  a site: empty rooms, nobody in view) shows work about to start, not
+  finished work: keep any caption to that. The
   core values (C.A.R.E., two texts each) are the four panels in
   `src/pages/About.jsx` (on the About page).
   See "Website later fields (W3)".
@@ -1059,6 +1061,11 @@ editing by section, Home video and core values: decisions of
   `useHeroVideo` did not start a video that replaced another one in
   the same element (the uploaded one arriving after the built-in
   clip), so it stayed paused on its first frame.
+- **Replaced on 2026-12-24 (15:21 PHT) at the owner's request:** the
+  published Home video is now a 13-second cut from the company's
+  day-two reel, caption "On site, day two" (see "Asset integration").
+  The kickoff loop is no longer published (its address answers 404;
+  the file stays in the private bucket).
 - **Never remove or replace the published video, and never change the
   published core values, without the owner asking.** Uploading or
   publishing another video changes the live website: only when the
@@ -1156,7 +1163,8 @@ editing by section, Home video and core values: decisions of
   No backend, SQL, stored content or permission changed. Browser
   checks: Website suite 203. Details: `PROJECT_STATUS.md`, "Website
   Management made visual first".
-- **Not verified:** replacing or removing the published video, restore
+- **Not verified:** removing the published video (replacing it was
+  done on 2026-12-24), restore
   and discard with the new fields, a non-admin staff member; the bucket
   `website-videos` was not looked at in the dashboard (the backend
   creates it private; a draft video answered 404 without a login); a
@@ -1165,10 +1173,13 @@ editing by section, Home video and core values: decisions of
 - **Content rules:** the core value texts are the owner's, word for
   word (two phrases read oddly: "as we believe that treating our work
   is an art form", "and respectful working culture"; change them only
-  if the owner asks). The kickoff clip shows staff and workers
+  if the owner asks). The kickoff clip (published from 2026-12-15 to
+  2026-12-24) shows staff and workers
   recognisably and comes from a file marked "For Checking": the owner
   asked for it on the website (2026-12-15); the company's and the
-  people's agreement is not confirmed. Keep such a clip out of the
+  people's agreement is not confirmed (the owner said on 2026-12-24
+  that the staff agree to appear, without names or positions). Keep
+  such a clip out of the
   public repository: a video belongs in Website Management, not in
   the code.
 
@@ -1351,6 +1362,51 @@ decisions of 2026-12-24".
   re-describe the published company pictures without the owner
   asking.** A description on the website never names a shop or a
   client.
+
+## Asset integration (2026-12-24, afternoon): the full-screen view of the service pictures fixed (not committed yet); the Home video REPLACED AND PUBLISHED at the owner's request (15:21 PHT); three commercial projects saved as UNPUBLISHED drafts (15:23–15:24 PHT)
+
+Details: `PROJECT_STATUS.md`, "Services full-screen view fixed; Home
+video replaced; three commercial projects saved as drafts";
+decisions: `PROJECT_DECISIONS.md`, "Asset integration: decisions of
+2026-12-24 (afternoon)".
+
+- **The owner's brief of that afternoon** still counts for the work
+  that follows from it: stop and explain before any shared database,
+  SQL, migration, security, environment, production or destructive
+  change, and wait for the owner's explicit approval; "Do not publish
+  unapproved project content."; the kickoff video is for the Process
+  background only and never becomes a project or a gallery; the
+  day-two reel is for the Home background ("Do not confuse these two
+  assignments"); no forced before/after.
+- **Full-screen view** (`src/site/PhotoViewer.jsx`, styles at the
+  end of the viewer rules in `src/styles/site.css`): a picture is
+  always shown whole. The picture row of the view takes the height
+  that is left (`minmax(0, 1fr)`) and the picture is laid into its
+  frame with `object-fit: contain`. Do not go back to an auto-sized
+  row: a tall picture then runs past the frame and is cut (that was
+  the owner's "appear cropped").
+- **Home video:** see "Website later fields (W3)". The upload copy and
+  the cut for Process are in `Documents\Braunwork website
+  uploads\2026-12-24 videos` on this PC, outside the repository.
+  The Process cut (7.9 s, only shots of the team in the black
+  uniform) is NOT on the website: only Home has a place for a video;
+  a place on Process needs a new website migration.
+- **Three commercial projects (a pilates studio, a matcha shop, a
+  café):** real project records with pictures and a saved Website
+  draft each, created through the page; **none is published, and
+  none is published until the owner asks.** The matcha shop's draft
+  has a Build Journey (switch on). Their upload copies are in
+  `Documents\Braunwork website uploads\2026-12-24 projects`. The
+  owner supplied the business names, captions and locations; they
+  are not written in this public repository until the projects are
+  published. Never edit or remove these records or their drafts
+  without the owner asking.
+- **Staff pictures (owner, 2026-12-24):** the staff agree to appear;
+  no names, positions or sentences about them on the website.
+- **Needs a database change, not built:** a video behind Process, the
+  Home cards 2 to 4 chosen in Website Management (only from what the
+  site has), several team pictures on About, project videos played on
+  a click, a caption per project picture.
 
 ## Projects (P1): internal project management — built; SQL applied on the shared database (2026-12-14, 21:09 PHT); switched on in the owner's `backend/.env` (21:16 PHT); real-use test on the live system passed (2026-12-14)
 
@@ -2258,12 +2314,12 @@ only for work that is implemented and verified.
    clients' agreement and the material names not confirmed); the
    Portfolio has one real project since 2026-12-15 (photos cut from the
    company profile, the client's agreement not confirmed);
-   `src/data/projects.js` is empty. The Home video published on
-   2026-12-15 (uploaded through Website Management, kept in private
-   Storage, not in the repository) is cut from a company video marked
-   "For Checking" and shows staff and workers recognisably: the
-   company's and their agreement is not confirmed. It plays on this
-   PC's development site only (nothing is deployed).
+   `src/data/projects.js` is empty. The Home video (since 2026-12-24
+   a cut from the company's day-two reel: empty rooms, nobody in view;
+   uploaded through Website Management, kept in private Storage, not
+   in the repository) plays on this PC's development site only
+   (nothing is deployed). Three more projects exist as unpublished
+   drafts since 2026-12-24; the clients' agreement is not confirmed.
 9. All commits up to `3f6b090` (Gmail work, Migration A support, redesign,
    Reconnect Gmail, W1, offline session tool, docs; the 2026-12-09 push
    moved `origin/arvin` from `958471f`, the roadmap documentation alignment,
