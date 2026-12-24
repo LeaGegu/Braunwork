@@ -1891,7 +1891,7 @@ Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
   Choosing and publishing a journey for a real project changes the
   live website: only when the owner asks.
 
-## Build Journey rework (P4): four entries as in round 26, a switch, a description per entry, uploads on the card — built and tested on this PC (2026-12-23, late evening); SQL applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`) and pushed on 2026-12-24; the first Build Journey PUBLISHED with Matcha Mama (2026-12-24, 18:54 PHT); stages renamed "Bare shell" and "Build-out" and Matcha Mama's journey RENEWED with building-only pictures and a before/after at the owner's request (2026-12-24, 20:43 PHT)
+## Build Journey rework (P4): four entries as in round 26, a switch, a description per entry, uploads on the card — built and tested on this PC (2026-12-23, late evening); SQL applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`) and pushed on 2026-12-24; the first Build Journey PUBLISHED with Matcha Mama (2026-12-24, 18:54 PHT); stages renamed "Bare shell" and "Build-out" and Matcha Mama's journey RENEWED with building-only pictures and a before/after at the owner's request (2026-12-24, 20:43 PHT; changed again to a retouched bare corner and a same-corner Before / After at 21:21 PHT)
 
 Details: `PROJECT_STATUS.md`, "Build Journey reworked"; decisions:
 `PROJECT_DECISIONS.md`, "Build Journey rework: decisions of
@@ -2010,6 +2010,17 @@ one counts.
   answer 404; they stay in the project's photos. Upload copies:
   `Documents\Braunwork website uploads\2026-12-24 projects\matcha\journey`.
   Details: `PROJECT_STATUS.md`, "Matcha Mama's Build Journey renewed".
+  **Changed again at the owner's request (21:10–21:21 PHT;** "S05 …
+  lines up with S01 … just remove the worker on it"): Bare shell AND
+  Before = the progress photo of the bare corner with one worker
+  retouched out on a copy (the wall behind him filled in by an
+  inpainting tool run on this PC; the scaffold rail is the original),
+  aligned to the fit-out photo of the same corner; Build-out = that
+  fit-out photo; After = a crop of it matching the Before; Turnover
+  unchanged. The ceiling picture and both film frames left the
+  website (404). The copy with the worker is marked "not for the
+  website" in the upload folder; never upload it. Details:
+  `PROJECT_STATUS.md`, "Matcha Mama's Build Journey: the bare corner".
 - **Not verified:** a real phone, Safari, Firefox.
 - **Rehearsals (throwaway containers, fake data; need Docker
   Desktop):** bring `bw-rehearsal-db` to the P3 state (the chain of
@@ -2550,10 +2561,11 @@ only for work that is implemented and verified.
     shared database since 2026-12-23 (23:01 PHT)** (every phase as
     expected); the first Build Journey (Matcha Mama) was saved
     through the real signed-in page and published on 2026-12-24 at
-    the owner's request, and renewed that evening (20:43 PHT) with
-    building-only pictures and a before/after from the company's own
-    film; the client's agreement is not confirmed. See "Build Journey
-    rework (P4)".
+    the owner's request, and renewed that evening (20:43 PHT, then
+    21:21 PHT) with building-only pictures and a same-corner before/
+    after (one picture with a worker retouched out on a copy); the
+    client's agreement is not confirmed. See "Build Journey rework
+    (P4)".
 19. **Website more pictures (W4), 2026-12-24:** several pictures per
     service and material and a photo per further service are built
     and tested on this PC (fake API in a browser, real backend code

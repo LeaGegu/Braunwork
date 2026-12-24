@@ -5149,6 +5149,69 @@ on the page needs the later database step for project videos (P5).
 Open: the client's agreement to show the shop (as for the other
 published projects).
 
+### Matcha Mama's Build Journey: the bare corner with the worker retouched out, and a same-corner Before / After, 2026-12-24, 20:55–21:22 PHT: PASS
+
+After the 20:43 publish the owner wrote: "wait S05: bare corner, lines
+up with S01, but a worker is in it i think this is a better since it
+matches the before and after really well they had the same angle, bro
+just remove the worker on it if u can manipulate it, this is better
+than the bare and before u use"; after the preview: "yes, publish it
+and commit to arvin and push".
+
+- **Checked first:** the rules allow one picture as both a stage and
+  Before (only the three stages must differ, and Before from After).
+  Neither the finished photos nor the 67-second film show that corner
+  from the same spot, so the fit-out photo (S01) is the only "after".
+- **The picture:** the original of S05 (1215 × 810) was found among
+  the company's files by comparing them with the review copy (SSIM
+  0.978; the others 0.15–0.30) and copied, untouched, into
+  `Documents\Braunwork website uploads\2026-12-24 projects\matcha\journey\s05-work`
+  as `S05-original-WITH-WORKER-not-for-the-website.jpg`. On a copy,
+  the worker, his tools, the pencil marks and his shadow were filled
+  in with LaMa (an inpainting model, Apache-2.0, run on this PC in a
+  scratch folder; nothing was sent anywhere); the scaffold rail in
+  front of him was put back from the original and a faint orange
+  tint on it neutralised. Looked at at 200 % and full size.
+- **Lined up:** the cleaned S05 moved onto S01 with an affine fit on
+  four hand-picked points (the tile wall's two top corners, the
+  electrical panel's corners; all within 2 px; an automatic fit had
+  locked onto the wrong tile columns), then both cropped to the
+  shared area at 3:2 (1136 × 757): `bare-shell-and-before-S05-retouched.jpg`
+  and `after-S01-same-corner.jpg`.
+- **Draft (21:10–21:11 PHT,** in a separate Edge window the owner
+  signed in to; Claude Code never saw the password or the session):
+  Bare shell = the cleaned picture, uploaded on the card (photo 15);
+  Before = the same photo 15, chosen in the picker; After = the
+  matching crop, uploaded on the card (photo 16); Build-out = S01 and
+  Turnover = the shop front, unchanged. The previous Bare shell and
+  Before left the website draft by themselves; the previous After
+  (a film frame) was unticked by hand. Descriptions: "Bare boards and
+  scaffolding in the corner, before any finish goes on." / "Pendant
+  lights, the arched shelf and the menu board in place; the counter
+  is arriving." / "The finished shop front at Greenhills Promenade."
+  (unchanged) / "The same corner from the same spot: bare boards
+  first, then the lights, shelf and menu board." Draft saved 21:11:04
+  PHT; the public answer was unchanged by it; the preview (stages and
+  the slider) looked at by Claude Code and left open for the owner.
+- **Published at 21:21 PHT** with "Publish changes". Afterwards the
+  public answer has the new journey; its 10 photos answer 200 without
+  a login; the ceiling picture and both film frames answer 404 (their
+  files stay in the project's photos).
+- **Public pages** (hidden test browser, look only, 1440 and 390 px):
+  `/portfolio/matcha-mama` and the home Build Journey show the four
+  entries with the new pictures and texts, no sample label, no
+  sideways scrolling, no page error. Signed out and the window closed
+  at 21:22 PHT.
+- **No code, database script or setting changed.** "Public" means
+  this PC's development site (nothing is deployed).
+
+Decisions that were Claude Code's (the owner can overrule each): the
+retouch method and how much was removed (the shadow and pencil marks
+too); the alignment and the 3:2 crop of both pictures; the new
+Bare shell, Build-out and Before / After descriptions (the tiles were
+already up in the bare picture, so Build-out no longer names them);
+unticking the film's After frame so it does not stay in the gallery.
+
 ## Next steps
 
 - **2026-12-24 (evening):** the highlights of the first screen, a
@@ -5165,7 +5228,10 @@ published projects).
   owner's request (see "Team pictures published"). Matcha Mama's
   Build Journey was renewed and its first two stages renamed "Bare
   shell" and "Build-out" (published 20:43 PHT at the owner's request;
-  see "Matcha Mama's Build Journey renewed"). Next, only when the
+  see "Matcha Mama's Build Journey renewed"), then changed again to
+  the bare corner with a worker retouched out and a same-corner
+  Before / After (published 21:21 PHT; see "Matcha Mama's Build
+  Journey: the bare corner"). Next, only when the
   owner asks: highlights if the automatic choice should change.
 - **2026-12-24 (afternoon):** the full-screen view of the service
   pictures is fixed (not committed yet), the Home video is the cut

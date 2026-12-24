@@ -1317,3 +1317,18 @@ decisions:
   with workers or a person at the edge, and two dark film frames.
 - **Rule kept:** the earlier stage pictures stay in the project's
   internal photos; nothing was deleted.
+- **Changed again (owner, same evening):** "S05 … lines up with S01
+  … just remove the worker on it if u can manipulate it, this is
+  better than the bare and before u use", then "yes, publish it and
+  commit to arvin and push". Published at 21:21 PHT: Bare shell and
+  Before = S05 with the worker retouched out; Build-out = S01; After
+  = a matching crop of S01; Turnover unchanged.
+- **Claude Code's decisions (the owner can overrule each):** removing
+  the worker with an inpainting model run on this PC (nothing sent
+  anywhere), his shadow and pencil marks included, the scaffold rail
+  kept from the original; aligning S05 to S01 on four hand-picked
+  points and cropping both to 3:2; the new descriptions; unticking the
+  film's After frame from the gallery.
+- **Rule Claude Code followed (the owner can change it):** a retouch only removes a person, a name or clutter that
+  is not part of the work; it never adds or changes the work itself.
+  The copy with the worker stays marked "not for the website".
