@@ -1795,8 +1795,9 @@ Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
 
 - **What exists:** the home page section `#journey` between Projects
   and Process (`src/pages/Journey.jsx`; "Build Journey" in the top
-  bar): the picture of the chosen stage beside the stages Plan, On
-  site, Turnover (`src/site/BuildJourney.jsx`; words and logic in
+  bar): the picture of the chosen stage beside the stages Bare shell,
+  Build-out, Turnover (named Plan and On site until 2026-12-24;
+  `src/site/BuildJourney.jsx`; words and logic in
   `src/site/journey.js`). While no published project has a journey it
   shows three labelled sample photos and says "here with sample
   images" (no before/after there); once one has, it shows the newest
@@ -1890,7 +1891,7 @@ Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
   Choosing and publishing a journey for a real project changes the
   live website: only when the owner asks.
 
-## Build Journey rework (P4): four entries as in round 26, a switch, a description per entry, uploads on the card — built and tested on this PC (2026-12-23, late evening); SQL applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`) and pushed on 2026-12-24; the first Build Journey PUBLISHED with Matcha Mama (2026-12-24, 18:54 PHT)
+## Build Journey rework (P4): four entries as in round 26, a switch, a description per entry, uploads on the card — built and tested on this PC (2026-12-23, late evening); SQL applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`) and pushed on 2026-12-24; the first Build Journey PUBLISHED with Matcha Mama (2026-12-24, 18:54 PHT); stages renamed "Bare shell" and "Build-out" and Matcha Mama's journey RENEWED with building-only pictures and a before/after at the owner's request (2026-12-24, 20:43 PHT)
 
 Details: `PROJECT_STATUS.md`, "Build Journey reworked"; decisions:
 `PROJECT_DECISIONS.md`, "Build Journey rework: decisions of
@@ -1903,8 +1904,11 @@ one counts.
   script, one run of it and a commit without a push, the owner
   answered "yes go" (2026-12-23, about 22:45 PHT). A push was not
   asked.
-- **What exists:** the public list has four entries (Plan, On site,
-  Turnover, "Before / After"), also for the home page's samples (two
+- **What exists:** the public list has four entries (Bare shell,
+  Build-out, Turnover, "Before / After"; the first two were "Plan" and
+  "On site" until 2026-12-24, renamed at the owner's request in
+  `journeyStageText` and `journeyRows`; the stored keys stay `plan`
+  and `site`, so no database change), also for the home page's samples (two
   labelled sample photos, with their own sentence
   `journeyCompareText.sampleText`: never call samples "the same
   spot"). Each entry shows the project's own description or the
@@ -1931,7 +1935,7 @@ one counts.
   characters). A journey with no place and no description is not
   stored. It is SHOWN only while `shown` is true
   (`projectJourneyShown`). The gallery is `photo_ids` without the
-  Plan, On site and Before photos, whether the switch is on or off
+  Bare shell (`plan`), Build-out (`site`) and Before photos, whether the switch is on or off
   (`projectGalleryPhotoIds`). While it is off, `publicProject` hands
   visitors `journey: null` and the gallery photos only, so the
   journey's own photos answer 404. The earlier five-key form is refused
@@ -1993,9 +1997,20 @@ one counts.
 - **Used on the live system (2026-12-24):** a Build Journey saved
   and previewed through the real signed-in page with Matcha Mama's
   draft (15:23–15:24 PHT) and published with it (18:54:56 PHT); the
-  project page and the home section show it.
-- **Not verified:** the upload on a place of the card outside the
-  fake API; a real phone, Safari, Firefox.
+  project page and the home section show it. **Renewed at the
+  owner's request (20:41–20:43 PHT;** "it should be like the bare
+  bones construction picture not the people, it should be the
+  building and add a before and after"): Bare shell = a bare ceiling
+  (uploaded on the card), Build-out = the fit-out with nobody in view,
+  Turnover = the shop front (also the cover), Before / After = two
+  frames of the same back wall from the company's own Matcha Mama
+  film (0:08 and 0:46, 1080 px wide), uploaded on the card; four new
+  descriptions; "Publish changes" at 20:43 PHT. The two earlier stage
+  pictures (people at work) left the website by themselves and
+  answer 404; they stay in the project's photos. Upload copies:
+  `Documents\Braunwork website uploads\2026-12-24 projects\matcha\journey`.
+  Details: `PROJECT_STATUS.md`, "Matcha Mama's Build Journey renewed".
+- **Not verified:** a real phone, Safari, Firefox.
 - **Rehearsals (throwaway containers, fake data; need Docker
   Desktop):** bring `bw-rehearsal-db` to the P3 state (the chain of
   "Build Journey (P3)", the runner through P23), then
@@ -2535,7 +2550,10 @@ only for work that is implemented and verified.
     shared database since 2026-12-23 (23:01 PHT)** (every phase as
     expected); the first Build Journey (Matcha Mama) was saved
     through the real signed-in page and published on 2026-12-24 at
-    the owner's request. See "Build Journey rework (P4)".
+    the owner's request, and renewed that evening (20:43 PHT) with
+    building-only pictures and a before/after from the company's own
+    film; the client's agreement is not confirmed. See "Build Journey
+    rework (P4)".
 19. **Website more pictures (W4), 2026-12-24:** several pictures per
     service and material and a photo per further service are built
     and tested on this PC (fake API in a browser, real backend code

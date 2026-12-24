@@ -467,7 +467,7 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
     on: 'Switched on',
   }[journey.state]
   const journeyLine = {
-    empty: 'Off. It can be switched on once Plan, On site and Turnover each have a photo.',
+    empty: 'Off. It can be switched on once Bare shell, Build-out and Turnover each have a photo.',
     incomplete: `Off. Still needed to switch it on: a photo for ${listInWords(journey.missing)}.`,
     ready: 'Off. Everything it needs is here: switch it on to show it.',
     on: 'On. Visitors see it on the project’s page once this draft is published. The home page shows the Build Journey of the newest published project that has it on.',
@@ -644,9 +644,9 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
               </span>
             </label>
             <p className="adm-help adm-ps-lead">
-              How the project came about, from plan to turnover. Upload a photo for each stage or choose one of
-              this project’s photos, and add a short description if you like. Photos for Plan, On site and
-              Before appear in the Build Journey only, never in the gallery. While the switch is off, nothing
+              How the project came about, from bare shell to turnover. Upload a photo for each stage or choose one of
+              this project’s photos, and add a short description if you like. Photos for Bare shell, Build-out
+              and Before appear in the Build Journey only, never in the gallery. While the switch is off, nothing
               of it is public.
             </p>
             {fieldErrors.journey && <p className="adm-field-error" role="alert">{fieldErrors.journey}</p>}

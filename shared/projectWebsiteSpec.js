@@ -266,7 +266,7 @@ export function validateProjectWebsite(input) {
       } else if (journey.before && journey.before === journey.after) {
         errors.journey = 'Before and After need two different photos.'
       } else if (journey.shown && stagePhotos.length < projectJourneyStages.length) {
-        errors.journey = 'The Build Journey needs a photo for Plan, On site and Turnover before it can be shown.'
+        errors.journey = 'The Build Journey needs a photo for Bare shell, Build-out and Turnover before it can be shown.'
       } else if (used.length > 0 || written.length > 0) {
         value.journey = {
           ...Object.fromEntries(projectJourneyKeys.map((key) => [key, journey[key]])),

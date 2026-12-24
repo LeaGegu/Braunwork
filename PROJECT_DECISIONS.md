@@ -1296,3 +1296,24 @@ decisions:
   further pictures fit.
 - **Rule kept:** no picture of the team with a readable name goes on
   the website; the originals stay untouched in the company's folder.
+
+## Matcha Mama's Build Journey and the stage names: decisions of 2026-12-24 (evening)
+
+- **Owner:** the Build Journey should show the building, not people,
+  with a before and after cut from the company's film, and other
+  names than "Plan" and "On site"; "give me suggestion first". After
+  the suggestion: "yes, go ahead and prepare it for preview"; after
+  the preview: "yes, publish it and commit to arvin and push".
+  Published at 20:43 PHT.
+- **Names (site-wide):** "Bare shell" and "Build-out" (then Turnover
+  and Before / After as before). Only the shown words changed; the
+  stored keys stay `plan` and `site`, so no database change.
+- **Claude Code's decisions (the owner can overrule each):** the two
+  names and their standard sentences; Bare shell = the bare ceiling,
+  Build-out = the fit-out photo with nobody in view, Turnover = the
+  shop front (the cover); Before / After = the film frames at 8.5 s and
+  46.0 s (they line up; full-size 1080-pixel frames, softer than the
+  photos at full screen); the four descriptions. Rejected: pictures
+  with workers or a person at the edge, and two dark film frames.
+- **Rule kept:** the earlier stage pictures stay in the project's
+  internal photos; nothing was deleted.

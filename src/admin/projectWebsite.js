@@ -17,8 +17,8 @@ import {
 // three stages, then the before/after comparison. Each row has its photo
 // places and one description.
 export const journeyRows = Object.freeze([
-  { key: 'plan', label: 'Plan', mark: '01', places: [{ key: 'plan', label: 'Plan', hint: 'A drawing, a plan or a measurement.' }] },
-  { key: 'site', label: 'On site', mark: '02', places: [{ key: 'site', label: 'On site', hint: 'The work under way.' }] },
+  { key: 'plan', label: 'Bare shell', mark: '01', places: [{ key: 'plan', label: 'Bare shell', hint: 'The empty space before the work.' }] },
+  { key: 'site', label: 'Build-out', mark: '02', places: [{ key: 'site', label: 'Build-out', hint: 'The work under way.' }] },
   { key: 'turnover', label: 'Turnover', mark: '03', places: [{ key: 'turnover', label: 'Turnover', hint: 'The finished space.' }] },
   {
     key: 'compare',
@@ -208,7 +208,7 @@ export function journeyUseOf(form, photoId) {
   }
 }
 
-// "Plan", "Plan and On site", "Plan, On site and Turnover".
+// "Bare shell", "Bare shell and Build-out", "Bare shell, Build-out and Turnover".
 export function listInWords(words) {
   if (words.length < 2) return words.join('')
   return `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`

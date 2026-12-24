@@ -467,8 +467,8 @@ try {
   const moveSlider = (root, value) => js(`(() => { const el = document.querySelector(${q(root + ' .cmp input[type=range]')}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${q(String(value))}); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
   const cutAt = (root) => js(`document.querySelector(${q(root + ' .cmp')}).style.getPropertyValue('--cut')`)
   const standard = {
-    plan: 'The drawings and measurements, agreed before work begins.',
-    site: 'Construction and installation on site.',
+    plan: 'The empty space, before anything is built.',
+    site: 'Walls, floors, lights and fittings going in on site.',
     turnover: 'The finished space, handed over to the client.',
     compare: 'Drag the line across the picture to compare the same spot before and after.',
   }
@@ -480,13 +480,13 @@ try {
     (await js(`Boolean(document.getElementById('projects').compareDocumentPosition(document.getElementById('journey')) & 4) && Boolean(document.getElementById('journey').compareDocumentPosition(document.getElementById('process')) & 4)`)) &&
     (await text('#journey .kick')) === 'Build Journey' && (await text('#journey .sh16')).includes('From groundbreaking') && (await text('#journey .sh16')).includes('to turnover.'))
   check('journey, home with nothing published: four choices as in the approved design (three stages and "Before / After"), the first one shown, every picture a labelled sample, no project named',
-    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Plan*', 'On site', 'Turnover', 'Before / After']) && (await journeyFrames('#journey')) === 'shhh' && (await has('here with sample images')) &&
+    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Bare shell*', 'Build-out', 'Turnover', 'Before / After']) && (await journeyFrames('#journey')) === 'shhh' && (await has('here with sample images')) &&
     (await js(`document.querySelectorAll('#journey .pc17 .bw-sample').length`)) === 4 && !(await js(`Boolean(document.querySelector('#journey a.jl27'))`)), [await journeyChoices('#journey'), await js(`document.querySelectorAll('#journey .pc17 .bw-sample').length`)])
   await pressChoice('#journey', 1)
   await sleep(500)
   check('journey, home: choosing a stage shows its picture and marks the choice',
-    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Plan', 'On site*', 'Turnover', 'Before / After']) && (await journeyFrames('#journey')) === 'hshh' &&
-    (await text('#journey .pc17:not([data-hidden]) .tg17')) === '02 · On site', [await journeyChoices('#journey'), await journeyFrames('#journey')])
+    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Bare shell', 'Build-out*', 'Turnover', 'Before / After']) && (await journeyFrames('#journey')) === 'hshh' &&
+    (await text('#journey .pc17:not([data-hidden]) .tg17')) === '02 · Build-out', [await journeyChoices('#journey'), await journeyFrames('#journey')])
   check('journey, home: no sideways scrolling', await noOverflow())
   await sleep(1500)
   const homeBox = await journeyBox('#journey')
@@ -562,11 +562,11 @@ try {
   await openProject()
   await openWebsiteTab()
   await waitFor(`document.querySelectorAll('.adm-ps-photo').length === 3`)
-  check('journey card: laid out like the public list (Plan, On site, Turnover, Before / After); nothing chosen, the switch off and not available yet',
-    (await js(`[...document.querySelectorAll('.adm-ps-jrow .name b')].map((b) => b.textContent).join('|')`)) === 'Plan|On site|Turnover|Before / After' &&
+  check('journey card: laid out like the public list (Bare shell, Build-out, Turnover, Before / After); nothing chosen, the switch off and not available yet',
+    (await js(`[...document.querySelectorAll('.adm-ps-jrow .name b')].map((b) => b.textContent).join('|')`)) === 'Bare shell|Build-out|Turnover|Before / After' &&
     (await js(`[...document.querySelectorAll('[data-journey-place]')].map((p) => p.dataset.journeyPlace).join('|')`)) === journeyPlaceKeys.join('|') &&
     JSON.stringify(await placePhotos()) === JSON.stringify(['', '', '', '', '']) && (await journeySwitch()) === 'off disabled' && (await journeyHead()) === 'Optional · not used' &&
-    (await journeyStatus()).includes('once Plan, On site and Turnover each have a photo') && !(await js(`Boolean(document.getElementById('project-website-journey-clear'))`)),
+    (await journeyStatus()).includes('once Bare shell, Build-out and Turnover each have a photo') && !(await js(`Boolean(document.getElementById('project-website-journey-clear'))`)),
     [await placePhotos(), await journeySwitch(), await journeyHead(), await journeyStatus()])
   check('journey card: each entry has a description box that shows the standard sentence while it is empty',
     (await js(`['plan', 'site', 'turnover', 'compare'].map((row) => document.getElementById('project-website-journey-note-' + row)?.placeholder ?? '').join('|')`)) === journeyNoteKeys.map((key) => standard[key]).join('|') &&
@@ -576,10 +576,10 @@ try {
   await pickPlace('plan', j2)
   await waitFor(`document.querySelector('[data-journey-place="plan"] .pic img')`)
   check('journey card: "Choose from this project\'s photos" puts the photo in the place and ticks it for the website, marked as shown in the Build Journey only',
-    (await placePhoto('plan')) === 'Plan: photo 2' && (await chosen())[1] === 'on' && (await photoMarks())[1] === 'Build Journey · Plan · not in the gallery' &&
+    (await placePhoto('plan')) === 'Bare shell: photo 2' && (await chosen())[1] === 'on' && (await photoMarks())[1] === 'Build Journey · Bare shell · not in the gallery' &&
     !(await js(`Boolean(document.getElementById('project-website-journey-picker'))`)), [await placePhoto('plan'), await chosen(), await photoMarks()])
   check('journey card: with one stage it is "not complete", says which photos are still needed, and the switch stays unavailable',
-    (await journeyHead()) === 'Not complete yet · off' && (await journeyStatus()) === 'Off. Still needed to switch it on: a photo for On site and Turnover.' && (await journeySwitch()) === 'off disabled' &&
+    (await journeyHead()) === 'Not complete yet · off' && (await journeyStatus()) === 'Off. Still needed to switch it on: a photo for Build-out and Turnover.' && (await journeySwitch()) === 'off disabled' &&
     (await js(`Boolean(document.getElementById('project-website-journey-clear'))`)), [await journeyHead(), await journeyStatus(), await journeySwitch()])
   await pickPlace('site', j2)
   await clickButton('Save draft')
@@ -589,12 +589,12 @@ try {
   // A description typed before an upload must still be there after it.
   await typeNote('site', 'Carcasses going in.')
   await uploadPlace('site', 'site-progress.jpg', '#6f7f8a')
-  await waitFor(`document.querySelector('[data-journey-place="site"] .pic img')?.alt === 'On site: photo 4'`, 8000)
+  await waitFor(`document.querySelector('[data-journey-place="site"] .pic img')?.alt === 'Build-out: photo 4'`, 8000)
   const afterUpload = await state(ON, PROJECT)
   const j4 = afterUpload.photo_ids[3]
   check('journey card: "Upload photo" adds the photo to the project, puts it in the place and ticks it; what was typed and chosen before stays',
-    afterUpload.photo_ids.length === 4 && (await placePhoto('site')) === 'On site: photo 4' && (await placePhoto('plan')) === 'Plan: photo 2' && (await noteValue('site')) === 'Carcasses going in.' &&
-    (await js(`document.querySelectorAll('.adm-ps-photo').length`)) === 4 && (await chosen())[3] === 'on' && (await photoMarks())[3] === 'Build Journey · On site · not in the gallery' &&
+    afterUpload.photo_ids.length === 4 && (await placePhoto('site')) === 'Build-out: photo 4' && (await placePhoto('plan')) === 'Bare shell: photo 2' && (await noteValue('site')) === 'Carcasses going in.' &&
+    (await js(`document.querySelectorAll('.adm-ps-photo').length`)) === 4 && (await chosen())[3] === 'on' && (await photoMarks())[3] === 'Build Journey · Build-out · not in the gallery' &&
     !(await savedJourney()), [afterUpload.photo_ids.length, await placePhotos(), await noteValue('site'), await chosen(), await photoMarks()])
   await pickPlace('turnover', j3)
   await waitFor(`document.querySelector('[data-journey-place="turnover"] .pic img')`)
@@ -613,12 +613,12 @@ try {
     (await journeySwitch()) === 'on' && (await journeyHead()) === 'Switched on' && (await journeyStatus()).startsWith('On. Visitors see it on the project’s page once this draft is published.') &&
     (await js(`document.querySelector('[aria-labelledby="project-website-journey"]').dataset.journeyState`)) === 'on' &&
     (await waitFor(`document.querySelectorAll('[data-journey-place] .pic img').length === 5`)) &&
-    JSON.stringify(await placePhotos()) === JSON.stringify(['Plan: photo 2', 'On site: photo 4', 'Turnover: photo 3', 'Before: photo 4', 'After: photo 3']), [await journeySwitch(), await journeyHead(), await placePhotos()])
+    JSON.stringify(await placePhotos()) === JSON.stringify(['Bare shell: photo 2', 'Build-out: photo 4', 'Turnover: photo 3', 'Before: photo 4', 'After: photo 3']), [await journeySwitch(), await journeyHead(), await placePhotos()])
   // A photo that is taken off the website leaves the journey too, and the switch goes off with it.
   await tick(1)
   await sleep(200)
   check('journey card: unticking a stage photo empties its place and switches the journey off',
-    (await placePhoto('plan')) === '' && (await journeySwitch()) === 'off disabled' && (await journeyStatus()) === 'Off. Still needed to switch it on: a photo for Plan.', [await placePhotos(), await journeySwitch(), await journeyStatus()])
+    (await placePhoto('plan')) === '' && (await journeySwitch()) === 'off disabled' && (await journeyStatus()) === 'Off. Still needed to switch it on: a photo for Bare shell.', [await placePhotos(), await journeySwitch(), await journeyStatus()])
   await pickPlace('plan', j2)
   await waitFor(`document.querySelector('[data-journey-place="plan"] .pic img')`)
   await flipSwitch()
@@ -692,7 +692,7 @@ try {
   await waitFor(`document.querySelector('dialog.adm-ps-preview[open] #project-journey .st17')`)
   const inPreview = 'dialog.adm-ps-preview[open] #project-journey'
   check('journey preview: the three stages and the before/after choice, the first stage shown',
-    JSON.stringify(await journeyChoices(inPreview)) === JSON.stringify(['Plan*', 'On site', 'Turnover', 'Before / After']) && (await journeyFrames(inPreview)) === 'shhh' &&
+    JSON.stringify(await journeyChoices(inPreview)) === JSON.stringify(['Bare shell*', 'Build-out', 'Turnover', 'Before / After']) && (await journeyFrames(inPreview)) === 'shhh' &&
     (await text(inPreview + ' .kick')) === 'Build Journey', [await journeyChoices(inPreview), await journeyFrames(inPreview)])
   check('journey preview: each entry shows its own description, or the standard sentence where none was written',
     JSON.stringify(await journeyTexts(inPreview)) === JSON.stringify([standard.plan, 'Carcasses going in.', standard.turnover, 'The same wall, before and after.']), await journeyTexts(inPreview))
@@ -733,7 +733,7 @@ try {
   check('journey, home with a published journey: the section shows that project and leads to its page; no sample label, no "sample images" line',
     (await text('#journey .sh16 p')).startsWith('Walnut closet build.') && (await js(`document.querySelector('#journey a.jl27').getAttribute('href')`)) === '/portfolio/walnut-closet-build' &&
     !(await js(`Boolean(document.querySelector('#journey .bw-sample'))`)) && !(await has('here with sample images')) &&
-    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Plan*', 'On site', 'Turnover', 'Before / After']) &&
+    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Bare shell*', 'Build-out', 'Turnover', 'Before / After']) &&
     (await js(`document.querySelector('#journey .pc17:not([data-hidden]) img').src`)).includes(j2), [await text('#journey .sh16 p'), await journeyChoices('#journey')])
   check('journey, home with a published journey: the project\'s own descriptions stand under its photos',
     JSON.stringify(await journeyTexts('#journey')) === JSON.stringify([standard.plan, 'Carcasses going in.', standard.turnover, 'The same wall, before and after.']), await journeyTexts('#journey'))
@@ -756,7 +756,7 @@ try {
   await scrollTo('#project-journey .bw-journey')
   await waitFor(`(() => { const img = document.querySelector('#project-journey .pc17:not([data-hidden]) img'); return Boolean(img && img.complete && img.naturalWidth > 0) })()`, 8000)
   check('journey, project page: "View project" leads there; the page has the journey with its stages and the pair, and the gallery without the journey\'s own photos',
-    JSON.stringify(await journeyChoices('#project-journey')) === JSON.stringify(['Plan*', 'On site', 'Turnover', 'Before / After']) && (await text('#project-journey .kick')) === 'Build Journey' &&
+    JSON.stringify(await journeyChoices('#project-journey')) === JSON.stringify(['Bare shell*', 'Build-out', 'Turnover', 'Before / After']) && (await text('#project-journey .kick')) === 'Build Journey' &&
     (await js(`document.querySelectorAll('.bw-pf-gallery .ph19').length`)) === 2 && !(await js(`Boolean(document.querySelector('#project-journey .bw-sample'))`)) &&
     (await journeyTexts('#project-journey'))[1] === 'Carcasses going in.', await journeyChoices('#project-journey'))
   await pressChoice('#project-journey', 2)

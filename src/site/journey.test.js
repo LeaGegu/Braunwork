@@ -40,7 +40,7 @@ test('the three stages come in their order with the project\'s own photos', () =
     key: 'plan',
     title: journeyStageText.plan.title,
     text: journeyStageText.plan.text,
-    photo: { src: `/photos/${photoA}`, alt: 'Garden house — the plan' },
+    photo: { src: `/photos/${photoA}`, alt: 'Garden house — the bare shell' },
   })
   assert.equal(journey.pair, null)
   // A photo address that is still being fetched, or cannot be shown, is passed on as it is.

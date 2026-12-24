@@ -1,5 +1,5 @@
 // The Build Journey: how one project came about, in the photos chosen for
-// its stages on the project's Website tab (plan, work on site, turnover)
+// its stages on the project's Website tab (bare shell, build-out, turnover)
 // and, where the project has one, a before/after pair of the same spot.
 // Each photo can have a description of its own; without one the standard
 // sentence below stands there. The rules for the stored field are in
@@ -8,8 +8,8 @@
 import { projectJourneyShown } from '../../shared/projectWebsiteSpec.js'
 
 export const journeyStageText = Object.freeze({
-  plan: { title: 'Plan', text: 'The drawings and measurements, agreed before work begins.', alt: 'the plan' },
-  site: { title: 'On site', text: 'Construction and installation on site.', alt: 'work on site' },
+  plan: { title: 'Bare shell', text: 'The empty space, before anything is built.', alt: 'the bare shell' },
+  site: { title: 'Build-out', text: 'Walls, floors, lights and fittings going in on site.', alt: 'the build-out' },
   turnover: { title: 'Turnover', text: 'The finished space, handed over to the client.', alt: 'the finished space' },
 })
 

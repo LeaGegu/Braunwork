@@ -273,9 +273,9 @@ test('the Build Journey: optional; five places, the switch and four descriptions
   // The finished space may stand as Turnover and as After, the site photo as Before.
   assert.deepEqual(check(journey({ site: photoB, turnover: photoA, before: photoB, after: photoA })).errors, {})
   // The switch: only with a photo for each of the three stages.
-  assert.match(check(journey({ plan: photoA, site: photoB, shown: true })).errors.journey, /Plan, On site and Turnover/)
-  assert.match(check(journey({ before: photoA, after: photoB, shown: true })).errors.journey, /Plan, On site and Turnover/)
-  assert.match(check(journey({ shown: true })).errors.journey, /Plan, On site and Turnover/)
+  assert.match(check(journey({ plan: photoA, site: photoB, shown: true })).errors.journey, /Bare shell, Build-out and Turnover/)
+  assert.match(check(journey({ before: photoA, after: photoB, shown: true })).errors.journey, /Bare shell, Build-out and Turnover/)
+  assert.match(check(journey({ shown: true })).errors.journey, /Bare shell, Build-out and Turnover/)
   assert.deepEqual(check(journey({ plan: photoA, site: photoB, turnover: photoC, shown: true })).errors, {})
   assert.deepEqual(check(journey({ plan: photoA, site: photoB, turnover: photoC, shown: false })).errors, {})
   // Nothing else may ride along with it.

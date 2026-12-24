@@ -122,7 +122,7 @@ test('putting a photo into the Build Journey ticks it; taking it out never fills
   assert.deepEqual(planned.photo_ids, [photoA, photoB, photoC])
   assert.equal(planned.journey.plan, photoC)
   assert.equal(planned.cover_photo_id, photoB)
-  assert.deepEqual(journeyUseOf(planned, photoC), { label: 'Plan', only: true })
+  assert.deepEqual(journeyUseOf(planned, photoC), { label: 'Bare shell', only: true })
   assert.deepEqual(journeyUseOf(planned, photoA), { label: '', only: false })
   // Replacing it: the photo that stood there goes back to "not on the website".
   const replaced = placeJourneyPhoto(planned, 'plan', photoD, all)
@@ -153,10 +153,10 @@ test('putting a photo into the Build Journey ticks it; taking it out never fills
 test('the switch goes on only with a photo for every stage, and off when one leaves', () => {
   const all = [photoA, photoB, photoC, photoD]
   let form = websiteFormFrom(stored, all)
-  assert.deepEqual(journeyStatus(form), { state: 'empty', missing: ['Plan', 'On site', 'Turnover'] })
+  assert.deepEqual(journeyStatus(form), { state: 'empty', missing: ['Bare shell', 'Build-out', 'Turnover'] })
   assert.equal(setJourneyShown(form, true).journey.shown, false)
   form = placeJourneyPhoto(form, 'plan', photoC, all)
-  assert.deepEqual(journeyStatus(form), { state: 'incomplete', missing: ['On site', 'Turnover'] })
+  assert.deepEqual(journeyStatus(form), { state: 'incomplete', missing: ['Build-out', 'Turnover'] })
   form = placeJourneyPhoto(placeJourneyPhoto(form, 'site', photoD, all), 'turnover', photoA, all)
   assert.deepEqual(journeyStatus(form), { state: 'ready', missing: [] })
   form = setJourneyShown(form, true)
@@ -166,7 +166,7 @@ test('the switch goes on only with a photo for every stage, and off when one lea
   const unticked = toggleWebsitePhoto(form, photoD, all)
   assert.equal(unticked.journey.site, null)
   assert.equal(unticked.journey.shown, false)
-  assert.deepEqual(journeyStatus(unticked), { state: 'incomplete', missing: ['On site'] })
+  assert.deepEqual(journeyStatus(unticked), { state: 'incomplete', missing: ['Build-out'] })
   // Emptying a place does the same; so does a photo that left the project.
   assert.equal(placeJourneyPhoto(form, 'plan', null, all).journey.shown, false)
   const pruned = websiteFormPruned({ ...form, title: 'Typed, not saved' }, [photoA, photoB, photoC])

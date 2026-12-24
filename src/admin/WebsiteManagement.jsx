@@ -295,7 +295,7 @@ function WebsiteJourneyInfo() {
         <ol className="adm-wj-steps">
           <li>Open Project Management and the project.</li>
           <li>Go to its “Website · public” tab and find the “Build Journey” card.</li>
-          <li>Upload a photo for Plan, On site and Turnover (Before / After is optional) and add a description to each if you like.</li>
+          <li>Upload a photo for Bare shell, Build-out and Turnover (Before / After is optional) and add a description to each if you like.</li>
           <li>Switch “Show the Build Journey on this project’s page” on, save the draft, and publish.</li>
         </ol>
         <Link className="adm-btn adm-btn-dark" to="/admin/projects">

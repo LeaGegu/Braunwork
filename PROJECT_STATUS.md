@@ -5075,6 +5075,80 @@ retouch instead of a blur; which group photo leads; the order
 pictures (two close-ups of single teammates and two more group
 pictures) because only 7 further pictures fit.
 
+### Matcha Mama's Build Journey renewed; stages renamed "Bare shell" and "Build-out", 2026-12-24, 20:06–20:45 PHT: PASS
+
+The owner asked: "find better build journey for the matcha mama, it
+should be like the bare bones construction picture not the people, it
+should be the building and add a before and after, take a look at the
+video i sent on the folder, u can cut it and and maybe change the terms
+instead of plan and site, to make sure it fits what is going on, give
+me suggestion first". Claude Code showed a suggestion on a local page
+outside the repository (20:06 PHT); the owner answered "yes, go ahead
+and prepare it for preview", and after the preview "yes, publish it
+and commit to arvin and push".
+
+- **Code (the names only):** the first two stages are called "Bare
+  shell" and "Build-out" instead of "Plan" and "On site", on the
+  public site (`journeyStageText` in `src/site/journey.js`, with new
+  standard sentences: "The empty space, before anything is built." and
+  "Walls, floors, lights and fittings going in on site.") and on the
+  Website tab's card (`journeyRows` in `src/admin/projectWebsite.js`,
+  texts in `ProjectWebsite.jsx` and `WebsiteManagement.jsx`); the
+  refusal text in `shared/projectWebsiteSpec.js`; the tests and
+  `tools/browser-checks/drive-portfolio.mjs` follow. The stored keys
+  stay `plan` and `site`: **no database change**, no SQL file
+  touched (none carries a stage name). The home page's samples use
+  the new names too.
+- **Tests (this PC):** frontend, shared and tools 415/415; backend
+  488/488; lint clean; browser checks all passed (648: 25 + 276 + 21
+  + 66 + 123 + 70 + 37 + 30; a first run found two old "Plan" texts
+  in the Portfolio driver, fixed, then the full run passed).
+- **Pictures:** the company's Matcha Mama film (67 s, in the
+  company's folder, read only) shows the same back wall bare (0:08,
+  red laser lines on the boards) and finished (0:46, menu board,
+  shelves, counter); the two frames line up. Frames saved at full
+  size (1080 × 608) and the bare-ceiling photo copied, all into
+  `Documents\Braunwork website uploads\2026-12-24 projects\matcha\journey`,
+  outside the repository; originals untouched.
+- **Draft (20:41 PHT,** in a separate Edge window the owner signed in
+  to; Claude Code never saw the password or the session): Bare shell
+  = the bare ceiling, uploaded on the card; Build-out = the project's
+  fit-out photo with nobody in view (photo 11); Turnover = the shop
+  front (photo 1, also the cover); Before and After = the two film
+  frames, uploaded on the card (first live use of the card's upload).
+  Descriptions: "Bare ceiling boards, patched and wired, before any
+  finish goes on." / "Tiles, pendant lights and the arched shelf in
+  place; the counter is arriving." / "The finished shop front at
+  Greenhills Promenade." / "The back wall: laser lines on bare boards,
+  then the menu board, shelves and counter." The two earlier stage
+  pictures (people at work) were unticked by the page itself, so they
+  left the website draft; they stay in the project's photos. Draft
+  saved 20:41:55 PHT; the public answer was unchanged by it. The
+  preview (stages and the Before / After slider) was looked at by
+  Claude Code and left open for the owner.
+- **Published at 20:43 PHT** with "Publish changes" (question:
+  "The public page is replaced with the saved draft."). Afterwards
+  the public answer has the new journey (switch on, the four
+  descriptions); all 11 of its photos answer 200 without a login; the
+  two earlier stage pictures answer 404.
+- **Public pages** (hidden test browser, look only, 1440 and 390 px):
+  `/portfolio/matcha-mama` and the home Build Journey show "Bare
+  shell, Build-out, Turnover, Before / After" with the new pictures,
+  no sample label, no sideways scrolling, no page error. Signed out
+  and the window closed at 20:45 PHT.
+- "Public" means this PC's development site (nothing is deployed).
+
+Decisions that were Claude Code's (the owner approved the suggestion
+and can overrule each): the two names; which photo goes where; the
+two film frames (8.5 s and 46.0 s, chosen because they line up; a
+sharper frame at 7.9 s belongs to the previous shot); every
+description. Known trade-offs, said to the owner: the film frames are
+softer than the photos at full screen; the After frame also appears
+in the gallery (an After photo always does); playing the film itself
+on the page needs the later database step for project videos (P5).
+Open: the client's agreement to show the shop (as for the other
+published projects).
+
 ## Next steps
 
 - **2026-12-24 (evening):** the highlights of the first screen, a
@@ -5088,7 +5162,10 @@ pictures) because only 7 further pictures fit.
   projects are published since 18:55 PHT at the owner's request (see
   "Three commercial projects published"). The team picture was
   replaced and 7 further team pictures published at 19:35 PHT at the
-  owner's request (see "Team pictures published"). Next, only when the
+  owner's request (see "Team pictures published"). Matcha Mama's
+  Build Journey was renewed and its first two stages renamed "Bare
+  shell" and "Build-out" (published 20:43 PHT at the owner's request;
+  see "Matcha Mama's Build Journey renewed"). Next, only when the
   owner asks: highlights if the automatic choice should change.
 - **2026-12-24 (afternoon):** the full-screen view of the service
   pictures is fixed (not committed yet), the Home video is the cut
