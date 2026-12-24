@@ -1332,3 +1332,14 @@ decisions:
 - **Rule Claude Code followed (the owner can change it):** a retouch only removes a person, a name or clutter that
   is not part of the work; it never adds or changes the work itself.
   The copy with the worker stays marked "not for the website".
+- **After = Turnover (owner, same evening):** "bro the after image for
+  the matcha mama should be the turnover". Published at 21:57 PHT:
+  After = the shop front (the Turnover photo and cover); Before stays
+  the retouched bare corner. The slider now wipes from the bare corner
+  to the finished shop, two different views, as the owner chose.
+- **Claude Code's decisions (the owner can overrule each):** the
+  Before / After description "From bare boards and scaffolding to the
+  finished shop." (the "same corner from the same spot" sentence is no
+  longer true); unticking the matching crop of S01 so it does not stay
+  in the gallery (its file stays in the project's photos); publishing
+  right after the preview, as told to the owner beforehand.

@@ -5212,6 +5212,41 @@ Bare shell, Build-out and Before / After descriptions (the tiles were
 already up in the bare picture, so Build-out no longer names them);
 unticking the film's After frame so it does not stay in the gallery.
 
+### Matcha Mama's Build Journey: After is now the Turnover photo, 2026-12-24, 21:57–22:00 PHT: PASS
+
+The owner wrote: "bro the after image for the matcha mama should be
+the turnover". Claude Code said beforehand what it would do, including
+pressing "Publish changes" after the preview.
+
+- **Change (21:57 PHT,** in a separate Edge window the owner signed in
+  to; Claude Code never saw the password or the session): After = the
+  shop front (photo 1, also Turnover and the cover), chosen in the
+  picker; the matching crop of S01 (photo 16) unticked so it leaves
+  the gallery; the Before / After description "From bare boards and
+  scaffolding to the finished shop." Bare shell, Build-out, Turnover,
+  Before and the other three descriptions unchanged. A first run of
+  the script stopped on its own check before any change (the Turnover
+  picture had not loaded yet); it was made to wait and run again.
+- **Draft saved, then the preview looked at:** Before = the retouched
+  bare corner, After = the finished shop, the new description shown;
+  the public answer was unchanged by the draft.
+- **Published at 21:57:48 PHT** with "Publish changes". Afterwards the
+  public answer has `after` = the shop front and the new description;
+  the 9 photos it names answer 200 without a login; the S01 crop
+  answers 404 (its file stays in the project's photos).
+- **Public pages** (hidden test browser, look only, 1440 and 390 px):
+  `/portfolio/matcha-mama` and the home Build Journey show the four
+  entries with the new description, no sample label, no sideways
+  scrolling, no page error. Signed out and the window closed at about
+  21:59 PHT.
+- **No code, database script or setting changed.** "Public" means
+  this PC's development site (nothing is deployed).
+
+Decisions that were Claude Code's (the owner can overrule each): the
+new Before / After description; unticking the S01 crop from the
+gallery. Trade-off the owner chose: the slider now wipes between two
+different views (the bare corner and the shop front), not one spot.
+
 ## Next steps
 
 - **2026-12-24 (evening):** the highlights of the first screen, a
@@ -5231,7 +5266,9 @@ unticking the film's After frame so it does not stay in the gallery.
   see "Matcha Mama's Build Journey renewed"), then changed again to
   the bare corner with a worker retouched out and a same-corner
   Before / After (published 21:21 PHT; see "Matcha Mama's Build
-  Journey: the bare corner"). Next, only when the
+  Journey: the bare corner"), and its After set to the Turnover photo
+  (published 21:57 PHT; see "Matcha Mama's Build Journey: After is now
+  the Turnover photo"). Next, only when the
   owner asks: highlights if the automatic choice should change.
 - **2026-12-24 (afternoon):** the full-screen view of the service
   pictures is fixed (not committed yet), the Home video is the cut

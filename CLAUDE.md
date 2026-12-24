@@ -1891,7 +1891,7 @@ Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
   Choosing and publishing a journey for a real project changes the
   live website: only when the owner asks.
 
-## Build Journey rework (P4): four entries as in round 26, a switch, a description per entry, uploads on the card — built and tested on this PC (2026-12-23, late evening); SQL applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`) and pushed on 2026-12-24; the first Build Journey PUBLISHED with Matcha Mama (2026-12-24, 18:54 PHT); stages renamed "Bare shell" and "Build-out" and Matcha Mama's journey RENEWED with building-only pictures and a before/after at the owner's request (2026-12-24, 20:43 PHT; changed again to a retouched bare corner and a same-corner Before / After at 21:21 PHT)
+## Build Journey rework (P4): four entries as in round 26, a switch, a description per entry, uploads on the card — built and tested on this PC (2026-12-23, late evening); SQL applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`) and pushed on 2026-12-24; the first Build Journey PUBLISHED with Matcha Mama (2026-12-24, 18:54 PHT); stages renamed "Bare shell" and "Build-out" and Matcha Mama's journey RENEWED with building-only pictures and a before/after at the owner's request (2026-12-24, 20:43 PHT; changed again to a retouched bare corner and a same-corner Before / After at 21:21 PHT; its After set to the Turnover photo at 21:57 PHT)
 
 Details: `PROJECT_STATUS.md`, "Build Journey reworked"; decisions:
 `PROJECT_DECISIONS.md`, "Build Journey rework: decisions of
@@ -2021,6 +2021,13 @@ one counts.
   website (404). The copy with the worker is marked "not for the
   website" in the upload folder; never upload it. Details:
   `PROJECT_STATUS.md`, "Matcha Mama's Build Journey: the bare corner".
+  **After changed at the owner's request (21:57 PHT;** "the after
+  image for the matcha mama should be the turnover"): After = the
+  shop front (the Turnover photo); Before stays the retouched bare
+  corner; Before / After text "From bare boards and scaffolding to
+  the finished shop."; the S01 crop left the website (404). Details:
+  `PROJECT_STATUS.md`, "Matcha Mama's Build Journey: After is now the
+  Turnover photo".
 - **Not verified:** a real phone, Safari, Firefox.
 - **Rehearsals (throwaway containers, fake data; need Docker
   Desktop):** bring `bw-rehearsal-db` to the P3 state (the chain of
@@ -2562,8 +2569,9 @@ only for work that is implemented and verified.
     expected); the first Build Journey (Matcha Mama) was saved
     through the real signed-in page and published on 2026-12-24 at
     the owner's request, and renewed that evening (20:43 PHT, then
-    21:21 PHT) with building-only pictures and a same-corner before/
-    after (one picture with a worker retouched out on a copy); the
+    21:21 PHT) with building-only pictures and a before/after (one
+    picture with a worker retouched out on a copy; since 21:57 PHT
+    the After is the Turnover photo); the
     client's agreement is not confirmed. See "Build Journey rework
     (P4)".
 19. **Website more pictures (W4), 2026-12-24:** several pictures per
