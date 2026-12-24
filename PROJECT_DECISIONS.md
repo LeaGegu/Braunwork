@@ -1264,3 +1264,35 @@ decisions:
   button moved just below the fixed top bar and onto the page column,
   because a visitor who clicks "Process" in the menu could not see
   them.
+
+## Three commercial projects published: decisions of 2026-12-24 (evening)
+
+- **Owner:** "i just wanna see and publish the 3 new projects urself".
+  Published through each project's Website tab: "Joie" (18:54:42),
+  "Matcha Mama" with its Build Journey (18:54:56) and "Azure Form
+  Pilates Studio" (18:55:11 PHT); the drafts as saved that afternoon,
+  unchanged.
+- **Claude Code's decisions (the owner can overrule each):** the order
+  of publishing, so the studio (with the owner's chosen cover, its
+  logo sign) is the newest and leads the three on the home page; the
+  home page's places 2 to 4 stay automatic (no highlight chosen).
+- **Not decided here:** the clients' agreement, the year and scope of
+  each project, "Opening soon" in the studio's text.
+
+## Team pictures published: decisions of 2026-12-24 (evening)
+
+- **Owner:** "yes, blur the name stickers and show me", then "yes,
+  publish your suggested team pictures and replace the current one".
+  Published through Website Management (About → Team) at 19:35:58 PHT:
+  the team picture replaced and 7 further pictures added; only About's
+  photos changed.
+- **Claude Code's decisions (the owner can overrule each):** the name
+  stickers retouched away (filled with the shirt fabric beside them)
+  instead of blurred, because a blur left visible grey patches; the
+  welcome board in the group photo made blank (it named another
+  company and the venue); which picture leads; the order, team-building
+  and on-site pictures taking turns; every description, naming no
+  person or position; four prepared pictures left out because only 7
+  further pictures fit.
+- **Rule kept:** no picture of the team with a readable name goes on
+  the website; the originals stay untouched in the company's folder.

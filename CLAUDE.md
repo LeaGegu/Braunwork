@@ -1366,7 +1366,7 @@ decisions of 2026-12-24".
   asking.** A description on the website never names a shop or a
   client.
 
-## Asset integration (2026-12-24, afternoon): the full-screen view of the service pictures fixed (not committed yet); the Home video REPLACED AND PUBLISHED at the owner's request (15:21 PHT); three commercial projects saved as UNPUBLISHED drafts (15:23–15:24 PHT)
+## Asset integration (2026-12-24, afternoon): the full-screen view of the service pictures fixed (not committed yet); the Home video REPLACED AND PUBLISHED at the owner's request (15:21 PHT); three commercial projects saved as drafts (15:23–15:24 PHT) and PUBLISHED at the owner's request (18:54–18:55 PHT)
 
 Details: `PROJECT_STATUS.md`, "Services full-screen view fixed; Home
 video replaced; three commercial projects saved as drafts";
@@ -1395,14 +1395,19 @@ decisions: `PROJECT_DECISIONS.md`, "Asset integration: decisions of
   uniform) is on the website behind Process since 18:05 PHT (W5).
 - **Three commercial projects (a pilates studio, a matcha shop, a
   café):** real project records with pictures and a saved Website
-  draft each, created through the page; **none is published, and
-  none is published until the owner asks.** The matcha shop's draft
-  has a Build Journey (switch on). Their upload copies are in
+  draft each, created through the page; **published at the owner's
+  request on 2026-12-24** ("publish the 3 new projects urself"):
+  "Joie" 18:54:42, "Matcha Mama" 18:54:56 (with its Build Journey,
+  switch on) and "Azure Form Pilates Studio" 18:55:11 PHT, at
+  `/portfolio/joie`, `/portfolio/matcha-mama` and
+  `/portfolio/azure-form-pilates-studio`. Since then the first
+  screen's places 2 to 4 show these three (no highlight is chosen)
+  and the home Build Journey shows Matcha Mama instead of samples.
+  Their upload copies are in
   `Documents\Braunwork website uploads\2026-12-24 projects`. The
-  owner supplied the business names, captions and locations; they
-  are not written in this public repository until the projects are
-  published. Never edit or remove these records or their drafts
-  without the owner asking.
+  owner supplied the business names, captions and locations. Never
+  unpublish, edit or remove these projects, their public text or
+  photos without the owner asking.
 - **Staff pictures (owner, 2026-12-24):** the staff agree to appear;
   no names, positions or sentences about them on the website.
 - **Needs a database change:** a video behind Process, the Home
@@ -1412,7 +1417,7 @@ decisions: `PROJECT_DECISIONS.md`, "Asset integration: decisions of
   script is on the shared database since 17:56 PHT); project videos played on a click and a
   caption per project picture are not built (a later script, P5).
 
-## Website highlights, Process video, team pictures (W5) — built and tested on this PC (2026-12-24, evening); SQL applied on the shared database (2026-12-24, 17:56 PHT); committed on `arvin` (`eb919ad`), not pushed; the Process video PUBLISHED through the page at the owner's request (18:05 PHT)
+## Website highlights, Process video, team pictures (W5) — built and tested on this PC (2026-12-24, evening); SQL applied on the shared database (2026-12-24, 17:56 PHT); committed on `arvin` (`eb919ad`), not pushed; the Process video PUBLISHED through the page at the owner's request (18:05 PHT); the team picture REPLACED and 7 further team pictures PUBLISHED at the owner's request (19:35 PHT)
 
 Details: `PROJECT_STATUS.md`, "Highlights of the first screen, a video
 behind Process, more team pictures (W5)"; decisions:
@@ -1472,6 +1477,23 @@ behind Process, more team pictures (W5)"; decisions:
   (they hid under it when a visitor clicks "Process"); details:
   `PROJECT_STATUS.md`, "Process video published through the page".
   **Never remove or replace it without the owner asking.**
+- **Team pictures published, 2026-12-24, 19:28–19:36 PHT: PASS** (the
+  owner's "yes, publish your suggested team pictures and replace the
+  current one"; in a separate Edge window the owner signed in to).
+  About → Team: the earlier team picture (readable name stickers and a
+  welcome board) replaced by the same group photo with the stickers
+  and the board retouched away on a copy, plus 7 further pictures
+  (four from the team-building day, three on site; the four group
+  pictures retouched the same way); published at 19:35:58 PHT ("Goes
+  live: About."); only `about[3]` and `about_team_more` changed; all
+  8 served without a login, the earlier picture answers 404 (its file
+  stays in the private bucket: replaced files are never deleted). The
+  originals stay in `Downloads\Braunwork`; the cleaned copies are in
+  `Documents\Braunwork website uploads\2026-12-24 team`, outside the
+  repository. Order and descriptions were Claude Code's choices; no
+  description names a person or a position. **Never remove, replace,
+  reorder or re-describe them without the owner asking**, and never
+  upload a picture of the team with a readable name on it.
 - **Content rules:** choosing highlights, uploading another Process
   video and uploading team pictures change the live website: only when
   the owner asks; team pictures one by one with the owner's approval; no
@@ -1766,7 +1788,7 @@ Portfolio: decisions of 2026-12-15".
   by script does not notice displaced buttons, so the driver has a
   position check and screenshots are looked at.
 
-## Build Journey (P3): home page section and a journey per project — built and tested on this PC (2026-12-23); SQL applied on the shared database (2026-12-23, 21:32 PHT); committed and pushed (`d057e9a`); no project has a journey yet; REWORKED the same evening: read "Build Journey rework (P4)" below first
+## Build Journey (P3): home page section and a journey per project — built and tested on this PC (2026-12-23); SQL applied on the shared database (2026-12-23, 21:32 PHT); committed and pushed (`d057e9a`); the first journey published with Matcha Mama on 2026-12-24; REWORKED the same evening: read "Build Journey rework (P4)" below first
 
 Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
 `PROJECT_DECISIONS.md`, "Build Journey: decisions of 2026-12-23".
@@ -1846,10 +1868,9 @@ Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
   `7e7eb0d5…e7f6b125dd` (differs from the rehearsed `2afe72a4…` in the
   same two known lines). A second run is refused by the readiness
   check and needs the owner's new approval anyway.
-- **Not verified:** saving, previewing and publishing a journey
-  through the real signed-in page (the runner's checks did it in the
-  database as the real administrator and rolled it back); a real
-  phone, Safari, Firefox.
+- **Not verified:** a real phone, Safari, Firefox. (Saving,
+  previewing and publishing a journey through the real signed-in page
+  were done on 2026-12-24; see "Build Journey rework (P4)".)
 - **Rehearsals (throwaway containers, fake data; need Docker
   Desktop):** bring `bw-rehearsal-db` to today's state
   (`setup-rehearsal.sh`, `tools/projects-sql/auth-uid.sql` as
@@ -1863,12 +1884,13 @@ Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
   and network after.
 - **Content:** the stage sentences and the heading are fixed text in
   `src/site/journey.js` and `Journey.jsx`. The three home page photos
-  are labelled samples. No project has a journey; Valle Verde's photos
-  are finished-work photos, so Braunwork has to supply progress photos.
+  are labelled samples, shown while no published project has a
+  journey; since 2026-12-24 Matcha Mama's journey is shown instead
+  (Valle Verde's photos are finished-work photos).
   Choosing and publishing a journey for a real project changes the
   live website: only when the owner asks.
 
-## Build Journey rework (P4): four entries as in round 26, a switch, a description per entry, uploads on the card — built and tested on this PC (2026-12-23, late evening); SQL applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`) and pushed on 2026-12-24; no project has a journey yet
+## Build Journey rework (P4): four entries as in round 26, a switch, a description per entry, uploads on the card — built and tested on this PC (2026-12-23, late evening); SQL applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`) and pushed on 2026-12-24; the first Build Journey PUBLISHED with Matcha Mama (2026-12-24, 18:54 PHT)
 
 Details: `PROJECT_STATUS.md`, "Build Journey reworked"; decisions:
 `PROJECT_DECISIONS.md`, "Build Journey rework: decisions of
@@ -1968,11 +1990,12 @@ one counts.
   the same two known lines, compared line by line). A second run is
   refused by the readiness check and needs the owner's new approval
   anyway.
-- **Not verified:** saving, previewing and publishing a Build Journey
-  through the real signed-in page (the runner's checks did it in the
-  database as the real administrator and rolled it back); the upload
-  on a place of the card outside the fake API; a real phone, Safari,
-  Firefox.
+- **Used on the live system (2026-12-24):** a Build Journey saved
+  and previewed through the real signed-in page with Matcha Mama's
+  draft (15:23–15:24 PHT) and published with it (18:54:56 PHT); the
+  project page and the home section show it.
+- **Not verified:** the upload on a place of the card outside the
+  fake API; a real phone, Safari, Firefox.
 - **Rehearsals (throwaway containers, fake data; need Docker
   Desktop):** bring `bw-rehearsal-db` to the P3 state (the chain of
   "Build Journey (P3)", the runner through P23), then
@@ -1988,8 +2011,9 @@ one counts.
 - **Browser-check lesson:** a full page load of an admin address signs
   the test window out; go there through the sidebar link.
 - **Content:** the home page's Build Journey pictures are labelled
-  samples; no project has a journey; choosing and publishing one for a
-  real project changes the live website: only when the owner asks.
+  samples while no published project has a journey; since 2026-12-24
+  Matcha Mama's is shown. Choosing and publishing one for a real
+  project changes the live website: only when the owner asks.
 
 ## Customers (C1): Migration 1 — built and tested locally; committed on `arvin` 2026-12-16 (not pushed); SQL applied on the shared database (2026-12-16, 16:55 PHT); SWITCHED ON (2026-12-16, 18:03 PHT); real-use test on the live system passed (18:03–18:10 PHT)
 
@@ -2389,8 +2413,9 @@ only for work that is implemented and verified.
    in the repository) plays on this PC's development site only
    (nothing is deployed). The Process video (since 2026-12-24, 18:05
    PHT, a cut of the kickoff footage showing the team, who agree to
-   appear) likewise. Three more projects exist as unpublished
-   drafts since 2026-12-24; the clients' agreement is not confirmed.
+   appear) likewise. Three more projects are published since
+   2026-12-24 (18:55 PHT, at the owner's request); the clients'
+   agreement is not confirmed.
 9. All commits up to `3f6b090` (Gmail work, Migration A support, redesign,
    Reconnect Gmail, W1, offline session tool, docs; the 2026-12-09 push
    moved `origin/arvin` from `958471f`, the roadmap documentation alignment,
@@ -2504,13 +2529,13 @@ only for work that is implemented and verified.
     (fake API in a browser, real backend code against a throwaway
     PostgreSQL). Its database script is **on the shared database since
     2026-12-23** (every phase as expected); a journey has not been saved
-    through the real signed-in page yet. No real progress photos exist
-    yet; the home section shows labelled samples. See "Build
+    through the real signed-in page yet. See "Build
     Journey (P3)". Reworked that night (a switch, a description per
     entry, uploads on the card): its second script P4 is **on the
     shared database since 2026-12-23 (23:01 PHT)** (every phase as
-    expected); a Build Journey has still not been saved through the
-    real signed-in page. See "Build Journey rework (P4)".
+    expected); the first Build Journey (Matcha Mama) was saved
+    through the real signed-in page and published on 2026-12-24 at
+    the owner's request. See "Build Journey rework (P4)".
 19. **Website more pictures (W4), 2026-12-24:** several pictures per
     service and material and a photo per further service are built
     and tested on this PC (fake API in a browser, real backend code
@@ -2529,8 +2554,10 @@ only for work that is implemented and verified.
     2026-12-24:** built and tested on this PC; its script is **on the
     shared database since 17:56 PHT** (every phase as expected).
     The Process video is published (18:05 PHT, at the owner's
-    request); no highlight or team picture is chosen yet; team
-    pictures need the owner's one-by-one approval; uploads are
+    request); the team picture was replaced and 7 further team
+    pictures published (19:35 PHT, at the owner's request; name
+    stickers retouched away on copies); no highlight is chosen yet;
+    further team pictures need the owner's one-by-one approval; uploads are
     re-encoded, not malware-scanned. See "Website highlights,
     Process video, team pictures (W5)".
 11. **Last-administrator protection was broken in the database

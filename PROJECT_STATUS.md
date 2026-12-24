@@ -4608,7 +4608,7 @@ look professional as usual!"**
   the published pictures without the owner asking. A push was not
   asked.
 
-## Services full-screen view fixed; Home video replaced; three commercial projects saved as drafts — 2026-12-24 (afternoon); the Home video PUBLISHED at the owner's request (15:21 PHT); the three projects are UNPUBLISHED drafts; the code change not committed yet
+## Services full-screen view fixed; Home video replaced; three commercial projects saved as drafts — 2026-12-24 (afternoon); the Home video PUBLISHED at the owner's request (15:21 PHT); the three projects saved as drafts, then PUBLISHED at the owner's request (18:54–18:55 PHT, see "Three commercial projects published"); the code change committed in `46cab0f`
 
 The owner's brief of the afternoon ("Asset Integration, Services
 Gallery Improvement & Three Commercial Projects") asked for: a review
@@ -4724,6 +4724,8 @@ decisions of 2026-12-24 (afternoon)".
 - **Internal details:** status Completed, no dates (none are
   confirmed), no customer link; the year is empty.
 - **Rule:** the three drafts are published only when the owner asks.
+  (The owner asked that evening; see "Three commercial projects
+  published".)
 
 ### Claude Code's decisions (the owner can overrule each)
 
@@ -4949,7 +4951,7 @@ or the session, and signed out and closed the window afterwards
   bar (101 px and 77 px from the section's top) and ends on the page
   column (`src/styles/site.css`, W5 rules). Measured at 1440, 1180,
   1024, 901, 900, 768 and 390 px: below the bar, on the column's right
-  edge, over no text. After the move: build and browser checks 648/648 (public 25, Website 276, staff 21, projects 66, portfolio 123, customers 70, dashboard 37, settings 30). Not committed yet.
+  edge, over no text. After the move: build and browser checks 648/648 (public 25, Website 276, staff 21, projects 66, portfolio 123, customers 70, dashboard 37, settings 30). Committed in `8398636` and pushed.
 
 ### Decisions that were Claude Code's (the owner can overrule each)
 
@@ -4972,10 +4974,106 @@ or the session, and signed out and closed the window afterwards
 
 ### Not done, not verified
 
-- Choosing highlights and any team picture: each a live change, only
-  when the owner asks; team pictures one by one with the owner's
-  approval.
+- Choosing highlights: a live change, only when the owner asks.
+  (The team pictures were published at the owner's request at 19:35
+  PHT; see "Team pictures published".)
 - A real phone, Safari, Firefox.
+
+### Three commercial projects published, 2026-12-24, 18:54–18:55 PHT: PASS
+
+The owner asked: "i just wanna see and publish the 3 new projects
+urself". Done by Claude Code in a separate Edge window (its own
+temporary private profile) that the owner signed in to; Claude Code
+never saw the password or the session, and signed out and closed the
+window afterwards (18:55 PHT).
+
+- **Before:** each project's Website tab read "Draft · not published"
+  with nothing left to do; the drafts were unchanged since 15:23–15:24
+  PHT (the studio's cover is the picture with its logo sign, as the
+  owner asked).
+- **Published** with the tab's Publish button, one after another:
+  "Joie" at 18:54:42 (`/portfolio/joie`, 9 gallery photos), "Matcha
+  Mama" at 18:54:56 (`/portfolio/matcha-mama`, 7 gallery photos and
+  its Build Journey) and "Azure Form Pilates Studio" at 18:55:11
+  (`/portfolio/azure-form-pilates-studio`, 8 gallery photos). Each
+  question said how many gallery photos go public; each page answered
+  "Published. The project is on the public website now."
+- **Checked without a login:** each public address answers 200 and
+  every photo it names 200; the public list holds the four published
+  projects (the three, then Valle Verde Residence).
+- **The public pages** (hidden test browser, look only, 1440 and 390
+  px): the first screen's places 2 to 4 show the three projects (no
+  highlight is chosen, so the newest published projects fill them);
+  the Projects section shows all four; the home Build Journey shows
+  Matcha Mama with its three descriptions and "View project" instead
+  of the samples; the three project pages (studio 12, Matcha Mama 17,
+  Joie 13 images, the page's own included) show no broken picture, no
+  sideways scrolling, no page error and no internal text.
+- **No code, database script or setting changed.** "Public" means
+  this PC's development site (nothing is deployed).
+
+Decision that was Claude Code's (the owner can overrule it): the order
+of publishing (Joie, Matcha Mama, then the studio), which makes the
+studio the newest and so the first of the three on the home page.
+
+Still open, known to the owner: the clients' agreement to show their
+shops; the year and scope of each project; whether "Opening soon" in
+the studio's text is still right.
+
+### Team pictures published, 2026-12-24, 19:28–19:36 PHT: PASS
+
+The owner first asked why not every team picture in the company's
+folder can be used (the frame holds 1 + 7; most show readable name
+stickers, some a board with other names; many are near repeats), then
+"yes, blur the name stickers and show me", then "yes, publish your
+suggested team pictures and replace the current one". Done by Claude
+Code in a separate Edge window (its own temporary private profile)
+that the owner signed in to; Claude Code never saw the password or the
+session, and signed out and closed the window afterwards (19:36 PHT).
+
+- **The pictures:** the stickers were not blurred in the end (a blur
+  left grey patches) but retouched away on copies: each sticker
+  filled with the shirt fabric beside it; the welcome board in the
+  group photo (another company's and the venue's names) made blank.
+  Checked at full size, no name readable. Originals untouched in
+  `Downloads\Braunwork`; the copies in `Documents\Braunwork website
+  uploads\2026-12-24 team` (the versions with names in a subfolder
+  marked not for the website), outside the repository.
+- **Before:** Preview & publish said "Nothing to publish: the saved
+  drafts match the website." (no one else's photo change waiting).
+- **About → Team → Team photo:** the earlier picture (description
+  "Team Building"; readable name stickers and the welcome board)
+  replaced with the retouched group photo, 2048 × 1365, description
+  "The team at the team-building day". More pictures, in this order:
+  the team lifting a teammate during a cheer; a team member taking out
+  an old door frame on site; part of the team together; a team member
+  chiselling along a wall on site; teammates together; teammates
+  laughing; the Braunwork logo on a team uniform on site. Saved as a
+  draft (19:35:30 PHT, "Photos saved"); the public content unchanged
+  by the draft. A first try at the further pictures failed on a wrong
+  file path in Claude Code's script ("This file is empty.", nothing
+  sent, nothing saved); fixed and redone.
+- **Previewed:** the Photos row named only About; the preview showed
+  the new group photo with "8 photos".
+- **Published at 19:35:58 PHT** with "Publish all photos"; the
+  question said "Goes live: About." (the script would have cancelled
+  on any other answer). Afterwards the eight other documents and the
+  other About spots are unchanged; only `about` (its team spot) and
+  `about_team_more` changed. Without a login all 8 pictures answer 200
+  `image/webp`; the earlier picture answers 404. Its file stays in the
+  private bucket (replaced files are never deleted).
+- **The public About page** (hidden test browser, look only, 1440 and
+  390 px): "Meet the Team" shows the new group photo with "8
+  photos", no sample label, no sideways scrolling, no page error.
+- **No code, database script or setting changed.** "Public" means
+  this PC's development site (nothing is deployed).
+
+Decisions that were Claude Code's (the owner can overrule each): the
+retouch instead of a blur; which group photo leads; the order
+(team-building and on-site pictures taking turns); every description
+(none names a person or a position); leaving out four prepared
+pictures (two close-ups of single teammates and two more group
+pictures) because only 7 further pictures fit.
 
 ## Next steps
 
@@ -4986,15 +5084,20 @@ or the session, and signed out and closed the window afterwards
   (`eb919ad`, not pushed); the script W5 is on the shared database
   since 17:56 PHT. The Process video is published since 18:05 PHT at
   the owner's request; its caption and Pause button were moved below
-  the top bar (not committed yet). Next, only when the owner asks:
-  choose highlights, and team pictures approved one by one.
+  the top bar (committed and pushed, `8398636`). The three commercial
+  projects are published since 18:55 PHT at the owner's request (see
+  "Three commercial projects published"). The team picture was
+  replaced and 7 further team pictures published at 19:35 PHT at the
+  owner's request (see "Team pictures published"). Next, only when the
+  owner asks: highlights if the automatic choice should change.
 - **2026-12-24 (afternoon):** the full-screen view of the service
   pictures is fixed (not committed yet), the Home video is the cut
   from the company's day-two reel (published 15:21 PHT at the owner's
   request) and three commercial projects are saved as unpublished
   drafts (see "Services full-screen view fixed; Home video replaced;
   three commercial projects saved as drafts"). Next: the owner's look
-  at the three previews and their word to publish; then the parts
+  at the three previews and their word to publish (given that
+  evening; published 18:54–18:55 PHT); then the parts
   that need a database change (a video behind Process, the Home cards
   chosen in Website Management, team pictures on About, project
   videos), each explained and approved before it runs.
