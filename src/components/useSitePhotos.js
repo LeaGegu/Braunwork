@@ -74,3 +74,16 @@ export function useMorePhotos(section) {
   )
   return { sets, fail }
 }
+
+// One list of further pictures of the Photos document (the team frame's
+// about_team_more), like one tile's list above.
+export function useMorePhotoList(field) {
+  const { photos } = useSiteContent()
+  const urlOf = useContext(SitePhotoUrlContext)
+  const [failed, setFailed] = useState(() => new Set())
+  const fail = useCallback((src) => {
+    setFailed((current) => (current.has(src) ? current : new Set(current).add(src)))
+  }, [])
+  const pictures = useMemo(() => resolveMorePhotos(photos?.[field], urlOf, failed), [photos, field, urlOf, failed])
+  return { pictures, fail }
+}

@@ -28,6 +28,7 @@ import {
   textRole,
   websiteOverviewOrder,
   websiteProjectFedTabs,
+  websiteRetiredFields,
   websiteSectionGuide,
 } from './websiteSections.js'
 
@@ -41,9 +42,11 @@ test('every section tab has a guide, in the overview in website order with Proje
   assert.deepEqual(websiteProjectFedTabs, { projects: 'Projects', journey: 'Build Journey' })
 })
 
-test('every field of a section belongs to exactly one part', () => {
+test('every field of a section belongs to exactly one part, except the retired ones', () => {
+  assert.deepEqual(websiteRetiredFields, { home: ['cards'] })
   for (const section of websiteSectionTabs) {
-    const fieldKeys = websiteDocuments[section].fields.map((field) => field.key)
+    const retired = websiteRetiredFields[section] ?? []
+    const fieldKeys = websiteDocuments[section].fields.map((field) => field.key).filter((key) => !retired.includes(key))
     const listed = sectionBlocks(section).flatMap((block) => block.fields)
     assert.deepEqual([...listed].sort(), [...fieldKeys].sort(), section)
     assert.equal(new Set(listed).size, listed.length, `${section}: a field is listed twice`)
@@ -106,7 +109,10 @@ test('lists paired with photos have one photo per entry', () => {
 test('finding the part of a field, a photo and the photos shown small', () => {
   assert.equal(firstBlockKey('home'), 'hero')
   assert.equal(blockOfField('home', 'hero_title'), 'hero')
-  assert.equal(blockOfField('home', 'cards.1.title'), 'cards')
+  assert.equal(blockOfField('home', 'highlights.1.ref'), 'highlights')
+  assert.equal(blockOfField('home', 'cards.1.title'), null)
+  assert.equal(blockOfSpot('process', 'process_video', 0), 'opening')
+  assert.equal(blockOfSpot('process', 'process', 0), 'opening')
   assert.equal(blockOfField('about', 'core_values.0.internal'), 'values')
   assert.equal(blockOfSpot('about', 'about', 3), 'team')
   assert.equal(blockOfSpot('home', 'home_video', 0), 'hero')
@@ -166,10 +172,14 @@ test('photo spots: status, counts and the spots of a part', () => {
   assert.equal(spotStatus('about', { image: '11111111-1111-4111-8111-111111111111' }, false), 'uploaded')
   assert.equal(spotStatus('home_video', { video: '' }, true), 'empty')
   assert.equal(spotStatus('home_video', { video: '11111111-1111-4111-8111-111111111111' }, false), 'uploaded')
+  assert.equal(spotStatus('process_video', { video: '' }, true), 'empty')
+  assert.equal(spotStatus('process_video', { video: '11111111-1111-4111-8111-111111111111' }, false), 'uploaded')
+  assert.deepEqual(sectionPhotoCounts('process', { process_video: [{ video: '11111111-1111-4111-8111-111111111111' }] }, () => true), { photos: 1, sample: 1, empty: 0, video: true })
   const onlyTeamEmpty = (field, index) => !(field === 'about' && index === 3)
   assert.deepEqual(sectionPhotoCounts('about', {}, onlyTeamEmpty), { photos: 4, sample: 3, empty: 1, video: false })
   const home = { home_slides: [{ image: '11111111-1111-4111-8111-111111111111' }], home_video: [{ video: '22222222-2222-4222-8222-222222222222' }] }
-  assert.deepEqual(sectionPhotoCounts('home', home, () => true), { photos: 7, sample: 6, empty: 0, video: true })
+  // The Home cards are no longer shown, so their three spots are not counted.
+  assert.deepEqual(sectionPhotoCounts('home', home, () => true), { photos: 4, sample: 3, empty: 0, video: true })
   assert.deepEqual(sectionPhotoCounts('footer', {}, () => true), { photos: 0, sample: 0, empty: 0, video: false })
   const team = sectionBlocks('about').find((block) => block.key === 'team')
   assert.deepEqual(blockSpots('about', team), [{ field: 'about', index: 3 }])

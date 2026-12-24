@@ -18,7 +18,7 @@ import { sitePhotoSpots } from '../data/sitePhotoSpots.js'
 import { pictureClass } from '../site/pageClasses.js'
 import { SitePreviewContext } from '../site/sitePreviewContext.js'
 import { AdminPhotosContext, hasSamplePhoto } from './websiteMedia.js'
-import { isDecorativeSpot, itemToForm, listItemName } from './websiteManagement.js'
+import { isDecorativeSpot, isVideoField, itemToForm, listItemName } from './websiteManagement.js'
 import { spotStatus } from './websiteSections.js'
 import { photoFileProblem, videoFileProblem, websitePhotoTypes, websiteVideoTypes } from './websiteManagementApi.js'
 
@@ -176,7 +176,7 @@ export function LiveView({ section, content, highlight = null, zoom = null, cove
 function useSpotPicture(field, index, item, spot = sitePhotoSpots[field]?.[index]) {
   const media = useContext(AdminPhotosContext)
   const { ensure, ensureVideo } = media
-  const isVideo = field === 'home_video'
+  const isVideo = isVideoField(field)
   useEffect(() => {
     if (isVideo) ensureVideo(item?.video)
     else ensure(item?.image)
@@ -189,7 +189,7 @@ const statusText = { uploaded: 'Your photo', sample: 'Sample', empty: 'Empty' }
 
 export function SpotTag({ field, index, item }) {
   const status = spotStatus(field, item, hasSamplePhoto(field, index))
-  if (field === 'home_video') {
+  if (isVideoField(field)) {
     return <span className={`adm-wv-tag ${status === 'uploaded' ? 'is-own' : 'is-sample'}`}>{status === 'uploaded' ? 'Video' : 'No video'}</span>
   }
   return <span className={`adm-wv-tag ${status === 'uploaded' ? 'is-own' : 'is-sample'}`}>{statusText[status]}</span>
@@ -208,8 +208,8 @@ export function SpotPicture({ field, index, item, className = '', spot: given })
       )}
       {src && !crop
         ? <img alt="" src={src} style={{ objectPosition: item?.image ? photoFocusPosition[item.focus] : spot?.position }} />
-        : !src && <span className="adm-wv-none">{field === 'home_video' ? <Icon name="play" /> : <Icon name="image" />}</span>}
-      {field === 'home_video' && src && <span className="adm-wv-play" aria-hidden="true" />}
+        : !src && <span className="adm-wv-none">{isVideoField(field) ? <Icon name="play" /> : <Icon name="image" />}</span>}
+      {isVideoField(field) && src && <span className="adm-wv-play" aria-hidden="true" />}
     </span>
   )
 }
@@ -513,8 +513,8 @@ export function VideoEditor({ field, item, errors, path, idPrefix, onChange, ren
             src={urls.src}
           />
         )}
-        {!urls && <span className="adm-wv-none">{item.video ? (unreadable ? 'This video could not be loaded.' : 'Loading…') : 'No video · the large photos show'}</span>}
-        <SpotTag field="home_video" index={0} item={item} />
+        {!urls && <span className="adm-wv-none">{item.video ? (unreadable ? 'This video could not be loaded.' : 'Loading…') : `No video · ${path === 'home_video' ? 'the large photos show' : 'the section photo shows'}`}</span>}
+        <SpotTag field={path} index={0} item={item} />
       </div>
       <div className="adm-wv-media-bar">
         <input

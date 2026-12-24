@@ -9,6 +9,7 @@ import {
   contentSizeProblem,
   contentToForm,
   contentToSave,
+  laterFieldsRefusal,
   describeWebsiteError,
   fieldLabel,
   formToContent,
@@ -26,6 +27,7 @@ import {
   versionSourceLabel,
   websiteDocumentKeys,
   websiteDocuments,
+  websiteRetiredPhotoFields,
   websiteSectionPhotoFields,
   websiteSectionTabs,
   websiteTabOrder,
@@ -248,13 +250,15 @@ test('photos form: 26 named spots and 8 for the further services; an uploaded ph
   const definition = websiteDocuments.photos
   assert.equal(websiteTabOrder.at(-1), 'photos')
   assert.equal(definition.fields.every((field) => isPhotoList(field) !== isVideoList(field)), true)
-  assert.deepEqual(definition.fields.filter(isVideoList).map((field) => field.key), ['home_video'])
+  assert.deepEqual(definition.fields.filter(isVideoList).map((field) => field.key), ['home_video', 'process_video'])
   const named = definition.fields.filter((field) => isPhotoList(field) && !field.more)
   assert.equal(named.filter((field) => field.key !== 'services_other').reduce((sum, field) => sum + field.names.length, 0), 26)
   assert.equal(definition.fields.find((field) => field.key === 'services_other').names.length, 8)
   // The lists of further pictures have no fixed spots.
   const more = definition.fields.filter((field) => field.more)
-  assert.equal(more.length, 12)
+  assert.equal(more.length, 13)
+  assert.equal(morePhotosFieldOf('about', 3), 'about_team_more')
+  assert.equal(morePhotosFieldOf('about', 2), null)
   assert.equal(more.every((field) => isPhotoList(field) && field.names === undefined && field.item === 'Picture'), true)
   const about = definition.fields.find((field) => field.key === 'about')
   assert.equal(listItemName(about, 3), 'Team photo')
@@ -296,12 +300,18 @@ test('photos form: 26 named spots and 8 for the further services; an uploaded ph
 
 test('the tabs: one per section, no Photos tab; each tab shows its own photo spots', () => {
   assert.deepEqual(websiteSectionTabs, ['home', 'about', 'services', 'materials', 'process', 'reviews', 'contact', 'footer'])
-  // Every Photos field belongs to exactly one tab.
+  // Every Photos field belongs to exactly one tab, except the retired photos of the Home cards.
+  assert.deepEqual(websiteRetiredPhotoFields, ['home_cards'])
   const placed = Object.values(websiteSectionPhotoFields).flat()
-  assert.deepEqual(placed.toSorted(), websiteDocuments.photos.fields.map((field) => field.key).toSorted())
+  assert.deepEqual(
+    placed.toSorted(),
+    websiteDocuments.photos.fields.map((field) => field.key).filter((key) => !websiteRetiredPhotoFields.includes(key)).toSorted(),
+  )
   assert.equal(websiteSectionPhotoFields.footer, undefined)
-  assert.deepEqual(shownWebsiteFields('photos', 'home').map((field) => field.key), ['home_video', 'home_slides', 'home_cards'])
-  assert.deepEqual(shownWebsiteFields('photos', 'about').map((field) => field.key), ['about'])
+  assert.deepEqual(shownWebsiteFields('photos', 'home').map((field) => field.key), ['home_video', 'home_slides'])
+  assert.deepEqual(shownWebsiteFields('photos', 'about').map((field) => field.key), ['about', 'about_team_more'])
+  assert.deepEqual(shownWebsiteFields('photos', 'process').map((field) => field.key), ['process_video', 'process'])
+  assert.equal(photosPartLabel('process'), 'Photos & video')
   assert.deepEqual(shownWebsiteFields('photos', 'footer'), [])
   assert.equal(shownWebsiteFields('about', 'about'), websiteDocuments.about.fields)
   assert.equal(photosPartLabel('home'), 'Photos & video')
@@ -478,8 +488,8 @@ test('a content that is too large altogether gets a plain message before anythin
   const fill = (alt) => {
     const photos = structuredClone(builtInSiteContent.photos)
     for (const [key, value] of Object.entries(photos)) {
-      if (key === 'home_video') continue
-      const count = /^services_more_/.test(key) ? 7 : /^materials_more_/.test(key) ? 3 : value.length
+      if (key === 'home_video' || key === 'process_video') continue
+      const count = /^services_more_|^about_team_more$/.test(key) ? 7 : /^materials_more_/.test(key) ? 3 : value.length
       photos[key] = Array.from({ length: count }, () => ({ image: photoId, alt, focus: 'center' }))
     }
     return photos
@@ -497,4 +507,23 @@ test('a content that is too large altogether gets a plain message before anythin
   assert.equal(contentSizeProblem('process', builtInSiteContent.process), null)
   assert.equal(contentSizeProblem('contact', builtInSiteContent.contact), null)
   assert.equal(contentSizeProblem('__proto__', {}), null)
+})
+
+test('saving: a refused save names only the later fields it changes', () => {
+  const home = structuredClone(builtInSiteContent.home)
+  delete home.highlights
+  const picked = { ...home, highlights: [{ kind: 'service', ref: '2' }] }
+  assert.equal(laterFieldsRefusal('home', picked, home), 'Not saved. You changed the highlights of the first screen: the database may not have that update yet. Everything else can be saved; the change stays in the form.')
+  // Nothing later changed: no such message (the ordinary one is shown).
+  assert.equal(laterFieldsRefusal('home', home, home), null)
+  assert.equal(laterFieldsRefusal('home', picked, picked), null)
+  // Photos: only what differs from the stored draft, each named once.
+  const photos = structuredClone(builtInSiteContent.photos)
+  photos.services_more_1 = [{ image: '', alt: '', focus: 'center' }]
+  const changed = { ...photos, process_video: [{ video: '11111111-1111-4111-8111-111111111111', alt: 'On site', caption: '' }], about_team_more: [{ image: '', alt: 'The team', focus: 'center' }] }
+  assert.equal(laterFieldsRefusal('photos', changed, photos), 'Not saved. You changed the Process background video or the further team pictures: the database may not have that update yet. Everything else can be saved; the change stays in the form.')
+  const more = { ...photos, services_more_2: [{ image: '', alt: 'Shelves', focus: 'center' }], materials_more_1: [{ image: '', alt: '', focus: 'center' }] }
+  assert.match(laterFieldsRefusal('photos', more, photos), /^Not saved\. You changed the further pictures of a service or material: /)
+  const values = { ...builtInSiteContent.about, core_values_title: 'Ours' }
+  assert.match(laterFieldsRefusal('about', values, builtInSiteContent.about), /You changed the core values:/)
 })

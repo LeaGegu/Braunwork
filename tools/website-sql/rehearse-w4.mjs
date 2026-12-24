@@ -7,10 +7,10 @@
 // not. The documented way to get there: setup-rehearsal.sh, optionally
 // prior-use.mjs, tools/projects-sql/auth-uid.sql as supabase_admin, then the
 // shared-stage runner with --rehearsal --auto-go --from=P8. The runner goes
-// on to its last phase, which applies W4: run the W4 rollback in the
-// throwaway container before this file (possible while no stored version
-// uses a new field), or bring the container to the stage before W4 some
-// other way. This file refuses any other container and never opens a
+// on to its last phases, which apply W4 and then W5: run the W5 rollback
+// and then the W4 rollback in the throwaway container before this file
+// (possible while no stored version uses a new field), or bring the
+// container to the stage before W4 some other way. This file refuses any other container and never opens a
 // network connection: every statement goes through
 // `docker exec bw-rehearsal-db psql`. Never the local Supabase stack, never
 // the shared database.
@@ -29,10 +29,15 @@ import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { jsonbTextLength, validateWebsitePageContent, websitePageKeys, websitePageSpecs } from '../../shared/websiteContentSpec.js'
+import { jsonbTextLength, validateWebsitePageContent, websitePageSpecs as liveSpecs } from '../../shared/websiteContentSpec.js'
 import { REPO, W2_INPUTS } from './build-w2.mjs'
 import { W3_INPUTS } from './build-w3.mjs'
 import { W4_FILE, W4_INPUTS, W4_ROLLBACK_FILE, build, moreFields, raisedLimits } from './build-w4.mjs'
+
+// W4 as it was applied: its documents and rules (frozen in w4-inputs.json).
+// Fields added to the website later (W5) are not part of it.
+const websitePageKeys = W4_INPUTS.pageKeys
+const websitePageSpecs = W4_INPUTS.specs
 
 const CONTAINER = 'bw-rehearsal-db'
 const ADMIN = '11111111-1111-4111-8111-111111111111'
@@ -160,8 +165,14 @@ function main() {
   }
   const w4 = files[W4_FILE]
   const rollback = files[W4_ROLLBACK_FILE]
-  check('the rules W4 embeds are the rules the backend and the forms use today', websitePageKeys.every((key) =>
-    same(W4_INPUTS.specs[key], { maxBytes: websitePageSpecs[key].maxBytes, fields: websitePageSpecs[key].fields, optional: websitePageSpecs[key].optional ?? [] })))
+  check('the rules W4 embeds are the frozen W4 rules; today\'s rules only add optional fields to them', websitePageKeys.every((key) => {
+    const live = { maxBytes: liveSpecs[key].maxBytes, fields: liveSpecs[key].fields, optional: liveSpecs[key].optional ?? [] }
+    const frozen = websitePageSpecs[key]
+    return live.maxBytes >= frozen.maxBytes
+      && Object.entries(frozen.fields).every(([field, rule]) => same(live.fields[field], rule))
+      && frozen.optional.every((field) => live.optional.includes(field))
+      && Object.keys(live.fields).every((field) => Object.hasOwn(frozen.fields, field) || live.optional.includes(field))
+  }))
 
   const start = value(`SELECT (to_regprocedure('braunwork_private.website_validate_fields(jsonb, jsonb)') IS NOT NULL)::text || '/' ||
     (SELECT pg_get_constraintdef(c.oid) LIKE '%''home_video''%' FROM pg_constraint AS c WHERE c.conname = 'website_versions_fields_check')::text || '/' ||

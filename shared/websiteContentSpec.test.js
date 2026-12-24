@@ -8,11 +8,14 @@ import {
   websiteMorePhotos,
   websiteMorePhotosField,
   websiteOptionalFields,
+  websiteHighlightKinds,
+  websiteHighlightLimit,
   websiteOtherServiceSpots,
   websitePageFields,
   websitePageKeys,
   websitePageSpecs,
   websitePhotoFocus,
+  websiteTeamMorePhotos,
 } from './websiteContentSpec.js'
 import { builtInPageContent } from '../src/data/sitePageContent.js'
 
@@ -30,9 +33,9 @@ const process = {
 test('the page documents and their sorted field lists', () => {
   assert.deepEqual(websitePageKeys, ['home', 'about', 'services', 'materials', 'process', 'reviews', 'photos'])
   assert.deepEqual(websitePageFields('photos'), [
-    'about', 'contact', 'home_cards', 'home_slides', 'home_video',
+    'about', 'about_team_more', 'contact', 'home_cards', 'home_slides', 'home_video',
     'materials', 'materials_more_1', 'materials_more_2', 'materials_more_3', 'materials_more_4', 'materials_more_5', 'materials_more_6',
-    'process', 'reviews',
+    'process', 'process_video', 'reviews',
     'services', 'services_more_1', 'services_more_2', 'services_more_3', 'services_more_4', 'services_more_5', 'services_more_6',
     'services_other',
   ])
@@ -55,8 +58,9 @@ test('fields added later are optional: content without them stays valid, and the
     'home_video',
     'services_more_1', 'services_more_2', 'services_more_3', 'services_more_4', 'services_more_5', 'services_more_6',
     'materials_more_1', 'materials_more_2', 'materials_more_3', 'materials_more_4', 'materials_more_5', 'materials_more_6',
-    'services_other',
+    'services_other', 'process_video', 'about_team_more',
   ])
+  assert.deepEqual(websiteOptionalFields('home'), ['highlights'])
   assert.deepEqual(websiteOptionalFields('process'), [])
   assert.deepEqual(websiteOptionalFields('contact'), [])
   assert.deepEqual(websiteOptionalFields('__proto__'), [])
@@ -252,11 +256,49 @@ test('further pictures of a tile and the photos of the further services: optiona
   const fullest = structuredClone(photos)
   const long = 'x'.repeat(160)
   for (const [key, value] of Object.entries(fullest)) {
-    if (key === 'home_video') fullest[key] = [{ video: id, alt: long, caption: 'x'.repeat(60) }]
-    else if (/_more_/.test(key)) fullest[key] = Array.from({ length: key.startsWith('services') ? 7 : 3 }, () => picture(long))
+    if (key === 'home_video' || key === 'process_video') fullest[key] = [{ video: id, alt: long, caption: 'x'.repeat(60) }]
+    else if (/_more/.test(key)) fullest[key] = Array.from({ length: key.startsWith('materials') ? 3 : 7 }, () => picture(long))
     else fullest[key] = value.map(() => ({ image: id, alt: long, focus: 'bottom' }))
   }
   assert.deepEqual(validateWebsitePageContent('photos', fullest), fullest)
   assert.ok(jsonbTextLength(fullest) < websitePageSpecs.photos.maxBytes)
   assert.equal(websitePageSpecs.photos.maxBytes, 32768)
+})
+
+test('W5: the chosen highlights of the first screen, a video behind Process, more team pictures', () => {
+  const id = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  assert.deepEqual(websiteHighlightKinds, ['project', 'service'])
+  assert.equal(websiteHighlightLimit, 3)
+  assert.equal(websiteTeamMorePhotos, 7)
+
+  // Home: content without highlights stays valid; none, one to three are fine.
+  const home = structuredClone(builtInPageContent.home)
+  assert.deepEqual(home.highlights, [])
+  const older = structuredClone(home)
+  delete older.highlights
+  assert.deepEqual(validateWebsitePageContent('home', older), older)
+  const setHome = (change) => { const copy = structuredClone(home); change(copy); return validateWebsitePageContent('home', copy) }
+  assert.notEqual(setHome((h) => { h.highlights = [{ kind: 'project', ref: 'valle-verde-residence' }] }), null)
+  assert.notEqual(setHome((h) => { h.highlights = [{ kind: 'service', ref: '3' }, { kind: 'project', ref: 'a' }, { kind: 'service', ref: '1' }] }), null)
+  assert.equal(setHome((h) => { h.highlights = Array.from({ length: 4 }, () => ({ kind: 'service', ref: '1' })) }), null)
+  assert.equal(setHome((h) => { h.highlights = [{ kind: 'card', ref: '1' }] }), null)
+  assert.equal(setHome((h) => { h.highlights = [{ kind: 'project', ref: '' }] }), null)
+  assert.equal(setHome((h) => { h.highlights = [{ kind: 'project', ref: 'x'.repeat(81) }] }), null)
+  assert.equal(setHome((h) => { h.highlights = [{ kind: 'project', ref: 'a', title: 'b' }] }), null)
+  assert.equal(setHome((h) => { h.highlights = [{ kind: 'project' }] }), null)
+  assert.equal(setHome((h) => { h.highlights = [{ kind: 'project', ref: '<a>' }] }), null)
+
+  // Photos: a video spot behind Process like the Home one; 0 to 7 more team pictures.
+  const photos = structuredClone(builtInPageContent.photos)
+  assert.deepEqual(photos.process_video, [{ video: '', alt: '', caption: '' }])
+  assert.deepEqual(photos.about_team_more, [])
+  const setPhotos = (change) => { const copy = structuredClone(photos); change(copy); return validateWebsitePageContent('photos', copy) }
+  assert.notEqual(setPhotos((p) => { p.process_video = [{ video: id, alt: 'The team at work', caption: 'Kickoff day' }] }), null)
+  assert.equal(setPhotos((p) => { p.process_video = [] }), null)
+  assert.equal(setPhotos((p) => { p.process_video = [{ image: id, alt: '', focus: 'center' }] }), null)
+  assert.equal(setPhotos((p) => { p.process_video[0].caption = 'x'.repeat(61) }), null)
+  const picture = { image: id, alt: 'The team on site', focus: 'center' }
+  assert.notEqual(setPhotos((p) => { p.about_team_more = Array.from({ length: 7 }, () => ({ ...picture })) }), null)
+  assert.equal(setPhotos((p) => { p.about_team_more = Array.from({ length: 8 }, () => ({ ...picture })) }), null)
+  assert.equal(setPhotos((p) => { p.about_team_more = [{ video: id, alt: '', caption: '' }] }), null)
 })

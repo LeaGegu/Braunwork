@@ -57,6 +57,9 @@ export const builtInPageContent = deepFreeze({
         description: 'Custom vanity cabinets that combine practical storage and clean design.',
       },
     ],
+    // No highlight chosen: the first screen shows the newest published
+    // projects, then the service tiles (W5, 2026-12-24).
+    highlights: [],
   },
   about: {
     label: '01 — About / Our story',
@@ -300,5 +303,9 @@ export const builtInPageContent = deepFreeze({
       (_, index) => [websiteMorePhotosField(section, index), []],
     ))),
     services_other: emptySpots(websiteOtherServiceSpots),
+    // No video behind Process (its photo shows) and no further team
+    // pictures (W5, 2026-12-24).
+    process_video: [{ video: '', alt: '', caption: '' }],
+    about_team_more: [],
   },
 })

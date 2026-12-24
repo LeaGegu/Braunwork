@@ -29,10 +29,11 @@
 // which part of an uploaded photo stays visible when the spot crops it.
 export const websitePhotoFocus = Object.freeze(['center', 'top', 'bottom', 'left', 'right'])
 const photoSpot = Object.freeze({ image: ['i'], alt: ['s', 0, 160], focus: ['c', websitePhotoFocus] })
-// The one video spot of the layout (behind the Home headline). video ''
-// means no video: the four large photos show. Otherwise the ID of an
-// uploaded video (same form as a photo ID); alt describes it, caption is
-// the short line next to the pause button.
+// A video spot of the layout: behind the Home headline (home_video) and,
+// since W5 (2026-12-24), behind Process (process_video). video '' means no
+// video: the section's photos show. Otherwise the ID of an uploaded video
+// (same form as a photo ID); alt describes it, caption is the short line
+// next to the pause button.
 const videoSpot = Object.freeze({ video: ['i'], alt: ['s', 0, 160], caption: ['s', 0, 60] })
 
 // Further pictures (2026-12-24). A service tile and a material close-up
@@ -53,6 +54,17 @@ const morePhotoFields = Object.freeze(Object.fromEntries(Object.entries(websiteM
     (_, index) => [websiteMorePhotosField(section, index), ['o', 0, max, photoSpot]],
   ))))
 
+// W5 (2026-12-24). The About page's team frame keeps its fixed spot (the
+// fourth About photo, the first picture) and may have up to 7 more
+// (about_team_more). The first screen's highlights 2 to 4 can be chosen
+// (home.highlights): each is a published project, by its public address,
+// or a service tile, by its place ('1' to '6'). Fewer than three, or one
+// that is no longer on the website, are filled in by the website itself.
+export const websiteTeamMorePhotos = 7
+export const websiteHighlightKinds = Object.freeze(['project', 'service'])
+export const websiteHighlightLimit = 3
+const highlight = Object.freeze({ kind: ['c', websiteHighlightKinds], ref: ['s', 1, 80] })
+
 export const websitePageSpecs = Object.freeze({
   home: {
     maxBytes: 8192,
@@ -68,7 +80,9 @@ export const websitePageSpecs = Object.freeze({
       hero_side: ['s', 0, 60],
       slides: ['o', 4, 4, { caption: ['s', 1, 60] }],
       cards: ['o', 3, 3, { label: ['s', 1, 40], title: ['s', 1, 60], description: ['s', 1, 200] }],
+      highlights: ['o', 0, websiteHighlightLimit, highlight],
     },
+    optional: ['highlights'],
   },
   about: {
     maxBytes: 16384,
@@ -167,8 +181,10 @@ export const websitePageSpecs = Object.freeze({
       home_video: ['o', 1, 1, videoSpot],
       ...morePhotoFields,
       services_other: ['o', websiteOtherServiceSpots, websiteOtherServiceSpots, photoSpot],
+      process_video: ['o', 1, 1, videoSpot],
+      about_team_more: ['o', 0, websiteTeamMorePhotos, photoSpot],
     },
-    optional: ['home_video', ...Object.keys(morePhotoFields), 'services_other'],
+    optional: ['home_video', ...Object.keys(morePhotoFields), 'services_other', 'process_video', 'about_team_more'],
   },
 })
 

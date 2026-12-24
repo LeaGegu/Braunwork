@@ -27,11 +27,22 @@ test('the committed W4 files are exactly what the generator builds', () => {
   assert.equal(read(W4_ROLLBACK_FILE), files[W4_ROLLBACK_FILE])
 })
 
-test('the rules W4 embeds are the rules the backend and the forms use today', () => {
+// W4 is applied and final. Its rules are the ones frozen in w4-inputs.json
+// (the shared rules of the morning of 2026-12-24). Today's rules have moved
+// on (W5, see build-w5.test.mjs) and may only have added to them: every W4
+// field keeps its rule, every field W4 made optional is still optional,
+// and a size limit is the same or larger.
+test('the rules W4 embeds are the frozen W4 rules; today\'s rules only add to them', () => {
   assert.deepEqual(W4_INPUTS.pageKeys, [...websitePageKeys])
   for (const key of websitePageKeys) {
-    assert.deepEqual(W4_INPUTS.specs[key], JSON.parse(JSON.stringify({ maxBytes: websitePageSpecs[key].maxBytes, fields: websitePageSpecs[key].fields,
-      optional: websitePageSpecs[key].optional ?? [] })), key)
+    const live = JSON.parse(JSON.stringify({ maxBytes: websitePageSpecs[key].maxBytes, fields: websitePageSpecs[key].fields,
+      optional: websitePageSpecs[key].optional ?? [] }))
+    const frozen = W4_INPUTS.specs[key]
+    assert.ok(live.maxBytes >= frozen.maxBytes, key)
+    for (const [field, rule] of Object.entries(frozen.fields)) assert.deepEqual(live.fields[field], rule, `${key}.${field}`)
+    assert.deepEqual(live.optional.slice(0, frozen.optional.length), frozen.optional, key)
+    // What today's rules have on top is optional too.
+    assert.deepEqual(Object.keys(live.fields).filter((field) => !Object.hasOwn(frozen.fields, field)), live.optional.slice(frozen.optional.length), key)
   }
   const pages = JSON.parse(files[W4_FILE].match(/c_pages CONSTANT jsonb := '(\{.*\})'::jsonb;/)[1])
   assert.deepEqual(pages, pagesSpecJson())
@@ -53,10 +64,13 @@ test('W4 only adds optional fields to Photos and raises its size limit: every W3
     assert.deepEqual(Object.keys(after.fields).filter((f) => !(f in before.fields)), moreFields[key] ?? [], key)
     assert.deepEqual(after.optional, [...before.optional, ...(moreFields[key] ?? [])], key)
     // The text W2 seeded passes the W4 rules as it is (also as today's
-    // rules read it), and so does the website's built-in content.
+    // rules read it), and so does the website's built-in content: cut to
+    // the fields W4 knows under the W4 rules, whole under today's rules.
     assert.notEqual(validateWebsitePageContent(key, W2_INPUTS.seed[key], W4_INPUTS.specs), null, key)
     assert.notEqual(validateWebsitePageContent(key, W2_INPUTS.seed[key]), null, key)
-    assert.notEqual(validateWebsitePageContent(key, builtInPageContent[key], W4_INPUTS.specs), null, key)
+    const known = Object.fromEntries(Object.entries(builtInPageContent[key]).filter(([field]) => Object.hasOwn(after.fields, field)))
+    assert.notEqual(validateWebsitePageContent(key, known, W4_INPUTS.specs), null, key)
+    assert.notEqual(validateWebsitePageContent(key, builtInPageContent[key]), null, key)
   }
   // The new lists: up to seven further pictures per service tile, up to
   // three per material close-up, eight places for the further services.

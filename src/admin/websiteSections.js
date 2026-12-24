@@ -21,7 +21,7 @@
 // `listPhotos` pairs a list with a photo list entry by entry (tile 3 and
 // its photo), so each entry shows its own photo.
 import { websitePageSpecs } from '../../shared/websiteContentSpec.js'
-import { websiteDocuments, websiteSectionPhotoFields } from './websiteManagement.js'
+import { isVideoField, websiteDocuments, websiteSectionPhotoFields } from './websiteManagement.js'
 
 export const websiteSectionGuide = Object.freeze({
   home: {
@@ -44,15 +44,14 @@ export const websiteSectionGuide = Object.freeze({
         highlight: '.bw-hero',
       },
       {
-        key: 'cards',
-        title: 'Cards',
-        where: 'The three cards that follow the big heading on the first screen, each with a tab in the row at its bottom.',
-        fields: ['cards'],
-        photos: [{ field: 'home_cards' }],
+        key: 'highlights',
+        title: 'Highlights',
+        where: 'Highlights 2 to 4 of the first screen, each with a tab in the row at its bottom: the published projects and service tiles chosen here, then the newest published projects, then the service tiles.',
+        fields: ['highlights'],
         highlight: '.bw-trio',
       },
     ],
-    listPhotos: { slides: 'home_slides', cards: 'home_cards' },
+    listPhotos: { slides: 'home_slides' },
   },
   about: {
     where: 'The “About” page (and the short About band on the home page): the company story, Vision and Mission, the core values and the team.',
@@ -90,7 +89,7 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'team',
         title: 'Team',
-        where: 'The end of the About page: the team text and the team photo (also on the home page’s About band).',
+        where: 'The end of the About page: the team text and the team photo, which can have more pictures (the first is also on the home page’s About band).',
         fields: ['team_label', 'team_title', 'team_text'],
         photos: [{ field: 'about', spots: [3] }],
         highlight: '.bw-team',
@@ -167,9 +166,9 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'opening',
         title: 'Heading',
-        where: 'The heading and introduction, with the photo behind the section.',
+        where: 'The heading and introduction, with the video or photo behind the section.',
         fields: ['label', 'heading', 'heading_accent', 'intro'],
-        photos: [{ field: 'process' }],
+        photos: [{ field: 'process_video' }, { field: 'process' }],
         highlight: '.bw-pcard',
       },
       {
@@ -235,6 +234,11 @@ export const websiteSectionGuide = Object.freeze({
   },
 })
 
+// Fields that the stored documents still hold but the website no longer
+// shows, so no part lists them (they are kept as they are): the Home cards
+// gave their place to the highlights (W5, 2026-12-24).
+export const websiteRetiredFields = Object.freeze({ home: Object.freeze(['cards']) })
+
 // The sections in the order visitors meet them, with the Projects section
 // and the Build Journey in their place. Those two have no fields here:
 // their content lives in each project's Website tab in Project Management.
@@ -261,9 +265,9 @@ export const overviewFocus = Object.freeze({
 // is the word in the top bar).
 const notShown = 'Not shown in the current design'
 export const fieldNotes = Object.freeze({
-  home: { hero_kicker: notShown, hero_facts: 'Only the first shows · also typed in About and Contact', hero_side: notShown, cards: 'Names also in Services and the Footer' },
+  home: { hero_kicker: notShown, hero_facts: 'Only the first shows · also typed in About and Contact', hero_side: notShown },
   about: { label: notShown, motto: 'The Footer tagline is fixed in the code', badge_value: 'Year also in Home', badge_text: 'Location also in Home and Contact', core_values_title: notShown },
-  services: { label: notShown, products: 'Names also in the Home cards and the Footer' },
+  services: { label: notShown, products: 'Names also in the Footer' },
   materials: { label: notShown },
   process: { label: notShown },
   reviews: { label: notShown, intro: notShown },
@@ -275,7 +279,7 @@ export const fieldNotes = Object.freeze({
 // not shown to visitors, so the place counts only the shown ones; a hidden
 // entry (and a list without places of its own) points at its part.
 const entryPlaces = {
-  home: { cards: (n) => `.bw-trio [data-t="${n}"]` },
+  home: { highlights: (n) => `.bw-trio [data-t="${n}"]` },
   about: {
     story: (n) => `.bw-story > :nth-child(${n})`,
     core_values: (n) => `.bw-values > :nth-child(${n})`,
@@ -306,6 +310,7 @@ const spotPlaces = {
   services_other: (index) => `.bw-tile-other .sa27:nth-child(${index + 1})`,
   materials: (index) => `.bw-swatches > :nth-child(${index + 1})`,
   process: () => '.bw-pcard',
+  process_video: () => '.bw-proc-grid',
   // The Reviews photo lies behind the whole section, faded.
   reviews: () => '#reviews',
   contact: () => '.bw-contact',
@@ -395,22 +400,22 @@ export function textRole(fieldKey) {
 // photo the layout ships with; `hasSample` says whether the spot has one)
 // or 'empty'.
 export function spotStatus(field, item, hasSample) {
-  if (field === 'home_video') return item?.video ? 'uploaded' : 'empty'
+  if (isVideoField(field)) return item?.video ? 'uploaded' : 'empty'
   if (item?.image) return 'uploaded'
   return hasSample ? 'sample' : 'empty'
 }
 
 // Counts of a section's photo spots in a Photos document: how many show a
 // sample photo or nothing (both need a real photo before launch), and
-// whether a video is set.
+// whether a video is set (Home and Process each have a video spot).
 // `hasSample(field, index)` says whether a spot ships with a photo;
 // `limits` as in blockSpots. Further pictures of a tile are not spots:
 // they are not counted here.
 export function sectionPhotoCounts(section, photos, hasSample, limits = {}) {
   const counts = { photos: 0, sample: 0, empty: 0, video: false }
   for (const field of websiteSectionPhotoFields[section] ?? []) {
-    if (field === 'home_video') {
-      counts.video = spotStatus(field, photos?.home_video?.[0]) === 'uploaded'
+    if (isVideoField(field)) {
+      counts.video = spotStatus(field, photos?.[field]?.[0]) === 'uploaded'
       continue
     }
     for (let index = 0; index < (limits[field] ?? spotCount(field)); index += 1) {

@@ -81,12 +81,35 @@ export function matchSwatches(categories, swatches) {
 
 // The cards of the first screen after the headline: the published projects
 // first, then the Home cards, three at most.
-export function heroHighlights(projects, cards, limit = 3) {
-  const fromProjects = (Array.isArray(projects) ? projects : []).slice(0, limit).map((project) => ({ kind: 'project', project }))
-  const fromCards = (cards ?? [])
-    .map((card, index) => ({ kind: 'card', card, index }))
-    .slice(0, Math.max(0, limit - fromProjects.length))
-  return [...fromProjects, ...fromCards]
+// The first screen's highlights 2 to 4 (W5, 2026-12-24): the ones chosen
+// in Website Management (home.highlights) that are still on the website,
+// then the newest published projects, then the service tiles in their
+// order; never one twice. A project is { kind: 'project', project }, a
+// service { kind: 'service', tile, index } (tile: its title and text).
+export function heroHighlights(projects, tiles, picks = [], limit = 3) {
+  const published = Array.isArray(projects) ? projects : []
+  const services = (Array.isArray(tiles) ? tiles : [])
+    .map((tile, index) => ({ kind: 'service', tile, index }))
+    .filter((entry) => entry.tile?.title)
+  const chosen = []
+  const seen = new Set()
+  const add = (entry, key) => {
+    if (chosen.length >= limit || seen.has(key)) return
+    seen.add(key)
+    chosen.push(entry)
+  }
+  for (const pick of Array.isArray(picks) ? picks : []) {
+    if (pick?.kind === 'project') {
+      const project = published.find((entry) => entry.slug === pick.ref)
+      if (project) add({ kind: 'project', project }, `project:${project.slug}`)
+    } else if (pick?.kind === 'service') {
+      const service = services.find((entry) => String(entry.index + 1) === pick.ref)
+      if (service) add(service, `service:${service.index}`)
+    }
+  }
+  for (const project of published) add({ kind: 'project', project }, `project:${project.slug}`)
+  for (const service of services) add(service, `service:${service.index}`)
+  return chosen
 }
 
 // The names in the moving line under the first screen: the services, and

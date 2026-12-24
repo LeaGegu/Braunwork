@@ -92,7 +92,7 @@ export function useScrollMotion(root, motion) {
           hero.style.setProperty('--hs', (1 + (y / height) * 0.05).toFixed(4))
         }
       }
-      for (const picture of element.querySelectorAll('.scene .bg img')) {
+      for (const picture of element.querySelectorAll('.scene .bg img, .scene .bg video')) {
         if (!moving) {
           if (picture.style.transform) picture.style.transform = ''
           continue

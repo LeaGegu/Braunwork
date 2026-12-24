@@ -1215,3 +1215,35 @@ decisions:
   Status: [PROJECT_STATUS.md](PROJECT_STATUS.md), "Services
   full-screen view fixed; Home video replaced; three commercial
   projects saved as drafts".
+
+## Highlights of the first screen, a video behind Process, more team pictures (W5): decisions of 2026-12-24 (evening)
+
+- **Owner's requests (2026-12-24, afternoon):** the kickoff footage
+  behind Process; "on the website management there should be an
+  option where u can choose the 2,3,4 that u can feature and they can
+  only feature what is inside"; the staff pictures without names,
+  positions or sentences about them. On the plan (one script for the
+  three, project videos and captions later), the owner answered "just
+  approve and do what u think is best". That covers building; the run
+  on the shared database, uploads and publishing each still need the
+  owner's word.
+- **Claude Code's decisions (the owner can overrule each):**
+  - Highlights are optional entries in the Home document: a published
+    project by its public address, a service tile by its place 1 to
+    6. The website skips a pick that is no longer there and fills the
+    places with the newest published projects and then the tiles, so
+    the first screen never has a hole.
+  - The three old Home cards are retired: kept in the stored
+    documents, no longer shown or edited.
+  - Beside a highlight the large photo's caption is hidden; its
+    "Sample photo" label stays.
+  - The Process video works like the Home video (muted, looping, only
+    on screen, the photo as fallback).
+  - The team frame holds the team photo and up to 7 further pictures;
+    each needs a description; no names or positions.
+  - A link between projects and service tiles waits until more
+    projects are published.
+  - Project videos played on a click and a caption per project picture
+    are a later, separate script (P5).
+- **Script W5** (`backend/sql/w5_website_highlights_video_team.sql`,
+  SHA-256 `1defec52…2871d`): built like W4, PROPOSED, not approved.

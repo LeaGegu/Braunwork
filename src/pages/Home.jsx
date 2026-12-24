@@ -7,21 +7,18 @@ import { usePortfolio } from '../components/usePortfolio.js'
 import { useSiteContent } from '../components/useSiteContent.js'
 import { useSitePhotos } from '../components/useSitePhotos.js'
 import { portfolioFacts, portfolioPhotoUrl, portfolioProjectPath } from '../data/portfolio.js'
-import AskLink from '../site/AskLink.jsx'
 import { useMotion } from '../site/motion.js'
-import { heroHighlights, inquiryPickFor, stripNames, twoDigits } from '../site/siteLogic.js'
+import { heroHighlights, stripNames, twoDigits } from '../site/siteLogic.js'
 import { SitePreviewContext } from '../site/sitePreviewContext.js'
 
 // How long one card of the first screen stays before the next one.
 const cardTime = 7000
 
-// "01 — Kitchen" → "Kitchen": the cards are numbered by their place here.
-const plainLabel = (label) => String(label ?? '').replace(/^\s*\d+\s*[—–-]\s*/, '').trim()
-
 // The first screen: the background video (the one published in Website
 // Management; while there is none, the four large photos), the headline,
-// and up to three more cards that play one after another: the published
-// projects first, then the Home cards. `builtInVideo`
+// and up to three more cards that play one after another: the highlights
+// chosen in Website Management, then the newest published projects, then
+// the service tiles (see heroHighlights). `builtInVideo`
 // (src/data/siteHeroVideo.js) is what the public page shows while no video
 // is published; the picture in Website Management gives none.
 function Home({ heroVideo: builtInVideo = null }) {
@@ -37,11 +34,9 @@ function Home({ heroVideo: builtInVideo = null }) {
       : null)
     : builtInVideo
   const slidePhotos = useSitePhotos('home_slides')
-  const cardPhotos = useSitePhotos('home_cards')
+  const servicePhotos = useSitePhotos('services')
   const projects = usePortfolio()
-  // The admin's picture of this section shows the three Home cards, so
-  // each card being edited there can be found.
-  const highlights = heroHighlights(preview ? [] : projects, home.cards)
+  const highlights = heroHighlights(projects, services.products, home.highlights)
   const count = 1 + highlights.length
 
   const section = useRef(null)
@@ -78,12 +73,14 @@ function Home({ heroVideo: builtInVideo = null }) {
   }
 
   const names = stripNames(services)
-  const goToService = (event) => {
-    const name = event.target.closest('span')?.textContent.trim()
-    if (!name) return
+  const scrollToService = (name) => {
     const tile = [...document.querySelectorAll('#services [data-service]')].find((item) => item.dataset.service === name)
     const target = tile ?? document.getElementById('services')
     target?.scrollIntoView({ block: tile ? 'center' : 'start', behavior: motion ? 'smooth' : 'auto' })
+  }
+  const goToService = (event) => {
+    const name = event.target.closest('span')?.textContent.trim()
+    if (name) scrollToService(name)
   }
 
   const kicker = [home.hero_script, home.hero_facts?.[0]].filter(Boolean).join(' · ')
@@ -129,7 +126,9 @@ function Home({ heroVideo: builtInVideo = null }) {
             </div>
           ) : slide && (
             <div className="vc">
-              {slideCaption && <span aria-live="polite" className="cap">{slideCaption}</span>}
+              {/* The caption names the large photo; beside a highlight card it
+                  would read as the card's name, so only the sample label stays. */}
+              {slideCaption && current === 0 && <span aria-live="polite" className="cap">{slideCaption}</span>}
               <SampleTag className="bw-hero-sample" photo={slide.photo} />
             </div>
           )}
@@ -172,17 +171,27 @@ function Home({ heroVideo: builtInVideo = null }) {
                   </div>
                 )
               }
-              const spot = cardPhotos[entry.index]
+              // A service tile: its own first picture, its name and text, and
+              // a way to its tile in the Services section.
+              const spot = servicePhotos[entry.index]
               return (
-                <div className="cd pj bw-trio-card" data-card={entry.index + 1} data-p={place} data-hidden={current !== place ? '' : undefined} key={`card-${entry.index}`}>
+                <div className="cd pj bw-trio-card" data-service-card={entry.index + 1} data-p={place} data-hidden={current !== place ? '' : undefined} key={`service-${entry.index}`}>
                   <div className="tx">
-                    {plainLabel(entry.card.label) && <span className="pk">{plainLabel(entry.card.label)}</span>}
-                    <p className="big">{entry.card.title}</p>
-                    <p className="pm">{entry.card.description}</p>
+                    <span className="pk">Service</span>
+                    <p className="big">{entry.tile.title}</p>
+                    <p className="pm">{entry.tile.description}</p>
                     <div className="bs">
-                      <AskLink className="btn" label={`Ask about ${entry.card.title}`} pick={inquiryPickFor(entry.card.title)}>
-                        Ask about this
-                      </AskLink>
+                      <a
+                        className="btn f"
+                        href="#services"
+                        onClick={(event) => {
+                          event.preventDefault()
+                          scrollToService(entry.tile.title)
+                        }}
+                        tabIndex={current === place ? undefined : -1}
+                      >
+                        See the service →
+                      </a>
                     </div>
                   </div>
                   {spot && (
@@ -207,8 +216,8 @@ function Home({ heroVideo: builtInVideo = null }) {
               </button>
               {highlights.map((entry, index) => {
                 const place = index + 1
-                const name = entry.kind === 'project' ? entry.project.title : entry.card.title
-                const note = entry.kind === 'project' ? entry.project.location : plainLabel(entry.card.label)
+                const name = entry.kind === 'project' ? entry.project.title : entry.tile.title
+                const note = entry.kind === 'project' ? entry.project.location : 'Service'
                 return (
                   <button aria-pressed={current === place} data-t={place} key={place} onClick={() => choose(place)} type="button">
                     <i />

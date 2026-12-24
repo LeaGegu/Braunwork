@@ -62,14 +62,34 @@ test('a close-up without a matching material stays unpaired', () => {
   assert.deepEqual(matchSwatches(undefined, undefined), [])
 })
 
-test('the first screen shows projects first and tops up with the Home cards', () => {
-  const cards = [{ title: 'a' }, { title: 'b' }, { title: 'c' }]
-  assert.deepEqual(heroHighlights(null, cards).map((entry) => entry.kind), ['card', 'card', 'card'])
-  const one = heroHighlights([{ slug: 'x' }], cards)
-  assert.deepEqual(one.map((entry) => entry.kind), ['project', 'card', 'card'])
+test('the first screen shows projects first and tops up with the service tiles', () => {
+  const tiles = [{ title: 'a' }, { title: 'b' }, { title: 'c' }]
+  assert.deepEqual(heroHighlights(null, tiles).map((entry) => entry.kind), ['service', 'service', 'service'])
+  const one = heroHighlights([{ slug: 'x' }], tiles)
+  assert.deepEqual(one.map((entry) => entry.kind), ['project', 'service', 'service'])
   assert.equal(one[1].index, 0)
-  const many = heroHighlights([{ slug: '1' }, { slug: '2' }, { slug: '3' }, { slug: '4' }], cards)
+  assert.equal(one[1].tile.title, 'a')
+  const many = heroHighlights([{ slug: '1' }, { slug: '2' }, { slug: '3' }, { slug: '4' }], tiles)
   assert.deepEqual(many.map((entry) => entry.kind), ['project', 'project', 'project'])
+  // A tile without a title is left out.
+  assert.deepEqual(heroHighlights([], [{ title: '' }, { title: 'b' }]).map((entry) => entry.index), [1])
+})
+
+test('chosen highlights come first, in their order, and only while they are on the website', () => {
+  const tiles = [{ title: 'a' }, { title: 'b' }, { title: 'c' }, { title: 'd' }]
+  const projects = [{ slug: 'new' }, { slug: 'old' }]
+  const picks = [{ kind: 'service', ref: '3' }, { kind: 'project', ref: 'old' }]
+  const shown = heroHighlights(projects, tiles, picks)
+  assert.deepEqual(shown.map((entry) => entry.kind === 'project' ? entry.project.slug : entry.index), [2, 'old', 'new'])
+  // An unpublished project and a missing tile are skipped; the rest fills in.
+  const gone = heroHighlights(projects, tiles, [{ kind: 'project', ref: 'gone' }, { kind: 'service', ref: '9' }, { kind: 'service', ref: '2' }])
+  assert.deepEqual(gone.map((entry) => entry.kind === 'project' ? entry.project.slug : entry.index), [1, 'new', 'old'])
+  // Never one twice, and never more than three.
+  const twice = heroHighlights([], tiles, [{ kind: 'service', ref: '1' }, { kind: 'service', ref: '1' }])
+  assert.deepEqual(twice.map((entry) => entry.index), [0, 1, 2])
+  assert.equal(heroHighlights(projects, tiles, picks, 3).length, 3)
+  // Nonsense is ignored.
+  assert.deepEqual(heroHighlights([], tiles, [null, { kind: 'card', ref: '1' }, 'x']).map((entry) => entry.index), [0, 1, 2])
 })
 
 test('the moving line leaves out names too long for it', () => {

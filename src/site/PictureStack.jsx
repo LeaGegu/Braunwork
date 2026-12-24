@@ -10,7 +10,7 @@ import SampleTag from '../components/SampleTag.jsx'
 // pictures: [{ photo: { src, alt, sample }, position }], at least two.
 // onOpen(index): the visitor wants picture `index` full screen.
 // onFail(src):   a picture could not be loaded.
-function PictureStack({ onFail, onOpen, pictures, title }) {
+function PictureStack({ className = '', onFail, onOpen, pictures, title }) {
   const count = pictures.length
   const [at, setAt] = useState(0)
   const [near, setNear] = useState(() => new Set())
@@ -43,7 +43,7 @@ function PictureStack({ onFail, onOpen, pictures, title }) {
 
   return (
     <figure
-      className="im16 set28"
+      className={`im16 set28 ${className}`.trim()}
       onFocus={warm}
       onPointerEnter={warm}
       onTouchEnd={onTouchEnd}

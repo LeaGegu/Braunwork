@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom'
 import SampleTag from '../components/SampleTag.jsx'
 import { usePortfolio, usePortfolioPhotos } from '../components/usePortfolio.js'
 import { useSiteContent } from '../components/useSiteContent.js'
-import { useSitePhotos } from '../components/useSitePhotos.js'
+import { useMorePhotoList, useSitePhotos } from '../components/useSitePhotos.js'
 import { portfolioPhotoUrl } from '../data/portfolio.js'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
+import PhotoViewer from '../site/PhotoViewer.jsx'
+import PictureStack from '../site/PictureStack.jsx'
 import { valuePanelPhotos } from '../site/siteLogic.js'
 import { SitePreviewContext } from '../site/sitePreviewContext.js'
 
@@ -207,27 +209,60 @@ function About() {
       <VisionMission about={about} />
       <CoreValues about={about} photos={panelPhotos} />
 
-      <section className="sec abt bw-team" id="team">
-        <div className="w">
-          <Fx className="top hb24">
-            <div>
-              <span className="kick">{about.team_label}</span>
-              <Heading main={about.team_title} />
-            </div>
-            <p>{about.team_text}</p>
-          </Fx>
-          {teamPhoto ? (
-            <Fx as="figure" className="bw-team-photo">
-              <img alt={teamPhoto.photo.alt} loading="lazy" src={teamPhoto.photo.src} style={{ objectPosition: teamPhoto.position }} />
-            </Fx>
-          ) : (
-            <Fx className="nop27 bw-team-photo">
-              <span>Team photo to be supplied by Braunwork</span>
-            </Fx>
-          )}
-        </div>
-      </section>
+      <Team about={about} teamPhoto={teamPhoto} />
     </>
+  )
+}
+
+// The team: its text and one frame of pictures (the team photo, then the
+// further team pictures of W5). With several, visitors step through them
+// in the frame and open them full screen; no names or positions are shown.
+function Team({ about, teamPhoto }) {
+  const { pictures: more, fail } = useMorePhotoList('about_team_more')
+  const pictures = [teamPhoto, ...more].filter(Boolean)
+  const [viewing, setViewing] = useState(null)
+  const viewerPhotos = pictures.map((picture, index) => ({
+    key: `${index}:${picture.photo.src}`,
+    url: picture.photo.src,
+    alt: picture.photo.alt,
+    caption: picture.photo.alt,
+    sample: picture.photo.sample,
+  }))
+  const [first] = pictures
+
+  return (
+    <section className="sec abt bw-team" id="team">
+      <div className="w">
+        <Fx className="top hb24">
+          <div>
+            <span className="kick">{about.team_label}</span>
+            <Heading main={about.team_title} />
+          </div>
+          <p>{about.team_text}</p>
+        </Fx>
+        {pictures.length > 1 ? (
+          <Fx className="bw-team-photo bw-team-set">
+            <PictureStack className="tm28" onFail={fail} onOpen={setViewing} pictures={pictures} title="The team" />
+          </Fx>
+        ) : first ? (
+          <Fx as="figure" className="bw-team-photo">
+            <img alt={first.photo.alt} loading="lazy" src={first.photo.src} style={{ objectPosition: first.position }} />
+          </Fx>
+        ) : (
+          <Fx className="nop27 bw-team-photo">
+            <span>Team photo to be supplied by Braunwork</span>
+          </Fx>
+        )}
+      </div>
+      <PhotoViewer
+        className="bw-team-viewer"
+        label="Pictures: the team"
+        onChange={setViewing}
+        open={viewing}
+        photos={viewerPhotos}
+        title="The team"
+      />
+    </section>
   )
 }
 
@@ -236,7 +271,8 @@ function About() {
 export function AboutBand() {
   const { about } = useSiteContent()
   const [mainPhoto, , , teamPhoto] = useSitePhotos('about')
-  const picture = teamPhoto ?? mainPhoto
+  const { pictures: teamMore } = useMorePhotoList('about_team_more')
+  const picture = teamPhoto ?? teamMore[0] ?? mainPhoto
 
   return (
     <section className="sec ab17" id="about">

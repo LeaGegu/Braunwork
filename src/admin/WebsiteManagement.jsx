@@ -10,16 +10,17 @@ import { useAuth } from '../auth/useAuth.js'
 import AdminLayout from './AdminLayout.jsx'
 import { PageHeader } from './AdminUi.jsx'
 import { formatInquiryDateTime } from './inquiryList.js'
-import { websiteOptionalFields } from '../../shared/websiteContentSpec.js'
 import {
   changedPhotoSections,
   changedWebsiteFields,
   contentToForm,
   contentSizeProblem,
   contentToSave,
+  laterFieldsRefusal,
   describeWebsiteError,
   fieldLabel,
   formToContent,
+  isVideoField,
   itemToForm,
   listItemName,
   morePhotosFieldOf,
@@ -66,6 +67,51 @@ import {
 } from './websiteManagementApi.js'
 
 const historyPageSize = 20
+
+// One highlight of the first screen (W5): a published project or a service
+// tile, chosen from what the website has. A choice that is no longer on
+// the website stays visible as such; the website skips it.
+const highlightValue = (entry) => (entry?.ref ? `${entry.kind}:${entry.ref}` : '')
+function highlightName(entry, projects, tiles) {
+  if (!entry?.ref) return ''
+  if (entry.kind === 'project') return projects?.find((project) => project.slug === entry.ref)?.title ?? ''
+  return tiles?.[Number(entry.ref) - 1]?.title ?? ''
+}
+
+function HighlightPicker({ id, entry, error, others, projects, tiles, onChange }) {
+  const value = highlightValue(entry)
+  const name = highlightName(entry, projects, tiles)
+  const taken = new Set(others.map(highlightValue))
+  const choose = (next) => {
+    const at = next.indexOf(':')
+    onChange(at > 0 ? { kind: next.slice(0, at), ref: next.slice(at + 1) } : { kind: 'project', ref: '' })
+  }
+  const projectList = Array.isArray(projects) ? projects : []
+  return (
+    <div className={`adm-wv-field ${error ? 'has-error' : ''}`}>
+      <div className="adm-wv-label"><label htmlFor={id}>Show</label></div>
+      <select aria-describedby={`${id}-note`} aria-invalid={Boolean(error)} className="adm-select" id={id} onChange={(event) => choose(event.target.value)} value={value}>
+        <option value="">Choose a project or a service…</option>
+        {value && !name && <option value={value}>{entry.kind === 'project' ? 'A project' : 'A service tile'} that is no longer on the website</option>}
+        <optgroup label={projects === undefined ? 'Published projects (loading…)' : 'Published projects'}>
+          {projectList.map((project) => (
+            <option disabled={taken.has(`project:${project.slug}`)} key={project.slug} value={`project:${project.slug}`}>{project.title}</option>
+          ))}
+        </optgroup>
+        <optgroup label="Service tiles">
+          {(tiles ?? []).map((tile, index) => tile?.title && (
+            <option disabled={taken.has(`service:${index + 1}`)} key={index} value={`service:${index + 1}`}>{tile.title}</option>
+          ))}
+        </optgroup>
+      </select>
+      <p className={error ? 'adm-w-err' : 'adm-wv-note'} id={`${id}-note`}>
+        {error || (value && !name
+          ? 'Not on the website now: the website skips it and fills the place itself. Choose another or remove it.'
+          : 'Only what the website has: published projects and the service tiles. A project appears here once it is published.')}
+      </p>
+    </div>
+  )
+}
 
 // The QR code button brings its own library, loaded only with this page so
 // visitors of the public website never download it.
@@ -328,6 +374,8 @@ function WebsiteManagement() {
   const [mustReload, setMustReload] = useState([])
   const [hover, setHover] = useState(null)
   const [mobilePane, setMobilePane] = useState('edit')
+  // The published projects, for the highlights of the first screen.
+  const publishedProjects = usePortfolio()
   const [history, setHistory] = useState({ key: null, versions: [], hasMore: false, error: '', viewed: null })
   const [preview, setPreview] = useState(null)
   const [notice, setNotice] = useState('')
@@ -552,10 +600,8 @@ function WebsiteManagement() {
         }
       } catch (error) {
         const described = describeWebsiteError(error, { change: true })
-        let message = described.message
-        if (error?.status === 400 && websiteOptionalFields(key).some((name) => Object.hasOwn(content, name))) {
-          message = 'Not saved. If you changed the background video, the core values, the further pictures of a service or material, or the photo of a further service: the database may not have the update for them yet.'
-        }
+        const later = error?.status === 400 ? laterFieldsRefusal(key, content, docs[key].stored_draft) : null
+        const message = later ?? described.message
         results[key] = { ok: false, kind: described.kind, message }
         if (['unknown', 'conflict'].includes(described.kind)) setMustReload((current) => [...new Set([...current, key])])
       }
@@ -865,8 +911,14 @@ function WebsiteManagement() {
     return (
       <ul className={`adm-wv-grid ${isText ? 'is-text' : ''} is-${field.key}`} key={field.key}>
         {items.map((entry, index) => {
-          const name = entryTitle(section, field.key, values[index]) || listItemName(field, index)
-          const snippet = entrySnippet(section, field.key, values[index])
+          const isHighlight = section === 'home' && field.key === 'highlights'
+          const highlightTitle = isHighlight ? highlightName(values[index], publishedProjects, published?.services?.products) : ''
+          const name = isHighlight
+            ? highlightTitle || (values[index]?.ref ? 'No longer on the website' : 'Not chosen yet')
+            : entryTitle(section, field.key, values[index]) || listItemName(field, index)
+          const snippet = isHighlight
+            ? (values[index]?.kind === 'service' ? 'Service tile' : 'Published project')
+            : entrySnippet(section, field.key, values[index])
           const moreField = moreOf(photoField, index)
           const moreCount = moreField ? forms.photos[moreField].length : 0
           const changedHere = entryChanged(section, field.key, index) || (photoField && entryChanged('photos', photoField, index))
@@ -934,13 +986,15 @@ function WebsiteManagement() {
       <ul className="adm-wv-grid is-media">
         {spots.map(({ field, index }) => {
           const name = spotName(field, index)
-          const changedHere = entryChanged('photos', field, index)
-          const errorHere = entryHasError('photos', field, index)
+          const moreField = moreOf(field, index)
+          const moreCount = moreField ? forms.photos[moreField].length : 0
+          const changedHere = entryChanged('photos', field, index) || (moreField && changed.photos?.includes(moreField))
+          const errorHere = entryHasError('photos', field, index) || (moreField && moreHasError(moreField))
           return (
             <li key={`${field}-${index}`}>
               <button
                 aria-label={`Edit ${name}`}
-                className={`adm-wv-entry ${field === 'home_video' ? 'is-video' : ''} ${errorHere ? 'has-error' : ''}`}
+                className={`adm-wv-entry ${isVideoField(field) ? 'is-video' : ''} ${errorHere ? 'has-error' : ''}`}
                 onClick={() => openItem({ kind: 'spot', field, index })}
                 onMouseEnter={() => setHover(spotHighlight(field, index))}
                 onMouseLeave={() => setHover(null)}
@@ -949,6 +1003,7 @@ function WebsiteManagement() {
                 <span className="adm-wv-entry-pic">
                   <SpotPicture field={field} index={index} item={spotOf(field, index)} spot={spotLayout(field, index)} />
                   <SpotTag field={field} index={index} item={spotOf(field, index)} />
+                  {moreCount > 0 && <span className="adm-wv-more-n" title={`${moreCount} more ${moreCount === 1 ? 'picture' : 'pictures'}`}>+{moreCount}</span>}
                 </span>
                 <span className="adm-wv-entry-b"><span className="t">{name}</span></span>
                 {(changedHere || errorHere) && (
@@ -1054,7 +1109,19 @@ function WebsiteManagement() {
               renderField={renderField('photos')}
             />
           )}
-          {field.fields.map((sub) => renderField(section)(sub, `${field.key}.${index}.${sub.key}`, entry[sub.key], (value) => setEntry(sub.key, value)))}
+          {section === 'home' && field.key === 'highlights'
+            ? (
+              <HighlightPicker
+                entry={entry}
+                error={errors[section]?.[`${field.key}.${index}.ref`] || errors[section]?.[`${field.key}.${index}.kind`]}
+                id={`website-home-highlights-${index}`}
+                onChange={(next) => setValue(section, field.key, items.map((current, position) => (position === index ? next : current)))}
+                others={items.filter((_, position) => position !== index)}
+                projects={publishedProjects}
+                tiles={published?.services?.products}
+              />
+            )
+            : field.fields.map((sub) => renderField(section)(sub, `${field.key}.${index}.${sub.key}`, entry[sub.key], (value) => setEntry(sub.key, value)))}
           {!field.fixed && (
             <div className="adm-wv-row">
               <button aria-label={`Move ${field.item.toLowerCase()} ${index + 1} up`} className="adm-btn adm-btn-soft adm-btn-sm" disabled={index === 0} onClick={() => move(-1)} type="button">
@@ -1088,9 +1155,29 @@ function WebsiteManagement() {
       heading = spotName(item.field, index)
       highlight = spotHighlight(item.field, index)
       const onChange = (next) => setValue('photos', item.field, spots.map((current, position) => (position === index ? next : current)))
-      body = item.field === 'home_video'
-        ? <VideoEditor errors={errors.photos ?? {}} field={field} idPrefix="website-home_video-0" item={spots[0]} onChange={onChange} path="home_video" renderField={renderField('photos')} />
-        : <PhotoEditor errors={errors.photos ?? {}} field={field} idPrefix={`website-${item.field}-${index}`} index={index} item={spots[index]} name={spotName(item.field, index)} onChange={onChange} path={item.field} renderField={renderField('photos')} spot={spotLayout(item.field, index)} />
+      const moreField = moreOf(item.field, index)
+      body = isVideoField(item.field)
+        ? <VideoEditor errors={errors.photos ?? {}} field={field} idPrefix={`website-${item.field}-0`} item={spots[0]} onChange={onChange} path={item.field} renderField={renderField('photos')} />
+        : (
+          <>
+            <PhotoEditor errors={errors.photos ?? {}} field={field} idPrefix={`website-${item.field}-${index}`} index={index} item={spots[index]} name={spotName(item.field, index)} onChange={onChange} path={item.field} renderField={renderField('photos')} spot={spotLayout(item.field, index)} />
+            {moreField && (
+              <MorePhotosEditor
+                errors={errors.photos ?? {}}
+                field={photoFieldOf(moreField)}
+                idPrefix={`website-${moreField}`}
+                items={forms.photos[moreField]}
+                onAdd={(added) => setForms((current) => ({
+                  ...current,
+                  photos: { ...current.photos, [moreField]: [...current.photos[moreField], added] },
+                }))}
+                onChange={(next) => setValue('photos', moreField, next)}
+                path={moreField}
+                renderField={renderField('photos')}
+              />
+            )}
+          </>
+        )
     }
     const block = blocks.find((entry) => entry.key === blockKey)
     return { heading, body, step, highlight, block }

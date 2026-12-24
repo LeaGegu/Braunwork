@@ -52,7 +52,7 @@ const morePhotoLists = (section, tileName, extra = {}) => Array.from({ length: w
   fields: photoSpotFields,
   ...extra,
 }))
-// The one video spot (behind the Home headline).
+// A video spot (behind the Home headline, behind Process).
 const videoSpotFields = [
   { key: 'video', label: 'Video', media: 'video' },
   {
@@ -70,7 +70,7 @@ const videoSpotFields = [
 const pageDefinitions = {
   home: {
     title: 'Home',
-    description: 'The top of the website: the big heading over the background video or the large photos, and the three cards below it.',
+    description: 'The top of the website: the big heading over the background video or the large photos, and highlights 2 to 4 after it.',
     fields: [
       { key: 'hero_script', label: 'Small line at the very top', help: 'In the decorative script above the company name, for example “Since 2019”. May be left empty.' },
       { key: 'hero_kicker', label: 'Line above the big heading', help: 'For example “Braunwork Builders Corporation”.' },
@@ -88,19 +88,31 @@ const pageDefinitions = {
       {
         key: 'slides',
         label: 'Captions of the large photos',
-        help: 'One caption for each of the four large photos, in the order they appear.',
+        help: 'One caption for each of the four large photos, in the order they appear. A caption shows with the big heading; while a highlight is on screen it is hidden, so it never reads as the highlight’s name.',
         item: 'Photo',
         fields: [{ key: 'caption', label: 'Caption' }],
       },
       {
+        // No longer shown on the website (W5, 2026-12-24): the highlights
+        // below took their place. Kept in the stored document, not edited.
         key: 'cards',
-        label: 'Three cards',
-        help: 'Each card leads to the Services section. Its title and text are typed here on their own, separate from the Services tiles.',
+        label: 'Three cards (no longer shown)',
+        help: 'Earlier cards of the first screen. The highlights took their place.',
         item: 'Card',
         fields: [
           { key: 'label', label: 'Small label' },
           { key: 'title', label: 'Title' },
           { key: 'description', label: 'Description' },
+        ],
+      },
+      {
+        key: 'highlights',
+        label: 'Highlights 2 to 4',
+        help: 'Choose what the first screen shows after the big heading: a published project or a service tile. Places you leave open are filled in by the website: the newest published projects first, then the service tiles.',
+        item: 'Highlight',
+        fields: [
+          { key: 'kind', label: 'Kind', options: { project: 'A published project', service: 'A service tile' } },
+          { key: 'ref', label: 'Which one' },
         ],
       },
     ],
@@ -284,6 +296,22 @@ const pageDefinitions = {
         Array.from({ length: websiteOtherServiceSpots }, (_, index) => `Other service ${index + 1}`),
         { help: 'One photo for each further service, in the order of their names. Until a photo is published, a sample photo that fits the name is shown.' },
       ),
+      {
+        key: 'process_video',
+        label: 'Process: background video',
+        help: 'A short video behind the Process section. It plays without sound and repeats. While there is none, the section photo is shown.',
+        item: 'Video',
+        names: ['Background video'],
+        fields: videoSpotFields,
+      },
+      {
+        key: 'about_team_more',
+        label: 'Team: more pictures',
+        item: 'Picture',
+        more: true,
+        fields: photoSpotFields,
+        help: 'Further pictures in the team frame of the About page, after the team photo. Visitors step through them and can open them full screen. Describe what a picture shows, without names or positions.',
+      },
     ],
   },
 }
@@ -406,13 +434,17 @@ export const websiteTabOrder = Object.freeze(['home', 'about', 'services', 'mate
 // video) are stored together in the Photos document, but each tab shows
 // the ones of its own section (its "Photos" part).
 export const websiteSectionTabs = Object.freeze(websiteTabOrder.filter((key) => key !== 'photos'))
+// Photos fields that the stored document still holds but the website no
+// longer shows, so no tab lists them (the photos of the Home cards, which
+// gave their place to the highlights, W5, 2026-12-24).
+export const websiteRetiredPhotoFields = Object.freeze(['home_cards'])
 const moreFieldsOf = (section) => Array.from({ length: websiteMorePhotos[section].tiles }, (_, index) => websiteMorePhotosField(section, index))
 export const websiteSectionPhotoFields = Object.freeze({
-  home: Object.freeze(['home_video', 'home_slides', 'home_cards']),
-  about: Object.freeze(['about']),
+  home: Object.freeze(['home_video', 'home_slides']),
+  about: Object.freeze(['about', 'about_team_more']),
   services: Object.freeze(['services', ...moreFieldsOf('services'), 'services_other']),
   materials: Object.freeze(['materials', ...moreFieldsOf('materials')]),
-  process: Object.freeze(['process']),
+  process: Object.freeze(['process_video', 'process']),
   reviews: Object.freeze(['reviews']),
   contact: Object.freeze(['contact']),
 })
@@ -428,7 +460,7 @@ export function shownWebsiteFields(docKey, section) {
 
 // What the photos part of a tab is called.
 export function photosPartLabel(section) {
-  return (websiteSectionPhotoFields[section] ?? []).includes('home_video') ? 'Photos & video' : 'Photos'
+  return (websiteSectionPhotoFields[section] ?? []).some(isVideoField) ? 'Photos & video' : 'Photos'
 }
 
 export function fieldLabel(docKey, fieldKey) {
@@ -440,9 +472,17 @@ export function isPhotoList(field) {
   return field.input === 'list' && field.fields.some((sub) => sub.input === 'photo')
 }
 
+// The video spots of the Photos document.
+export const websiteVideoFields = Object.freeze(['home_video', 'process_video'])
+export function isVideoField(field) {
+  return websiteVideoFields.includes(field)
+}
+
 // The list of further pictures that belongs to one spot of a photo list
-// (tile 2 of 'services' has 'services_more_2'); null where there is none.
+// (tile 2 of 'services' has 'services_more_2', the team photo of About has
+// 'about_team_more'); null where there is none.
 export function morePhotosFieldOf(photoField, index) {
+  if (photoField === 'about' && index === 3) return 'about_team_more'
   const set = Object.hasOwn(websiteMorePhotos, photoField) ? websiteMorePhotos[photoField] : null
   return set && index >= 0 && index < set.tiles ? websiteMorePhotosField(photoField, index) : null
 }
@@ -653,6 +693,9 @@ export function summarizeWebsiteValue(field, value) {
       const item = value[0]
       return item?.video ? `Uploaded video${item.alt ? ` (${item.alt})` : ''}` : 'No video'
     }
+    if (field.key === 'highlights') {
+      return value.map((item) => `${item?.kind === 'service' ? 'Service tile' : 'Project'} ${item?.ref ?? ''}`.trim()).join(' · ')
+    }
     const first = field.fields.find((sub) => sub.input !== 'checkbox')
     return value.map((item) => {
       const text = String(item?.[first.key] ?? '')
@@ -703,6 +746,28 @@ export function contentToSave(docKey, form, storedDraft) {
     }
   }
   return content
+}
+
+// A refused save that changes a field added to the rules later: the
+// database may not have the update for it yet. The message names only the
+// later fields this save changes, in plain words; null when it changes none.
+function laterFieldWords(key) {
+  if (key === 'highlights') return 'the highlights of the first screen'
+  if (key.startsWith('core_values')) return 'the core values'
+  if (key === 'home_video') return 'the Home background video'
+  if (key === 'process_video') return 'the Process background video'
+  if (key === 'about_team_more') return 'the further team pictures'
+  if (/^(services|materials)_more_/.test(key)) return 'the further pictures of a service or material'
+  if (key === 'services_other') return 'the photo of a further service'
+  return 'a newer part of this section'
+}
+export function laterFieldsRefusal(docKey, content, storedDraft) {
+  const words = [...new Set(websiteOptionalFields(docKey)
+    .filter((key) => Object.hasOwn(content ?? {}, key) && !sameValue(content[key], storedDraft?.[key]))
+    .map(laterFieldWords))]
+  if (!words.length) return null
+  const list = words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`
+  return `Not saved. You changed ${list}: the database may not have that update yet. Everything else can be saved; the change stays in the form.`
 }
 
 // The sections whose photos (or video) differ between two Photos documents.

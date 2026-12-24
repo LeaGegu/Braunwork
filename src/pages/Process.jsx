@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useContext, useRef, useState } from 'react'
 import SampleTag from '../components/SampleTag.jsx'
+import { SiteVideoUrlContext } from '../components/siteVideoUrlContext.js'
+import { useHeroVideo } from '../components/useHeroVideo.js'
 import { useSiteContent } from '../components/useSiteContent.js'
 import { useSitePhotos } from '../components/useSitePhotos.js'
 import Fx from '../site/Fx.jsx'
@@ -7,11 +9,21 @@ import Heading from '../site/Heading.jsx'
 import { navLabel } from '../site/navItems.js'
 import { twoDigits } from '../site/siteLogic.js'
 
-// The steps on one numbered line over the section's photo: choose a step
-// in the line, or go through them with the two arrows.
+// The steps on one numbered line over the section's photo (or, once one is
+// published, its silent video, W5): choose a step in the line, or go
+// through them with the two arrows. The video behaves like the Home one:
+// it plays while the section is on screen, never for a visitor who asked
+// for less motion (they get its still picture and a Play button), and the
+// photo shows when it cannot be loaded.
 function Process() {
-  const { process } = useSiteContent()
+  const { process, photos } = useSiteContent()
   const [sectionPhoto] = useSitePhotos('process')
+  const videoUrls = useContext(SiteVideoUrlContext)
+  const uploaded = photos?.process_video?.[0]
+  const urls = uploaded?.video ? videoUrls(uploaded.video) : null
+  const film = urls?.src ? { src: urls.src, poster: urls.poster, caption: uploaded.caption, label: uploaded.alt } : null
+  const videoRef = useRef(null)
+  const video = useHeroVideo(videoRef, film)
   const steps = process.steps
   const [chosen, setChosen] = useState(0)
   const current = chosen < steps.length ? chosen : 0
@@ -20,7 +32,23 @@ function Process() {
   return (
     <section className="scene pr16 bw-proc-grid" id="process">
       <div className="bg">
-        <img alt={sectionPhoto.photo.alt} loading="lazy" src={sectionPhoto.photo.src} style={{ objectPosition: sectionPhoto.position }} />
+        {video.active ? (
+          <video
+            ref={videoRef}
+            aria-label={film.label || 'Background video'}
+            className="bw-proc-video"
+            disablePictureInPicture
+            loop
+            muted
+            onError={video.onError}
+            playsInline
+            poster={film.poster || undefined}
+            preload="none"
+            src={film.src}
+          />
+        ) : (
+          <img alt={sectionPhoto.photo.alt} loading="lazy" src={sectionPhoto.photo.src} style={{ objectPosition: sectionPhoto.position }} />
+        )}
       </div>
       <div className="w sin">
         <Fx className="ph16 hb24 bw-pcard">
@@ -68,7 +96,16 @@ function Process() {
           </div>
         </Fx>
       </div>
-      <SampleTag className="src" compact photo={sectionPhoto.photo} />
+      {video.active ? (
+        <div aria-label="Background video" className="vc bw-proc-film" role="group">
+          {film.caption && <span className="cap">{film.caption}</span>}
+          <button aria-pressed={video.held} onClick={video.toggle} type="button">
+            {video.held ? 'Play video' : 'Pause video'}
+          </button>
+        </div>
+      ) : (
+        <SampleTag className="src" compact photo={sectionPhoto.photo} />
+      )}
     </section>
   )
 }
