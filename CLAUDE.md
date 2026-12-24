@@ -1417,6 +1417,16 @@ decisions: `PROJECT_DECISIONS.md`, "Asset integration: decisions of
   photos without the owner asking.
 - **Staff pictures (owner, 2026-12-24):** the staff agree to appear;
   no names, positions or sentences about them on the website.
+- **About and Contact pictures (2026-12-25, 03:48 PHT, at the owner's
+  request):** the top picture of the About page is Joie's arched
+  mirrors (C042, trimmed on a copy; part to keep in view: top) and the
+  Contact background is the Modular Kitchen set's kitchen seen from
+  the end of the island (B046), both published through Website
+  Management; copies in `Documents\Braunwork website
+  uploads\2026-12-25 about-contact`. **Never remove or replace them
+  without the owner asking.** Details: `PROJECT_STATUS.md`, "One-line
+  place names in the first screen's strip; About and Contact pictures
+  replaced".
 - **Needs a database change:** a video behind Process, the Home
   cards 2 to 4 chosen in Website Management (only from what the site
   has) and several team pictures on About are built since that evening
@@ -2579,7 +2589,9 @@ only for work that is implemented and verified.
 8. Public content (reviews, services copy) not yet verified with the company;
    the page sections still use labelled sample stock photos, except
    Services and Materials since 2026-12-24 (company pictures; the
-   clients' agreement and the material names not confirmed); the
+   clients' agreement and the material names not confirmed) and the
+   About page's top picture and the Contact background since
+   2026-12-25 (a Joie picture and a service kitchen); the
    Portfolio has one real project since 2026-12-15 (photos cut from the
    company profile, the client's agreement not confirmed);
    `src/data/projects.js` is empty. The Home video (since 2026-12-24

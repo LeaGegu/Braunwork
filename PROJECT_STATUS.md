@@ -5417,6 +5417,67 @@ photos).
 - The clients' agreement to show the films is not confirmed (as for
   their photos). The Mall of Asia condo is parked.
 
+## One-line place names in the first screen's strip; About and Contact pictures replaced — 2026-12-25 (early morning); the two pictures PUBLISHED through the page at the owner's request (03:48 PHT); the code change not committed yet
+
+- **The owner's request (screenshot of the strip under the first
+  screen):** "fix 2 and 3 no matter how long the text it should be one
+  line so it is easy for the eyes. also about braunwork background
+  replace the sample image with our actual project and also on the
+  contact replace the background with our service photos".
+- **Strip (code, this PC):** a card's number and a project's place
+  stay on one line. `StripNumber` in `src/pages/Home.jsx` shows the
+  longest form of the place that fits: the whole place, else its last
+  parts (`placeNames` in `src/site/siteLogic.js`: "Bonifacio High
+  Street, BGC, Taguig City" → "BGC, Taguig City" → "Taguig City");
+  hidden copies of each form measure what fits, and a line that is
+  still too long ends in "…" (`src/styles/site.css`, `.s1 .hero .chp
+  .n`, letter spacing .12em instead of .16em there). The whole place
+  is on the card itself and in the tooltip. Seen in a hidden test
+  browser: at 1440 px "02 · Greenhills Promenade, San Juan City", "03
+  · BGC, Taguig City", "04 · BGC, Taguig City"; at 1280 px "02 · San
+  Juan City"; at 390 px only the number (as before); every label one
+  line, nothing wider than the window. Tests: frontend, shared and
+  tools 320/320 (new test for `placeNames`); lint clean; browser
+  checks 671/671 (25 + 276 + 21 + 66 + 146 + 70 + 37 + 30).
+- **Pictures (Claude Code's choices, shown to the owner as previews on
+  the real pages first; the owner answered "yes, open the window and
+  publish both pictures"):**
+  - About → "Main photo" (the picture at the top of the About page,
+    the labelled sample house front until then): Joie's arched mirrors
+    in the fluted walnut wall (picture code C042), on a copy trimmed
+    to 4:5 so the shop's menu board at the right edge is gone (the
+    shop's wall lettering still shows faintly, reversed, in one
+    mirror); description "Arched mirrors set into a fluted walnut
+    wall, lit by globe lights"; part to keep in view: top (so a phone
+    keeps the arches).
+  - Contact → "Background photo" (the labelled sample dark kitchen
+    until then): the arched kitchen of the Modular Kitchen set, seen
+    from the end of the island (B046; not B042, which is the tile's
+    own picture and would show twice on the page); no description
+    (decorative, as before).
+  - Upload copies in `Documents\Braunwork website uploads\2026-12-25
+    about-contact` on this PC, outside the repository; the company's
+    folder was only read.
+- **How:** a separate Edge window with a throwaway profile; the owner
+  signed in themselves (03:47 PHT); Claude Code clicked. Preview &
+  publish listed nothing before the change. Uploaded and saved as a
+  draft (03:47:47–03:47:59 PHT, "Photos saved" after each); the public
+  content unchanged by the draft (compared); the preview looked at
+  (About and Contact); **published at 03:48:41 PHT** with "Publish all
+  photos" after its question named "Goes live: About, Contact." and
+  nothing else. Signed out, window closed 03:48:56 PHT.
+- **Checked right after, without a login:** the other eight documents
+  unchanged; of the photo fields only `about` and `contact` changed,
+  and in `about` only the first place; both new pictures answer 200 as
+  WebP; the public About page and Contact section (1440 and 390 px)
+  show them, without the "Sample" label, no page errors. The replaced
+  sample photos are built into the code and stay there as the
+  fallback.
+- **Open:** the client's agreement for the Joie picture, as for its
+  other published photos. "Public" means this PC's development site.
+  The About page's second photo (the first core value panel) and the
+  Vision background are still labelled samples or project photos.
+
 ## Next steps
 
 - **2026-12-25 (night):** project films ("Watch the film") are built,

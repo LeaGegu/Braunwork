@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useRef, useState } from 'react'
+import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import SampleTag from '../components/SampleTag.jsx'
 import { SiteVideoUrlContext } from '../components/siteVideoUrlContext.js'
@@ -8,7 +8,7 @@ import { useSiteContent } from '../components/useSiteContent.js'
 import { useSitePhotos } from '../components/useSitePhotos.js'
 import { portfolioFacts, portfolioPhotoUrl, portfolioProjectPath } from '../data/portfolio.js'
 import { useMotion } from '../site/motion.js'
-import { heroHighlights, stripNames, twoDigits } from '../site/siteLogic.js'
+import { heroHighlights, placeNames, stripNames, twoDigits } from '../site/siteLogic.js'
 import { SitePreviewContext } from '../site/sitePreviewContext.js'
 
 // How long one card of the first screen stays before the next one.
@@ -221,7 +221,7 @@ function Home({ heroVideo: builtInVideo = null }) {
                 return (
                   <button aria-pressed={current === place} data-t={place} key={place} onClick={() => choose(place)} type="button">
                     <i />
-                    <span className="n">{twoDigits(place + 1)}{note && note !== name ? <em> · {note}</em> : null}</span>
+                    <StripNumber note={note && note !== name ? note : ''} number={twoDigits(place + 1)} />
                     <strong>{name}</strong>
                   </button>
                 )
@@ -250,6 +250,47 @@ function Home({ heroVideo: builtInVideo = null }) {
         </div>
       )}
     </>
+  )
+}
+
+// A card's number in the strip with the project's place, on one line: when
+// the whole place does not fit, it is named by its last parts ("BGC, Taguig
+// City", see placeNames), and a line still too long ends in "…" (site.css).
+// The whole place is on the card itself and in the tooltip. Hidden copies of
+// each version tell which one fits.
+function StripNumber({ note, number }) {
+  const line = useRef(null)
+  const names = useMemo(() => placeNames(note), [note])
+  const [level, setLevel] = useState(0)
+
+  useLayoutEffect(() => {
+    const element = line.current
+    if (!element || names.length < 2) return undefined
+    let live = true
+    const fit = () => {
+      if (!live) return
+      const widths = [...element.querySelectorAll('[data-measure]')].map((copy) => copy.offsetWidth)
+      const found = widths.findIndex((width) => width <= element.clientWidth)
+      setLevel(found === -1 ? widths.length - 1 : found)
+    }
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null
+    observer?.observe(element)
+    document.fonts?.ready?.then(fit)
+    return () => {
+      live = false
+      observer?.disconnect()
+    }
+  }, [names])
+
+  const shown = names[Math.min(level, names.length - 1)]
+  return (
+    <span className="n" ref={line} title={names.length > 1 ? note : undefined}>
+      {number}
+      {shown ? <em> · {shown}</em> : null}
+      {names.length > 1 && names.map((name) => (
+        <span aria-hidden="true" className="bw-measure" data-measure="" key={name}>{number} · {name}</span>
+      ))}
+    </span>
   )
 }
 

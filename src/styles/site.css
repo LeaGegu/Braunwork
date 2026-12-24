@@ -331,6 +331,10 @@ html.bw-dark-page body { background: #141211; }
 .s1 .hero .chp strong { font: 400 19px/1.15 var(--head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s1 .hero .chp [data-t]:hover, .s1 .hero .chp [data-t][aria-pressed="true"] { color: var(--tx); }
 .s1 .hero .chp [data-t]:focus-visible { outline: 2px solid var(--tp); outline-offset: -2px; }
+/* The number and place of a card stay on one line: StripNumber (Home.jsx)
+   shortens a place to what fits, measured with hidden copies. */
+.s1 .hero .chp .n { position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .12em; }
+.s1 .hero .chp .bw-measure { position: absolute; left: 0; top: 0; width: max-content; visibility: hidden; pointer-events: none; }
 @keyframes r13zoom { from { transform: scale(1); } to { transform: scale(1.035); } }
 @media (prefers-reduced-motion: reduce) { .bw-site.js.s1 .hero .cd:not([data-hidden]) > * { animation: none; } }
 @media (max-width: 900px) {

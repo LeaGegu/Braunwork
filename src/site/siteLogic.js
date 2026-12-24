@@ -122,6 +122,15 @@ export function stripNames(services) {
   return names.map((name) => String(name ?? '').trim()).filter(Boolean)
 }
 
+// The ways to name a place, from the whole name to its last part:
+// "Bonifacio High Street, BGC, Taguig City" gives the whole name, then
+// "BGC, Taguig City", then "Taguig City". The strip under the first
+// screen shows the longest one that fits on one line.
+export function placeNames(location) {
+  const parts = String(location ?? '').split(',').map((part) => part.trim()).filter(Boolean)
+  return parts.map((_, index) => parts.slice(index).join(', '))
+}
+
 // A project description as the page shows it: a short first paragraph
 // stands as the lead line, the rest as ordinary paragraphs.
 export function splitDescription(description) {

@@ -7,6 +7,7 @@ import {
   inquiryPickFor,
   matchSwatches,
   materialPickFor,
+  placeNames,
   splitDescription,
   stripNames,
 } from './siteLogic.js'
@@ -97,6 +98,18 @@ test('the moving line leaves out names too long for it', () => {
   assert.ok(names.includes('Modular Kitchen'))
   assert.ok(names.includes('Interior Fit-out'))
   assert.ok(!names.includes('2D & 3D Design Layout and Visualization'))
+})
+
+test('a place can be named from its whole name down to its last part', () => {
+  assert.deepEqual(placeNames('Bonifacio High Street, BGC, Taguig City'), [
+    'Bonifacio High Street, BGC, Taguig City',
+    'BGC, Taguig City',
+    'Taguig City',
+  ])
+  assert.deepEqual(placeNames(' Greenhills Promenade ,San Juan City '), ['Greenhills Promenade, San Juan City', 'San Juan City'])
+  assert.deepEqual(placeNames('Pasig City'), ['Pasig City'])
+  assert.deepEqual(placeNames(', ,'), [])
+  assert.deepEqual(placeNames(null), [])
 })
 
 test('a short first paragraph becomes the lead of a project description', () => {
