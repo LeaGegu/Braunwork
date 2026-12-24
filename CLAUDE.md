@@ -179,7 +179,8 @@ one project record.
   for the Activity history (A1) that night, for the inquiry email (M2)
   on 2026-12-17, for the Build Journey (P3) on 2026-12-23, for
   its switch and descriptions (P4) that night and for the website's
-  further pictures (W4) on 2026-12-24; a
+  further pictures (W4) on 2026-12-24 and for the highlights,
+  Process video and team pictures (W5) that evening; a
   further run needs the owner's new approval, see "Commands"),
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generators, rehearsals and stack checks for the W2,
@@ -264,8 +265,8 @@ one project record.
   (`--from=P24`; done 2026-12-23, `COMMIT` 23:01 PHT); P26/P27 are
   the website's further pictures W4 (`--from=P26`; done 2026-12-24,
   `COMMIT` 08:54 PHT); P28/P29 are W5, the highlights, the Process
-  video and the team pictures (`--from=P28`; prepared, NOT approved,
-  not run). On a real
+  video and the team pictures (`--from=P28`; done 2026-12-24,
+  `COMMIT` 17:56 PHT). On a real
   run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
@@ -1409,10 +1410,10 @@ decisions: `PROJECT_DECISIONS.md`, "Asset integration: decisions of
   cards 2 to 4 chosen in Website Management (only from what the site
   has) and several team pictures on About are built since that evening
   (see "Website highlights, Process video, team pictures (W5)"; its
-  script is not run yet); project videos played on a click and a
+  script is on the shared database since 17:56 PHT); project videos played on a click and a
   caption per project picture are not built (a later script, P5).
 
-## Website highlights, Process video, team pictures (W5) — built and tested on this PC (2026-12-24, evening); database script PROPOSED / NOT APPROVED, not run on the shared database; not committed yet
+## Website highlights, Process video, team pictures (W5) — built and tested on this PC (2026-12-24, evening); SQL applied on the shared database (2026-12-24, 17:56 PHT); committed on `arvin` (`eb919ad`), not pushed
 
 Details: `PROJECT_STATUS.md`, "Highlights of the first screen, a video
 behind Process, more team pictures (W5)"; decisions:
@@ -1432,11 +1433,16 @@ behind Process, more team pictures (W5)"; decisions:
   `photos.process_video` (one video spot), `photos.about_team_more`
   (0–7 photo spots). No size limit change. A refused save names the
   later fields it changes (`laterFieldsRefusal`).
-- **The shared database does not have W5:** a highlight, a Process
-  video or a team picture is refused there with a plain message;
-  everything else saves.
-- **SQL (PROPOSED / NOT APPROVED; never run it on the shared database
-  without the owner's approval and their own paste):**
+- **The shared database has W5 since 2026-12-24 (17:56 PHT)**, so
+  highlights, a Process video and team pictures can be saved on the
+  live system (none is yet); the local baseline does not have it (a
+  save there is refused with a plain message; everything else saves).
+- **SQL (approved by the owner and applied on the shared database on
+  2026-12-24, so both files are final now, like the W4 files: never
+  edit or regenerate them, and never change `w5-inputs.json`; the
+  rollback has never run there and needs its own approval; the header
+  inside still reads "PROPOSED / NOT APPROVED": they were applied
+  exactly as pinned, so that text stays):**
   `backend/sql/w5_website_highlights_video_team.sql` (SHA-256
   `1defec52abcf51bd415a1312ae470d012e7d4a35030a8986fa03bdb2f722871d`,
   final `COMMIT` on line 963) and its rollback (`ee9a8a71…6fe7`),
@@ -1447,6 +1453,16 @@ behind Process, more team pictures (W5)"; decisions:
   (`--from=P28`); `LOCAL_EXPECTED.afterW5` `51ed2302…a80931`.
   Rehearsals: `rehearse-w5.mjs` (103 checks) and `stack-check-w5.mjs`
   (65 checks) on a `bw-rehearsal-db` brought to the W4 state.
+- **Shared stage, 2026-12-24, 17:54–17:57 PHT: PASS**
+  (`--from=P28` in a console window the owner typed into; asked with
+  the script explained, the owner answered "okay, continue" and pasted
+  the connection string). P0: same database as after W4
+  (`f66326cf…`), backup saved; P28 dry run 0 errors, `ROLLBACK`; P29
+  `COMMIT` about 17:56:29 PHT, only the rule and the two functions
+  changed, every row and right unchanged, 13 accepted and the 15
+  expected refusals. Shared structure after W5: `6ca24ac9…3e1f90a15e`
+  (the same two known lines differ from the rehearsed `51ed2302…`).
+  Details: `PROJECT_STATUS.md`, "Shared stage for W5".
 - **Content rules:** choosing highlights, uploading the Process clip
   and uploading team pictures change the live website: only when the
   owner asks; team pictures one by one with the owner's approval; no
@@ -2498,6 +2514,13 @@ only for work that is implemented and verified.
     on the live system; uploads are re-encoded, not malware-scanned;
     replaced photo files are never deleted. See "Website more
     pictures (W4)".
+20. **Website highlights, Process video, team pictures (W5),
+    2026-12-24:** built and tested on this PC; its script is **on the
+    shared database since 17:56 PHT** (every phase as expected).
+    Nothing has been chosen or uploaded through it on the live system
+    yet; team pictures need the owner's one-by-one approval; uploads
+    are re-encoded, not malware-scanned. See "Website highlights,
+    Process video, team pictures (W5)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

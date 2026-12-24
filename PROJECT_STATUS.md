@@ -4754,7 +4754,7 @@ decisions of 2026-12-24 (afternoon)".
   pictures on About**, **project videos played on a click** and **a
   caption per project picture**.
 
-## Highlights of the first screen, a video behind Process, more team pictures (W5) — built and tested on this PC (2026-12-24, afternoon and evening); database script W5 PROPOSED, not approved, not run; not committed yet
+## Highlights of the first screen, a video behind Process, more team pictures (W5) — built and tested on this PC (2026-12-24, afternoon and evening); database script W5 applied on the shared database (2026-12-24, 17:56 PHT); committed on `arvin` (`eb919ad`), not pushed
 
 **Why.** The owner's requests of that afternoon: the kickoff footage
 behind Process (the asset brief: "Process background only"), "on the
@@ -4810,16 +4810,23 @@ shared database, uploading anything or publishing**.
 - **Backend:** no backend file changed; `photoIdsOf` and `videoIdsOf`
   walk every list, so a published Process video or team picture is
   served by the existing public routes and a draft one is not.
-- **On the live system today:** the shared database does not have W5,
-  so a highlight, a Process video or a team picture is refused there
-  with that plain message; everything else saves as before. Looked at
+- **On the live system:** until 17:56 PHT on 2026-12-24 the shared
+  database did not have W5, and a highlight, a Process video or a team
+  picture was refused there with that plain message. **Since the script
+  ran (see "Shared stage for W5" below) they can be saved there.**
+  Nobody has saved one yet. Before the run, looked at
   on this PC's development site with the real published content
   (hidden test browser, look only, about 17:15 PHT, 1440 and 390 px):
   highlights Valle Verde Residence, Modular Kitchen, Closet, each with
   its published picture; the Home video plays; Process shows its
   photo; no page error, no sideways scrolling.
-- **Database script (PROPOSED / NOT APPROVED, not run anywhere but
-  throwaway containers):** `backend/sql/w5_website_highlights_video_team.sql`
+- **Database script (approved by the owner and applied on the shared
+  database on 2026-12-24, 17:56 PHT; both files are final: never edit
+  or regenerate them, and never change `w5-inputs.json`; a later change
+  of the rules needs a new, separately reviewed and approved migration;
+  the header inside both files still reads "PROPOSED / NOT APPROVED":
+  they were applied exactly as pinned, so that text stays; the rollback
+  has never run there and needs its own approval):** `backend/sql/w5_website_highlights_video_team.sql`
   (SHA-256 `1defec52abcf51bd415a1312ae470d012e7d4a35030a8986fa03bdb2f722871d`,
   963 lines, final `COMMIT` on line 963) and
   `w5_website_highlights_video_team_rollback.sql` (`ee9a8a71…6fe7`,
@@ -4870,6 +4877,37 @@ shared database, uploading anything or publishing**.
   database: `rehearse-w4.mjs` after its change (database-free run and
   lint only).
 
+### Shared stage for W5, 2026-12-24, 17:54–17:57 PHT: PASS
+
+`node tools/shared-db/apply.mjs --from=P28` in a console window the
+owner typed into. Asked with the script explained, the owner answered
+"okay, continue" and pasted the connection string themselves.
+
+- **P0:** the same database as after the W4 stage (structure
+  `f66326cf…d0a03ab800`, roles unchanged); backup saved (31 tables);
+  nothing waiting or locked. Row counts differ from the morning only by
+  the day's own work (project drafts, website publishing).
+- **P28:** readiness and the existing checks as expected (the two
+  expected refusals of the morning); dry run 0 errors, `ROLLBACK`
+  (2.2 s); the W5 snapshot, the structure export and every row count
+  unchanged afterwards.
+- **P29:** `COMMIT` at about 17:56:29 PHT (2.1 s). Only the field-name
+  rule (the three new names) and the text of the two functions changed
+  (md5 `b2a3c7e5…`, `b0467049…`; owner and rights as before); every
+  other function, table, role, membership, schema right, the nine
+  published documents and all 31 tables' rows unchanged. The existing
+  checks passed and were rolled back; the W5 rules asked read-only: 13
+  accepted, exactly the 15 expected refusals, the rights as designed
+  (only the service role saves). 9 export lines replaced by 9; roles
+  export unchanged. Shared structure after W5:
+  `6ca24ac9…3e1f90a15e` (differs from the rehearsed `51ed2302…` in the
+  same two known lines, compared line by line).
+- **Right after, through the owner's running backend (look only):** the
+  content route answers with the nine documents, no new field stored
+  yet; an unknown photo and video 404; the admin routes 401.
+- A second run is refused by the readiness check and needs the owner's
+  new approval anyway.
+
 ### Decisions that were Claude Code's (the owner can overrule each)
 
 - A highlight names a published project by its public address and a
@@ -4887,8 +4925,7 @@ shared database, uploading anything or publishing**.
 
 ### Not done, not verified
 
-- The script on the shared database (needs the owner's approval and
-  their own paste in the runner window), then uploading the Process
+- Uploading the Process
   clip (cut that afternoon, outside the repository), choosing
   highlights and any team picture: each a live change, only when the
   owner asks; team pictures one by one with the owner's approval.
@@ -4899,9 +4936,9 @@ shared database, uploading anything or publishing**.
 - **2026-12-24 (evening):** the highlights of the first screen, a
   video behind Process and more team pictures are built and tested on
   this PC (see "Highlights of the first screen, a video behind
-  Process, more team pictures (W5)"). Next: the owner's approval to
-  run the script W5 on the shared database (`--from=P28`, their own
-  paste); after it, and only when the owner asks, upload the Process
+  Process, more team pictures (W5)"); committed on `arvin`
+  (`eb919ad`, not pushed); the script W5 is on the shared database
+  since 17:56 PHT. Next, only when the owner asks: upload the Process
   clip, choose highlights, and team pictures approved one by one.
 - **2026-12-24 (afternoon):** the full-screen view of the service
   pictures is fixed (not committed yet), the Home video is the cut

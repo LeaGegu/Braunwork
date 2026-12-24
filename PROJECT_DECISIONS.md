@@ -1246,4 +1246,8 @@ decisions:
   - Project videos played on a click and a caption per project picture
     are a later, separate script (P5).
 - **Script W5** (`backend/sql/w5_website_highlights_video_team.sql`,
-  SHA-256 `1defec52…2871d`): built like W4, PROPOSED, not approved.
+  SHA-256 `1defec52…2871d`): built like W4. Asked with the script
+  explained, the owner answered "okay, continue" and pasted the
+  connection string in the runner window themselves; applied on the
+  shared database on 2026-12-24 (`COMMIT` about 17:56:29 PHT), every
+  phase as expected.
