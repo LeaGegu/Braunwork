@@ -5247,8 +5247,177 @@ new Before / After description; unticking the S01 crop from the
 gallery. Trade-off the owner chose: the slider now wipes between two
 different views (the bare corner and the shop front), not one spot.
 
+## Project films (P5): "Watch the film" on a project's page — built and tested on this PC (2026-12-24, night); database script P5 applied on the shared database (2026-12-25, about 01:23 PHT); the films of Joie, Azure Form Pilates Studio and Matcha Mama PUBLISHED at the owner's request (2026-12-25, 02:39–02:40 PHT); committed on `arvin`, not pushed
+
+The owner asked where the company's project videos should go and then
+"yes, build the Watch the film for the projects", for the three
+published commercial projects only ("just do the video for the 3
+products"; the Mall of Asia condo is left out for now). Decisions:
+`PROJECT_DECISIONS.md`, "Project films (P5): decisions of
+2026-12-24/25".
+
+### What was built
+
+- **Rules** (`shared/projectWebsiteSpec.js`): an optional ninth public
+  field `video` = exactly `{ id, seconds }` (a lowercase uuid; whole
+  seconds 1 to 600); absent when there is no film.
+- **Admin** (`src/admin/ProjectWebsite.jsx`, `projectWebsite.js`,
+  `projects.js`, `projectsApi.js`, the new `useProjectFilmUrls.js`,
+  `src/styles/admin.css`): a "Film" card on a project's Website tab
+  with "Upload film" (the upload is cleaned at once and becomes the
+  draft's film), "Upload another film" and "Remove from the website";
+  the card shows the film's first picture and its length; the Preview
+  plays it. Saving and publishing work as before.
+- **Public** (`src/components/PortfolioProjectView.jsx`,
+  `src/pages/PortfolioProject.jsx`, `src/data/portfolio.js`, the new
+  `src/site/FilmViewer.jsx`, `src/styles/site.css`): the film is the
+  first tile after the cover ("Watch the film" and its length); a
+  click opens it full screen, without sound; it plays only once opened
+  and stops when closed; an upright film stays upright and whole. The
+  public project list does not carry films.
+- **Backend** (the new `backend/services/projectFilms.js`;
+  `websiteVideos.js` takes its limits as options and can remove a
+  file; `projectStore.js`, `routes/projects.js`,
+  `routes/portfolioPublic.js`, `portfolioStore.js`, `server.js`):
+  upload `POST /api/admin/projects/:projectId/films` (administrators
+  and project editors; cleaned with `ffmpeg`: no sound, H.264, at most
+  1600 px wide and tall, a still picture; up to 120 s, 100 MB per
+  upload, 40 MB stored, 10 films per project), the card's and the
+  preview's `GET …/films/:filmId` and `…/poster` (signed-in staff),
+  and the public `GET /api/website/project-videos/:id` and `…/poster`
+  (byte ranges), only while a published copy names the film. The
+  files live in the private bucket `project-videos`, created private
+  by the backend on the first upload. Every database call uses the
+  signed-in person's own token. On a database without P5 the backend
+  answers 400 `FILM_NOT_READY` with a plain message.
+- **Fixed on the way:** `filmCount` used a count-only request, which
+  supabase-js reports as "0, no error" when the table does not exist
+  (PostgREST's bodiless 404 is read as "no content"); on a database
+  without P5 an upload then answered 503 instead of `FILM_NOT_READY`.
+  It now reads the ids. Found by the stack check.
+- **Database script P5** (`backend/sql/p5_project_films.sql`, SHA-256
+  `4bd4250e0f9eb96bda8907959bd312e86d6cdb2009bb11f051fca061c8e338e0`,
+  final `COMMIT` on line 638; rollback
+  `p5_project_films_rollback.sql`, `4df3b46e…cbda9`): a new table
+  `public.project_videos` (RLS enabled and forced; two policies for
+  `authenticated`: active staff see, administrators and project
+  editors add; SELECT and INSERT on six columns for `authenticated`
+  only; nothing for `anon`, `service_role` or
+  `braunwork_function_owner`; no change or removal for anyone) and the
+  text of `braunwork_private.project_website_stamp()` (md5
+  `33a56a90…` → `7909b7ea…`: a draft's film must be one of the
+  project's own, with the same length). No stored row changes. The
+  rollback works only while no film was uploaded.
+- **Runner** (`tools/shared-db/apply.mjs`): phases P30 and P31
+  (`--from=P30`), `tools/shared-db/sql/films_snapshot.sql` and
+  `verify_films.sql`; `LOCAL_EXPECTED.afterFilms` `7bd54f97…6cdda7a`.
+- **Tools:** `tools/projects-sql/rehearse-p5.mjs`,
+  `tools/projects-sql/stack-check-p5.mjs`,
+  `shared/projectFilmSql.test.js`; browser checks with a synthetic
+  upright test film (`tools/browser-checks/fixtures/sample-video-upright.mp4`
+  and its picture).
+
+### Tests performed (this PC only; fake API; throwaway containers with fake data)
+
+- Backend: 497/497. Frontend, shared and tools
+  (`node --test src shared tools/website-sql tools/shared-db`):
+  428/428, including the runner's own tests (78/78) and the SQL-rules
+  comparison (4/4). Lint, build and `git diff --check` clean.
+- Browser checks: 669/669 (Portfolio 144), including upload, save,
+  preview, publish and removal of a film, and an upright film whole
+  and upright at 1440 and 390 px.
+- `rehearse-p5.mjs` 56/56; `stack-check-p5.mjs` 37/37 (real routes,
+  store and `ffmpeg` through PostgREST); the runner
+  `--rehearsal --auto-go --from=P30`, twice (once with `--backup`),
+  every phase as expected, the structure after it `7bd54f97…` both
+  times. Container, network and password file removed.
+
+### Shared stage for P5, 2026-12-25, 00:28–01:24 PHT: PASS
+
+`node tools/shared-db/apply.mjs --from=P30` in a console window the
+owner typed into. The owner answered "yes, open the window and run the
+film database change" and pasted the connection string themselves.
+
+- **P0 (00:28):** the same database as after the W5 stage (structure
+  `6ca24ac9…3e1f90a15e`, roles `2616c78e…` unchanged); backup saved.
+  The runner then waited until 01:21 PHT for the go, because Claude
+  Code noticed the finished P0 only when the owner asked "what now".
+- **P30 (01:22):** readiness as expected (the P4 function text, no
+  film table, 5 drafts and 4 published copies, none with a film); the
+  existing checks passed; dry run 0 errors, `ROLLBACK` (2.5 s); the
+  snapshot, the structure export and every row unchanged.
+- **P31:** `COMMIT` at about 01:23 PHT (2.3 s). Only the new table and
+  the one function's text changed (md5 `7909b7ea…`); every other
+  object and all rows unchanged (5 drafts, 4 published, 0 films). The
+  existing checks passed; the film checks with the real administrator
+  and staff member passed (exactly the 15 expected refusals); both
+  rolled back. 2 export lines replaced by 156; roles export unchanged.
+  Shared structure after P5: `1db0ea74…265226d8` (differs from the
+  rehearsed `7bd54f97…` in the same two known lines, compared line by
+  line).
+- **Right after, through the owner's running backend (look only):**
+  the public content route and the project list answer as before; an
+  unknown film answers 404; the admin routes 401.
+
+### Films uploaded and published, 2026-12-25, 02:27–02:41 PHT: PASS
+
+- **Cuts** (copies; the company's videos in `Downloads\Braunwork`
+  untouched; in `Documents\Braunwork website uploads\2026-12-25 films`,
+  outside the repository, sound removed; a local review page in
+  `Documents\Braunwork asset review\films.html`): Matcha Mama 1:05
+  wide (the company's own film from the bare site to the finished
+  shop, only the logo card cut; the team in uniform shows, no name
+  readable); Joie 0:21 upright (only the logo card cut; no people);
+  Azure Form Pilates Studio 0:16 upright (only the building and the
+  empty studio).
+- **Uploaded and saved as drafts** (the owner's "yes, open the window
+  and upload the 3 films as drafts"; in a separate Edge window the
+  owner signed in to at 02:27 PHT; Claude Code never saw the password
+  or the session): Joie 02:27–02:28 (cleaned in 13 s), Azure Form
+  02:28 (10 s), Matcha Mama 02:28–02:29 (20 s). The first upload
+  created the private bucket `project-videos` on the real Storage.
+  After each save the public answer was unchanged (no film). Each
+  Preview: the tile, then the film playing whole and without sound.
+- **Published** (the owner's "yes, publish the 3 films and commit to
+  arvin") with "Publish changes": Joie 02:39:46, Azure Form 02:39:59,
+  Matcha Mama 02:40:07 PHT. Afterwards each public answer has the
+  film and is otherwise unchanged; the film answers 206 in parts and
+  its picture 200 without a login; the public list never mentions a
+  film and keeps its earlier order (Matcha Mama, Azure Form, Joie,
+  Valle Verde).
+- **Public pages** (hidden test browser, look only, 1440 and 390 px):
+  each of the three pages shows "Watch the film" and its length; the
+  film opens, plays, stays inside the screen (upright ones upright)
+  and closes; no broken picture, no sideways scrolling, nothing
+  internal, no page error. Signed out and the window closed at 02:41
+  PHT.
+- "Public" means this PC's development site (nothing is deployed).
+
+### Decisions that were Claude Code's (the owner can overrule each)
+
+The cuts; the order of publishing; leaving Matcha Mama's tile picture
+as the film's first frame (the bare site, a little dark next to the
+photos).
+
+### Not done, not verified
+
+- In the admin Preview only, the film viewer's top bar is light and its
+  Close button pale (the public page's is dark and clear); not fixed.
+- Not verified: a staff member with project access uploading a film;
+  replacing or removing a published film on the live system; a real
+  phone, Safari, Firefox; a production host with `ffmpeg`.
+- The clients' agreement to show the films is not confirmed (as for
+  their photos). The Mall of Asia condo is parked.
+
 ## Next steps
 
+- **2026-12-25 (night):** project films ("Watch the film") are built,
+  the database script P5 is on the shared database since about 01:23
+  PHT, and the films of Joie, Azure Form Pilates Studio and Matcha
+  Mama are published since 02:40 PHT at the owner's request (see
+  "Project films (P5)"); committed on `arvin`, not pushed. Next, only
+  when the owner asks: the condo project (parked), a caption per
+  project picture, the light Close bar in the admin Preview.
 - **2026-12-24 (evening):** the highlights of the first screen, a
   video behind Process and more team pictures are built and tested on
   this PC (see "Highlights of the first screen, a video behind

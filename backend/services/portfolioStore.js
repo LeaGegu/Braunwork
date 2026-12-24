@@ -46,6 +46,8 @@ export function createPortfolioStore(supabaseAdmin, { ttlMs = 15 * 1000, now = (
         projects,
         bySlug: new Map(projects.map((project) => [project.slug, project])),
         photoIds: new Set(projects.flatMap((project) => project.photo_ids)),
+        // The films of the published projects (one at most each).
+        videoIds: new Set(projects.map((project) => project.video?.id).filter(Boolean)),
         // A stored copy that is not what it should be is not shown.
         skipped: data.length - projects.length,
       };
@@ -56,7 +58,7 @@ export function createPortfolioStore(supabaseAdmin, { ttlMs = 15 * 1000, now = (
   }
 
   return {
-    // { projects, bySlug, photoIds, skipped } or an error code.
+    // { projects, bySlug, photoIds, videoIds, skipped } or an error code.
     async published() {
       if (kept.value && now() - kept.at < ttlMs) {
         return { data: kept.value, error: null };

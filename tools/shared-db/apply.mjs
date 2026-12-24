@@ -210,6 +210,32 @@
 // state back while no stored version uses a new field, and needs the
 // owner's own approval).
 //
+// Project films, P5 (added 2026-12-24; PREPARED ONLY: rehearsed on a
+// throwaway container, not approved, never run on the shared database; a
+// run there needs the owner's approval): phases P30 and P31 apply
+// backend/sql/p5_project_films.sql. It adds ONE table, public.project_videos
+// (the record of each uploaded project film: its id, project, size and
+// length; row-level security enabled and forced; two policies for signed-in
+// people, the very rules of the photo list; signed-in people read it and add
+// six columns; nothing for anon, service_role or braunwork_function_owner;
+// no change or removal through the API; a link to public.projects that
+// refuses to remove a project with a film), and replaces the text of the
+// SAME one function as P3 and P4 once more (a project's public side may then
+// name one of its films, with its stored length, in the optional "video"
+// field). No existing table, column, row, policy, grant, role or other
+// function changes. P30: readiness (sql/films_snapshot.sql: the function
+// has exactly its P4 text, owner and settings; no film table yet; no stored
+// draft or published copy has a film), the existing checks (rolled back)
+// and a dry run (the file tests its new function and the new table inside
+// its own transaction). P31: readiness again, COMMIT, a look from outside
+// (only that function's text differs; the new table is exactly as designed
+// and empty), the existing checks and the film checks
+// (sql/verify_films.sql), all rolled back. Start there with --from=P30. If
+// a check after the COMMIT fails, P31 stops and says so; nothing is undone
+// automatically (the rollback backend/sql/p5_project_films_rollback.sql puts
+// the P4 text back and removes the empty table; it refuses while any film is
+// recorded or stored, and needs the owner's own approval).
+//
 // psql, pg_dump and pg_dumpall run in the pinned local image
 // (docker run --rm, no published ports, --pull never). One phase at a time;
 // after each phase the runner writes its results to
@@ -303,6 +329,10 @@ export const CHANGES = Object.freeze({
   // on throwaway containers). PROPOSED: not approved; never run on the
   // shared database.
   w5: Object.freeze({ file: W5_FILE, sha256: '1defec52abcf51bd415a1312ae470d012e7d4a35030a8986fa03bdb2f722871d', commitLine: 963, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
+  // A project's film, P5 (written by hand, 2026-12-24, and rehearsed on a
+  // throwaway container). PROPOSED: not approved; never run on the shared
+  // database.
+  films: Object.freeze({ file: 'backend/sql/p5_project_films.sql', sha256: '4bd4250e0f9eb96bda8907959bd312e86d6cdb2009bb11f051fca061c8e338e0', commitLine: 638, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
 });
 
 // Activity history (A1): what the change adds, and nothing else. Expected
@@ -808,6 +838,9 @@ export const LOCAL_EXPECTED = Object.freeze({
   // state above with website history; one run from P28 with the backup,
   // one full run from P8).
   afterW5: '51ed2302f9e4dc5bdc235a3da268142e06e82917bed834292ada5a23c1a80931',
+  // After the project films (P5): the runner rehearsal of 2026-12-24 (a
+  // throwaway container at the W5 state above, from P30).
+  afterFilms: '7bd54f97a24df6513a148e5f6d426c0ef64ab02d9376e32ad1be869574cdda7a',
 });
 // M2 changes three existing tables, so the schema export after it is not
 // "the one before plus new lines": a few existing lines are rewritten (a
@@ -2707,6 +2740,172 @@ export function judgeW5Verify(v, before, after) {
   return problems;
 }
 
+// ---- Project films (P5): P30/P31 ----
+
+// The one function P5 replaces once more (JOURNEY_FUNCTION), with the hash
+// of its text before (P4) and after (P5), as the SQL files hold them (a
+// test recomputes both). P5 also adds one table, public.project_videos.
+export const FILMS_FUNCTION_MD5 = Object.freeze({ p4: JOURNEY_NOTES_FUNCTION_MD5.p4, p5: '7909b7ea81212b06fdc8e287d1a001b1' });
+// How many lines of the schema export the change removes and adds (lines of
+// that function, and the new table with its rules, policies and rights; from
+// the runner rehearsal of 2026-12-24).
+export const FILMS_SCHEMA_DIFF = Object.freeze({ removed: 2, added: 156 });
+// The new table exactly as designed (sql/films_snapshot.sql, f_film_table;
+// the deparsed texts from the rehearsal of 2026-12-24).
+export const FILM_TABLE = Object.freeze({
+  owner: 'postgres', photos_owner: 'postgres', rls: true, forced: true,
+  columns: Object.freeze(['id uuid t -', 'project_id uuid t -', 'width integer t -', 'height integer t -', 'seconds integer t -', 'bytes integer t -',
+    'created_by uuid f auth.uid()', 'created_at timestamp with time zone t now()']),
+  constraints: Object.freeze(['project_videos_pkey PRIMARY KEY (id)', 'project_videos_project_id_fkey FOREIGN KEY',
+    'project_videos_size_check CHECK ((((width >= 1) AND (width <= 4000)) AND ((height >= 1) AND (height <= 4000)) AND ((seconds >= 1) AND (seconds <= 600)) AND ((bytes >= 1) AND (bytes <= 41943040))))']),
+  link: Object.freeze({ to: 'public.projects', on_delete: 'r', validated: true, columns: Object.freeze(['project_id']), to_columns: Object.freeze(['id']) }),
+  indexes: Object.freeze(['CREATE INDEX project_videos_project_idx ON public.project_videos USING btree (project_id, created_at)',
+    'CREATE UNIQUE INDEX project_videos_pkey ON public.project_videos USING btree (id)']),
+  triggers: 0, comment: true, realtime: 0,
+});
+// Its two policies, for signed-in people only, each with the very rule of
+// its counterpart on the photo list.
+export const FILM_POLICIES = Object.freeze([
+  Object.freeze({ name: 'Active staff can view project films', cmd: 'r', permissive: true, roles: Object.freeze(['authenticated']), has_using: true, has_check: false, same_as_photos: true }),
+  Object.freeze({ name: 'Project managers can add project films', cmd: 'a', permissive: true, roles: Object.freeze(['authenticated']), has_using: false, has_check: true, same_as_photos: true }),
+]);
+// What each API role may do with it: signed-in people read it and add a
+// film's six columns; nobody changes or removes a row through the API.
+const NO_FILM_RIGHTS = Object.freeze({ table: Object.freeze([]), select_columns: Object.freeze([]), insert_columns: Object.freeze([]), update_columns: Object.freeze([]) });
+export const FILM_GRANTS = Object.freeze({
+  anon: NO_FILM_RIGHTS,
+  authenticated: Object.freeze({ table: Object.freeze(['SELECT']),
+    select_columns: Object.freeze(['id', 'project_id', 'width', 'height', 'seconds', 'bytes', 'created_by', 'created_at']),
+    insert_columns: Object.freeze(['id', 'project_id', 'width', 'height', 'seconds', 'bytes']), update_columns: Object.freeze([]) }),
+  braunwork_function_owner: NO_FILM_RIGHTS,
+  service_role: NO_FILM_RIGHTS,
+});
+// What a snapshot after the change must show exactly as before it.
+const FILMS_UNCHANGED = Object.freeze(['f_other_functions', 'f_other_tables', 'f_roles', 'f_memberships', 'f_schema_rights', 'f_leftovers']);
+const FILM_TABLE_NAME = 'public.project_videos';
+
+// Before the change is even tried as a dry run: s is the result of
+// sql/films_snapshot.sql. The function must have exactly its P4 text, the
+// film table must not exist yet, and no stored draft or published copy may
+// have a film. The state after the change is "not ready" (a second run
+// stops here).
+export function filmsReadiness(s) {
+  if (!isRecord(s) || !isRecord(s.f_function) || !isRecord(s.f_rows) || !isRecord(s.f_uses) || !isRecord(s.f_shapes)) return ['the project film snapshot could not be read'];
+  const problems = journeyFunctionProblems(s.f_function);
+  const md5 = s.f_function.md5;
+  if (md5 === FILMS_FUNCTION_MD5.p5) problems.push('the project films are already applied (the function has its P5 text)');
+  else if (md5 === JOURNEY_FUNCTION_MD5.p3) problems.push('the Build Journey switch and descriptions (P4) are not applied here (the function has its P3 text)');
+  else if (md5 === JOURNEY_FUNCTION_MD5.p2) problems.push('the Build Journey (P3, P4) is not applied here (the function has its P2 text)');
+  else if (s.f_function.count === 1 && md5 !== FILMS_FUNCTION_MD5.p4) problems.push('the function does not have its P4 text');
+  if (s.f_film_table !== null) problems.push('the film table public.project_videos exists already');
+  if (s.f_rows.films !== null) problems.push(`the film table can already be counted: ${JSON.stringify(s.f_rows.films)}`);
+  if (s.f_uses.drafts !== 0 || s.f_uses.published !== 0) problems.push(`stored rows that already have a film: ${JSON.stringify(s.f_uses)}`);
+  if (!Number.isInteger(s.f_rows.drafts) || !Number.isInteger(s.f_rows.published) || s.f_shapes.drafts !== s.f_rows.drafts || s.f_shapes.published !== s.f_rows.published) {
+    problems.push(`a stored draft or published copy does not have the fields the rules allow: ${JSON.stringify({ rows: s.f_rows, shapes: s.f_shapes })}`);
+  }
+  if (s.f_leftovers?.count !== 0) problems.push('a table named p3_selftest, p4_selftest or p5_selftest exists');
+  for (const k of FILMS_UNCHANGED) if (s[k] === undefined) problems.push(`${k} could not be read`);
+  if (!isRecord(s.f_data) || Object.keys(s.f_data).length === 0) problems.push('the stored rows could not be read');
+  return problems;
+}
+
+// Evidence: the tables whose stored rows differ between two snapshots
+// (counts and hashes only). The change itself writes no row; the new film
+// table appearing empty is the change, not a difference.
+export function filmsDataChanges(pre, post) {
+  const a = pre?.f_data;
+  const b = post?.f_data;
+  if (!isRecord(a) || !isRecord(b)) return ['the stored rows could not be read'];
+  const changes = [];
+  for (const t of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    if (t === FILM_TABLE_NAME && a[t] === undefined && b[t]?.rows === 0) continue;
+    if (!isDeepStrictEqual(a[t], b[t])) changes.push(`${t}: ${JSON.stringify(a[t] ?? null)} → ${JSON.stringify(b[t] ?? null)}`);
+  }
+  return changes;
+}
+
+// Is the change on the database? The function text and the table agree.
+export function filmsCommitted(s) {
+  const md5 = s?.f_function?.md5;
+  const table = s?.f_film_table;
+  if (md5 === FILMS_FUNCTION_MD5.p5 && isRecord(table)) return 'yes';
+  if (md5 === FILMS_FUNCTION_MD5.p4 && table === null) return 'no';
+  return 'unknown';
+}
+
+// What the read-only snapshots around the change must show (pre, post: the
+// results of sql/films_snapshot.sql right before and right after it). A
+// second look from outside: the function has the P5 text of the file with
+// owner, rights, settings and trigger as before; the new table is exactly
+// as designed and empty; every other function, every other table, the
+// roles and the schema rights are as they were; every stored draft and
+// published copy still has the fields the rules allow, and none has a film.
+// (The stored rows themselves are compared as evidence, filmsDataChanges.)
+export function judgeFilms(pre, post) {
+  const problems = filmsReadiness(pre).map((p) => `before the change: ${p}`);
+  if (!isRecord(post) || !isRecord(post.f_function)) return [...problems, 'the project film snapshot after the change could not be read'];
+  problems.push(...journeyFunctionProblems(post.f_function));
+  if (post.f_function.md5 !== FILMS_FUNCTION_MD5.p5) problems.push('the function does not have the P5 text of the file');
+  for (const k of JOURNEY_FUNCTION_SETTINGS) if (!isDeepStrictEqual(pre?.f_function?.[k], post.f_function[k])) problems.push(`the function's ${k} changed`);
+  for (const k of FILMS_UNCHANGED) if (post[k] === undefined || !isDeepStrictEqual(pre?.[k], post[k])) problems.push(`${k} differs from the state before the change (or could not be read)`);
+  const plain = (x) => JSON.parse(JSON.stringify(x));
+  if (!isDeepStrictEqual(post.f_film_table, plain(FILM_TABLE))) problems.push(`the film table is not as designed: ${JSON.stringify(post.f_film_table ?? null)}`.slice(0, 900));
+  if (!isDeepStrictEqual(post.f_film_policies, plain(FILM_POLICIES))) problems.push(`the policies of the film table are not as designed: ${JSON.stringify(post.f_film_policies ?? null)}`.slice(0, 900));
+  if (!isDeepStrictEqual(post.f_film_grants, plain(FILM_GRANTS))) problems.push(`the rights on the film table are not as designed: ${JSON.stringify(post.f_film_grants ?? null)}`.slice(0, 900));
+  if (!isDeepStrictEqual(post.f_film_acl, { public: 0, others: 0 })) problems.push(`the film table has rights for PUBLIC or another role: ${JSON.stringify(post.f_film_acl ?? null)}`);
+  if (post.f_rows?.films !== 0) problems.push(`the film table is not empty: ${JSON.stringify(post.f_rows?.films ?? null)}`);
+  if (post.f_uses?.drafts !== 0 || post.f_uses?.published !== 0) problems.push(`stored rows that have a film: ${JSON.stringify(post.f_uses ?? null)}`);
+  if (!isRecord(post.f_rows) || !isRecord(post.f_shapes) || post.f_shapes.drafts !== post.f_rows.drafts || post.f_shapes.published !== post.f_rows.published) {
+    problems.push('a stored draft or published copy does not have the fields the rules allow (or could not be read)');
+  }
+  return problems;
+}
+
+// What the functional checks of the films (sql/verify_films.sql) must show.
+// v: the result of that run; before, after: f_data of the snapshots taken
+// right before and right after it (nothing may be kept: the five project
+// tables hold as many rows as before).
+export const FILMS_VERIFY_ERRORS = Object.freeze({
+  shape: JOURNEY_VERIFY_ERRORS.shape,
+  deniedFilms: 'permission denied for table project_videos',
+  rlsFilms: 'new row violates row-level security policy for table "project_videos"',
+});
+export const FILMS_VERIFY_REFUSED_SHAPES = 10;
+export const FILMS_VERIFY_TABLES = Object.freeze([...JOURNEY_VERIFY_TABLES, FILM_TABLE_NAME]);
+export function judgeFilmsVerify(v, before, after) {
+  const problems = [];
+  const val = v?.values ?? {};
+  const is = (key, want) => { if (!isDeepStrictEqual(val[key], want)) problems.push(`${key}: ${JSON.stringify(val[key] ?? null)}, expected ${JSON.stringify(want)}`); };
+  if (v?.status !== 0) problems.push(`psql exit ${v?.status}`);
+  const people = val.vf_people;
+  if (!isRecord(people) || people.admin !== true || typeof people.staff !== 'boolean') return [...problems, `no active administrator to check with: ${JSON.stringify(people ?? null)}`];
+  const staff = people.staff;
+  is('vf_photos', { rows: 4 });
+  is('vf_plain_draft', { rows: 1, creator_is_caller: true, seven_fields: true });
+  is('vf_films_added', { rows: 2, adder_is_caller: true, dated: true });
+  is('vf_film_saved', { rows: 1, editor_is_caller: true, eight_fields: true, as_sent: true });
+  is('vf_draft_kept', { rows: 1, film_as_sent: true });
+  is('vf_publish', { rows: 1, publisher_is_caller: true, film_as_sent: true });
+  is('vf_service_read', { rows: 1, eight_fields: true, film_as_sent: true });
+  if (staff) is('vf_staff_read', { films: 2 });
+  else if ('vf_staff_read' in val) problems.push('vf_staff_read present although no staff member was found');
+  is('vf_stranger_read', { films: 0 });
+  is('vf_film_removed', { rows: 1, seven_fields: true });
+  is('vf_published_without', { rows: 1, seven_fields: true });
+  is('vf_rows_inside', { own_films: 2, own_drafts: 1, own_published: 1, own_with_film: 0 });
+  for (const k of ['vf_service_films', 'vf_anon_films']) if (k in val) problems.push(`${k}: the role was allowed to read the film table`);
+  // Exactly the expected refusals, nothing else: ten wrong films, no change
+  // or removal of a film row, the closed table for the service key, a staff
+  // member without project access, a visitor without a sign-in.
+  const E = FILMS_VERIFY_ERRORS;
+  const want = [...Array.from({ length: FILMS_VERIFY_REFUSED_SHAPES }, () => E.shape), E.deniedFilms, E.deniedFilms, E.deniedFilms, ...(staff ? [E.rlsFilms] : []), E.deniedFilms];
+  if (!isDeepStrictEqual(v?.errors ?? [], want)) problems.push(`refusals: ${JSON.stringify(v?.errors ?? [])}, expected ${JSON.stringify(want)}`.slice(0, 900));
+  for (const t of FILMS_VERIFY_TABLES) {
+    if (!Number.isInteger(before?.[t]?.rows) || before[t].rows !== after?.[t]?.rows) problems.push(`${t} does not hold as many rows as before the checks: ${JSON.stringify(before?.[t]?.rows ?? null)} → ${JSON.stringify(after?.[t]?.rows ?? null)}`);
+  }
+  return problems;
+}
+
 // ---- Process plumbing ----
 
 export function makeRunner({ conn, out, spawn = spawnSync, log = console.log }) {
@@ -2998,6 +3197,8 @@ export const PHASES = Object.freeze([
   { id: 'P27', title: 'W4 (COMMIT), then the checks from outside: inquiries, staff, website (rolled back), and the rules for the further pictures (read only)' },
   { id: 'P28', title: 'W5 (highlights, Process video, further team pictures): readiness check, the existing checks (rolled back), and dry run (ends in ROLLBACK; nothing kept)' },
   { id: 'P29', title: 'W5 (COMMIT), then the checks from outside: inquiries, staff, website (rolled back), and the rules for the new fields (read only)' },
+  { id: 'P30', title: 'Project films (P5): readiness check, the existing checks (rolled back), and dry run (ends in ROLLBACK; nothing kept)' },
+  { id: 'P31', title: 'Project films (COMMIT), then the checks from outside: inquiries, staff, website, project films (rolled back)' },
 ]);
 
 // The record of a stopped phase: its data, then ok: false and the problems
@@ -3886,6 +4087,76 @@ async function main() {
         say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (… + W4 + W5)`);
         stopIf('P29', [...data.steps.apply.problems, ...(data.w5Problems ?? []), ...(data.verifyProblems ?? []), ...(data.w5VerifyProblems ?? []),
           ...(data.steps.apply.problems.length === 0 && !diffAsExpected ? ['the schema export after W5 does not differ from the export before it in the expected number of lines'] : [])], data);
+        exportLabels.beforeFilms = 'E14_after_w5';
+      } else if (ph.id === 'P30') {
+        // The export to compare with: the one after W5 from this run, or,
+        // when the run starts here, the one P0 has just taken.
+        const base = exports.E14 ?? (from === 'P30' ? exports.E0 : null);
+        const ready = run.readOnly('P30_films_snapshot', sql('films_snapshot.sql'));
+        data.films = ready.values;
+        data.filmsErrors = ready.errors;
+        data.readinessProblems = filmsReadiness(ready.values);
+        say(`  readiness: ${data.readinessProblems.length ? `PROBLEM: ${data.readinessProblems.join('; ')}` : 'as expected (the draft check has exactly its P4 text and settings; no film table yet; no stored draft or published copy has a film)'}`);
+        stopIf('P30', data.readinessProblems, data);
+        // The existing checks first (inquiries, staff, website; everything
+        // rolled back): a fault that has nothing to do with this change
+        // stops here, before anything is tried.
+        verify('P30', 5, data);
+        stopIf('P30', data.verifyProblems, data);
+        data.steps.dry = change('P30', 'films', 'dry');
+        stopIf('P30', data.steps.dry.problems, data);
+        data.state = state('P30_state').values;
+        data.filmsAfter = run.readOnly('P30_films_snapshot_after', sql('films_snapshot.sql')).values;
+        data.export = exports.E14b = run.exportE('E14_after_films_dry_run');
+        // The dry run must leave everything as it was: the function text,
+        // no film table, every fingerprint and every stored row (per table).
+        data.dataChanges = filmsDataChanges(data.films, data.filmsAfter);
+        say(`  stored rows after the dry run: ${data.dataChanges.length ? `PROBLEM: ${data.dataChanges.join('; ')}` : 'every table as before'}`);
+        stopIf('P30', isDeepStrictEqual(data.filmsAfter, data.films) ? [] : ['the project film snapshot after the dry run differs from the one before it (if people were working at that moment, start again later)'], data);
+        if (base) stopIf('P30', sameAs(exports.E14b, base) ? [] : ['the export after the dry run of the project films differs from the export before it'], data);
+        else data.exportNotCompared = 'no export from before the dry run in this run';
+      } else if (ph.id === 'P31') {
+        data.before = run.readOnly('P31_before_films', sql('films_snapshot.sql')).values;
+        // Readiness again, right before the COMMIT: nothing is applied a
+        // second time or onto a database in an unexpected state.
+        data.readinessProblems = filmsReadiness(data.before);
+        say(`  readiness right before the change: ${data.readinessProblems.length ? `PROBLEM: ${data.readinessProblems.join('; ')}` : 'as expected'}`);
+        stopIf('P31', data.readinessProblems, data);
+        data.steps.apply = change('P31', 'films', 'apply');
+        data.after = run.readOnly('P31_after_films', sql('films_snapshot.sql')).values;
+        data.committed = filmsCommitted(data.after);
+        say(`  committed: ${data.committed}`);
+        if (data.steps.apply.problems.length === 0) {
+          data.filmsProblems = judgeFilms(data.before, data.after);
+          say(`  the change seen from outside: ${data.filmsProblems.length ? `PROBLEM: ${data.filmsProblems.join('; ')}` : 'as expected (the text of the one function differs; the film table is new, empty and exactly as designed; nothing else changed)'}`);
+          // Evidence (people may be working while this runs): the stored
+          // rows of every table, per table, before and after.
+          data.dataChanges = filmsDataChanges(data.before, data.after);
+          say(`  stored rows: ${data.dataChanges.length ? `CHANGED, compare by hand (people may have been working): ${data.dataChanges.join('; ')}` : 'every table as before'}`);
+          // The existing checks (inquiries, staff, website read paths).
+          verify('P31', 5, data);
+          say('  project film checks: running…');
+          const v = run.readOnly('P31_verify_films', sql('verify_films.sql'));
+          data.verifyFilms = v.values;
+          data.verifyFilmsErrors = v.errors;
+          data.afterChecks = run.readOnly('P31_after_checks_films', sql('films_snapshot.sql')).values;
+          data.filmsVerifyProblems = judgeFilmsVerify(v, data.after?.f_data, data.afterChecks?.f_data);
+          say(`  project film checks: ${data.filmsVerifyProblems.length ? `PROBLEM: ${data.filmsVerifyProblems.join('; ')}` : 'as expected, nothing kept'}`);
+        } else data.state = state('P31_state').values;
+        data.export = exports.E15 = run.exportE('E15_after_films');
+        // Line by line: the change rewrites lines of one function and adds
+        // the lines of the new table; how many is known from the rehearsal.
+        const beforeText = run.savedSchema(exportLabels.beforeFilms ?? (from === 'P30' || from === 'P31' ? 'E0' : ''));
+        const afterText = run.savedSchema('E15_after_films');
+        data.schemaDiff = beforeText && afterText ? lineDiff(beforeText, afterText) : null;
+        const diffAsExpected = isDeepStrictEqual(data.schemaDiff, { ...FILMS_SCHEMA_DIFF });
+        if (data.steps.apply.problems.length === 0) {
+          say(`  schema export: ${data.schemaDiff ? `${data.schemaDiff.removed} line(s) replaced by ${data.schemaDiff.added}${diffAsExpected ? ', as in the rehearsal' : ` — PROBLEM: the rehearsal had ${FILMS_SCHEMA_DIFF.removed} and ${FILMS_SCHEMA_DIFF.added}`}` : 'could not be compared line by line'}`);
+        }
+        data.localComparison = { expectedSchema: LOCAL_EXPECTED.afterFilms, matches: exports.E15.schema === LOCAL_EXPECTED.afterFilms };
+        say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (… + W5 + project films)`);
+        stopIf('P31', [...data.steps.apply.problems, ...(data.filmsProblems ?? []), ...(data.verifyProblems ?? []), ...(data.filmsVerifyProblems ?? []),
+          ...(data.steps.apply.problems.length === 0 && !diffAsExpected ? ['the schema export after the project films does not differ from the export before it in the expected number of lines'] : [])], data);
       }
       phaseResult(ph.id, data);
       say(`  ${ph.id} done.`);

@@ -7,6 +7,8 @@ import { isWebsitePhotoId } from './websitePhotos.js';
 
 // Website videos: the short background video of the Home section (the
 // Photos document of the Website CMS names it by ID, in `home_video`).
+// The same cleaning and storage serve the films of projects
+// (services/projectFilms.js), with limits of their own.
 //
 // Every upload is encoded again with ffmpeg before it is stored, so only
 // the moving picture survives: no sound, no location or camera details, no
@@ -29,7 +31,7 @@ export const WEBSITE_VIDEO_MAX_SECONDS = 45;
 export const WEBSITE_VIDEO_MIN_SECONDS = 2;
 export const WEBSITE_VIDEO_MAX_WIDTH = 1600;
 export const WEBSITE_VIDEO_MIN_WIDTH = 640;
-const MAX_STORED_BYTES = 12 * 1024 * 1024;
+export const WEBSITE_VIDEO_MAX_STORED_BYTES = 12 * 1024 * 1024;
 const MAX_POSTER_BYTES = 1024 * 1024;
 const PROBE_TIMEOUT_MS = 20 * 1000;
 const ENCODE_TIMEOUT_MS = 4 * 60 * 1000;
@@ -101,16 +103,23 @@ const inputArgs = (file) => ['-protocol_whitelist', 'file', '-f', 'mov', '-i', f
 // Returns the cleaned video: { data, poster, width, height, seconds }.
 // Throws WebsiteVideoError (VIDEO_INVALID, VIDEO_TOO_LONG, VIDEO_TOO_SHORT,
 // VIDEO_TOO_SMALL, VIDEO_TOO_LARGE, VIDEO_TOOL_MISSING).
+// The limits default to the Home video's; maxHeight (none by default) also
+// keeps an upright video within that height.
 export async function processWebsiteVideo(bytes, {
   ffmpegPath = process.env.FFMPEG_PATH || 'ffmpeg',
   ffprobePath = process.env.FFPROBE_PATH || 'ffprobe',
   spawnProcess = spawn,
   tempRoot = os.tmpdir(),
+  maxSeconds = WEBSITE_VIDEO_MAX_SECONDS,
+  maxUploadBytes = WEBSITE_VIDEO_MAX_UPLOAD_BYTES,
+  maxStoredBytes = WEBSITE_VIDEO_MAX_STORED_BYTES,
+  maxHeight = null,
+  encodeTimeoutMs = ENCODE_TIMEOUT_MS,
 } = {}) {
   if (!looksLikeMp4(bytes)) {
     throw new WebsiteVideoError('VIDEO_INVALID', 'The file is not an MP4 or MOV video.');
   }
-  if (bytes.length > WEBSITE_VIDEO_MAX_UPLOAD_BYTES) {
+  if (bytes.length > maxUploadBytes) {
     throw new WebsiteVideoError('VIDEO_TOO_LARGE', 'The video file is too large.');
   }
   const folder = await fs.mkdtemp(path.join(tempRoot, 'bw-video-'));
@@ -137,7 +146,7 @@ export async function processWebsiteVideo(bytes, {
     if (!stream || !Number.isInteger(stream.width) || !Number.isInteger(stream.height) || !Number.isFinite(seconds)) {
       throw new WebsiteVideoError('VIDEO_INVALID', 'The file could not be read as a video.');
     }
-    if (seconds > WEBSITE_VIDEO_MAX_SECONDS + 0.5) {
+    if (seconds > maxSeconds + 0.5) {
       throw new WebsiteVideoError('VIDEO_TOO_LONG', 'The video is too long.');
     }
     if (seconds < WEBSITE_VIDEO_MIN_SECONDS) {
@@ -152,12 +161,14 @@ export async function processWebsiteVideo(bytes, {
       ...inputArgs(source),
       '-map', '0:v:0', '-an', '-sn', '-dn',
       '-map_metadata', '-1', '-map_chapters', '-1',
-      '-vf', `scale='min(${WEBSITE_VIDEO_MAX_WIDTH},iw)':-2:flags=lanczos,format=yuv420p`,
+      '-vf', maxHeight
+        ? `scale=w='min(${WEBSITE_VIDEO_MAX_WIDTH},iw)':h='min(${maxHeight},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,format=yuv420p`
+        : `scale='min(${WEBSITE_VIDEO_MAX_WIDTH},iw)':-2:flags=lanczos,format=yuv420p`,
       '-fpsmax', '30',
       '-c:v', 'libx264', '-preset', 'medium', '-crf', '26', '-profile:v', 'high',
-      '-t', String(WEBSITE_VIDEO_MAX_SECONDS),
+      '-t', String(maxSeconds),
       '-movflags', '+faststart', '-f', 'mp4', output,
-    ], { timeoutMs: ENCODE_TIMEOUT_MS, spawnProcess });
+    ], { timeoutMs: encodeTimeoutMs, spawnProcess });
     if (encoded.code !== 0) {
       throw new WebsiteVideoError('VIDEO_INVALID', 'The file could not be read as a video.');
     }
@@ -187,7 +198,7 @@ export async function processWebsiteVideo(bytes, {
     if (!result?.streams?.[0] || !looksLikeMp4(data) || !looksLikeJpeg(poster) || poster.length > MAX_POSTER_BYTES) {
       throw new WebsiteVideoError('VIDEO_INVALID', 'The file could not be read as a video.');
     }
-    if (data.length > MAX_STORED_BYTES) {
+    if (data.length > maxStoredBytes) {
       throw new WebsiteVideoError('VIDEO_TOO_LARGE', 'The video is too large after processing.');
     }
     return {
@@ -236,13 +247,16 @@ const storageError = () => new WebsiteVideoError('VIDEO_STORAGE', 'Video storage
 
 // storageClient: the service-role Storage client (supabaseAdmin.storage).
 // The few files last served are kept in memory, because a browser asks
-// for a video in several pieces.
+// for a video in several pieces. limits: handed to the cleaning
+// (processWebsiteVideo); limits.maxStoredBytes is also the size limit of
+// the bucket.
 export function createWebsiteVideoStore({
   storageClient,
   bucket = WEBSITE_VIDEO_BUCKET,
   cacheBytes = 48 * 1024 * 1024,
   newId = () => crypto.randomUUID(),
   process: processVideo = processWebsiteVideo,
+  limits = {},
 } = {}) {
   if (!storageClient) {
     throw new Error('A storage client is required.');
@@ -267,7 +281,7 @@ export function createWebsiteVideoStore({
     }
     const created = await storageClient.createBucket(bucket, {
       public: false,
-      fileSizeLimit: MAX_STORED_BYTES,
+      fileSizeLimit: limits.maxStoredBytes ?? WEBSITE_VIDEO_MAX_STORED_BYTES,
       allowedMimeTypes: [WEBSITE_VIDEO_STORED_TYPE, WEBSITE_VIDEO_POSTER_TYPE],
     });
     if (created.error && !isAlreadyExists(created.error)) {
@@ -358,7 +372,7 @@ export function createWebsiteVideoStore({
       }
       busy = true;
       try {
-        const video = await processVideo(bytes);
+        const video = await processVideo(bytes, limits);
         await bucketIsReady();
         const id = newId();
         if (!isWebsiteVideoId(id)) {
@@ -383,6 +397,29 @@ export function createWebsiteVideoStore({
     },
     async readPoster(id) {
       return isWebsiteVideoId(id) ? get(`${id}.jpg`, looksLikeJpeg) : null;
+    },
+
+    // Takes a stored video and its still picture away (only for one that
+    // was never listed anywhere). Throws WebsiteVideoError('VIDEO_STORAGE').
+    async remove(id) {
+      if (!isWebsiteVideoId(id)) {
+        return;
+      }
+      for (const name of [`${id}.mp4`, `${id}.jpg`]) {
+        if (cache.has(name)) {
+          cached -= cache.get(name).length;
+          cache.delete(name);
+        }
+      }
+      let result;
+      try {
+        result = await storageClient.from(bucket).remove([`${id}.mp4`, `${id}.jpg`]);
+      } catch {
+        throw storageError();
+      }
+      if (result?.error) {
+        throw storageError();
+      }
     },
   };
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { projectGalleryPhotoIds } from '../../shared/projectWebsiteSpec.js'
+import { projectFilmLength, projectGalleryPhotoIds } from '../../shared/projectWebsiteSpec.js'
 import BuildJourney from '../site/BuildJourney.jsx'
+import FilmViewer from '../site/FilmViewer.jsx'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
 import PhotoViewer from '../site/PhotoViewer.jsx'
@@ -16,15 +17,21 @@ import { splitDescription } from '../site/siteLogic.js'
 // addresses, by the admin preview, so the preview is the real layout.
 //
 // project: { title, description, category_label, location, year,
-//            cover_photo_id, photo_ids, journey? }
+//            cover_photo_id, photo_ids, journey?, video? }
 // photoUrl(id): the photo's address; undefined while it loads, null when it
 //               cannot be shown.
+// filmUrls: { src, poster } of the project's film (project.video), each
+//           undefined while it loads; null or missing: no film tile. The
+//           film is one tile beside the cover ("Watch the film"); it plays
+//           full screen, without sound, only once someone opens it.
 // children: what stands above the title (the way back to the projects).
 // actions: further buttons under "View all photos" (the public page's
 //          link to the inquiry form).
 
-function PortfolioProjectView({ project, photoUrl, children = null, actions = null }) {
+function PortfolioProjectView({ project, photoUrl, filmUrls = null, children = null, actions = null }) {
   const [openIndex, setOpenIndex] = useState(null)
+  const [filmOpen, setFilmOpen] = useState(false)
+  const film = project.video && filmUrls ? { ...filmUrls, seconds: project.video.seconds } : null
   const [flows, setFlows] = useState(false)
   const side = useRef(null)
   const title = project.title || 'Untitled project'
@@ -110,12 +117,12 @@ function PortfolioProjectView({ project, photoUrl, children = null, actions = nu
 
           {photoIds.length > 0 ? (
             <div className="gl19 bw-pf-gallery">
-              {photoIds.map((id, index) => (
+              {photoIds.map((id, index) => [
                 <Fx
                   aria-label={index === 0 ? 'Open the cover photo full screen' : `Open photo ${index + 1} of ${photoIds.length} full screen`}
                   as="button"
                   className={`ph19${index === 0 ? ' lead19 bw-pf-cover' : ''}`}
-                  d={index === 0 ? undefined : `${((index - 1) % 2) * 0.07}s`}
+                  d={index === 0 ? undefined : `${((index - 1 + (film ? 1 : 0)) % 2) * 0.07}s`}
                   key={id}
                   onClick={() => setOpenIndex(index)}
                   type="button"
@@ -125,8 +132,28 @@ function PortfolioProjectView({ project, photoUrl, children = null, actions = nu
                     eager={index === 0}
                     url={photoUrl(id)}
                   />
-                </Fx>
-              ))}
+                </Fx>,
+                // The film: the first tile after the cover.
+                index === 0 && film ? (
+                  <Fx
+                    aria-label={`Watch the film of ${title}, ${projectFilmLength(film.seconds)}, without sound`}
+                    as="button"
+                    className="ph19 fm19 bw-pf-film"
+                    key="film"
+                    onClick={() => setFilmOpen(true)}
+                    type="button"
+                  >
+                    {film.poster === undefined ? (
+                      <span className="bw-pf-wait" role="status">Loading the film…</span>
+                    ) : film.poster ? <img alt="" decoding="async" loading="lazy" src={film.poster} /> : null}
+                    <span aria-hidden="true" className="pl19" />
+                    <span className="lb19">
+                      <span>Watch the film</span>
+                      <span className="tm19">{projectFilmLength(film.seconds)}</span>
+                    </span>
+                  </Fx>
+                ) : null,
+              ])}
               <p className="hint19">Select any photo to see it full screen.</p>
             </div>
           ) : (
@@ -152,6 +179,17 @@ function PortfolioProjectView({ project, photoUrl, children = null, actions = nu
             <BuildJourney pair={journey.pair} stages={journey.stages} />
           </div>
         </section>
+      )}
+
+      {film && (
+        <FilmViewer
+          className="bw-pf-film-viewer"
+          film={film}
+          label={`Film: ${title}`}
+          onClose={() => setFilmOpen(false)}
+          open={filmOpen}
+          title={title}
+        />
       )}
 
       <PhotoViewer

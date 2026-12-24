@@ -1343,3 +1343,44 @@ decisions:
   longer true); unticking the matching crop of S01 so it does not stay
   in the gallery (its file stays in the project's photos); publishing
   right after the preview, as told to the owner beforehand.
+
+## Project films (P5): decisions of 2026-12-24/25
+
+- **Owner:** asked where the company's project videos should go; after
+  Claude Code's recommendation (a "Watch the film" tile inside each
+  project, not a separate video page): "yes, build the Watch the film
+  for the projects". A further condo video (Mall of Asia) was looked
+  at for a Build Journey; then: "i think it is completely different
+  how about we leave out the condo at mall of asia for now an d just
+  do the video for the 3 products". So the condo is parked (nothing
+  of it on the website) and films were made for Joie, Azure Form
+  Pilates Studio and Matcha Mama only.
+- **Owner, the database change:** "yes, open the window and run the
+  film database change" (P30 and P31, applied at about 01:23 PHT on
+  2026-12-25). **Uploads:** "yes, open the window and upload the 3
+  films as drafts". **Publish:** "yes, publish the 3 films and commit
+  to arvin" (published 02:39–02:40 PHT; committed on `arvin`, not
+  pushed).
+- **Claude Code's decisions (the owner can overrule each):**
+  - one film per project, as the first tile after the cover, played
+    only when a visitor opens it, always without sound; an upright
+    film stays upright in the viewer; the public project list does not
+    mention films;
+  - the limits (up to 2 minutes, 100 MB per upload, 40 MB once
+    cleaned, 10 uploaded films per project) and the private bucket
+    `project-videos`; a replaced or removed film stays in the
+    project's films (nothing is deleted), like photos;
+  - the cuts: Matcha Mama the company's whole build film without its
+    logo card (the team in uniform shows, no name readable); Joie the
+    whole film without its logo card; Azure Form only the building and
+    the empty studio (left out: the client and guests, a board naming
+    a person, the mall sign, the logo card), so its film is 16 s of a
+    61 s video;
+  - the order of publishing (Joie, Azure Form, Matcha Mama), so the
+    public project list kept its earlier order: publishing moves a
+    project to the front;
+  - Matcha Mama's tile picture left as the film's first frame (the
+    bare site), because it honestly shows where the build started.
+- **Not decided here:** the clients' agreement to show the films (as
+  for their photos); a caption per project picture (not built); the
+  condo project.

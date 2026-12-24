@@ -166,6 +166,32 @@ export async function removeProjectPhoto(request, projectId, photoId) {
   ), 'The photo could not be removed.')
 }
 
+// The request body is the film itself (MP4 or MOV). The server cleans it
+// (no sound, no location or camera details) and answers the stored film:
+// { id, width, height, seconds, bytes, created_at }.
+export async function uploadProjectFilm(request, projectId, file) {
+  const data = await readResponse(await request(projectPath(projectId, '/films'), {
+    method: 'POST',
+    headers: { 'Content-Type': file.type },
+    body: file,
+  }), 'The film could not be uploaded.')
+  if (!isRecord(data) || typeof data.id !== 'string' || !Number.isInteger(data.seconds)) {
+    throw invalidResponse()
+  }
+  return data
+}
+
+// A project film (or its still picture) is internal until it is published,
+// so staff fetch it with the login.
+export async function loadProjectFilm(request, projectId, filmId, { poster = false } = {}) {
+  const suffix = `/films/${encodeURIComponent(filmId)}${poster ? '/poster' : ''}`
+  const response = await request(projectPath(projectId, suffix))
+  if (!response.ok) {
+    throw new ProjectsApiError('The film could not be loaded.', { status: response.status ?? 0 })
+  }
+  return response.blob()
+}
+
 // ---- The public side of a project (its Website tab) ----
 // draft: what staff are preparing; published: the copy visitors see. Each
 // is null when there is none.

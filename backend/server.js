@@ -29,6 +29,7 @@ import { isPortfolioEnabled, isProjectsEnabled } from './services/projectStore.j
 import { createWebsiteContentStore } from './services/websiteContentStore.js';
 import { createWebsitePhotoStore } from './services/websitePhotos.js';
 import { createWebsiteVideoStore } from './services/websiteVideos.js';
+import { createProjectFilmStore } from './services/projectFilms.js';
 import { createSystemStatus, createVideoToolCheck } from './services/systemStatus.js';
 import { createGoogleOAuthStateStore } from './services/googleOAuthStateStore.js';
 import { createGoogleMailboxConnectionStore } from './services/googleMailboxConnectionStore.js';
@@ -177,6 +178,14 @@ const projectPhotoStore = projectsEnabled
 // published copies (services/portfolioStore.js).
 const portfolioEnabled = projectsEnabled && isPortfolioEnabled(process.env.PORTFOLIO_ENABLED);
 const portfolioStore = portfolioEnabled ? createPortfolioStore(supabaseAdmin) : undefined;
+// Project films ("Watch the film" on a project's page): a private bucket of
+// their own, cleaned with ffmpeg like the Home video
+// (services/projectFilms.js). Listing them needs
+// backend/sql/p5_project_films.sql; without it an upload or a draft with a
+// film answers FILM_NOT_READY and nothing else changes.
+const projectFilmStore = portfolioEnabled
+  ? createProjectFilmStore({ storageClient: supabaseAdmin.storage })
+  : null;
 
 // Customer Management: off unless CUSTOMERS_ENABLED is exactly "true".
 // While off, no customer table or column is used (the routes answer 503
@@ -315,6 +324,7 @@ app.use(
   createProjectsRouter({
     enabled: projectsEnabled,
     photoStore: projectPhotoStore,
+    filmStore: projectFilmStore,
     portfolioEnabled,
     onPublishedChange: () => portfolioStore?.clear(),
   }),
@@ -332,6 +342,7 @@ app.use(
     enabled: portfolioEnabled,
     store: portfolioStore,
     photoStore: projectPhotoStore,
+    filmStore: projectFilmStore,
   }),
 );
 app.use(

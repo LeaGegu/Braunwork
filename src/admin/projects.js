@@ -170,6 +170,25 @@ export function photoFileProblem(file) {
   return ''
 }
 
+// A project film: MP4 or MOV, up to 100 MB (the server checks again and
+// also the length, at most 2 minutes).
+export const projectFilmTypes = Object.freeze(['video/mp4', 'video/quicktime'])
+export const projectFilmMaxBytes = 100 * 1024 * 1024
+
+// Why a chosen film is not uploaded, or '' when it can be.
+export function filmFileProblem(file) {
+  if (!file || !projectFilmTypes.includes(file.type)) {
+    return 'Use an MP4 or MOV film.'
+  }
+  if (file.size > projectFilmMaxBytes) {
+    return 'This film is larger than 100 MB. Use a shorter one.'
+  }
+  if (file.size === 0) {
+    return 'This file is empty.'
+  }
+  return ''
+}
+
 export function describeProjectListEmpty(filters) {
   return filters.search || filters.status || filters.type
     ? { title: 'No projects match', text: 'Try another search, or clear the filters.' }

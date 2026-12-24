@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import PortfolioProjectView from '../components/PortfolioProjectView.jsx'
 import SiteContentProvider from '../components/SiteContentProvider.jsx'
 import { usePortfolio, usePortfolioProject } from '../components/usePortfolio.js'
-import { portfolioFacts, portfolioPhotoUrl, portfolioProjectPath } from '../data/portfolio.js'
+import { portfolioFacts, portfolioFilmUrls, portfolioPhotoUrl, portfolioProjectPath } from '../data/portfolio.js'
 import MainLayout from '../layouts/MainLayout.jsx'
 import Fx from '../site/Fx.jsx'
 
@@ -111,6 +111,7 @@ function PortfolioProject() {
             <>
               <PortfolioProjectView
                 actions={<Link className="btn" to="/#contact">Start a project</Link>}
+                filmUrls={portfolioFilmUrls(project.video)}
                 key={project.slug}
                 photoUrl={portfolioPhotoUrl}
                 project={project}

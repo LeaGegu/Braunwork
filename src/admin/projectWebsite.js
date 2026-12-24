@@ -11,6 +11,7 @@ import {
   projectJourneyNoteKeys,
   projectJourneyOf,
   projectJourneyStages,
+  projectFilmOf,
 } from '../../shared/projectWebsiteSpec.js'
 
 // The rows of the Build Journey card, in the order visitors see them: the
@@ -79,6 +80,9 @@ export function websiteFormFrom(content, projectPhotoIds) {
     cover_photo_id: content?.cover_photo_id ?? null,
     photo_ids: photoIds,
     journey,
+    // The project's film on the website ({ id, seconds }), or null. It is
+    // not a photo, so the project's photos do not change it.
+    video: projectFilmOf(content),
   }
   return { ...form, cover_photo_id: coverFor(form) }
 }
@@ -116,6 +120,7 @@ export function contentFromWebsiteForm(form) {
     photo_ids: [...form.photo_ids],
   }
   if (projectJourneyHasContent({ journey })) content.journey = journey
+  if (form.video) content.video = { id: form.video.id, seconds: form.video.seconds }
   return content
 }
 

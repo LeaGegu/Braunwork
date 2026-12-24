@@ -31,6 +31,8 @@ import {
   w4Committed, w4DataChanges, w4Readiness,
   W5_FIELD_NAMES, W5_FUNCTION_MD5, W5_SCHEMA_DIFF, W5_VERIFY_ACCEPTED, W5_VERIFY_ERROR, W5_VERIFY_REFUSED, W5_WEBSITE_TABLES, judgeW5, judgeW5Verify,
   w5Committed, w5DataChanges, w5Readiness,
+  FILM_GRANTS, FILM_POLICIES, FILM_TABLE, FILMS_FUNCTION_MD5, FILMS_SCHEMA_DIFF, FILMS_VERIFY_ERRORS, FILMS_VERIFY_REFUSED_SHAPES, FILMS_VERIFY_TABLES,
+  filmsCommitted, filmsDataChanges, filmsReadiness, judgeFilms, judgeFilmsVerify,
   stoppedRecord, lookupAddress, toolErrorLine,
 } from './apply.mjs';
 
@@ -56,9 +58,13 @@ const builtInPageContent = W2_INPUTS.seed;
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
 
-test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, M2, the Build Journey, its switch and descriptions, W4, then W5)', () => {
+test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, M2, the Build Journey, its switch and descriptions, W4, W5, then the project films)', () => {
   assert.deepEqual(pinProblems(), []);
-  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2', 'journey', 'journeyNotes', 'w4', 'w5']);
+  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2', 'journey', 'journeyNotes', 'w4', 'w5', 'films']);
+  // The project films (P5, written by hand; proposed, not approved for the shared database).
+  assert.equal(CHANGES.films.sha256, '4bd4250e0f9eb96bda8907959bd312e86d6cdb2009bb11f051fca061c8e338e0');
+  assert.equal(CHANGES.films.commitLine, 638);
+  assert.equal(LOCAL_EXPECTED.afterFilms, '7bd54f97a24df6513a148e5f6d426c0ef64ab02d9376e32ad1be869574cdda7a');
   // W5 (highlights, Process video, further team pictures): the pinned file is exactly what its generator produces (proposed; not approved for the shared database).
   assert.equal(CHANGES.w5.file, 'backend/sql/w5_website_highlights_video_team.sql');
   assert.equal(CHANGES.w5.sha256, '1defec52abcf51bd415a1312ae470d012e7d4a35030a8986fa03bdb2f722871d');
@@ -146,9 +152,10 @@ test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, P
     afterJourneyNotes: 'c0d80cfd7a8fc4d44569927269fded090a4a5e25d2bb4c8ac5c37d6f7cb8f56b',
     afterW4: '4be8721a23d7503571c48efafb11a6aef06f020e4f365160dca27b00806f7f4d',
     afterW5: '51ed2302f9e4dc5bdc235a3da268142e06e82917bed834292ada5a23c1a80931',
+    afterFilms: '7bd54f97a24df6513a148e5f6d426c0ef64ab02d9376e32ad1be869574cdda7a',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
-  assert.equal(pinProblems(REPO, changed).length, 14);
+  assert.equal(pinProblems(REPO, changed).length, 15);
 });
 
 test('dry runs: exact copies with only the final COMMIT line changed to ROLLBACK (line endings kept), no COMMIT left', () => {
@@ -368,7 +375,7 @@ test('verify.sql: the staff check runs as service_role inside a savepoint that i
 });
 
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
-  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P28', 'P29']);
+  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P28', 'P29', 'P30', 'P31']);
   // Customers: P16 runs the existing checks (rolled back) after its readiness
   // check and before its dry run, so a fault unrelated to Customers stops
   // there, before any change; P17 marks the change as started (for the
@@ -457,7 +464,7 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(!p28.includes("'apply'"));
   assert.equal(p28.split("sql('w5_snapshot.sql')").length, 3);
   assert.ok(p28.includes("const base = exports.E13 ?? (from === 'P28' ? exports.E0 : null);"));
-  const p29 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P29') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const p29 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P29') {"), runnerSource.indexOf("} else if (ph.id === 'P30') {"));
   const order29 = ['data.readinessProblems = w5Readiness(data.before);', "stopIf('P29', data.readinessProblems, data);", "change('P29', 'w5', 'apply')",
     'judgeW5(data.before, data.after)', "verify('P29', 5, data);", "sql('verify_w5.sql')", 'judgeW5Verify(v, data.after?.w5_data, data.afterChecks?.w5_data)',
     "stopIf('P29', [...data.steps.apply.problems, ...(data.w5Problems ?? []), ...(data.verifyProblems ?? []), ...(data.w5VerifyProblems ?? [])"].map((x) => p29.indexOf(x));
@@ -470,8 +477,27 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(p27.includes("exportLabels.beforeW5 = 'E13_after_w4';") && p29.includes("exportLabels.beforeW5 ?? (from === 'P28' || from === 'P29' ? 'E0' : '')"));
   assert.ok(!p27.includes("'w5'") && !p27.includes('w5_snapshot') && !p27.includes('verify_w5') && !p27.includes('judgeW5'));
   assert.ok(!p29.includes("'w4'") && !p29.includes('w4_snapshot') && !p29.includes('verify_w4'));
+  // The project films the same way: P30 runs the readiness check, then the existing checks, then its dry run, and never applies;
+  // P31 checks readiness again right before the one change, judges it from outside and runs the film checks (rolled back).
+  const p30 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P30') {"), runnerSource.indexOf("} else if (ph.id === 'P31') {"));
+  const order30 = ['filmsReadiness(ready.values)', "stopIf('P30', data.readinessProblems, data);", "verify('P30', 5, data);", "stopIf('P30', data.verifyProblems, data);", "change('P30', 'films', 'dry')",
+    "stopIf('P30', data.steps.dry.problems, data);", "stopIf('P30', isDeepStrictEqual(data.filmsAfter, data.films)", "stopIf('P30', sameAs(exports.E14b, base)"].map((x) => p30.indexOf(x));
+  assert.ok(order30.every((i, k) => i > 0 && (k === 0 || i > order30[k - 1])), JSON.stringify(order30));
+  assert.ok(!p30.includes("'apply'"));
+  assert.equal(p30.split("sql('films_snapshot.sql')").length, 3);
+  assert.ok(p30.includes("const base = exports.E14 ?? (from === 'P30' ? exports.E0 : null);"));
+  const p31 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P31') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const order31 = ['data.readinessProblems = filmsReadiness(data.before);', "stopIf('P31', data.readinessProblems, data);", "change('P31', 'films', 'apply')",
+    'judgeFilms(data.before, data.after)', "verify('P31', 5, data);", "sql('verify_films.sql')", 'judgeFilmsVerify(v, data.after?.f_data, data.afterChecks?.f_data)',
+    "stopIf('P31', [...data.steps.apply.problems, ...(data.filmsProblems ?? []), ...(data.verifyProblems ?? []), ...(data.filmsVerifyProblems ?? [])"].map((x) => p31.indexOf(x));
+  assert.ok(order31.every((i, k) => i > 0 && (k === 0 || i > order31[k - 1])), JSON.stringify(order31));
+  assert.equal(p31.split("change('P31'").length, 2);
+  assert.ok(!p31.includes("'dry'"));
+  assert.ok(p29.includes("exportLabels.beforeFilms = 'E14_after_w5';") && p31.includes("exportLabels.beforeFilms ?? (from === 'P30' || from === 'P31' ? 'E0' : '')"));
+  assert.ok(!p29.includes("'films'") && !p29.includes('films_snapshot') && !p29.includes('verify_films') && !p29.includes('judgeFilms'));
+  assert.ok(!p31.includes("'w5'") && !p31.includes('w5_snapshot') && !p31.includes('verify_w5'));
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
-  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql', 'journey_snapshot.sql', 'journey_notes_snapshot.sql', 'w4_snapshot.sql', 'verify_w4.sql', 'w5_snapshot.sql', 'verify_w5.sql']) {
+  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql', 'journey_snapshot.sql', 'journey_notes_snapshot.sql', 'w4_snapshot.sql', 'verify_w4.sql', 'w5_snapshot.sql', 'verify_w5.sql', 'films_snapshot.sql']) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
     assert.match(code, /^BEGIN READ ONLY;$/m, f);
@@ -486,7 +512,7 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(!/\b(TRUNCATE|DROP|ALTER|GRANT|REVOKE|DELETE)\b/i.test(vcode.replace(/'[^']*'/g, "''")));
   // The checks of Projects and of its website side: one transaction that
   // is always rolled back; they work only on rows they make themselves.
-  for (const f of ['verify_projects.sql', 'verify_portfolio.sql', 'verify_customers.sql', 'verify_activity.sql', 'verify_journey.sql', 'verify_journey_notes.sql']) {
+  for (const f of ['verify_projects.sql', 'verify_portfolio.sql', 'verify_customers.sql', 'verify_activity.sql', 'verify_journey.sql', 'verify_journey_notes.sql', 'verify_films.sql']) {
     const text = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = text.split('\n').filter((l) => !/^\s*--/.test(l)).map((l) => l.replace(/\s+-- EXPECTED error.*$/, '')).join('\n');
     assert.match(code, /^BEGIN;$/m, f);
@@ -3352,4 +3378,246 @@ test('W5 SQL files of the runner: read only; the field names, limits and questio
 
 test('a stopped phase is recorded as not ok, with its problems', () => {
   assert.deepEqual(stoppedRecord(['p'], { ok: true, steps: {}, x: 1 }), { ok: false, steps: {}, x: 1, problems: ['p'] });
+});
+
+// ---- Project films (P5): P30/P31 ----
+
+// sql/films_snapshot.sql before the change (shape as read in the runner rehearsal of 2026-12-24; the long lists shortened).
+const filmsBefore = () => ({
+  f_function: { count: 1, owner: 'postgres', acl: '{postgres=X/postgres}', config: '{search_path=""}', security_definer: false, search_path_empty: true, volatility: 'v',
+    returns: 'trigger', arguments: 0, api_roles_may_call: false, triggers: ['public.project_website:project_website_stamp:O'], md5: FILMS_FUNCTION_MD5.p4 },
+  f_other_functions: { count: 88, md5: 'f' }, f_other_tables: { count: 31, md5: 't' }, f_film_table: null, f_film_policies: [], f_film_grants: {}, f_film_acl: { others: 0, public: 0 },
+  f_roles: { count: 34, md5: 'r' }, f_memberships: { count: 26, md5: 'm' }, f_schema_rights: { public: 's' },
+  f_rows: { films: null, drafts: 2, published: 1 }, f_uses: { drafts: 0, published: 0 }, f_shapes: { drafts: 2, published: 1 }, f_leftovers: { count: 0 },
+  f_data: { 'public.projects': { rows: 2, md5: 'a' }, 'public.project_website': { rows: 2, md5: 'b' }, 'public.project_published': { rows: 1, md5: 'c' },
+    'public.project_photos': { rows: 9, md5: 'd' }, 'public.inquiries': { rows: 4, md5: 'e' } },
+});
+const filmsAfter = () => {
+  const s = filmsBefore();
+  const plain = (x) => JSON.parse(JSON.stringify(x));
+  s.f_function.md5 = FILMS_FUNCTION_MD5.p5;
+  s.f_film_table = plain(FILM_TABLE);
+  s.f_film_policies = plain(FILM_POLICIES);
+  s.f_film_grants = plain(FILM_GRANTS);
+  s.f_rows.films = 0;
+  s.f_data['public.project_videos'] = { rows: 0, md5: 'd41d8cd98f00b204e9800998ecf8427e' };
+  return s;
+};
+
+test('project films, readiness: the draft check has exactly its P4 text and settings, no film table yet, no stored row has a film; a second run stops here', () => {
+  assert.equal(FILMS_FUNCTION_MD5.p4, JOURNEY_NOTES_FUNCTION_MD5.p4);
+  assert.notEqual(FILMS_FUNCTION_MD5.p5, FILMS_FUNCTION_MD5.p4);
+  assert.deepEqual(filmsReadiness(filmsBefore()), []);
+  const bad = (change, match) => {
+    const s = filmsBefore();
+    change(s);
+    const problems = filmsReadiness(s);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((s) => { s.f_function = { count: 0 }; }, /was not found \(the project website side is not applied\)/);
+  bad((s) => { s.f_function.md5 = 'other'; }, /does not have its P4 text/);
+  bad((s) => { s.f_function.md5 = JOURNEY_FUNCTION_MD5.p3; }, /switch and descriptions \(P4\) are not applied here/);
+  bad((s) => { s.f_function.md5 = JOURNEY_FUNCTION_MD5.p2; }, /the Build Journey \(P3, P4\) is not applied here/);
+  bad((s) => { s.f_function.owner = 'supabase_admin'; }, /owned by supabase_admin, not postgres/);
+  bad((s) => { s.f_function.security_definer = true; }, /settings of the function/);
+  bad((s) => { s.f_function.api_roles_may_call = true; }, /an API role may call the function directly/);
+  bad((s) => { s.f_function.triggers.push('public.projects:other:O'); }, /not used by exactly the one draft trigger/);
+  // A film table of any shape already there (made by hand, or half of an earlier attempt): the change never starts.
+  bad((s) => { s.f_film_table = { owner: 'postgres' }; }, /the film table public\.project_videos exists already/);
+  bad((s) => { s.f_rows.films = 0; }, /the film table can already be counted/);
+  bad((s) => { s.f_uses.drafts = 1; }, /stored rows that already have a film/);
+  bad((s) => { s.f_uses.published = 1; }, /stored rows that already have a film/);
+  bad((s) => { s.f_shapes.drafts = 1; }, /does not have the fields the rules allow/);
+  bad((s) => { s.f_rows.published = null; }, /does not have the fields the rules allow/);
+  bad((s) => { s.f_leftovers.count = 1; }, /p3_selftest, p4_selftest or p5_selftest exists/);
+  bad((s) => { delete s.f_roles; }, /f_roles could not be read/);
+  bad((s) => { s.f_data = {}; }, /the stored rows could not be read/);
+  assert.deepEqual(filmsReadiness(undefined), ['the project film snapshot could not be read']);
+  assert.deepEqual(filmsReadiness({}), ['the project film snapshot could not be read']);
+  // After the change: a second run stops at the readiness check, with the reasons said in so many words.
+  assert.deepEqual(filmsReadiness(filmsAfter()), ['the project films are already applied (the function has its P5 text)', 'the film table public.project_videos exists already',
+    'the film table can already be counted: 0']);
+});
+
+test('project films: whether the change is there is told by the function text and the table together; stored rows compared table by table', () => {
+  assert.equal(filmsCommitted(filmsBefore()), 'no');
+  assert.equal(filmsCommitted(filmsAfter()), 'yes');
+  const half = filmsAfter();
+  half.f_film_table = null;
+  assert.equal(filmsCommitted(half), 'unknown');
+  const other = filmsBefore();
+  other.f_film_table = { owner: 'postgres' };
+  assert.equal(filmsCommitted(other), 'unknown');
+  assert.equal(filmsCommitted({ f_function: { md5: 'other' }, f_film_table: null }), 'unknown');
+  assert.equal(filmsCommitted(undefined), 'unknown');
+  // The new, empty film table is the change itself, not a difference; a row in it, or any other change, is.
+  assert.deepEqual(filmsDataChanges(filmsBefore(), filmsAfter()), []);
+  const filled = filmsAfter();
+  filled.f_data['public.project_videos'] = { rows: 1, md5: 'x' };
+  assert.deepEqual(filmsDataChanges(filmsBefore(), filled), ['public.project_videos: null → {"rows":1,"md5":"x"}']);
+  const busy = filmsAfter();
+  busy.f_data['public.inquiries'] = { rows: 5, md5: 'e2' };
+  assert.deepEqual(filmsDataChanges(filmsBefore(), busy), ['public.inquiries: {"rows":4,"md5":"e"} → {"rows":5,"md5":"e2"}']);
+  assert.deepEqual(filmsDataChanges(undefined, filmsAfter()), ['the stored rows could not be read']);
+});
+
+test('judging the project films from outside: the one function has the P5 text with owner, rights, settings and trigger as before; the new table exactly as designed and empty; everything else as before', () => {
+  assert.deepEqual(judgeFilms(filmsBefore(), filmsAfter()), []);
+  assert.deepEqual({ ...FILMS_SCHEMA_DIFF }, { removed: 2, added: 156 });
+  // People working while it runs: a draft saved right after the change (without a film) is not a problem of the change.
+  const busy = filmsAfter();
+  busy.f_rows = { films: 0, drafts: 3, published: 1 };
+  busy.f_shapes = { drafts: 3, published: 1 };
+  busy.f_data['public.project_website'] = { rows: 3, md5: 'n' };
+  assert.deepEqual(judgeFilms(filmsBefore(), busy), []);
+  const bad = (change, match) => {
+    const a = filmsBefore();
+    const b = filmsAfter();
+    change(b, a);
+    const problems = judgeFilms(a, b);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((b) => { b.f_function.md5 = FILMS_FUNCTION_MD5.p4; }, /does not have the P5 text of the file/);
+  bad((b) => { b.f_function.md5 = 'other'; }, /does not have the P5 text of the file/);
+  bad((b) => { b.f_function.acl = '{postgres=X/postgres,anon=X/postgres}'; }, /the function's acl changed/);
+  bad((b) => { b.f_function.config = null; }, /the function's config changed/);
+  bad((b) => { b.f_function.owner = 'supabase_admin'; }, /owned by supabase_admin/);
+  bad((b) => { b.f_function.triggers = []; }, /the function's triggers changed/);
+  for (const k of ['f_other_functions', 'f_other_tables', 'f_roles', 'f_memberships', 'f_schema_rights', 'f_leftovers']) {
+    bad((b) => { b[k] = { changed: true }; }, new RegExp(`${k} differs`));
+    bad((b) => { delete b[k]; }, new RegExp(`${k} differs`));
+  }
+  // The film table, its rules, policies and rights: exactly as designed, each part on its own.
+  bad((b) => { b.f_film_table = null; }, /the film table is not as designed: null/);
+  bad((b) => { b.f_film_table.forced = false; }, /the film table is not as designed/);
+  bad((b) => { b.f_film_table.owner = 'supabase_admin'; }, /the film table is not as designed/);
+  bad((b) => { b.f_film_table.columns.pop(); }, /the film table is not as designed/);
+  bad((b) => { b.f_film_table.columns[6] = 'created_by uuid t auth.uid()'; }, /the film table is not as designed/);
+  bad((b) => { b.f_film_table.constraints[2] = b.f_film_table.constraints[2].replace('41943040', '52428800'); }, /the film table is not as designed/);
+  bad((b) => { b.f_film_table.link.on_delete = 'c'; }, /the film table is not as designed/);
+  bad((b) => { b.f_film_table.indexes.pop(); }, /the film table is not as designed/);
+  bad((b) => { b.f_film_table.triggers = 1; }, /the film table is not as designed/);
+  bad((b) => { b.f_film_table.realtime = 1; }, /the film table is not as designed/);
+  bad((b) => { b.f_film_policies.pop(); }, /the policies of the film table are not as designed/);
+  bad((b) => { b.f_film_policies[1].same_as_photos = false; }, /the policies of the film table are not as designed/);
+  bad((b) => { b.f_film_policies[0].roles = ['authenticated', 'anon']; }, /the policies of the film table are not as designed/);
+  bad((b) => { b.f_film_grants.anon.table = ['SELECT']; }, /the rights on the film table are not as designed/);
+  bad((b) => { b.f_film_grants.service_role.select_columns = ['id']; }, /the rights on the film table are not as designed/);
+  bad((b) => { b.f_film_grants.authenticated.update_columns = ['seconds']; }, /the rights on the film table are not as designed/);
+  bad((b) => { b.f_film_grants.authenticated.insert_columns.push('created_by'); }, /the rights on the film table are not as designed/);
+  bad((b) => { b.f_film_acl.public = 1; }, /rights for PUBLIC or another role/);
+  bad((b) => { b.f_rows.films = 1; }, /the film table is not empty/);
+  bad((b) => { b.f_uses.published = 1; }, /stored rows that have a film/);
+  bad((b) => { b.f_shapes.drafts = 1; }, /does not have the fields the rules allow/);
+  bad((b, a) => { a.f_function.md5 = FILMS_FUNCTION_MD5.p5; }, /before the change: the project films are already applied/);
+  bad((b, a) => { a.f_film_table = { owner: 'postgres' }; }, /before the change: the film table public\.project_videos exists already/);
+  assert.ok(judgeFilms(filmsBefore(), undefined).some((p) => /after the change could not be read/.test(p)));
+  assert.ok(judgeFilms(undefined, undefined).length >= 2);
+});
+
+test('judging the project film checks: exact answers and exactly the expected refusals, with or without a staff member who has no project access; nothing kept', () => {
+  const E = FILMS_VERIFY_ERRORS;
+  assert.equal(E.shape, JOURNEY_VERIFY_ERRORS.shape);
+  assert.equal(FILMS_VERIFY_REFUSED_SHAPES, 10);
+  assert.deepEqual([...FILMS_VERIFY_TABLES], [...JOURNEY_VERIFY_TABLES, 'public.project_videos']);
+  const rows = () => Object.fromEntries(FILMS_VERIFY_TABLES.map((t, i) => [t, { rows: i, md5: 'x' }]));
+  const good = (staff = true) => ({ status: 0, values: {
+    vf_people: { admin: true, staff }, vf_photos: { rows: 4 }, vf_plain_draft: { rows: 1, creator_is_caller: true, seven_fields: true },
+    vf_films_added: { rows: 2, adder_is_caller: true, dated: true }, vf_film_saved: { rows: 1, editor_is_caller: true, eight_fields: true, as_sent: true },
+    vf_draft_kept: { rows: 1, film_as_sent: true }, vf_publish: { rows: 1, publisher_is_caller: true, film_as_sent: true },
+    vf_service_read: { rows: 1, eight_fields: true, film_as_sent: true }, ...(staff ? { vf_staff_read: { films: 2 } } : {}), vf_stranger_read: { films: 0 },
+    vf_film_removed: { rows: 1, seven_fields: true }, vf_published_without: { rows: 1, seven_fields: true },
+    vf_rows_inside: { own_films: 2, own_drafts: 1, own_published: 1, own_with_film: 0 } },
+  errors: [...Array.from({ length: FILMS_VERIFY_REFUSED_SHAPES }, () => E.shape), E.deniedFilms, E.deniedFilms, E.deniedFilms, ...(staff ? [E.rlsFilms] : []), E.deniedFilms] });
+  // Both answers as the two runner rehearsals of 2026-12-24 gave them (with and without such a staff member).
+  assert.equal(good(true).errors.length, 15);
+  assert.equal(good(false).errors.length, 14);
+  assert.deepEqual(judgeFilmsVerify(good(true), rows(), rows()), []);
+  assert.deepEqual(judgeFilmsVerify(good(false), rows(), rows()), []);
+  const bad = (change, match, before = rows(), after = rows(), staff = true) => {
+    const v = good(staff);
+    change(v);
+    const problems = judgeFilmsVerify(v, before, after);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((v) => { v.status = 3; }, /psql exit 3/);
+  bad((v) => { v.values.vf_people.admin = false; }, /no active administrator/);
+  bad((v) => { delete v.values.vf_people.staff; }, /no active administrator/);
+  bad((v) => { v.values.vf_photos.rows = 3; }, /vf_photos/);
+  bad((v) => { v.values.vf_plain_draft.seven_fields = false; }, /vf_plain_draft/);
+  bad((v) => { v.values.vf_films_added.adder_is_caller = false; }, /vf_films_added/);
+  bad((v) => { v.values.vf_films_added.dated = false; }, /vf_films_added/);
+  bad((v) => { v.values.vf_film_saved.as_sent = false; }, /vf_film_saved/);
+  bad((v) => { delete v.values.vf_film_saved; }, /vf_film_saved: null/);
+  bad((v) => { v.values.vf_draft_kept.film_as_sent = false; }, /vf_draft_kept/);
+  bad((v) => { v.values.vf_publish.rows = 0; }, /vf_publish/);
+  bad((v) => { v.values.vf_service_read.film_as_sent = false; }, /vf_service_read/);
+  bad((v) => { v.values.vf_staff_read.films = 0; }, /vf_staff_read/);
+  bad((v) => { v.values.vf_staff_read = { films: 2 }; }, /vf_staff_read present although no staff member was found/, rows(), rows(), false);
+  bad((v) => { v.values.vf_stranger_read.films = 2; }, /vf_stranger_read/);
+  bad((v) => { v.values.vf_film_removed.seven_fields = false; }, /vf_film_removed/);
+  bad((v) => { v.values.vf_published_without.rows = 0; }, /vf_published_without/);
+  bad((v) => { v.values.vf_rows_inside.own_with_film = 1; }, /vf_rows_inside/);
+  bad((v) => { v.values.vf_service_films = { films: 2 }; }, /vf_service_films: the role was allowed to read the film table/);
+  bad((v) => { v.values.vf_anon_films = { films: 0 }; }, /vf_anon_films: the role was allowed to read the film table/);
+  // A wrong film that was accepted, or a change of a film row that went through, is one refusal fewer; any other error text is one too many.
+  bad((v) => { v.errors.shift(); }, /refusals: /);
+  bad((v) => { v.errors.splice(10, 1); }, /refusals: /);
+  bad((v) => { v.errors.push('syntax error at or near "x"'); }, /refusals: /);
+  bad((v) => { v.errors[13] = E.deniedFilms; }, /refusals: /);
+  // A staff member was found, but adding a film was not refused for them (or the other way round).
+  bad((v) => { v.errors.splice(13, 1); }, /refusals: /);
+  bad((v) => { v.errors.splice(13, 0, E.rlsFilms); }, /refusals: /, rows(), rows(), false);
+  bad(() => {}, /public\.project_videos does not hold as many rows as before the checks: 4 → 6/, rows(), { ...rows(), 'public.project_videos': { rows: 6, md5: 'y' } });
+  bad(() => {}, /does not hold as many rows as before the checks: null/, null, null);
+  assert.ok(judgeFilmsVerify(undefined, undefined, undefined).length >= 2);
+});
+
+test('project films, SQL: the pinned hashes are the texts in the files; the script is one transaction that changes the one function and adds the one table; the rollback holds the P4 text; the runner files read only or roll back', () => {
+  const md5 = (t) => createHash('md5').update(t).digest('hex');
+  const body = (text) => {
+    const at = text.indexOf('CREATE OR REPLACE FUNCTION braunwork_private.project_website_stamp()\n');
+    assert.ok(at > 0);
+    assert.equal(text.indexOf('CREATE OR REPLACE FUNCTION braunwork_private.project_website_stamp()\n', at + 1), -1);
+    const open = text.indexOf('AS $$', at);
+    const close = text.indexOf('\n$$;', open);
+    assert.ok(open > at && close > open);
+    return text.slice(open + 'AS $$'.length, close + 1);
+  };
+  const sqlText = bytes('films').toString('utf8');
+  const rollback = fs.readFileSync(path.join(REPO, 'backend', 'sql', 'p5_project_films_rollback.sql'), 'utf8');
+  for (const t of [sqlText, rollback]) {
+    assert.ok(!t.includes('\r'));
+    assert.ok([...t].every((ch) => ch.codePointAt(0) < 128), 'plain ASCII');
+    assert.equal(t.split('\n').filter((l) => l === 'BEGIN;').length, 1);
+    assert.equal(t.split('\n').filter((l) => /^(COMMIT|ROLLBACK)\b/.test(l)).length, 1);
+    assert.match(t, /^-- .*PROPOSED \/ NOT APPROVED/m);
+  }
+  const lines = sqlText.split('\n');
+  assert.equal(CHANGES.films.file, 'backend/sql/p5_project_films.sql');
+  assert.equal(lines[CHANGES.films.commitLine - 1], CHANGES.films.commitText);
+  assert.equal(md5(body(bytes('journeyNotes').toString('utf8'))), FILMS_FUNCTION_MD5.p4);
+  assert.equal(md5(body(sqlText)), FILMS_FUNCTION_MD5.p5);
+  assert.equal(md5(body(rollback)), FILMS_FUNCTION_MD5.p4);
+  // The script checks for the same texts: the P4 text before (the P5 text there means "already applied"), the P5 text after.
+  const uses = (text, hash) => text.split(`'${hash}'`).length - 1;
+  assert.deepEqual([uses(sqlText, FILMS_FUNCTION_MD5.p4), uses(sqlText, FILMS_FUNCTION_MD5.p5)], [1, 2]);
+  // Outside the function text it creates the one table (and its self-test's temporary rows), and drops nothing that existed before.
+  const code = sqlText.replace(body(sqlText), '').split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  const made = [...new Set((code.replace(/'[^']*'/g, "''").match(/\bCREATE (TABLE|INDEX|POLICY|UNIQUE INDEX)\b[^\n(]*/g) ?? []).map((l) => l.replace(/\s+/g, ' ').trim()))];
+  assert.deepEqual(made, ['CREATE TABLE public.project_videos', 'CREATE INDEX project_videos_project_idx ON public.project_videos',
+    'CREATE POLICY "Active staff can view project films" ON public.project_videos', 'CREATE POLICY "Project managers can add project films" ON public.project_videos']);
+  // Its only DELETE empties its own temporary self-test table; nothing is truncated.
+  assert.deepEqual(code.replace(/'[^']*'/g, "''").match(/\b(TRUNCATE|DELETE FROM)\b[^;]*/g), ['DELETE FROM pg_temp.p5_selftest']);
+  assert.deepEqual(code.replace(/'[^']*'/g, "''").match(/\bDROP (TABLE|FUNCTION|POLICY|INDEX)\b[^;]*/g), ['DROP TABLE pg_temp.p5_selftest']);
+  // The rollback removes the table only (refusing while any film is recorded or named), never a row.
+  assert.ok(rollback.includes('DROP TABLE public.project_videos;'));
+  assert.ok(!/\b(TRUNCATE|DELETE FROM)\b/.test(rollback.replace(/'[^']*'/g, "''")));
+  // The runner's own files are used by P30/P31 only.
+  const runnerSource = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'apply.mjs'), 'utf8');
+  assert.equal(runnerSource.split("sql('films_snapshot.sql')").length - 1, 5);
+  assert.equal(runnerSource.split("sql('verify_films.sql')").length - 1, 1);
+  // The checks name nobody: no column that identifies a person is reported.
+  const verify = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', 'verify_films.sql'), 'utf8');
+  assert.ok(!/\b(full_name|email|phone)\b/.test(verify.split('\n').filter((l) => /jsonb_build_object|SELECT 'vf_/.test(l)).join('\n')));
 });

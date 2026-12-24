@@ -4,6 +4,7 @@ import express from 'express';
 import test from 'node:test';
 import { createProjectsRouter } from './projects.js';
 import { WebsitePhotoError } from '../services/websitePhotos.js';
+import { WebsiteVideoError } from '../services/websiteVideos.js';
 
 // The Projects routes with a stand-in store (no database). The real store
 // and the database rules are checked against a real PostgreSQL through
@@ -13,6 +14,9 @@ const adminId = '00000000-0000-4000-8000-000000000001';
 const staffId = '00000000-0000-4000-8000-000000000002';
 const projectId = '10000000-0000-4000-8000-000000000001';
 const photoId = '20000000-0000-4000-8000-000000000001';
+const filmId = '30000000-0000-4000-8000-000000000001';
+const mp4 = Buffer.concat([Buffer.alloc(4), Buffer.from('ftypisom'), Buffer.alloc(40, 1)]);
+const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9]);
 const token = 'valid-token';
 const updatedAt = '2026-12-14T03:00:00.123456+00:00';
 const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(20)]);
@@ -53,6 +57,9 @@ function createStore(results = {}) {
     saveWebsiteDraft: { data: { content: {}, updated_at: updatedAt }, error: null },
     publishWebsite: { data: { slug: 'sample-house', content: {}, published_at: updatedAt }, error: null },
     unpublishWebsite: { data: true, error: null },
+    filmCount: { data: 0, error: null },
+    film: { data: { id: filmId, width: 1080, height: 608, seconds: 64, bytes: 60, created_at: updatedAt }, error: null },
+    addFilm: { data: { id: filmId, width: 1080, height: 608, seconds: 64, bytes: 60, created_at: updatedAt }, error: null },
   };
   const store = {};
   for (const method of Object.keys(defaults)) {
@@ -88,7 +95,30 @@ function createPhotoStore({ saveError, data = webp } = {}) {
   };
 }
 
-async function withServer({ enabled = true, portfolio = false, role = 'admin', canManageProjects = false, storeResults = {}, photoStore = createPhotoStore(), active = true, run }) {
+function createFilmStore({ saveError, seconds = 63.6 } = {}) {
+  const calls = [];
+  return {
+    calls,
+    async save(bytes) {
+      calls.push(['save', bytes.length]);
+      if (saveError) throw saveError;
+      return { id: filmId, width: 1080, height: 608, seconds, bytes: 60 };
+    },
+    async read(id) {
+      calls.push(['read', id]);
+      return mp4;
+    },
+    async readPoster(id) {
+      calls.push(['readPoster', id]);
+      return jpeg;
+    },
+    async remove(id) {
+      calls.push(['remove', id]);
+    },
+  };
+}
+
+async function withServer({ enabled = true, portfolio = false, role = 'admin', canManageProjects = false, storeResults = {}, photoStore = createPhotoStore(), filmStore = createFilmStore(), active = true, run }) {
   const published = [];
   const { store, calls } = createStore({ ownAccess: { data: { canManageProjects }, error: null }, ...storeResults });
   const logs = [];
@@ -122,6 +152,7 @@ async function withServer({ enabled = true, portfolio = false, role = 'admin', c
     enabled,
     store,
     photoStore,
+    filmStore,
     portfolioEnabled: portfolio,
     onPublishedChange: () => published.push('changed'),
     logger: { error: (...args) => logs.push(args) },
@@ -135,7 +166,7 @@ async function withServer({ enabled = true, portfolio = false, role = 'admin', c
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
-    return await run(`http://127.0.0.1:${server.address().port}/api/admin/projects`, { calls, logs, photoStore, published });
+    return await run(`http://127.0.0.1:${server.address().port}/api/admin/projects`, { calls, logs, photoStore, filmStore, published });
   } finally {
     server.closeAllConnections();
     await new Promise((resolve, reject) => {
@@ -817,6 +848,209 @@ test('a photo that is on the website cannot be removed, and its file stays', asy
       assert.equal(body.code, 'PHOTO_ON_WEBSITE');
       assert.match(body.message, /shown on the website/);
       assert.deepEqual(photoStore.calls, []);
+    },
+  });
+});
+
+// ---- Films ----
+
+const filmContent = (seconds = 64) => websiteContent({ video: { id: filmId, seconds } });
+const uploadFilm = (url, body = mp4, type = 'video/mp4') => fetch(`${url}/${projectId}/films`, {
+  method: 'POST',
+  headers: { ...auth, 'Content-Type': type },
+  body,
+});
+
+test('film upload: project editors only, on the website side only, cleaned and listed with its length', async () => {
+  // The website side switched off: nothing.
+  await withServer({
+    run: async (url, { calls, filmStore }) => {
+      assert.equal((await uploadFilm(url)).status, 503);
+      assert.deepEqual(methodsCalled(calls), []);
+      assert.deepEqual(filmStore.calls, []);
+    },
+  });
+  // View-only staff: refused before anything is read or stored.
+  await withServer({
+    portfolio: true,
+    role: 'staff',
+    run: async (url, { calls, filmStore }) => {
+      assert.equal((await uploadFilm(url)).status, 403);
+      assert.deepEqual(methodsCalled(calls), []);
+      assert.deepEqual(filmStore.calls, []);
+    },
+  });
+  await withServer({
+    portfolio: true,
+    role: 'staff',
+    canManageProjects: true,
+    run: async (url, { calls, filmStore }) => {
+      // Not a video type, an empty body: refused before the store.
+      assert.equal((await uploadFilm(url, Buffer.from('x'), 'image/jpeg')).status, 415);
+      assert.equal((await uploadFilm(url, Buffer.alloc(0))).status, 415);
+      assert.deepEqual(filmStore.calls, []);
+      const response = await uploadFilm(url);
+      assert.equal(response.status, 201);
+      assert.equal((await response.json()).data.id, filmId);
+      assert.deepEqual(filmStore.calls, [['save', mp4.length]]);
+      // The length is kept in whole seconds.
+      assert.deepEqual(calls.find((call) => call.method === 'addFilm').args, [{
+        id: filmId, projectId, width: 1080, height: 608, seconds: 64, bytes: 60,
+      }]);
+    },
+  });
+});
+
+test('film upload: limits, refusals and a database without the film list', async () => {
+  // At most ten films per project.
+  await withServer({
+    portfolio: true,
+    storeResults: { filmCount: { data: 10, error: null } },
+    run: async (url, { filmStore }) => {
+      assert.equal((await uploadFilm(url)).status, 409);
+      assert.deepEqual(filmStore.calls, []);
+    },
+  });
+  // A database without the script (no film list): a plain hint, nothing stored.
+  for (const code of ['42P01', 'PGRST205']) {
+    await withServer({
+      portfolio: true,
+      storeResults: { filmCount: { data: null, error: { code } } },
+      run: async (url, { filmStore, logs }) => {
+        const response = await uploadFilm(url);
+        assert.equal(response.status, 400);
+        assert.equal((await response.json()).code, 'FILM_NOT_READY');
+        assert.deepEqual(filmStore.calls, []);
+        assert.deepEqual(logs, []);
+      },
+    });
+  }
+  // No such project.
+  await withServer({
+    portfolio: true,
+    storeResults: { get: { data: null, error: null } },
+    run: async (url, { filmStore }) => {
+      assert.equal((await uploadFilm(url)).status, 404);
+      assert.deepEqual(filmStore.calls, []);
+    },
+  });
+  // What the cleaning refuses, in plain words.
+  for (const [code, status] of [['VIDEO_TOO_LONG', 400], ['VIDEO_INVALID', 400], ['VIDEO_BUSY', 409], ['VIDEO_TOOL_MISSING', 503], ['VIDEO_STORAGE', 503]]) {
+    await withServer({
+      portfolio: true,
+      filmStore: createFilmStore({ saveError: new WebsiteVideoError(code, 'x') }),
+      run: async (url, { calls }) => {
+        const response = await uploadFilm(url);
+        assert.equal(response.status, status, code);
+        assert.equal(calls.some((call) => call.method === 'addFilm'), false);
+      },
+    });
+  }
+  // The database refuses the record: the stored file is taken away again.
+  for (const [code, status] of [['42501', 403], ['23503', 404], ['XX000', 503], ['PGRST205', 400]]) {
+    await withServer({
+      portfolio: true,
+      storeResults: { addFilm: { data: null, error: { code } } },
+      run: async (url, { filmStore }) => {
+        assert.equal((await uploadFilm(url)).status, status, code);
+        assert.deepEqual(filmStore.calls, [['save', mp4.length], ['remove', filmId]]);
+      },
+    });
+  }
+  // No film storage at all.
+  await withServer({
+    portfolio: true,
+    filmStore: null,
+    run: async (url) => {
+      assert.equal((await uploadFilm(url)).status, 503);
+    },
+  });
+});
+
+test('film read: only a film the database lists for this project, for signed-in staff', async () => {
+  await withServer({
+    portfolio: true,
+    role: 'staff',
+    run: async (url, { calls, filmStore }) => {
+      const film = await fetch(`${url}/${projectId}/films/${filmId}`, { headers: auth });
+      assert.equal(film.status, 200);
+      assert.equal(film.headers.get('content-type'), 'video/mp4');
+      assert.equal(film.headers.get('cache-control'), 'private, no-store');
+      assert.deepEqual(Buffer.from(await film.arrayBuffer()), mp4);
+      const poster = await fetch(`${url}/${projectId}/films/${filmId}/poster`, { headers: auth });
+      assert.equal(poster.status, 200);
+      assert.equal(poster.headers.get('content-type'), 'image/jpeg');
+      assert.deepEqual(calls.filter((call) => call.method === 'film').map((call) => call.args), [[projectId, filmId], [projectId, filmId]]);
+      assert.deepEqual(filmStore.calls, [['read', filmId], ['readPoster', filmId]]);
+      assert.equal((await fetch(`${url}/${projectId}/films/not-a-film`, { headers: auth })).status, 404);
+      assert.equal((await fetch(`${url}/${projectId}/films/${filmId}`)).status, 401);
+    },
+  });
+  await withServer({
+    portfolio: true,
+    storeResults: { film: { data: null, error: null } },
+    run: async (url, { filmStore }) => {
+      assert.equal((await fetch(`${url}/${projectId}/films/${filmId}`, { headers: auth })).status, 404);
+      assert.deepEqual(filmStore.calls, []);
+    },
+  });
+});
+
+test('draft save with a film: only a film of this project, with its stored length', async () => {
+  await withServer({
+    portfolio: true,
+    storeResults: { get: withPhotos },
+    run: async (url, { calls }) => {
+      const saved = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: filmContent() });
+      assert.equal(saved.status, 200);
+      assert.deepEqual(calls.at(-1), { method: 'saveWebsiteDraft', args: [projectId, null, filmContent()] });
+      // A length that is not the stored one.
+      const wrong = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: filmContent(65) });
+      assert.equal(wrong.status, 400);
+      assert.deepEqual(Object.keys((await wrong.json()).errors), ['video']);
+    },
+  });
+  // A film of another project (or none at all).
+  await withServer({
+    portfolio: true,
+    storeResults: { get: withPhotos, film: { data: null, error: null } },
+    run: async (url, { calls }) => {
+      const response = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: filmContent() });
+      assert.equal(response.status, 400);
+      assert.deepEqual(Object.keys((await response.json()).errors), ['video']);
+      assert.equal(calls.some((call) => call.method === 'saveWebsiteDraft'), false);
+    },
+  });
+  // A database without the film list: a plain hint; the rest can be saved.
+  await withServer({
+    portfolio: true,
+    storeResults: { get: withPhotos, film: { data: null, error: { code: '42P01' } } },
+    run: async (url, { calls }) => {
+      const response = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: filmContent() });
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).code, 'FILM_NOT_READY');
+      assert.equal(calls.some((call) => call.method === 'saveWebsiteDraft'), false);
+      const rest = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: websiteContent() });
+      assert.equal(rest.status, 200);
+    },
+  });
+  // A database whose draft check does not know films yet.
+  await withServer({
+    portfolio: true,
+    storeResults: { get: withPhotos, saveWebsiteDraft: { data: null, error: { code: '23514' } } },
+    run: async (url) => {
+      const response = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: filmContent() });
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).code, 'FILM_NOT_READY');
+    },
+  });
+  // Without a film, the film list is never asked.
+  await withServer({
+    portfolio: true,
+    storeResults: { get: withPhotos },
+    run: async (url, { calls }) => {
+      assert.equal((await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: websiteContent() })).status, 200);
+      assert.equal(calls.some((call) => call.method === 'film'), false);
     },
   });
 });

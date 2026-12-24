@@ -5,7 +5,7 @@
 // While nothing is published, or the Portfolio is not switched on, or the
 // backend cannot be reached, the Projects section keeps its built-in
 // "coming soon" content.
-import { projectJourneyKeys, projectJourneyOf, projectJourneyShown } from '../../shared/projectWebsiteSpec.js'
+import { projectFilmOf, projectJourneyKeys, projectJourneyOf, projectJourneyShown } from '../../shared/projectWebsiteSpec.js'
 
 export const portfolioPath = '/api/website/projects'
 
@@ -20,6 +20,15 @@ export function isPortfolioSlug(value) {
 // while a published project names it.
 export function portfolioPhotoUrl(photoId) {
   return photoIdPattern.test(photoId ?? '') ? `/api/website/project-photos/${photoId}` : null
+}
+
+// The addresses of a published project's film and its still picture. The
+// backend serves a film only while a published project names it, and in
+// parts, as players ask; it has no sound.
+export function portfolioFilmUrls(film) {
+  return film && photoIdPattern.test(film.id ?? '')
+    ? { src: `/api/website/project-videos/${film.id}`, poster: `/api/website/project-videos/${film.id}/poster` }
+    : null
 }
 
 export function portfolioProjectPath(slug) {
@@ -95,6 +104,8 @@ export function normalizePortfolioProject(data) {
     description: text(data.description),
     photo_ids: photoIds,
     journey: journeyOf(data, new Set(photoIds)),
+    // The film ({ id, seconds }), or null.
+    video: projectFilmOf(data),
   }
 }
 

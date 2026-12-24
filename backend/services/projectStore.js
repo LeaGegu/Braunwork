@@ -38,6 +38,13 @@ export function isPortfolioEnabled(value) {
 
 const websiteColumns = 'content, updated_at';
 const publishedColumns = 'slug, content, published_at';
+const filmColumns = 'id, width, height, seconds, bytes, created_at';
+
+// The error of a call to a table the database does not have (yet): the
+// films of projects before backend/sql/p5_project_films.sql is applied.
+export function isMissingTable(error) {
+  return error?.code === '42P01' || error?.code === 'PGRST205';
+}
 
 function failure(error) {
   const code = typeof error?.code === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(error.code)
@@ -271,6 +278,56 @@ export function createProjectStore({ pageSize = PROJECTS_PAGE_SIZE } = {}) {
           .from('project_photos')
           .insert({ id, project_id: projectId, width, height, bytes })
           .select(photoColumns)
+          .single();
+        if (error || !data) {
+          return failure(error ?? { code: 'invalid_result' });
+        }
+        return { data, error: null };
+      });
+    },
+
+    // ---- Films of a project (p5_project_films.sql) ----
+    // A database without that script has no such table: these calls then
+    // answer its error code (42P01 or PGRST205; see isMissingTable).
+
+    // Counted from the ids themselves (a project has a handful at most): a
+    // count-only request cannot tell a missing table from an empty list
+    // (supabase-js reads PostgREST's bodiless 404 as "no content").
+    filmCount(client, projectId) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('project_videos')
+          .select('id')
+          .eq('project_id', projectId);
+        if (error || !Array.isArray(data)) {
+          return failure(error ?? { code: 'invalid_result' });
+        }
+        return { data: data.length, error: null };
+      });
+    },
+
+    // data: { id, seconds } when this film belongs to this project, else null.
+    film(client, projectId, filmId) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('project_videos')
+          .select(filmColumns)
+          .eq('id', filmId)
+          .eq('project_id', projectId)
+          .maybeSingle();
+        if (error) {
+          return failure(error);
+        }
+        return { data: data ?? null, error: null };
+      });
+    },
+
+    addFilm(client, { id, projectId, width, height, seconds, bytes }) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('project_videos')
+          .insert({ id, project_id: projectId, width, height, seconds, bytes })
+          .select(filmColumns)
           .single();
         if (error || !data) {
           return failure(error ?? { code: 'invalid_result' });

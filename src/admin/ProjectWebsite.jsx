@@ -4,6 +4,7 @@ import Icon from '../components/Icon.jsx'
 import PortfolioProjectView from '../components/PortfolioProjectView.jsx'
 import { projectLimits, projectTypeKeys, projectTypeLabel } from '../../shared/projectSpec.js'
 import {
+  projectFilmLength,
   projectGalleryPhotoIds,
   projectJourneyHasContent,
   projectJourneyKeys,
@@ -21,9 +22,17 @@ import {
   publishProjectWebsite,
   saveProjectWebsite,
   unpublishProjectWebsite,
+  uploadProjectFilm,
   uploadProjectPhoto,
 } from './projectsApi.js'
-import { describeProjectError, formatProjectTimestamp, photoFileProblem, projectPhotoTypes } from './projects.js'
+import {
+  describeProjectError,
+  filmFileProblem,
+  formatProjectTimestamp,
+  photoFileProblem,
+  projectFilmTypes,
+  projectPhotoTypes,
+} from './projects.js'
 import {
   clearJourney,
   contentFromWebsiteForm,
@@ -38,6 +47,7 @@ import {
   websiteFormFrom,
   websiteFormPruned,
 } from './projectWebsite.js'
+import { useProjectFilmUrls } from './useProjectFilmUrls.js'
 import { useProjectPhotoUrls } from './useProjectPhotoUrls.js'
 import { journeyText } from '../site/journey.js'
 import { pictureClass } from '../site/pageClasses.js'
@@ -54,6 +64,11 @@ import { pictureClass } from '../site/pageClasses.js'
 // and a switch that shows it on the project's page. A photo is uploaded
 // right in the card or chosen from the project's photos. It is part of the
 // same draft and becomes public with it, and only while the switch is on.
+//
+// Film (optional): one short film of the project, uploaded right in its card
+// (the server cleans it: no sound, no location or camera details). Visitors
+// see it as "Watch the film" after the cover and it plays only when they
+// open it. It is part of the same draft and becomes public with it.
 //
 // Only what is entered here and the photos ticked here can become public.
 // The internal description, notes, dates and the other photos never do.
@@ -255,8 +270,12 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
   const [picker, setPicker] = useState('')
   const [uploading, setUploading] = useState('')
   const [journeyProblem, setJourneyProblem] = useState('')
+  // Film: what went wrong with an upload.
+  const [filmProblem, setFilmProblem] = useState('')
   const preview = useRef(null)
+  const filmInput = useRef(null)
   const { urls, ensure, retry } = useProjectPhotoUrls(request, project.id)
+  const { urls: filmUrls, ensure: ensureFilm, retry: retryFilm } = useProjectFilmUrls(request, project.id)
 
   // A newer saved draft (after a save or a reload) replaces what is on
   // screen. When only the project's photos changed (one was uploaded right
@@ -293,6 +312,12 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
   useEffect(() => {
     if (journeyPhotos) journeyPhotos.split('|').forEach(ensure)
   }, [journeyPhotos, ensure])
+
+  // The still picture of the film in the card.
+  const filmId = form.video?.id ?? ''
+  useEffect(() => {
+    if (filmId) ensureFilm(filmId, { poster: true })
+  }, [filmId, ensureFilm])
 
   useEffect(() => {
     const dialog = preview.current
@@ -379,8 +404,39 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
     }
   }
 
+  // "Upload film": the file goes to the project's films and becomes the
+  // film of this draft. A film replaced or removed here stays with the
+  // project (internal); only the one in the published draft is public.
+  const uploadFilm = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || locked) return
+    setNotice('')
+    setFilmProblem('')
+    const problem = filmFileProblem(file)
+    if (problem) {
+      setFilmProblem(`${file.name}: ${problem}`)
+      return
+    }
+    setBusy('film')
+    try {
+      const film = await uploadProjectFilm(request, project.id, file)
+      change('video', { id: film.id, seconds: film.seconds })
+    } catch (failure) {
+      setFilmProblem(describeProjectError(failure, 'The film could not be uploaded. Please try again.'))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const removeFilm = () => {
+    setFilmProblem('')
+    change('video', null)
+  }
+
   const openPreview = () => {
     content.photo_ids.forEach(ensure)
+    if (filmId) ensureFilm(filmId)
     setPreviewOpen(true)
   }
 
@@ -477,6 +533,10 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
   // What a visitor would get of the saved draft: the gallery, and the journey while it is on.
   const savedGalleryCount = saved ? projectGalleryPhotoIds(saved).length : 0
   const savedJourneyOn = Boolean(saved && projectJourneyShown(saved))
+  const savedExtras = [savedJourneyOn && 'its Build Journey', saved?.video && 'its film'].filter(Boolean)
+  const filmPoster = filmId ? filmUrls[`${filmId}:poster`] : undefined
+  // The film in the preview: its picture, and the film once it is loaded.
+  const previewFilm = filmId ? { src: filmUrls[filmId], poster: filmPoster } : null
   const publicPath = site.published ? portfolioProjectPath(site.published.slug) : ''
 
   return (
@@ -618,6 +678,76 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
                 ))}
               </ul>
             )}
+          </div>
+        </section>
+
+        <section aria-labelledby="project-website-film" className="adm-card adm-p-sect" data-film-state={form.video ? 'chosen' : 'empty'}>
+          <div className="adm-card-h">
+            <h2 id="project-website-film">Film</h2>
+            <small>{form.video ? `${projectFilmLength(form.video.seconds)} · on the project’s page` : 'Optional · not used'}</small>
+          </div>
+          <div className="adm-p-sect-b">
+            <p className="adm-help adm-ps-lead">
+              One short film of the project. Visitors see it as “Watch the film” after the cover, and it plays
+              only when they open it, without sound. MP4 or MOV, up to 2 minutes and 100 MB. Use only footage
+              Braunwork may show.
+            </p>
+            {fieldErrors.video && <p className="adm-field-error">{fieldErrors.video}</p>}
+            <div className={`adm-ps-jplace adm-ps-film${form.video ? ' has-photo' : ''}`}>
+              <div className="pic">
+                {!form.video ? (
+                  <span>No film yet</span>
+                ) : filmPoster ? (
+                  <img alt="The film’s first picture" src={filmPoster} />
+                ) : filmPoster === null ? (
+                  <span>
+                    Could not load
+                    <button className="adm-link" onClick={() => retryFilm(filmId, { poster: true })} type="button">Try again</button>
+                  </span>
+                ) : (
+                  <span role="status">Loading…</span>
+                )}
+                {form.video && <b className="adm-tag is-admin">{projectFilmLength(form.video.seconds)}</b>}
+              </div>
+              <div className="acts">
+                <button
+                  className="adm-btn adm-btn-soft adm-btn-sm"
+                  disabled={locked}
+                  id="project-website-film-upload"
+                  onClick={() => filmInput.current?.click()}
+                  type="button"
+                >
+                  {busy === 'film' ? 'Cleaning the film…' : form.video ? 'Upload another film' : 'Upload film'}
+                </button>
+                <input
+                  accept={projectFilmTypes.join(',')}
+                  aria-label="Film file"
+                  disabled={locked}
+                  hidden
+                  id="project-website-film-file"
+                  onChange={uploadFilm}
+                  ref={filmInput}
+                  type="file"
+                />
+                {form.video && (
+                  <button
+                    className="adm-link"
+                    disabled={locked}
+                    id="project-website-film-remove"
+                    onClick={removeFilm}
+                    type="button"
+                  >
+                    Remove from the website
+                  </button>
+                )}
+              </div>
+            </div>
+            {busy === 'film' && (
+              <p className="adm-help" role="status">
+                Uploading and cleaning the film. This can take a minute or two; keep this page open.
+              </p>
+            )}
+            {filmProblem && <p className="adm-field-error" role="alert">{filmProblem}</p>}
           </div>
         </section>
 
@@ -880,7 +1010,7 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
         </div>
         {previewOpen && (
           <div className={`bw-pf-page ${pictureClass('project')}`}>
-            <PortfolioProjectView photoUrl={(id) => urls[id]} project={previewProject} />
+            <PortfolioProjectView filmUrls={previewFilm} photoUrl={(id) => urls[id]} project={previewProject} />
           </div>
         )}
       </dialog>
@@ -891,7 +1021,7 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
           ? 'The project disappears from the public Projects section and its page stops working.'
           : site.published
             ? 'The public page is replaced with the saved draft.'
-            : `The project appears in the public Projects section with the saved title, details and ${savedGalleryCount} gallery ${savedGalleryCount === 1 ? 'photo' : 'photos'}${savedJourneyOn ? ', and its Build Journey' : ''}.`}
+            : `The project appears in the public Projects section with the saved title, details and ${savedGalleryCount} gallery ${savedGalleryCount === 1 ? 'photo' : 'photos'}${savedExtras.length ? `, and ${savedExtras.join(' and ')}` : ''}.`}
         error={confirmError}
         isProcessing={busy === 'publish' || busy === 'unpublish'}
         onCancel={() => setConfirm('')}

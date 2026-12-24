@@ -71,8 +71,9 @@ one project record.
   the Build Journey, see "Build Journey (P3)"; since 2026-12-24
   `PictureStack.jsx`, several pictures in one frame, and
   `PhotoViewer.jsx`, the full-screen view shared with the project
-  page, see "Website more pictures (W4)"); see "Public website
-  design";
+  page, see "Website more pictures (W4)"; since 2026-12-25
+  `FilmViewer.jsx`, a project's film full screen, see "Project films
+  (P5)"); see "Public website design";
   `src/components/` Navbar, Footer, shared UI (`Icon`, `PlanLines`,
   `SampleTag`), and the W1 content provider (`SiteContentProvider.jsx`,
   `siteContentContext.js`, `useSiteContent.js`); `src/data/` static data
@@ -139,7 +140,8 @@ one project record.
   rules all come from it; `projectSpec.js`, the rules for project
   fields, statuses, types, sorting and limits; `projectWebsiteSpec.js`,
   the rules for a project's public side: the seven public fields, the
-  optional Build Journey, the publish requirements, the public address).
+  optional Build Journey, the optional film (P5), the publish
+  requirements, the public address).
 - `backend/server.js` wires routers and services.
 - `backend/routes/`: `auth`, `staff` (`/api/admin/staff`), `inquiries`
   (`/api/admin/inquiries`: list, summary, assignees, detail, attachment
@@ -167,7 +169,9 @@ one project record.
   database call, made with the signed-in person's own token; also the
   P2 draft, publish and unpublish calls); P2 `portfolioStore` (the
   public site's read of the published copies, with the service role,
-  kept in memory for 15 s).
+  kept in memory for 15 s); P5 `projectFilms` (a project's films:
+  upload cleaning through `websiteVideos`, the private
+  `project-videos` bucket).
 - `backend/sql/`: manual SQL scripts. **Never run by the app.**
 - `supabase/`: local-only test database (config, roles, baseline + local
   helper migrations, fake seed). See "Local test database" below.
@@ -180,7 +184,8 @@ one project record.
   on 2026-12-17, for the Build Journey (P3) on 2026-12-23, for
   its switch and descriptions (P4) that night and for the website's
   further pictures (W4) on 2026-12-24 and for the highlights,
-  Process video and team pictures (W5) that evening; a
+  Process video and team pictures (W5) that evening, and for the
+  project films (P5) on 2026-12-25; a
   further run needs the owner's new approval, see "Commands"),
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generators, rehearsals and stack checks for the W2,
@@ -266,7 +271,8 @@ one project record.
   the website's further pictures W4 (`--from=P26`; done 2026-12-24,
   `COMMIT` 08:54 PHT); P28/P29 are W5, the highlights, the Process
   video and the team pictures (`--from=P28`; done 2026-12-24,
-  `COMMIT` 17:56 PHT). On a real
+  `COMMIT` 17:56 PHT); P30/P31 are the project films P5
+  (`--from=P30`; done 2026-12-25, `COMMIT` about 01:23 PHT). On a real
   run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
@@ -470,8 +476,9 @@ Known state (verified from a structure-only export of the shared DB,
   tables and the `inquiries.customer_id` column (C1) and that night the
   Activity history (A1), and since 2026-12-17 the inquiry email
   Migration 2 (M2), since 2026-12-23 the Build Journey text of one
-  function (P3, and P4 that night), and since 2026-12-24 the W4 rule
-  change, none of which this
+  function (P3, and P4 that night), and since 2026-12-24 the W4 and
+  W5 rule changes, and since 2026-12-25 the project films table and
+  function text (P5), none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -1414,8 +1421,9 @@ decisions: `PROJECT_DECISIONS.md`, "Asset integration: decisions of
   cards 2 to 4 chosen in Website Management (only from what the site
   has) and several team pictures on About are built since that evening
   (see "Website highlights, Process video, team pictures (W5)"; its
-  script is on the shared database since 17:56 PHT); project videos played on a click and a
-  caption per project picture are not built (a later script, P5).
+  script is on the shared database since 17:56 PHT); project films
+  played on a click are built since 2026-12-25 (see "Project films
+  (P5)"); a caption per project picture is not built.
 
 ## Website highlights, Process video, team pictures (W5) — built and tested on this PC (2026-12-24, evening); SQL applied on the shared database (2026-12-24, 17:56 PHT); committed on `arvin` (`eb919ad`), not pushed; the Process video PUBLISHED through the page at the owner's request (18:05 PHT); the team picture REPLACED and 7 further team pictures PUBLISHED at the owner's request (19:35 PHT)
 
@@ -1614,7 +1622,8 @@ Portfolio: decisions of 2026-12-15".
   two small tables on the project's ID: `public.project_website` (the
   draft) and `public.project_published` (the published copy, exists
   only while published). Seven public fields, and since P3 the optional
-  Build Journey (see "Build Journey (P3)"), nothing else: the
+  Build Journey (see "Build Journey (P3)") and since P5 the optional
+  film (see "Project films (P5)"), nothing else: the
   internal description, location, dates and notes are never copied.
 - **Who may do what:** active staff look; administrators and project
   editors save drafts; **only administrators publish and unpublish**.
@@ -2047,6 +2056,134 @@ one counts.
   samples while no published project has a journey; since 2026-12-24
   Matcha Mama's is shown. Choosing and publishing one for a real
   project changes the live website: only when the owner asks.
+
+## Project films (P5): "Watch the film" on a project's page — built and tested on this PC (2026-12-24, night); SQL applied on the shared database (2026-12-25, about 01:23 PHT); the films of Joie, Azure Form Pilates Studio and Matcha Mama PUBLISHED at the owner's request (2026-12-25, 02:39–02:40 PHT); committed on `arvin`, not pushed
+
+Details: `PROJECT_STATUS.md`, "Project films (P5)"; decisions:
+`PROJECT_DECISIONS.md`, "Project films (P5): decisions of
+2026-12-24/25".
+
+- **Why:** the owner asked where the company's project videos should
+  go, then "yes, build the Watch the film for the projects", and
+  "just do the video for the 3 products" (the three published
+  commercial projects; the Mall of Asia condo is left out for now).
+- **What exists:** a "Film" card on a project's Website tab
+  (`src/admin/ProjectWebsite.jsx`: "Upload film", "Upload another
+  film", "Remove from the website"; the card's picture and the preview
+  through `src/admin/useProjectFilmUrls.js`). The public project page
+  shows the film as the first tile after the cover ("Watch the film"
+  and its length; `src/components/PortfolioProjectView.jsx`); a click
+  opens `src/site/FilmViewer.jsx`: full screen, no sound, it plays
+  only once opened and stops when closed, and an upright film stays
+  upright and whole (`object-fit: contain`). The public project LIST
+  never carries the film (only the project page does).
+- **Rules** (`shared/projectWebsiteSpec.js`): an optional ninth public
+  field `video`, exactly `{ id, seconds }` (a lowercase uuid; whole
+  seconds 1 to 600); absent when there is no film. A film is public
+  only once an administrator publishes a draft that has it (the
+  publish rules are unchanged).
+- **Backend:** `backend/services/projectFilms.js` cleans an upload
+  with `ffmpeg` through `websiteVideos` (no sound, H.264, at most
+  1600 px wide and tall, a still picture) and keeps it in the private
+  bucket `project-videos` (MP4 and JPEG only, 40 MB), which the
+  backend created private on the first upload (2026-12-25, 02:28 PHT).
+  Limits: 120 s, 100 MB per upload, 40 MB stored, 10 films per
+  project. Routes: `POST /api/admin/projects/:projectId/films`
+  (administrators and project editors), `GET …/films/:filmId` and
+  `…/poster` (signed-in staff: the card and the preview), and the
+  public `GET /api/website/project-videos/:id` and `…/poster` (byte
+  ranges), which answer only while a published copy names the film.
+  Every database call uses the signed-in person's own token, as for
+  Projects. No switch of its own: it needs `PROJECTS_ENABLED` and
+  `PORTFOLIO_ENABLED`, like the Website tab. On a database without P5
+  the backend answers 400 `FILM_NOT_READY` with a plain message.
+- **Lesson:** a supabase-js count with `head: true` on a missing table
+  returns no error (PostgREST's bodiless 404 is read as "no content"),
+  so it cannot tell "no table" from "no rows"; `filmCount` reads the
+  ids instead. Found by the stack check (it answered 503 instead of
+  `FILM_NOT_READY`).
+- **SQL (approved by the owner and applied on the shared database on
+  2026-12-25, so both files are final now: never edit them; the
+  rollback has never run there, needs its own approval and refuses
+  since the first film was uploaded; the header inside still reads
+  "PROPOSED / NOT APPROVED": they were applied exactly as pinned, so
+  that text stays):** `backend/sql/p5_project_films.sql` (SHA-256
+  `4bd4250e0f9eb96bda8907959bd312e86d6cdb2009bb11f051fca061c8e338e0`,
+  final `COMMIT` on line 638) and `p5_project_films_rollback.sql`
+  (`4df3b46e…cbda9`). It adds `public.project_videos` (RLS enabled
+  and forced; two policies, both for `authenticated`: active staff
+  see the films, administrators and project editors add them; SELECT
+  and INSERT on six columns for `authenticated` only; nothing for
+  `anon`, `service_role` or `braunwork_function_owner`; nobody may
+  change or remove a row; a link to `projects` ON DELETE RESTRICT, an
+  index, a CHECK on the sizes) and replaces the text of
+  `braunwork_private.project_website_stamp()` (P4 md5 `33a56a90…`,
+  P5 `7909b7ea…`; the film must be one of the project's own, with the
+  same length). No stored row changed. `shared/projectFilmSql.test.js`
+  compares the SQL with the rules file.
+- **Runner:** P30 (readiness, the existing checks, dry run) and P31
+  (`COMMIT`, a look from outside, the existing checks and the film
+  checks, rolled back): `tools/shared-db/sql/films_snapshot.sql`,
+  `verify_films.sql`; structure after it in the rehearsals
+  `7bd54f97…6cdda7a` (`LOCAL_EXPECTED.afterFilms`; 2 export lines
+  replaced by 156).
+- **Shared stage, 2026-12-25, 00:28–01:24 PHT: PASS**
+  (`node tools/shared-db/apply.mjs --from=P30` in a console window the
+  owner typed into; the owner answered "yes, open the window and run
+  the film database change" and pasted the connection string
+  themselves). P0 (00:28): the same database as after W5
+  (`6ca24ac9…3e1f90a15e`), backup saved. The runner then waited until
+  01:21 PHT for Claude Code's go, because Claude Code noticed the
+  finished P0 late (next time: start a background wait for the phase
+  file right after opening the window). P30: readiness and the
+  existing checks as expected; dry run 0 errors, `ROLLBACK` (2.5 s),
+  everything unchanged. P31: `COMMIT` at about 01:23 PHT (2.3 s); only
+  the new table and the one function's text changed; every other
+  object and all rows unchanged (5 drafts, 4 published copies, 0
+  films); the existing checks and the film checks (exactly the 15
+  expected refusals) passed and were rolled back; 2 export lines
+  replaced by 156; roles export unchanged. Shared structure after P5:
+  `1db0ea74…265226d8` (differs from the rehearsed `7bd54f97…` in the
+  same two known lines, compared line by line). Through the owner's
+  running backend right after: the public routes answer as before, an
+  unknown film answers 404, the admin routes 401. A second run is
+  refused by the readiness check and needs the owner's new approval
+  anyway.
+- **Films uploaded and published, 2026-12-25: PASS** (the owner's
+  "yes, open the window and upload the 3 films as drafts", then "yes,
+  publish the 3 films and commit to arvin"; in a separate Edge window
+  the owner signed in to). Cut copies of the company's videos (the
+  originals in `Downloads\Braunwork` untouched) are in
+  `Documents\Braunwork website uploads\2026-12-25 films`, outside the
+  repository: Matcha Mama 1:05 wide (the company's own film from the
+  bare site to the finished shop, only the logo card cut; the team in
+  uniform, no readable name), Joie 0:21 upright (only the logo card
+  cut; no people), Azure Form Pilates Studio 0:16 upright (only the
+  building and the empty studio: no client, guests, name board, mall
+  sign or logo card). Uploaded and saved as drafts 02:27–02:29 PHT,
+  previews checked, then "Publish changes" at 02:39:46 (Joie),
+  02:39:59 (Azure Form) and 02:40:07 (Matcha Mama) PHT, in that order
+  so the public list keeps its earlier order (publishing moves a
+  project to the front of the list). Visitors get each film without a
+  login (in parts) and its still picture; the public pages checked at
+  1440 and 390 px. **Never remove, replace or publish another film
+  without the owner asking.**
+- **Small things seen:** in the admin Preview only, the film viewer's
+  top bar is light and its Close button pale (on the public page it is
+  dark and clear); Matcha Mama's tile picture is the film's first
+  frame (the bare site, a little dark).
+- **Rehearsals (throwaway containers, fake data; need Docker
+  Desktop):** bring `bw-rehearsal-db` to the W5 state, then
+  `node tools/projects-sql/rehearse-p5.mjs` (56 checks),
+  `node tools/projects-sql/stack-check-p5.mjs` (37 checks: the real
+  routes, store and `ffmpeg` through PostgREST) and the runner with
+  `--rehearsal --auto-go --from=P30 [--backup]`. Browser checks use a
+  synthetic upright test film
+  (`tools/browser-checks/fixtures/sample-video-upright.mp4`).
+- **Not verified:** a staff member with project access uploading a
+  film; replacing or removing a published film on the live system; a
+  real phone, Safari, Firefox; a production host (does it have
+  `ffmpeg`?).
 
 ## Customers (C1): Migration 1 — built and tested locally; committed on `arvin` 2026-12-16 (not pushed); SQL applied on the shared database (2026-12-16, 16:55 PHT); SWITCHED ON (2026-12-16, 18:03 PHT); real-use test on the live system passed (18:03–18:10 PHT)
 
@@ -2598,6 +2735,16 @@ only for work that is implemented and verified.
     further team pictures need the owner's one-by-one approval; uploads are
     re-encoded, not malware-scanned. See "Website highlights,
     Process video, team pictures (W5)".
+21. **Project films (P5), 2026-12-25:** built and tested on this PC;
+    its script is **on the shared database since about 01:23 PHT**
+    (every phase as expected; its rollback refuses since the first
+    film was uploaded). The films of Joie, Azure Form Pilates Studio
+    and Matcha Mama are published (02:39–02:40 PHT, at the owner's
+    request); the clients' agreement is not confirmed, as for their
+    photos. A film is served by the backend in parts from private
+    Storage (a production host needs `ffmpeg` for uploads); uploads
+    are re-encoded, not malware-scanned; replaced or removed films are
+    never deleted. See "Project films (P5)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

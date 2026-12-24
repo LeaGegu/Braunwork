@@ -795,6 +795,180 @@ try {
   await shot('journey-390-tab-card')
   await desktop()
 
+  // ================= Film =================
+  // The project is published with its Build Journey on. A film is uploaded
+  // on the Website tab, saved, previewed and published; visitors get it only
+  // once it is published, and it plays only when they open it.
+  const filmState = () => js(`document.querySelector('[data-film-state]')?.dataset.filmState ?? null`)
+  const chooseFilm = (name = 'site-walkthrough.mp4', type = 'video/mp4', source = '/__test/sample-video') => js(`(async () => {
+    const bytes = await fetch(${q(source)}).then((r) => r.arrayBuffer())
+    const input = document.querySelector('#project-website-film-file')
+    const data = new DataTransfer()
+    data.items.add(new File([bytes], ${q(name)}, { type: ${q(type)} }))
+    input.files = data.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    return true
+  })()`)
+  const pictureReady = (sel) => `(() => { const img = document.querySelector(${q(sel)}); return Boolean(img && img.complete && img.naturalWidth > 0) })()`
+  await openProject()
+  await openWebsiteTab()
+  await waitFor(`document.querySelector('[data-film-state]')`)
+  const cardOrder = await js(`[...document.querySelectorAll('.adm-ps form h2')].map((h) => h.textContent)`)
+  check('film card: between "Website photos" and "Build Journey"; no film yet, and it says what a film is for',
+    JSON.stringify(cardOrder) === JSON.stringify(['Public details', 'Website photos', 'Film', 'Build Journey']) && (await filmState()) === 'empty' &&
+    (await text('[data-film-state] .adm-card-h small')) === 'Optional · not used' && (await has('Visitors see it as “Watch the film” after the cover')) &&
+    (await buttonState('Upload film')) === 'enabled' && (await buttonState('Remove from the website')) === 'missing', cardOrder)
+  await chooseFilm('notes.txt', 'text/plain')
+  check('film card: a file that is not a film is refused before anything is sent', (await waitText('notes.txt: Use an MP4 or MOV film.')) && (await filmState()) === 'empty')
+  await js(`fetch('/__test/film-not-ready')`)
+  await chooseFilm()
+  check('film card: a system without the database change says so plainly; nothing changes',
+    (await waitText('Films cannot be added on this system yet')) && (await filmState()) === 'empty' && (await buttonState('Upload film')) === 'enabled')
+  await chooseFilm()
+  await waitFor(pictureReady('[data-film-state=chosen] .pic img'), 8000)
+  check('film card: "Upload film" shows the film\'s first picture and its length; it is a change of the draft only',
+    (await text('[data-film-state] .adm-card-h small')) === '0:03 · on the project’s page' && (await text('[data-film-state] .pic .adm-tag')) === '0:03' &&
+    (await buttonState('Upload another film')) === 'enabled' && (await buttonState('Remove from the website')) === 'enabled' &&
+    !(await has('Films cannot be added on this system yet')) && (await has('You have changes that are not saved yet.')))
+  await scrollTo('[data-film-state]')
+  await sleep(300)
+  await shot('film-1440-card')
+  await clickButton('Save draft')
+  await waitText('Draft saved.')
+  const filmDraft = (await state(ON, PROJECT)).website
+  const filmId = filmDraft.draft.content.video?.id ?? 'missing'
+  const filmBefore = await Promise.all([visitor(ON, '/api/website/projects/walnut-closet-build'), visitor(ON, `/api/website/project-videos/${filmId}`), visitor(ON, `/api/website/project-videos/${filmId}/poster`)])
+  check('film saved: stored with the draft as { id, seconds } only; visitors get no film yet',
+    filmDraft.draft.content.video?.seconds === 3 && Object.keys(filmDraft.draft.content.video).length === 2 && filmDraft.published.content.video === undefined &&
+    filmBefore[0].body.data.video === null && filmBefore[1].status === 404 && filmBefore[2].status === 404 && (await websiteState()) === 'Published · changes not published yet',
+    [filmDraft.draft.content.video, filmBefore.map((a) => a.status)])
+  await clickButton('Preview')
+  await waitFor(pictureReady('dialog.adm-ps-preview[open] .bw-pf-film img'), 8000)
+  const previewTiles = await js(`[...document.querySelectorAll('dialog.adm-ps-preview[open] .bw-pf-gallery > .ph19')].map((b) => (b.classList.contains('bw-pf-film') ? 'film' : b.classList.contains('bw-pf-cover') ? 'cover' : 'photo'))`)
+  check('film preview: "Watch the film" with its length is the tile right after the cover; nothing plays by itself',
+    JSON.stringify(previewTiles) === JSON.stringify(['cover', 'film', 'photo']) && (await text('dialog.adm-ps-preview[open] .bw-pf-film .lb19')) === 'Watch the film0:03' &&
+    (await js(`document.querySelectorAll('dialog.adm-ps-preview video').length`)) === 0, previewTiles)
+  await js(`document.querySelector('dialog.adm-ps-preview[open] .bw-pf-film').click()`)
+  await waitFor(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return Boolean(v && v.readyState >= 2) })()`, 8000)
+  check('film preview: opening the tile plays the film full screen, without sound, with the controls',
+    await js(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return v.muted && v.controls && v.src.startsWith('blob:') && document.querySelector('dialog.fv19[open] .nm19').textContent === 'Walnut closet build' })()`))
+  await js(`document.querySelector('dialog.fv19[open] .cl19').click()`)
+  await sleep(300)
+  check('film preview: "Close" stops the film and leaves the preview open', (await js(`document.querySelectorAll('dialog.fv19[open], dialog.fv19 video').length`)) === 0 && (await js(`Boolean(document.querySelector('dialog.adm-ps-preview[open]'))`)))
+  await clickDialog('Close preview')
+  await sleep(200)
+  await clickButton('Publish changes')
+  await waitFor(`document.querySelector('dialog[open]')`)
+  check('film publish: the dialog says the film goes public with the rest', (await text('dialog[open]')).includes('The public page is replaced with the saved draft.'))
+  await clickDialog('Publish changes')
+  await waitText('Published. The project is on the public website now.')
+  const filmAfter = await Promise.all([visitor(ON, '/api/website/projects/walnut-closet-build'), visitor(ON, `/api/website/project-videos/${filmId}`), visitor(ON, `/api/website/project-videos/${filmId}/poster`)])
+  check('film published: visitors get the film and its picture now',
+    filmAfter[0].body.data.video?.id === filmId && filmAfter[0].body.data.video.seconds === 3 && filmAfter[1].status === 200 && filmAfter[1].type.startsWith('video/mp4') &&
+    filmAfter[2].status === 200 && filmAfter[2].type.startsWith('image/jpeg'), filmAfter.map((a) => [a.status, a.type]))
+  await open(`${ON}/portfolio/walnut-closet-build`)
+  await waitFor(`document.querySelector('.bw-pf-film')`)
+  await scrollTo('.bw-pf-film')
+  await waitFor(pictureReady('.bw-pf-film img'), 8000)
+  const pageTiles = await js(`[...document.querySelectorAll('.bw-pf-gallery > .ph19')].map((b) => (b.classList.contains('bw-pf-film') ? 'film' : b.classList.contains('bw-pf-cover') ? 'cover' : 'photo'))`)
+  check('film, project page: the tile after the cover, named for screen readers; no film loads or plays until it is opened',
+    JSON.stringify(pageTiles) === JSON.stringify(['cover', 'film', 'photo']) &&
+    (await js(`document.querySelector('.bw-pf-film').getAttribute('aria-label')`)) === 'Watch the film of Walnut closet build, 0:03, without sound' &&
+    (await js(`document.querySelectorAll('video').length`)) === 0 && (await noOverflow()), pageTiles)
+  await sleep(1200)
+  await shot('film-1440-project')
+  await js(`document.querySelector('.bw-pf-film').click()`)
+  await waitFor(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return Boolean(v && v.readyState >= 2) })()`, 8000)
+  check('film, project page: opened, it plays from the public address, without sound; the page behind stays put',
+    await js(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return v.muted && v.controls && new URL(v.src).pathname === ${q(`/api/website/project-videos/${filmId}`)} && document.documentElement.style.overflow === 'hidden' })()`))
+  const deskFilm = await js(`(() => { const v = document.querySelector('dialog.fv19[open] video').getBoundingClientRect(); return { w: Math.round(v.width), h: Math.round(v.height), mid: Math.round(v.left + v.width / 2), vw: innerWidth } })()`)
+  check('film, project page: the film stands in the middle of the dark room at its own size (640 × 360 here), not squeezed to the side',
+    deskFilm.w === 640 && deskFilm.h === 360 && Math.abs(deskFilm.mid - deskFilm.vw / 2) <= 2, deskFilm)
+  await sleep(800)
+  await shot('film-1440-viewer')
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await sleep(300)
+  check('film, project page: Escape closes it and the film stops', (await js(`document.querySelectorAll('dialog.fv19[open], video').length`)) === 0 && (await js(`document.documentElement.style.overflow`)) !== 'hidden')
+  await phone()
+  await open(`${ON}/portfolio/walnut-closet-build`)
+  await waitFor(`document.querySelector('.bw-pf-film')`)
+  await scrollTo('.bw-pf-film')
+  await waitFor(pictureReady('.bw-pf-film img'), 8000)
+  check('film, phone: the tile fits, no sideways scrolling', (await noOverflow()) && (await js(`document.querySelector('.bw-pf-film').getBoundingClientRect().width <= innerWidth`)))
+  await sleep(1200)
+  await shot('film-390-project')
+  await js(`document.querySelector('.bw-pf-film').click()`)
+  await waitFor(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return Boolean(v && v.readyState >= 2) })()`, 8000)
+  const phoneFilm = await js(`(() => { const v = document.querySelector('dialog.fv19[open] video').getBoundingClientRect(); return { w: Math.round(v.width), h: Math.round(v.height), vw: innerWidth, vh: innerHeight } })()`)
+  check('film, phone: the player shows the film whole inside the screen', phoneFilm.w <= phoneFilm.vw && phoneFilm.h <= phoneFilm.vh && phoneFilm.w > 0, phoneFilm)
+  await sleep(800)
+  await shot('film-390-viewer')
+  await desktop()
+  await login(ON, 'admin@example.com')
+  await openProject()
+  await openWebsiteTab()
+  await waitFor(`document.querySelector('[data-film-state=chosen]')`)
+  await clickButton('Remove from the website')
+  check('film card: "Remove from the website" empties the card; a change of the draft only', (await filmState()) === 'empty' && (await has('You have changes that are not saved yet.')) &&
+    (await visitor(ON, `/api/website/project-videos/${filmId}`)).status === 200)
+  await clickButton('Save draft')
+  await waitText('Draft saved.')
+  await clickButton('Publish changes')
+  await waitFor(`document.querySelector('dialog[open]')`)
+  await clickDialog('Publish changes')
+  await waitText('Published. The project is on the public website now.')
+  const filmGone = await Promise.all([visitor(ON, '/api/website/projects/walnut-closet-build'), visitor(ON, `/api/website/project-videos/${filmId}`), visitor(ON, `/api/website/project-videos/${filmId}/poster`)])
+  check('film removed and published: visitors get no film, and its addresses answer "not found"', filmGone[0].body.data.video === null && filmGone[1].status === 404 && filmGone[2].status === 404, filmGone.map((a) => a.status))
+
+  // An upright film (as a phone films it; one of the company's films is):
+  // the full-screen player shows it whole and upright, never cropped, in
+  // the middle of the dark room, on a desktop and on a phone.
+  await chooseFilm('upright.mp4', 'video/mp4', '/__test/sample-video-upright')
+  await waitFor(pictureReady('[data-film-state=chosen] .pic img'), 8000)
+  const uprightCard = await js(`(() => { const i = document.querySelector('[data-film-state=chosen] .pic img'); return { w: i.naturalWidth, h: i.naturalHeight } })()`)
+  check('film card, upright film: its first picture is the upright one', uprightCard.w === 360 && uprightCard.h === 640, uprightCard)
+  await clickButton('Save draft')
+  await waitText('Draft saved.')
+  await clickButton('Publish changes')
+  await waitFor(`document.querySelector('dialog[open]')`)
+  await clickDialog('Publish changes')
+  await waitText('Published. The project is on the public website now.')
+  const uprightId = (await state(ON, PROJECT)).website.published.content.video?.id ?? 'missing'
+  const uprightPlayer = `(() => {
+    const v = document.querySelector('dialog.fv19[open] video')
+    const r = v.getBoundingClientRect()
+    const f = v.closest('.fr19').getBoundingClientRect()
+    return { w: r.width, h: r.height, vw: v.videoWidth, vh: v.videoHeight, mid: r.left + r.width / 2, iw: innerWidth, ih: innerHeight,
+      left: r.left, right: r.right, top: r.top, bottom: r.bottom, fl: f.left, fr: f.right, ft: f.top, fb: f.bottom, fit: getComputedStyle(v).objectFit, src: new URL(v.src).pathname }
+  })()`
+  const wholeAndUpright = (x) => x.src === `/api/website/project-videos/${uprightId}` && x.vw === 360 && x.vh === 640 && x.fit === 'contain' && x.w > 0
+    && Math.abs(x.w / x.h - 360 / 640) < 0.02 && x.left >= x.fl - 1 && x.right <= x.fr + 1 && x.top >= x.ft - 1 && x.bottom <= x.fb + 1
+    && x.left >= 0 && x.right <= x.iw && x.top >= 0 && x.bottom <= x.ih
+  const openUpright = async () => {
+    await open(`${ON}/portfolio/walnut-closet-build`)
+    await waitFor(`document.querySelector('.bw-pf-film')`)
+    await scrollTo('.bw-pf-film')
+    await waitFor(pictureReady('.bw-pf-film img'), 8000)
+    await js(`document.querySelector('.bw-pf-film').click()`)
+    await waitFor(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return Boolean(v && v.readyState >= 2) })()`, 8000)
+    return js(uprightPlayer)
+  }
+  const upDesk = await openUpright()
+  check('upright film, project page: shown whole and upright (its own shape, inside its frame and the screen), in the middle of the dark room',
+    wholeAndUpright(upDesk) && Math.abs(upDesk.mid - upDesk.iw / 2) <= 2, upDesk)
+  await sleep(800)
+  await shot('film-1440-viewer-upright')
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await sleep(300)
+  await phone()
+  const upPhone = await openUpright()
+  check('upright film, phone: shown whole and upright inside the screen', wholeAndUpright(upPhone), upPhone)
+  await sleep(800)
+  await shot('film-390-viewer-upright')
+  await desktop()
+
   // ---- Taken off again: the home page goes back to its sample pictures ----
   await login(ON, 'admin@example.com')
   await openProject()
@@ -809,7 +983,7 @@ try {
     (await has('here with sample images')) && !(await js(`Boolean(document.querySelector('#journey a.jl27'))`)) && (await visitor(ON, `/api/website/project-photos/${j2}`)).status === 404)
 
   // ================= Signed out =================
-  const anonymous = await js(`Promise.all([['GET', '/website'], ['PUT', '/website'], ['POST', '/website/publish'], ['POST', '/website/unpublish']].map(([method, suffix]) =>
+  const anonymous = await js(`Promise.all([['GET', '/website'], ['PUT', '/website'], ['POST', '/website/publish'], ['POST', '/website/unpublish'], ['POST', '/films']].map(([method, suffix]) =>
     fetch('/api/admin/projects/' + ${q(before.id)} + suffix, { method, headers: { 'Content-Type': 'application/json' }, body: method === 'GET' ? undefined : '{}' }).then((r) => r.status)))`)
   check('server: without a login every website-side address answers 401', anonymous.every((status) => status === 401), anonymous)
 

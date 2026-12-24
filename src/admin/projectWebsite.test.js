@@ -77,8 +77,28 @@ test('what is typed is cleaned; a year that is not a number is refused by the ru
 test('nothing usable stored: an empty form, never a crash', () => {
   assert.deepEqual(websiteFormFrom(null, [photoA]), {
     title: '', description: '', category: '', location: '', year: '', cover_photo_id: null, photo_ids: [],
-    journey: noJourney,
+    journey: noJourney, video: null,
   })
+})
+
+test('the film: kept as { id, seconds }, stored only while there is one, untouched by the photos', () => {
+  const film = { id: '00000000-0000-4000-8000-0000000000f1', seconds: 64 }
+  // Without a film the stored shape stays as it was.
+  const plain = contentFromWebsiteForm(websiteFormFrom(stored, [photoA, photoB]))
+  assert.equal('video' in plain, false)
+
+  const form = websiteFormFrom({ ...stored, video: film }, [photoA, photoB])
+  assert.deepEqual(form.video, film)
+  const content = contentFromWebsiteForm(form)
+  assert.deepEqual(content.video, film)
+  assert.deepEqual(validateProjectWebsite(content).errors, {})
+
+  // A photo leaving the project does not take the film along.
+  assert.deepEqual(websiteFormPruned(form, [photoA]).video, film)
+  // Removed from the form: gone from what is stored.
+  assert.equal('video' in contentFromWebsiteForm({ ...form, video: null }), false)
+  // Something that is not a film is not taken over.
+  assert.equal(websiteFormFrom({ ...stored, video: { id: 'x', seconds: 64 } }, [photoA, photoB]).video, null)
 })
 
 test('the Build Journey: stored only when it holds something, and it follows the photos', () => {

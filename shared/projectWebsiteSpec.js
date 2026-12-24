@@ -22,6 +22,10 @@ export const projectWebsiteLimits = Object.freeze({
   yearMax: 2100,
   slug: 80,
   journeyNote: 200,
+  // The length of a project's film in whole seconds, as the database
+  // accepts it (the backend takes uploads of up to two minutes).
+  filmSecondsMin: 1,
+  filmSecondsMax: 600,
 })
 
 // The fields of the public side, in the order the database checks them.
@@ -57,6 +61,22 @@ export const projectJourneyKeys = Object.freeze([...projectJourneyStages, 'befor
 export const projectJourneyNoteKeys = Object.freeze([...projectJourneyStages, 'compare'])
 // Every key of a stored journey, in their order.
 export const projectJourneyFields = Object.freeze([...projectJourneyKeys, 'shown', 'notes'])
+
+// The film of a project: an optional field `video`, next to the journey.
+//
+//   id        the uploaded film (a row of public.project_videos of THIS
+//             project; the file is <id>.mp4 in the private bucket
+//             project-videos, with a still picture <id>.jpg)
+//   seconds   its length in whole seconds, as stored with it
+//
+// On the project's page it is one tile among the pictures ("Watch the
+// film") and plays only when a visitor asks for it, without sound. A public
+// side without a film simply has no such field. The database accepts it
+// once backend/sql/p5_project_films.sql is applied; that script also makes
+// sure the film belongs to the project and the length is the stored one.
+export const projectFilmFields = Object.freeze(['id', 'seconds'])
+// The optional fields that may come after the seven, in their order.
+export const projectWebsiteOptionalFields = Object.freeze(['journey', 'video'])
 
 const photoIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const slugPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -105,6 +125,18 @@ export function projectJourneyOf(content) {
     }
   }
   return journey
+}
+
+// The film of a public side ({ id, seconds }), or null when it has none.
+export function projectFilmOf(content) {
+  const film = content?.video
+  return isRecord(film) && isProjectPhotoId(film.id) && Number.isInteger(film.seconds) ? { id: film.id, seconds: film.seconds } : null
+}
+
+// "1:04" for 64 seconds.
+export function projectFilmLength(seconds) {
+  const whole = Number.isInteger(seconds) && seconds > 0 ? seconds : 0
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
 // The stages that still need a photo before the journey can be switched on.
@@ -169,18 +201,19 @@ export function startingProjectWebsite(project = null) {
 // draft may be incomplete (no title yet, no photos yet): what publishing
 // needs is checked by projectWebsitePublishProblems. `journey` may be
 // missing; value.journey exists only when the journey holds something (a
-// photo or a description).
+// photo or a description). `video` may be missing; value.video exists only
+// when there is a film.
 export function validateProjectWebsite(input) {
   const errors = {}
   const value = {}
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     return { value, errors: { form: 'The website details are invalid.' } }
   }
-  // The seven fields, and nothing else but the optional journey.
+  // The seven fields, and nothing else but the optional journey and film.
   const keys = Object.keys(input)
   if (
     projectWebsiteFields.some((key) => !keys.includes(key)) ||
-    keys.some((key) => key !== 'journey' && !projectWebsiteFields.includes(key))
+    keys.some((key) => !projectWebsiteOptionalFields.includes(key) && !projectWebsiteFields.includes(key))
   ) {
     return { value, errors: { form: 'The website details are invalid.' } }
   }
@@ -277,6 +310,26 @@ export function validateProjectWebsite(input) {
     }
   }
 
+  // The film, when there is one: exactly its ID and its length. Whether
+  // the film belongs to this project is the backend's and the database's
+  // part (they know the project's films).
+  if (keys.includes('video')) {
+    const film = input.video
+    if (
+      isRecord(film)
+      && Object.keys(film).length === projectFilmFields.length
+      && projectFilmFields.every((key) => Object.hasOwn(film, key))
+      && isProjectPhotoId(film.id)
+      && Number.isInteger(film.seconds)
+      && film.seconds >= projectWebsiteLimits.filmSecondsMin
+      && film.seconds <= projectWebsiteLimits.filmSecondsMax
+    ) {
+      value.video = { id: film.id, seconds: film.seconds }
+    } else {
+      errors.video = 'Upload the film again.'
+    }
+  }
+
   return { value, errors }
 }
 
@@ -314,7 +367,7 @@ export function projectSlug(title) {
 // names of staff. Returns null when the stored copy is not what it should
 // be (it is then not shown at all). A Build Journey that is switched off is
 // not handed out, and neither are the photos that belong to it alone:
-// `photo_ids` then lists the gallery only.
+// `photo_ids` then lists the gallery only. `video` is the film or null.
 export function publicProject(slug, content, publishedAt = null) {
   if (!isProjectSlug(slug)) return null
   const { value, errors } = validateProjectWebsite(content)
@@ -333,6 +386,7 @@ export function publicProject(slug, content, publishedAt = null) {
     cover_photo_id: value.cover_photo_id,
     photo_ids: journeyShown ? value.photo_ids : projectGalleryPhotoIds(value),
     journey: journeyShown ? value.journey : null,
+    video: value.video ?? null,
     published_at: typeof publishedAt === 'string' ? publishedAt : null,
   }
 }
@@ -342,7 +396,11 @@ export function sameProjectWebsite(a, b) {
   if (!a || !b) return false
   const journeyA = projectJourneyOf(a)
   const journeyB = projectJourneyOf(b)
-  return projectWebsiteFields.every((key) => (key === 'photo_ids'
+  const filmA = projectFilmOf(a)
+  const filmB = projectFilmOf(b)
+  return (filmA?.id ?? null) === (filmB?.id ?? null)
+    && (filmA?.seconds ?? null) === (filmB?.seconds ?? null)
+    && projectWebsiteFields.every((key) => (key === 'photo_ids'
     ? Array.isArray(a.photo_ids) && Array.isArray(b.photo_ids) && a.photo_ids.length === b.photo_ids.length && a.photo_ids.every((id, i) => id === b.photo_ids[i])
     : a[key] === b[key]))
     && projectJourneyKeys.every((key) => journeyA[key] === journeyB[key])

@@ -5,6 +5,9 @@ import { projectTypeKeys } from './projectSpec.js'
 import {
   emptyProjectJourney,
   isProjectSlug,
+  projectFilmFields,
+  projectFilmLength,
+  projectFilmOf,
   projectGalleryPhotoIds,
   projectJourneyFields,
   projectJourneyHasContent,
@@ -17,6 +20,7 @@ import {
   projectSlug,
   projectWebsiteFields,
   projectWebsiteLimits,
+  projectWebsiteOptionalFields,
   projectWebsitePublishProblems,
   projectWebsiteState,
   projectWebsiteStateLabels,
@@ -160,9 +164,10 @@ test('what a visitor gets holds the public fields only', () => {
   const shown = publicProject('hillside-kitchen', content(), '2026-12-15T01:00:00+00:00')
   assert.deepEqual(Object.keys(shown), [
     'slug', 'title', 'description', 'category', 'category_label', 'location', 'year',
-    'cover_photo_id', 'photo_ids', 'journey', 'published_at',
+    'cover_photo_id', 'photo_ids', 'journey', 'video', 'published_at',
   ])
   assert.equal(shown.journey, null)
+  assert.equal(shown.video, null)
   assert.deepEqual(shown.photo_ids, [photoA, photoB])
   // A journey that names a photo which is not published with the project: not shown at all.
   assert.equal(publicProject('ok', content({ journey: journey({ plan: photoC, turnover: photoB }) })), null)
@@ -375,4 +380,59 @@ test('draft and published copy differ when only the Build Journey differs', () =
   // No journey and an empty one are the same thing.
   assert.equal(sameProjectWebsite(content({ journey: journey() }), content()), true)
   assert.equal(projectWebsiteState(a, content()), 'changed')
+})
+
+const filmA = '30000000-0000-4000-8000-00000000000a'
+const filmB = '30000000-0000-4000-8000-00000000000b'
+
+test('the film: optional; exactly its ID and its length in whole seconds', () => {
+  assert.deepEqual([...projectFilmFields], ['id', 'seconds'])
+  assert.deepEqual([...projectWebsiteOptionalFields], ['journey', 'video'])
+  assert.equal(projectWebsiteLimits.filmSecondsMin, 1)
+  assert.equal(projectWebsiteLimits.filmSecondsMax, 600)
+  // Without a film: no such field in the cleaned record.
+  assert.equal(Object.hasOwn(validateProjectWebsite(content()).value, 'video'), false)
+  for (const seconds of [1, 64, 600]) {
+    const { value, errors } = validateProjectWebsite(content({ video: { id: filmA, seconds } }))
+    assert.deepEqual(errors, {})
+    assert.deepEqual(value.video, { id: filmA, seconds })
+  }
+  // With a journey as well: both optional fields together.
+  const both = validateProjectWebsite(content({ journey: journey({ plan: photoA }), video: { id: filmA, seconds: 20 } }))
+  assert.deepEqual(both.errors, {})
+  assert.deepEqual(Object.keys(both.value).slice(-2), ['journey', 'video'])
+  for (const bad of [
+    null, 'x', [], filmA, {}, { id: filmA }, { seconds: 20 }, { id: filmA, seconds: 20, poster: 'x' },
+    { id: 'film.mp4', seconds: 20 }, { id: filmA.toUpperCase(), seconds: 20 }, { id: filmA, seconds: 0 },
+    { id: filmA, seconds: 601 }, { id: filmA, seconds: 20.5 }, { id: filmA, seconds: '20' }, { id: filmA, seconds: null },
+  ]) {
+    assert.ok(validateProjectWebsite(content({ video: bad })).errors.video, JSON.stringify(bad))
+  }
+  // Any other extra field is still refused.
+  assert.ok(validateProjectWebsite({ ...content(), film: { id: filmA, seconds: 20 } }).errors.form)
+})
+
+test('the film: what is read from a stored record, and its length as text', () => {
+  assert.equal(projectFilmOf(content()), null)
+  assert.equal(projectFilmOf(null), null)
+  assert.equal(projectFilmOf(content({ video: { id: 'x', seconds: 3 } })), null)
+  assert.deepEqual(projectFilmOf(content({ video: { id: filmA, seconds: 64 } })), { id: filmA, seconds: 64 })
+  assert.equal(projectFilmLength(64), '1:04')
+  assert.equal(projectFilmLength(9), '0:09')
+  assert.equal(projectFilmLength(600), '10:00')
+  assert.equal(projectFilmLength(null), '0:00')
+})
+
+test('a visitor gets the film of a published project; a draft with another film is a change', () => {
+  const withFilm = content({ video: { id: filmA, seconds: 64 } })
+  assert.deepEqual(publicProject('ok', withFilm).video, { id: filmA, seconds: 64 })
+  // The film is not one of the photos and changes nothing in the gallery.
+  assert.deepEqual(publicProject('ok', withFilm).photo_ids, [photoA, photoB])
+  assert.equal(publicProject('ok', content({ video: { id: filmA, seconds: 0 } })), null)
+  assert.equal(sameProjectWebsite(withFilm, content()), false)
+  assert.equal(sameProjectWebsite(withFilm, content({ video: { id: filmA, seconds: 64 } })), true)
+  assert.equal(sameProjectWebsite(withFilm, content({ video: { id: filmB, seconds: 64 } })), false)
+  assert.equal(sameProjectWebsite(withFilm, content({ video: { id: filmA, seconds: 65 } })), false)
+  assert.equal(projectWebsiteState(withFilm, content()), 'changed')
+  assert.equal(projectWebsiteState(content(), withFilm), 'changed')
 })

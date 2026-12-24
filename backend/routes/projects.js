@@ -13,7 +13,20 @@ import {
   projectWebsitePublishProblems,
   validateProjectWebsite,
 } from '../../shared/projectWebsiteSpec.js';
-import { createProjectStore } from '../services/projectStore.js';
+import { createProjectStore, isMissingTable } from '../services/projectStore.js';
+import {
+  PROJECT_FILM_MAX_SECONDS,
+  PROJECT_FILM_MAX_UPLOAD_BYTES,
+  PROJECT_FILMS_PER_PROJECT,
+} from '../services/projectFilms.js';
+import {
+  isWebsiteVideoId,
+  sendMediaBytes,
+  WEBSITE_VIDEO_POSTER_TYPE,
+  WEBSITE_VIDEO_STORED_TYPE,
+  WEBSITE_VIDEO_UPLOAD_TYPES,
+  WebsiteVideoError,
+} from '../services/websiteVideos.js';
 import {
   isWebsitePhotoId,
   WEBSITE_PHOTO_MAX_UPLOAD_BYTES,
@@ -59,6 +72,19 @@ const WEBSITE_CONFLICT = 'Someone else changed the website details in the meanti
 // backend/sql/p4_project_journey_notes.sql. A database without the second
 // one refuses a draft that has a journey.
 const JOURNEY_NOT_READY = 'The Build Journey cannot be saved on this system yet: a database update is still waiting. Use "Clear the Build Journey" to save the rest.';
+// The film of a project came with backend/sql/p5_project_films.sql. A
+// database without it has no list of films and refuses a draft with one.
+const FILM_NOT_READY = 'Films cannot be added on this system yet: a database update is still waiting. Remove the film to save the rest.';
+const FILM_UNAVAILABLE = 'Film storage is unavailable right now. Please try again.';
+const FILM_TOOL_MISSING = 'Films cannot be processed on this server yet (ffmpeg is not installed). Photos are not affected.';
+const TOO_MANY_FILMS = `A project can have at most ${PROJECT_FILMS_PER_PROJECT} uploaded films.`;
+const filmMessages = {
+  VIDEO_INVALID: 'This file could not be read as a video. Use an MP4 or MOV video.',
+  VIDEO_TOO_LONG: `This film is too long. Use one of up to ${PROJECT_FILM_MAX_SECONDS / 60} minutes.`,
+  VIDEO_TOO_SHORT: 'This film is too short. Use one of at least 2 seconds.',
+  VIDEO_TOO_SMALL: 'This film is too small. Use one that is at least 640 pixels wide.',
+  VIDEO_TOO_LARGE: `This film is too large. Use a shorter one, in a file of up to ${PROJECT_FILM_MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`,
+};
 const PUBLISH_FORBIDDEN = 'Only an administrator can publish or unpublish a project.';
 const PUBLISH_UNAVAILABLE = 'The project could not be published right now. Nothing on the website changed. Please try again.';
 const photoMessages = {
@@ -117,6 +143,8 @@ export function createProjectsRouter({
   enabled = false,
   store = createProjectStore(),
   photoStore = null,
+  // The films of projects (services/projectFilms.js); null: none.
+  filmStore = null,
   // The public side (Website tab): on only where p2_project_website.sql
   // is applied. onPublishedChange: called after a publish or unpublish.
   portfolioEnabled = false,
@@ -124,6 +152,8 @@ export function createProjectsRouter({
   logger = console,
   photoUploadWindowMs = 10 * 60 * 1000,
   photoUploadMax = 120,
+  filmUploadWindowMs = 10 * 60 * 1000,
+  filmUploadMax = 10,
 } = {}) {
   const router = express.Router();
 
@@ -369,6 +399,23 @@ export function createProjectsRouter({
         errors: { photo_ids: 'A chosen photo is not part of this project. Choose the photos again.' },
       });
     }
+    if (value.video) {
+      const film = await store.film(loaded.client, req.params.projectId, value.video.id);
+      if (film.error) {
+        if (isMissingTable(film.error)) {
+          return res.status(400).json({ success: false, code: 'FILM_NOT_READY', message: FILM_NOT_READY });
+        }
+        logFailure('film lookup', film.error);
+        return res.status(503).json({ success: false, message: WEBSITE_SAVE_UNAVAILABLE });
+      }
+      if (!film.data || film.data.seconds !== value.video.seconds) {
+        return res.status(400).json({
+          success: false,
+          message: 'Check the website details.',
+          errors: { video: 'This film is not part of this project. Upload it again.' },
+        });
+      }
+    }
     const expected = body.expected_updated_at;
     if (loaded.draft ? !(expected && sameInstant(loaded.draft.updated_at, expected)) : expected !== null) {
       return res.status(409).json({ success: false, code: 'WEBSITE_CHANGED', message: WEBSITE_CONFLICT });
@@ -384,6 +431,11 @@ export function createProjectsRouter({
         return res.status(403).json({ success: false, message: FORBIDDEN });
       }
       if (saved.error.code === '23514') {
+        // A film was checked above, so a refusal with a film can only be a
+        // database whose check does not know films yet.
+        if (value.video) {
+          return res.status(400).json({ success: false, code: 'FILM_NOT_READY', message: FILM_NOT_READY });
+        }
         return res.status(400).json(value.journey
           ? { success: false, code: 'JOURNEY_NOT_READY', message: JOURNEY_NOT_READY }
           : { success: false, message: 'The website details are invalid.' });
@@ -639,6 +691,148 @@ export function createProjectsRouter({
       return res.status(200).json({ success: true, data: { id: req.params.photoId } });
     },
   );
+
+  // ---- Films (one per project on the website; files in a private
+  // bucket, cleaned on upload like the Home video, never with sound) ----
+
+  const requireFilmStore = (req, res, next) => (filmStore
+    ? next()
+    : res.status(503).json({ success: false, message: FILM_UNAVAILABLE }));
+  const filmUploadLimit = rateLimit({
+    windowMs: filmUploadWindowMs,
+    limit: filmUploadMax,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user.id,
+    handler: (req, res) => res.status(429).json({
+      success: false,
+      message: 'Too many films in a short time. Please wait a few minutes.',
+    }),
+  });
+  const filmBody = express.raw({ type: WEBSITE_VIDEO_UPLOAD_TYPES, limit: PROJECT_FILM_MAX_UPLOAD_BYTES });
+  const filmFailure = (res, operation, error) => {
+    if (isMissingTable(error)) {
+      return res.status(400).json({ success: false, code: 'FILM_NOT_READY', message: FILM_NOT_READY });
+    }
+    logFailure(operation, error);
+    return res.status(503).json({ success: false, message: FILM_UNAVAILABLE });
+  };
+
+  // The request body is the film itself (MP4 or MOV). Answers the stored
+  // film: { id, width, height, seconds, bytes, created_at }. The film is
+  // not on the website until it is chosen in the draft and published.
+  router.post(
+    '/:projectId/films',
+    requireProjectId,
+    requirePortfolio,
+    requireProjectEditor,
+    requireFilmStore,
+    filmUploadLimit,
+    filmBody,
+    async (req, res) => {
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(415).json({ success: false, message: filmMessages.VIDEO_INVALID });
+      }
+      const client = clientOf(req);
+      const count = await store.filmCount(client, req.params.projectId);
+      if (count.error) {
+        return filmFailure(res, 'film count', count.error);
+      }
+      if (count.data >= PROJECT_FILMS_PER_PROJECT) {
+        return res.status(409).json({ success: false, message: TOO_MANY_FILMS });
+      }
+      const project = await store.get(client, req.params.projectId);
+      if (project.error) {
+        logFailure('read', project.error);
+        return res.status(503).json({ success: false, message: FILM_UNAVAILABLE });
+      }
+      if (!project.data) {
+        return res.status(404).json({ success: false, message: NOT_FOUND });
+      }
+
+      let stored;
+      try {
+        stored = await filmStore.save(req.body);
+      } catch (error) {
+        if (error instanceof WebsiteVideoError && filmMessages[error.code]) {
+          return res.status(400).json({ success: false, message: filmMessages[error.code] });
+        }
+        if (error instanceof WebsiteVideoError && error.code === 'VIDEO_BUSY') {
+          return res.status(409).json({
+            success: false,
+            message: 'Another video is being processed right now. Please try again in a minute.',
+          });
+        }
+        if (error instanceof WebsiteVideoError && error.code === 'VIDEO_TOOL_MISSING') {
+          logger.error('Projects film upload failed.', { code: error.code });
+          return res.status(503).json({ success: false, message: FILM_TOOL_MISSING });
+        }
+        logger.error('Projects film upload failed.', {
+          code: error instanceof WebsiteVideoError ? error.code : 'unknown',
+        });
+        return res.status(503).json({ success: false, message: FILM_UNAVAILABLE });
+      }
+
+      const added = await store.addFilm(client, {
+        id: stored.id,
+        projectId: req.params.projectId,
+        width: stored.width,
+        height: stored.height,
+        seconds: Math.max(1, Math.round(stored.seconds)),
+        bytes: stored.bytes,
+      });
+      if (added.error) {
+        // The film is not listed anywhere: take it away again.
+        try {
+          await filmStore.remove(stored.id);
+        } catch {
+          logger.error('Projects film cleanup failed.', { code: 'VIDEO_STORAGE' });
+        }
+        if (added.error.code === '23503') {
+          return res.status(404).json({ success: false, message: NOT_FOUND });
+        }
+        if (added.error.code === '42501') {
+          return res.status(403).json({ success: false, message: FORBIDDEN });
+        }
+        return filmFailure(res, 'film record', added.error);
+      }
+      return res.status(201).json({ success: true, data: added.data });
+    },
+  );
+
+  // A project film (or its still picture), for signed-in staff only. The
+  // database is asked first whether this film belongs to this project
+  // (and whether the caller may see it); only then is the file read.
+  const sendFilmPart = (poster) => async (req, res) => {
+    if (!isWebsiteVideoId(req.params.filmId)) {
+      return res.status(404).json({ success: false, message: 'Film not found.' });
+    }
+    const listed = await store.film(clientOf(req), req.params.projectId, req.params.filmId);
+    if (listed.error) {
+      return filmFailure(res, 'film lookup', listed.error);
+    }
+    if (!listed.data) {
+      return res.status(404).json({ success: false, message: 'Film not found.' });
+    }
+    let data;
+    try {
+      data = poster ? await filmStore.readPoster(req.params.filmId) : await filmStore.read(req.params.filmId);
+    } catch (error) {
+      logger.error('Projects film read failed.', {
+        code: error instanceof WebsiteVideoError ? error.code : 'unknown',
+      });
+      return res.status(503).json({ success: false, message: FILM_UNAVAILABLE });
+    }
+    if (!data) {
+      return res.status(404).json({ success: false, message: 'Film not found.' });
+    }
+    return sendMediaBytes(req, res, data, {
+      contentType: poster ? WEBSITE_VIDEO_POSTER_TYPE : WEBSITE_VIDEO_STORED_TYPE,
+      cacheControl: 'private, no-store',
+    });
+  };
+  router.get('/:projectId/films/:filmId', requireProjectId, requirePortfolio, requireFilmStore, sendFilmPart(false));
+  router.get('/:projectId/films/:filmId/poster', requireProjectId, requirePortfolio, requireFilmStore, sendFilmPart(true));
 
   return router;
 }

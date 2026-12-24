@@ -6,6 +6,13 @@ import {
   WEBSITE_PHOTO_STORED_TYPE,
   WebsitePhotoError,
 } from '../services/websitePhotos.js';
+import {
+  isWebsiteVideoId,
+  sendMediaBytes,
+  WEBSITE_VIDEO_POSTER_TYPE,
+  WEBSITE_VIDEO_STORED_TYPE,
+  WebsiteVideoError,
+} from '../services/websiteVideos.js';
 
 // Public Portfolio read API, mounted at /api/website next to the website
 // content routes:
@@ -13,6 +20,9 @@ import {
 //   GET /projects/:slug           one published project
 //   GET /project-photos/:photoId  a project photo, only while a published
 //                                 project names it
+//   GET /project-videos/:videoId  a project's film (and /poster, its still
+//                                 picture), only while a published project
+//                                 names it; in parts, as players ask
 // Only the published copies are read (services/portfolioStore.js): no
 // internal project field, no draft, no internal id. A project's Build
 // Journey (which of its published photos stand for the plan, the work on
@@ -67,6 +77,7 @@ function detail(project) {
     cover_photo_id: project.cover_photo_id,
     photo_ids: project.photo_ids,
     journey: project.journey,
+    video: project.video,
   };
 }
 
@@ -74,6 +85,7 @@ export function createPortfolioPublicRouter({
   enabled = false,
   store,
   photoStore = null,
+  filmStore = null,
   logger = console,
   rateLimitWindowMs = 60 * 1000,
   rateLimitMax = 120,
@@ -188,6 +200,40 @@ export function createPortfolioPublicRouter({
     });
     return res.status(200).send(file);
   });
+
+  // A project's film and its still picture. A player asks for a film in
+  // several parts, so these share the photo limit.
+  const sendFilmPart = (read, contentType) => async (req, res) => {
+    if (!enabled || !filmStore || !isWebsiteVideoId(req.params.videoId)) {
+      return notFound(res, 'Film not found.');
+    }
+    const data = await published();
+    if (!data) {
+      return unavailable(res, 'The film is unavailable right now.');
+    }
+    // Only a film that a published project names; every other film stays
+    // internal.
+    if (!data.videoIds.has(req.params.videoId)) {
+      return notFound(res, 'Film not found.');
+    }
+    let file;
+    try {
+      file = await read(req.params.videoId);
+    } catch (error) {
+      logger.error('Portfolio film read failed.', {
+        code: error instanceof WebsiteVideoError ? error.code : 'unknown',
+      });
+      return unavailable(res, 'The film is unavailable right now.');
+    }
+    if (!file) {
+      return notFound(res, 'Film not found.');
+    }
+    return sendMediaBytes(req, res, file, { contentType, cacheControl: PHOTO_CACHE });
+  };
+  router.get('/project-videos/:videoId', photoLimit,
+    sendFilmPart((id) => filmStore.read(id), WEBSITE_VIDEO_STORED_TYPE));
+  router.get('/project-videos/:videoId/poster', photoLimit,
+    sendFilmPart((id) => filmStore.readPoster(id), WEBSITE_VIDEO_POSTER_TYPE));
 
   return router;
 }

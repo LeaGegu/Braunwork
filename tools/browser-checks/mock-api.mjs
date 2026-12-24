@@ -166,12 +166,12 @@ async function api(req, res, url) {
   // Public Portfolio: only the published copies; a photo only while a
   // published project names it.
   if (p === '/__test/portfolio-fail-next') { globalThis.failNextPortfolio = true; return send(res, 200, { ok: true }) }
-  if (p.startsWith('/api/website/projects') || p.startsWith('/api/website/project-photos/')) {
+  if (p.startsWith('/api/website/projects') || p.startsWith('/api/website/project-photos/') || p.startsWith('/api/website/project-videos/')) {
     if (globalThis.failNextPortfolio) { globalThis.failNextPortfolio = false; return fail(res, 503, 'The portfolio is unavailable right now.') }
     const shown = portfolioOn ? publishedProjects() : []
     if (p === '/api/website/projects') {
       if (!portfolioOn) return send(res, 200, { success: true, data: null })
-      return send(res, 200, { success: true, data: shown.map((item) => { const { description, photo_ids, published_at, ...rest } = item; void photo_ids; void published_at; return { ...rest, summary: description.replace(/\s+/g, ' ').slice(0, 220), photo_count: projectGalleryPhotoIds(item).length } }) })
+      return send(res, 200, { success: true, data: shown.map((item) => { const { description, photo_ids, published_at, video, ...rest } = item; void photo_ids; void published_at; void video; return { ...rest, summary: description.replace(/\s+/g, ' ').slice(0, 220), photo_count: projectGalleryPhotoIds(item).length } }) })
     }
     const one = /^\/api\/website\/projects\/([a-z0-9-]{1,80})$/.exec(p)
     if (one) {
@@ -181,6 +181,10 @@ async function api(req, res, url) {
       void published_at
       return send(res, 200, { success: true, data: rest })
     }
+    // A project's film (and its still picture) only while a published
+    // project names it.
+    const vid = /^\/api\/website\/project-videos\/([0-9a-f-]{36})(\/poster)?$/.exec(p)
+    if (vid) return shown.some((item) => item.video?.id === vid[1]) && projectFilms.has(vid[1]) ? sendFilmPart(res, vid[1], Boolean(vid[2]), 'public, max-age=300, must-revalidate') : fail(res, 404, 'Film not found.')
     const pic = /^\/api\/website\/project-photos\/([0-9a-f-]{36})$/.exec(p)
     const photo = pic && shown.some((item) => item.photo_ids.includes(pic[1])) && projectPhotos.get(pic[1])
     return photo ? sendPhoto(res, photo, 'public, max-age=300, must-revalidate') : fail(res, 404, 'Photo not found.')
@@ -198,6 +202,8 @@ async function api(req, res, url) {
   if (p === '/api/auth/refresh') return send(res, 401, {})
   // Test hook: someone else saves meanwhile (bumps the revision).
   if (p === '/__test/sample-video') { res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' }); return res.end(fixture('sample-video.mp4')) }
+  // An upright test film (360 × 640), as a phone films it.
+  if (p === '/__test/sample-video-upright') { res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' }); return res.end(fixture('sample-video-upright.mp4')) }
   // The field names the stored draft of a section has.
   if (p === '/__test/website-draft') { const d = docs[url.searchParams.get('key')]; return send(res, 200, { fields: d ? Object.keys(version(d.draft).content) : [] }) }
   // Someone else saves a document meanwhile (?key=, Contact by default).
@@ -218,6 +224,9 @@ async function api(req, res, url) {
   // The next draft save that has a Build Journey is refused the way a
   // database without the Build Journey script refuses it.
   if (p === '/__test/journey-not-ready') { globalThis.journeyNotReady = true; return send(res, 200, { ok: true }) }
+  // The next film upload is refused the way a database without the films
+  // script refuses it.
+  if (p === '/__test/film-not-ready') { globalThis.filmNotReady = true; return send(res, 200, { ok: true }) }
   // Someone else saves the website draft of a project meanwhile.
   if (p === '/__test/project-website-touch') { const row = projects.find((item) => item.name === url.searchParams.get('name')); const site = row && projectWebsites.get(row.id); if (site?.draft) site.draft.updated_at = projectTime(); return send(res, 200, { ok: Boolean(site?.draft) }) }
   if (p === '/__test/customers-state') return send(res, 200, customersMock.state(url))
@@ -407,6 +416,12 @@ async function api(req, res, url) {
 // backend/routes/projects.js in simplified form. Fake projects only. ----
 const projects = []
 const projectPhotos = new Map() // photo id -> { project_id, type, bytes, row }
+// Project films (kept as sent; the real backend encodes them afresh). Their
+// still picture is a fixed test picture: the upright one for the upright
+// test film, the wide one for any other.
+const projectFilms = new Map() // film id -> { project_id, bytes, row, poster }
+const sendFilmPart = (res, id, poster, cache) => sendPhoto(res, poster ? { type: 'image/jpeg', bytes: fixture(projectFilms.get(id).poster) } : { type: 'video/mp4', bytes: projectFilms.get(id).bytes }, cache)
+const FILM_NOT_READY = 'Films cannot be added on this system yet: a database update is still waiting. Remove the film to save the rest.'
 let projectClock = Date.parse('2026-12-01T01:00:00Z')
 const projectTime = () => new Date((projectClock += 60_000)).toISOString().replace('Z', '+00:00').replace(/\.(\d{3})/, '.$1000')
 function addProject(value) {
@@ -488,6 +503,10 @@ async function projectsApi(req, res, url, me) {
       if (Object.keys(errors).length) return send(res, 400, { success: false, message: 'Check the website details.', errors })
       if (value.photo_ids.some((id) => !own.includes(id))) return send(res, 400, { success: false, message: 'Check the website details.', errors: { photo_ids: 'A chosen photo is not part of this project. Choose the photos again.' } })
       if (site.draft ? Date.parse(body.expected_updated_at) !== Date.parse(site.draft.updated_at) : body.expected_updated_at !== null) return changed()
+      if (value.video) {
+        const film = projectFilms.get(value.video.id)
+        if (!film || film.project_id !== target.id || film.row.seconds !== value.video.seconds) return send(res, 400, { success: false, message: 'Check the website details.', errors: { video: 'This film is not part of this project. Upload it again.' } })
+      }
       if (value.journey && globalThis.journeyNotReady) {
         globalThis.journeyNotReady = false
         return send(res, 400, { success: false, code: 'JOURNEY_NOT_READY', message: 'The Build Journey cannot be saved on this system yet: a database update is still waiting. Use "Clear the Build Journey" to save the rest.' })
@@ -519,6 +538,29 @@ async function projectsApi(req, res, url, me) {
       return send(res, 200, { success: true, data: { published: null, was_published: Boolean(site.published) } })
     }
     return fail(res, 404, 'Not found.')
+  }
+  // Films, following backend/routes/projects.js: uploaded by editors, read
+  // by staff; only while the website side is on.
+  const fm = /^\/api\/admin\/projects\/([0-9a-f-]{36})\/films(?:\/([0-9a-f-]{36})(\/poster)?)?$/.exec(p)
+  if (fm) {
+    if (!portfolioOn) return fail(res, 503, 'The website side of projects is not enabled.', 'PORTFOLIO_DISABLED')
+    const target = projects.find((item) => item.id === fm[1])
+    if (!target) return fail(res, 404, 'Project not found.')
+    if (!fm[2] && m === 'POST') {
+      if (!editor) return fail(res, 403, 'You do not have permission to change projects.')
+      const type = String(req.headers['content-type'] ?? '')
+      const bytes = await readBytes(req)
+      if (!videoTypes.includes(type) || !bytes.length) return fail(res, 415, 'This file could not be read as a film. Use an MP4 or MOV film.')
+      if (globalThis.filmNotReady) { globalThis.filmNotReady = false; return fail(res, 400, FILM_NOT_READY, 'FILM_NOT_READY') }
+      const id = randomUUID()
+      const upright = bytes.equals(fixture('sample-video-upright.mp4'))
+      const row = { id, width: upright ? 360 : 640, height: upright ? 640 : 360, seconds: 3, bytes: bytes.length, created_at: projectTime() }
+      projectFilms.set(id, { project_id: target.id, bytes, row, poster: upright ? 'sample-video-upright-poster.jpg' : 'sample-video-poster.jpg' })
+      return send(res, 201, { success: true, data: row })
+    }
+    const film = fm[2] && projectFilms.get(fm[2])
+    if (m === 'GET' && film && film.project_id === target.id) return sendFilmPart(res, fm[2], Boolean(fm[3]), 'private, no-store')
+    return fail(res, 404, 'Film not found.')
   }
   const pm = /^\/api\/admin\/projects\/([0-9a-f-]{36})(?:\/photos(?:\/([0-9a-f-]{36}))?)?$/.exec(p)
   const row = pm && projects.find((item) => item.id === pm[1])
