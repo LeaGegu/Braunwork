@@ -664,6 +664,10 @@ export function build() {
   return { files, functions: fns }
 }
 
+// Pieces the next migration of the Website CMS reuses (build-w4.mjs).
+// Exporting them changes nothing in the two W3 files.
+export { EDITOR, SAVE, fieldsConstraintSql, fingerprintSql, publishedOf, tempAccessEnd, tempAccessStart }
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { files } = build()
   let differs = false

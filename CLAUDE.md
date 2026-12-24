@@ -68,7 +68,10 @@ one project record.
   `useRow.js` for a sideways row, `CategoryList.jsx` the sliding inquiry
   category list, `siteLogic.js` the rules that need no browser, with
   tests; `BuildJourney.jsx`, `journey.js` and `ProjectPhoto.jsx` for
-  the Build Journey, see "Build Journey (P3)"); see "Public website
+  the Build Journey, see "Build Journey (P3)"; since 2026-12-24
+  `PictureStack.jsx`, several pictures in one frame, and
+  `PhotoViewer.jsx`, the full-screen view shared with the project
+  page, see "Website more pictures (W4)"); see "Public website
   design";
   `src/components/` Navbar, Footer, shared UI (`Icon`, `PlanLines`,
   `SampleTag`), and the W1 content provider (`SiteContentProvider.jsx`,
@@ -77,7 +80,8 @@ one project record.
   `siteContent.js` holds the built-in Contact/Footer content and the loader;
   `sitePageContent.js` the built-in page text, reviews and empty photo
   spots; `sitePhotoSpots.js` the 26 fixed photo spots with their sample
-  photos; `sitePhotoRules.js` how a spot picks its photo). Public sections
+  photos; `sitePhotoRules.js` how a spot picks its photo, and since
+  2026-12-24 the further pictures of a tile). Public sections
   read photos with `src/components/useSitePhotos.js`. Since 2026-12-15
   the public Home hero can show a short video instead of the four large
   photos: the one uploaded in Website Management (Home → "Photos &
@@ -175,9 +179,9 @@ one project record.
   its switch and descriptions (P4) that night; a
   further run needs the owner's new approval, see "Commands"),
   `browser-checks/` (headless checks against a fake API),
-  `website-sql/` (generators, rehearsals and stack checks for the W2 and
-  W3 SQL; throwaway containers only, see "Website pages (W2)" and
-  "Website later fields (W3)"),
+  `website-sql/` (generators, rehearsals and stack checks for the W2,
+  W3 and W4 SQL; throwaway containers only, see "Website pages (W2)",
+  "Website later fields (W3)" and "Website more pictures (W4)"),
   `projects-sql/` (rehearsals and stack checks for the Projects SQL,
   the project website SQL and the Build Journey SQL; throwaway
   containers only, see "Projects (P1)", "Project Website tab and
@@ -254,7 +258,10 @@ one project record.
   (`--from=P20`; done 2026-12-17, finished 17:48 PHT); P22/P23 are the
   Build Journey P3 (`--from=P22`; done 2026-12-23, `COMMIT` 21:32
   PHT); P24/P25 are the Build Journey switch and descriptions P4
-  (`--from=P24`; done 2026-12-23, `COMMIT` 23:01 PHT). On a real
+  (`--from=P24`; done 2026-12-23, `COMMIT` 23:01 PHT); P26/P27 are
+  the website's further pictures W4 (`--from=P26`; **prepared and
+  rehearsed on 2026-12-24, NOT run on the shared database: the script
+  is not approved yet**). On a real
   run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
@@ -1164,6 +1171,136 @@ editing by section, Home video and core values: decisions of
   public repository: a video belongs in Website Management, not in
   the code.
 
+## Website more pictures (W4): several pictures per service and material, a photo per further service — built and tested on this PC (2026-12-24); database script W4 PROPOSED: not approved, not applied on the shared database; nothing uploaded or published; not committed
+
+Details: `PROJECT_STATUS.md`, "Several pictures per service and
+material, a photo per further service (W4)"; decisions:
+`PROJECT_DECISIONS.md`, "Several pictures per service and material:
+decisions of 2026-12-24".
+
+- **Why:** after the review of the company's own photos (see "Company
+  photos" below) the owner chose "2. add yup! just make it look
+  professional as usual!" (2026-12-24): each service and material may
+  show several pictures instead of one. That covers building it; it
+  does NOT cover uploading or publishing any picture, and not the
+  database run.
+- **What exists (public, `src/pages/Services.jsx`):** a service tile
+  with more than one picture shows them in its own frame
+  (`src/site/PictureStack.jsx`: arrows, fine lines, an "N photos"
+  label; a click opens them full screen; on a phone only the label and
+  the full-screen view, with swipe). The full-screen view is
+  `src/site/PhotoViewer.jsx`, shared with the project page; it keeps
+  the "Sample" label on a sample photo. An open material close-up with
+  more pictures says "1 / 4 · Next close-up" and steps on another
+  click. Each further service has its own photo place and shows the
+  sample chosen by its name (`furtherServicePhotoKey`) until a photo
+  is published for it. A tile with one picture is exactly as before.
+  The pictures come from `useMorePhotos`
+  (`src/components/useSitePhotos.js`) and `resolveMorePhotos`
+  (`src/data/sitePhotoRules.js`): the tile's own photo spot is always
+  the first picture of its set.
+- **Rules** (`shared/websiteContentSpec.js`): 13 optional fields in
+  the Photos document: `services_more_1..6` (0 to 7 entries each: 8
+  pictures per service), `materials_more_1..6` (0 to 3: 4 per
+  material), `services_other` (exactly 8 places, used by position in
+  the Services text's list of further services). Each entry is a photo
+  spot. The Photos document's size limit is 32768 bytes (was 24576).
+  Exports: `websiteMorePhotos`, `websiteMorePhotosField(section,
+  index)`, `websiteOtherServiceSpots`. Stored content without the
+  fields stays valid, and a save leaves a new field out while the
+  stored draft lacks it and nothing was added (`contentToSave`).
+  Further pictures are not "photo spots" of the layout: the fixed
+  spots stay 26. It is still ONE Photos document: everything is saved,
+  previewed and published together.
+- **Website Management:** Services → a tile and Materials → a swatch
+  have a "More pictures" part under the tile's own photo
+  (`MorePhotosEditor` in `src/admin/WebsiteVisual.jsx`; several files
+  at once, a description and the part to keep in view per picture,
+  Earlier/Later/Remove; a further picture of a service needs a
+  description, a further close-up does not). Services → Other
+  services has one photo spot per further service, named after it.
+  The Overview counts 30 photos to replace (26 spots and the four
+  further services' samples). A content that is too large altogether
+  is refused by the page before sending (`contentSizeProblem` in
+  `src/admin/websiteManagement.js`).
+- **Backend:** no backend file changed; it checks with the shared
+  rules file and `photoIdsOf` walks every list, so a published
+  further picture is served by the existing public photo route and a
+  draft one is not.
+- **No switch.** A database without W4 refuses a save that uses a new
+  field (the page shows a plain hint); ordinary saves work.
+  **The shared database does NOT have W4**, so today further pictures
+  and a further service's photo cannot be saved on the live system;
+  the local baseline does not have it either.
+- **SQL (PROPOSED: not approved, never run on the shared database;
+  until it is applied the files may be regenerated, afterwards they
+  are final like the W3 files):**
+  `backend/sql/w4_website_more_photos.sql` (SHA-256
+  `511dab97dca76bda01380de02ea8ffd0b2c4e006b84ad319bd1c527ce7d41f04`,
+  final `COMMIT` on line 902) and
+  `w4_website_more_photos_rollback.sql` (`b48767fa…fc4d99df`),
+  **generated** by `node tools/website-sql/build-w4.mjs` from
+  `tools/website-sql/w4-inputs.json` and pieces the W3 generator
+  exports (the W2 and W3 files stay byte for byte as pinned:
+  `build-w2.mjs --check`, `build-w3.mjs --check`). Never edit the SQL
+  by hand. If the rules in `shared/websiteContentSpec.js` change
+  before the run, `build-w4.test.mjs` fails: redo the inputs, the
+  SQL, the pins in `tools/shared-db/apply.mjs` and the rehearsals.
+  Like W3 it changes three things and **no stored row**: the CHECK
+  constraint `website_versions_fields_check` (13 more names), the
+  validator `braunwork_private.website_validate_content` (the new
+  optional fields and the larger Photos limit; every other document's
+  rules as in W3; md5 `d2f0e250…` → `d3108b45…`) and
+  `public.website_save_draft` (the longer field list; md5
+  `de31f0c5…` → `821ce3ae…`; replaced acting as its owner role
+  through a temporary membership and a temporary CREATE on schema
+  public, both removed in the same transaction). No table, column,
+  role, grant, policy or other function. It runs only on the exact W3
+  state and refuses a second run. The rollback puts the W3 state back
+  and refuses while any stored version uses a new field or a Photos
+  version is above the earlier limit.
+- **Runner (prepared, NOT run on the shared database):** P26
+  (readiness, the existing checks, dry run) and P27 (`COMMIT`, a look
+  from outside, the existing checks, the W4 rules asked read-only: 8
+  contents accepted, exactly 9 refused), `--from=P26`;
+  `tools/shared-db/sql/w4_snapshot.sql`, `verify_w4.sql`; structure
+  after it in the rehearsals `4be8721a…806f7f4d`
+  (`LOCAL_EXPECTED.afterW4`; 5 export lines replaced by 5). **A run
+  needs the owner's approval of the script first**, like every shared
+  stage.
+- **Rehearsals (throwaway containers, fake data; need Docker
+  Desktop):** bring `bw-rehearsal-db` to today's state
+  (`setup-rehearsal.sh`, `tools/projects-sql/auth-uid.sql` as
+  `supabase_admin`, optionally `prior-use.mjs`, the runner with
+  `--rehearsal --auto-go --from=P8` through P25), then
+  `node tools/website-sql/rehearse-w4.mjs` (82 checks; it compares
+  the database's rules with the JavaScript rules on 922 contents),
+  `node tools/website-sql/stack-check-w4.mjs` (36 checks, real
+  backend code through PostgREST) and the runner with
+  `--rehearsal --auto-go --from=P26 [--backup]`. Remove the container
+  and network after.
+- **Tests (2026-12-24):** frontend, shared and tools 399/399; backend
+  488/488; browser checks 617/617 (Website 245); rehearsal
+  82/82; stack check 36/36; runner rehearsal every phase as expected.
+- **Not verified:** the real signed-in page, the shared database and
+  real Storage with the new lists; a real phone, Safari, Firefox.
+- **Company photos (2026-12-24):** the company's own photos and videos
+  are in `Downloads\Braunwork` on this PC: READ ONLY, never change,
+  move or delete anything there, and never copy any of it into this
+  public repository. Claude Code's review page is outside the
+  repository (`Documents\Braunwork asset review`; pictures are named
+  by codes A/B/C/D/T/P) and is never published. The owner approves
+  picture choices one by one and handles the Portfolio selection
+  themselves; pictures of clients' shops need the clients' agreement;
+  team members are named only from what the company supplies (never
+  from name tags or ID cards in a picture). A picture goes on the
+  website only through Website Management, on the owner's word, from a
+  smaller copy made in a new folder (originals untouched).
+- **Content rule:** uploading and publishing pictures changes the live
+  website (and a publish covers the photos of every section): only
+  when the owner asks. A set whose first picture is still a sample
+  starts with a labelled sample.
+
 ## Projects (P1): internal project management — built; SQL applied on the shared database (2026-12-14, 21:09 PHT); switched on in the owner's `backend/.env` (21:16 PHT); real-use test on the live system passed (2026-12-14)
 
 Details: `PROJECT_STATUS.md`, "Projects (internal project management)";
@@ -1555,7 +1692,7 @@ Details: `PROJECT_STATUS.md`, "Build Journey"; decisions:
   Choosing and publishing a journey for a real project changes the
   live website: only when the owner asks.
 
-## Build Journey rework (P4): four entries as in round 26, a switch, a description per entry, uploads on the card — built and tested on this PC (2026-12-23, late evening); SQL applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`), not pushed; no project has a journey yet
+## Build Journey rework (P4): four entries as in round 26, a switch, a description per entry, uploads on the card — built and tested on this PC (2026-12-23, late evening); SQL applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`) and pushed on 2026-12-24; no project has a journey yet
 
 Details: `PROJECT_STATUS.md`, "Build Journey reworked"; decisions:
 `PROJECT_DECISIONS.md`, "Build Journey rework: decisions of
@@ -1912,9 +2049,16 @@ the earlier warm ivory and bronze look ("Contemporary Luxury", approved
   (`src/site/navItems.js`), so the stored `label` fields, Home's
   `hero_kicker` and `hero_side`, Reviews' `intro` and
   `core_values_title` are not shown (Website Management says so beside
-  each). The four further services show fixed sample photos chosen by
-  name (`furtherServicePhotoKey`); real photos need new photo spots, which
-  is a database change and the owner's decision.
+  each). The four further services show sample photos chosen by
+  name (`furtherServicePhotoKey`) until a photo is published for them:
+  since 2026-12-24 each has its own photo place in Website Management
+  (Services → Other services), which the shared database accepts only
+  once W4 is applied (see "Website more pictures (W4)").
+- Several pictures in one frame (since 2026-12-24, the owner's "2. add
+  yup! just make it look professional as usual!"): a service tile or a
+  material close-up with more than one picture keeps its one frame;
+  nothing new appears on the page at rest. Keep it that way: no
+  separate gallery strip, no autoplay.
 - Build Journey (back since 2026-12-23, the owner's request; it had been
   left out of the rebuild without asking): see "Build Journey (P3)". It
   has no before/after while it shows samples (owner, mockup phase:
@@ -2186,6 +2330,16 @@ only for work that is implemented and verified.
     shared database since 2026-12-23 (23:01 PHT)** (every phase as
     expected); a Build Journey has still not been saved through the
     real signed-in page. See "Build Journey rework (P4)".
+19. **Website more pictures (W4), 2026-12-24:** several pictures per
+    service and material and a photo per further service are built
+    and tested on this PC (fake API in a browser, real backend code
+    against a throwaway PostgreSQL). Its database script is PROPOSED
+    only: **not on the shared database**, so such a save is refused
+    there with a plain hint. No company picture is uploaded or
+    published; the clients' agreement for pictures of their shops is
+    not confirmed; uploads are re-encoded, not malware-scanned;
+    replaced photo files are never deleted. See "Website more
+    pictures (W4)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

@@ -1,6 +1,15 @@
 // Pure helpers for the admin Website page: field definitions, form
 // conversion and checks (mirroring the server rules), labels and messages.
-import { isWebsitePhotoId, textProblem, websiteOptionalFields, websitePageSpecs } from '../../shared/websiteContentSpec.js'
+import {
+  isWebsitePhotoId,
+  jsonbTextLength,
+  textProblem,
+  websiteMorePhotos,
+  websiteMorePhotosField,
+  websiteOptionalFields,
+  websiteOtherServiceSpots,
+  websitePageSpecs,
+} from '../../shared/websiteContentSpec.js'
 import { builtInPageContent } from '../data/sitePageContent.js'
 import { WebsiteApiError } from './websiteManagementApi.js'
 
@@ -31,6 +40,18 @@ const photoSpotFields = [
   },
 ]
 const photoSpots = (key, label, names, extra = {}) => ({ key, label, item: 'Photo', names, fields: photoSpotFields, ...extra })
+// The further pictures of the tiles of a section (one list per tile, see
+// shared/websiteContentSpec.js). `more` marks such a list: it has no fixed
+// spots, every entry is an uploaded picture, and an entry without one is
+// not stored.
+const morePhotoLists = (section, tileName, extra = {}) => Array.from({ length: websiteMorePhotos[section].tiles }, (_, index) => ({
+  key: websiteMorePhotosField(section, index),
+  label: `${tileName} ${index + 1}: more pictures`,
+  item: 'Picture',
+  more: true,
+  fields: photoSpotFields,
+  ...extra,
+}))
 // The one video spot (behind the Home headline).
 const videoSpotFields = [
   { key: 'video', label: 'Video', media: 'video' },
@@ -250,6 +271,19 @@ const pageDefinitions = {
       photoSpots('process', 'Process', ['Section photo']),
       photoSpots('reviews', 'Reviews', ['Section photo']),
       photoSpots('contact', 'Contact', ['Background photo'], { decorative: [0] }),
+      ...morePhotoLists('services', 'Tile', {
+        help: 'Visitors step through these on the service’s card, after its first picture, and can open them full screen.',
+      }),
+      ...morePhotoLists('materials', 'Sample', {
+        decorative: 'all',
+        help: 'Further close-ups of this material: another click on the open close-up shows the next one.',
+      }),
+      photoSpots(
+        'services_other',
+        'Other services',
+        Array.from({ length: websiteOtherServiceSpots }, (_, index) => `Other service ${index + 1}`),
+        { help: 'One photo for each further service, in the order of their names. Until a photo is published, a sample photo that fits the name is shown.' },
+      ),
     ],
   },
 }
@@ -295,9 +329,11 @@ function describeField(field, rule) {
   if (field.names && (!fixed || field.names.length !== minItems)) {
     throw new Error(`Website form definition: ${field.key} needs one name per entry.`)
   }
-  const hint = fixed
-    ? `Always ${plural(minItems, 'entry').replace('entrys', 'entries')}.`
-    : `${minItems} to ${maxItems} entries.`
+  const hint = field.more
+    ? `Up to ${maxItems} more.`
+    : fixed
+      ? `Always ${plural(minItems, 'entry').replace('entrys', 'entries')}.`
+      : `${minItems} to ${maxItems} entries.`
   return {
     ...field,
     input: 'list',
@@ -370,11 +406,12 @@ export const websiteTabOrder = Object.freeze(['home', 'about', 'services', 'mate
 // video) are stored together in the Photos document, but each tab shows
 // the ones of its own section (its "Photos" part).
 export const websiteSectionTabs = Object.freeze(websiteTabOrder.filter((key) => key !== 'photos'))
+const moreFieldsOf = (section) => Array.from({ length: websiteMorePhotos[section].tiles }, (_, index) => websiteMorePhotosField(section, index))
 export const websiteSectionPhotoFields = Object.freeze({
   home: Object.freeze(['home_video', 'home_slides', 'home_cards']),
   about: Object.freeze(['about']),
-  services: Object.freeze(['services']),
-  materials: Object.freeze(['materials']),
+  services: Object.freeze(['services', ...moreFieldsOf('services'), 'services_other']),
+  materials: Object.freeze(['materials', ...moreFieldsOf('materials')]),
   process: Object.freeze(['process']),
   reviews: Object.freeze(['reviews']),
   contact: Object.freeze(['contact']),
@@ -403,6 +440,19 @@ export function isPhotoList(field) {
   return field.input === 'list' && field.fields.some((sub) => sub.input === 'photo')
 }
 
+// The list of further pictures that belongs to one spot of a photo list
+// (tile 2 of 'services' has 'services_more_2'); null where there is none.
+export function morePhotosFieldOf(photoField, index) {
+  const set = Object.hasOwn(websiteMorePhotos, photoField) ? websiteMorePhotos[photoField] : null
+  return set && index >= 0 && index < set.tiles ? websiteMorePhotosField(photoField, index) : null
+}
+
+// Whether a spot is pure background or decoration: its description may
+// stay empty.
+export function isDecorativeSpot(field, index) {
+  return field.decorative === 'all' || Boolean(field.decorative?.includes(index))
+}
+
 // The video spot (its entry has a video field).
 export function isVideoList(field) {
   return field.input === 'list' && field.fields.some((sub) => sub.input === 'video')
@@ -418,7 +468,8 @@ function emptyPhotoSpot(field) {
 // What an entry of a list is called: its own name where the layout fixes
 // the entries (photo spots), otherwise "Review 2", "Step 3" and so on.
 export function listItemName(field, index) {
-  return field.names?.[index] ?? `${field.item} ${index + 1}`
+  // Further pictures count on from the tile's own picture, which is the first.
+  return field.names?.[index] ?? `${field.item} ${index + (field.more ? 2 : 1)}`
 }
 
 function splitLines(value) {
@@ -444,7 +495,9 @@ function fieldToContent(field, value) {
   if (field.input === 'checkbox') return value === true
   if (field.input === 'lines') return splitLines(value ?? '')
   if (field.input === 'list') {
-    return (value ?? []).map((item) => {
+    // A list of further pictures holds uploaded pictures only.
+    const items = field.more ? (value ?? []).filter((item) => item.image !== '') : value ?? []
+    return items.map((item) => {
       const entry = Object.fromEntries(field.fields.map((sub) => [sub.key, fieldToContent(sub, item[sub.key])]))
       // A photo spot without an uploaded photo carries nothing else, and
       // neither does the video spot without a video.
@@ -519,16 +572,18 @@ function collectFieldErrors(field, value, path, errors) {
   }
   if (field.input === 'list') {
     if (value.length < field.minItems || value.length > field.maxItems) {
-      errors[path] = field.fixed
-        ? `This list needs exactly ${field.minItems} entries.`
-        : `This list needs ${field.minItems} to ${field.maxItems} entries.`
+      errors[path] = field.more
+        ? `At most ${field.maxItems} more pictures fit here. Remove one.`
+        : field.fixed
+          ? `This list needs exactly ${field.minItems} entries.`
+          : `This list needs ${field.minItems} to ${field.maxItems} entries.`
     }
     value.forEach((item, index) => {
       for (const sub of field.fields) {
         collectFieldErrors(sub, item[sub.key], `${path}.${index}.${sub.key}`, errors)
       }
       // An uploaded photo needs a description, unless the spot is pure background.
-      if (isPhotoList(field) && item.image !== '' && item.alt === '' && !field.decorative?.includes(index)) {
+      if (isPhotoList(field) && item.image !== '' && item.alt === '' && !isDecorativeSpot(field, index)) {
         errors[`${path}.${index}.alt`] ??= 'Describe the photo in a few words.'
       }
       if (isVideoList(field) && item.video !== '' && item.alt === '') {
@@ -621,6 +676,19 @@ function comparable(value) {
 }
 
 const sameValue = (a, b) => JSON.stringify(comparable(a)) === JSON.stringify(comparable(b))
+
+// Whether a content is larger than its document may be (the database
+// counts the bytes of its own text form). Every value can pass its own
+// rule and the whole still be too large: many pictures with long
+// descriptions in accented letters, for example. The message says what to
+// do; null when the content fits.
+export function contentSizeProblem(docKey, content) {
+  const limit = Object.hasOwn(websitePageSpecs, docKey) ? websitePageSpecs[docKey].maxBytes : null
+  if (!limit || jsonbTextLength(content) <= limit) return null
+  return docKey === 'photos'
+    ? 'The descriptions of the photos are too long altogether. Shorten a few of them and save again.'
+    : 'The text of this section is too long altogether. Shorten some of it and save again.'
+}
 
 // What a save sends. A field that was added to the rules later (an
 // "optional" one) and that the stored draft does not have yet is left out

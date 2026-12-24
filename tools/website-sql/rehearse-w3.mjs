@@ -23,10 +23,18 @@ import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { validateWebsitePageContent, websitePageKeys, websitePageSpecs } from '../../shared/websiteContentSpec.js'
-import { builtInSiteContent } from '../../src/data/siteContent.js'
+import { validateWebsitePageContent, websitePageSpecs as liveSpecs } from '../../shared/websiteContentSpec.js'
+import { builtInSiteContent as liveSiteContent } from '../../src/data/siteContent.js'
 import { REPO, W2_INPUTS } from './build-w2.mjs'
 import { W3_FILE, W3_INPUTS, W3_ROLLBACK_FILE, build, laterFields } from './build-w3.mjs'
+
+// W3 as it was applied: its documents and rules (frozen in w3-inputs.json).
+// Fields added to the website later are not part of it, so the built-in
+// content is cut to the fields W3 knows.
+const websitePageKeys = W3_INPUTS.pageKeys
+const websitePageSpecs = W3_INPUTS.specs
+const builtInSiteContent = { ...liveSiteContent, ...Object.fromEntries(websitePageKeys.map((key) => [key,
+  Object.fromEntries(Object.entries(liveSiteContent[key]).filter(([field]) => Object.hasOwn(websitePageSpecs[key].fields, field)))])) }
 
 const CONTAINER = 'bw-rehearsal-db'
 const ADMIN = '11111111-1111-4111-8111-111111111111'
@@ -125,8 +133,14 @@ function main() {
   }
   const w3 = files[W3_FILE]
   const rollback = files[W3_ROLLBACK_FILE]
-  check('the rules W3 embeds are the rules the backend and the forms use today', websitePageKeys.every((key) =>
-    same(W3_INPUTS.specs[key], { maxBytes: websitePageSpecs[key].maxBytes, fields: websitePageSpecs[key].fields, optional: websitePageSpecs[key].optional ?? [] })))
+  check('the rules W3 embeds are the frozen W3 rules; today\'s rules only add optional fields to them', websitePageKeys.every((key) => {
+    const live = { maxBytes: liveSpecs[key].maxBytes, fields: liveSpecs[key].fields, optional: liveSpecs[key].optional ?? [] }
+    const frozen = websitePageSpecs[key]
+    return live.maxBytes >= frozen.maxBytes
+      && Object.entries(frozen.fields).every(([field, rule]) => same(live.fields[field], rule))
+      && frozen.optional.every((field) => live.optional.includes(field))
+      && Object.keys(live.fields).every((field) => Object.hasOwn(frozen.fields, field) || live.optional.includes(field))
+  }))
 
   const start = value(`SELECT (to_regprocedure('braunwork_private.website_validate_fields(jsonb, jsonb)') IS NOT NULL)::text || '/' ||
     (SELECT pg_get_constraintdef(c.oid) LIKE '%''home_video''%' FROM pg_constraint AS c WHERE c.conname = 'website_versions_fields_check')::text`)
@@ -287,7 +301,7 @@ END $f$;
 SELECT c.i || ':' || pg_temp.accepts(c.k, c.content) FROM (VALUES\n${rows}) AS c(i, k, content) ORDER BY c.i;`)
   check('rule comparison ran', answer.status === 0, answer.err)
   const dbAccepts = new Map(answer.out.trim().split('\n').map((line) => { const [i, v] = line.split(':'); return [Number(i), v === 't' || v === 'true'] }))
-  const differ = cases.filter((c, i) => dbAccepts.get(i) !== (validateWebsitePageContent(c.key, c.content) !== null))
+  const differ = cases.filter((c, i) => dbAccepts.get(i) !== (validateWebsitePageContent(c.key, c.content, websitePageSpecs) !== null))
   const accepted = cases.filter((c, i) => dbAccepts.get(i)).length
   check(`database rules = JavaScript rules on ${cases.length} cases (${accepted} accepted, ${cases.length - accepted} refused)`,
     differ.length === 0 && accepted > 40 && cases.length - accepted > 150, differ.slice(0, 5).map((c) => c.label).join(' | '))

@@ -15,12 +15,14 @@ import {
   changedPhotoSections,
   changedWebsiteFields,
   contentToForm,
+  contentSizeProblem,
   contentToSave,
   describeWebsiteError,
   fieldLabel,
   formToContent,
   itemToForm,
   listItemName,
+  morePhotosFieldOf,
   summarizeWebsiteValue,
   validateWebsiteForm,
   versionCreatorText,
@@ -43,12 +45,13 @@ import {
   sectionBlocks,
   sectionPhotoCounts,
   spotHighlight,
+  spotLimitsOf,
   textRole,
   websiteOverviewOrder,
   websiteProjectFedTabs,
 } from './websiteSections.js'
-import { AdminPhotosContext, hasSamplePhoto, useAdminPhotos } from './websiteMedia.js'
-import { FieldEditor, LiveView, PhotoEditor, PublicPreview, SpotPicture, SpotTag, VideoEditor } from './WebsiteVisual.jsx'
+import { AdminPhotosContext, hasSamplePhoto, layoutSpot, useAdminPhotos } from './websiteMedia.js'
+import { FieldEditor, LiveView, MorePhotosEditor, PhotoEditor, PublicPreview, SpotPicture, SpotTag, VideoEditor } from './WebsiteVisual.jsx'
 import {
   discardWebsiteDraft,
   loadWebsiteAccess,
@@ -121,7 +124,7 @@ function StatusChip({ changed }) {
 function OverviewCard({ section, content, summary, photos, savedPhotos, onOpen }) {
   const photoChanged = savedPhotos && photos ? changedPhotoSections(savedPhotos, photos).includes(section) : false
   const changed = summary.draft_differs === true || photoChanged
-  const counts = sectionPhotoCounts(section, photos, hasSamplePhoto)
+  const counts = sectionPhotoCounts(section, photos, hasSamplePhoto, spotLimitsOf(content))
   const title = sectionTitleOf(section)
   const needs = counts.sample + counts.empty
   return (
@@ -533,6 +536,12 @@ function WebsiteManagement() {
     // ever sent again automatically.
     for (const key of dirtyKeys) {
       const content = contentToSave(key, forms[key], docs[key].stored_draft)
+      const tooLarge = contentSizeProblem(key, content)
+      if (tooLarge) {
+        // Nothing is sent: the server would refuse it without saying why.
+        results[key] = { ok: false, kind: 'invalid', message: tooLarge }
+        continue
+      }
       try {
         await saveWebsiteDraft(request, key, { expectedRevision: docs[key].draft_revision, content })
         results[key] = { ok: true }
@@ -545,7 +554,7 @@ function WebsiteManagement() {
         const described = describeWebsiteError(error, { change: true })
         let message = described.message
         if (error?.status === 400 && websiteOptionalFields(key).some((name) => Object.hasOwn(content, name))) {
-          message = 'Not saved. If you changed the background video or the core values: the database may not have the update for them yet.'
+          message = 'Not saved. If you changed the background video, the core values, the further pictures of a service or material, or the photo of a further service: the database may not have the update for them yet.'
         }
         results[key] = { ok: false, kind: described.kind, message }
         if (['unknown', 'conflict'].includes(described.kind)) setMustReload((current) => [...new Set([...current, key])])
@@ -735,7 +744,7 @@ function WebsiteManagement() {
     const sections = available.filter((key) => !(key in websiteProjectFedTabs))
     const withDrafts = sections.filter(sectionChanged)
     const needs = sections.reduce((sum, key) => {
-      const counts = sectionPhotoCounts(key, published?.photos, hasSamplePhoto)
+      const counts = sectionPhotoCounts(key, published?.photos, hasSamplePhoto, spotLimitsOf(published))
       return sum + counts.sample + counts.empty
     }, 0)
     return (
@@ -786,6 +795,17 @@ function WebsiteManagement() {
   const entryChanged = (docKey, field, index) => !sameContent(formContent[docKey]?.[field]?.[index], docs[docKey]?.draft_content?.[field]?.[index])
   const entryHasError = (docKey, field, index) => Object.keys(errors[docKey] ?? {}).some((path) => path.startsWith(`${field}.${index}.`))
   const spotOf = (field, index) => forms.photos?.[field]?.[index]
+  // The further services: each photo spot goes by its service's name and
+  // ships with the sample photo that fits the name.
+  const otherNames = formContent.services?.other_services ?? []
+  const spotName = (field, index) => (field === 'services_other' && otherNames[index]) || listItemName(photoFieldOf(field), index)
+  const spotLayout = (field, index) => (field === 'services_other' ? layoutSpot(field, index, otherNames) : undefined)
+  // The further pictures of the tile an entry stands for.
+  const moreOf = (photoField, index) => {
+    const key = photoField ? morePhotosFieldOf(photoField, index) : null
+    return key && forms.photos?.[key] ? key : null
+  }
+  const moreHasError = (key) => Object.keys(errors.photos ?? {}).some((path) => path === key || path.startsWith(`${key}.`))
 
   const shownList = (field) => !field.onlyWhileEmpty || (forms[section][field.onlyWhileEmpty]?.length ?? 0) === 0
 
@@ -847,8 +867,12 @@ function WebsiteManagement() {
         {items.map((entry, index) => {
           const name = entryTitle(section, field.key, values[index]) || listItemName(field, index)
           const snippet = entrySnippet(section, field.key, values[index])
+          const moreField = moreOf(photoField, index)
+          const moreCount = moreField ? forms.photos[moreField].length : 0
           const changedHere = entryChanged(section, field.key, index) || (photoField && entryChanged('photos', photoField, index))
+            || (moreField && changed.photos?.includes(moreField))
           const errorHere = entryHasError(section, field.key, index) || (photoField && entryHasError('photos', photoField, index))
+            || (moreField && moreHasError(moreField))
           const highlight = entryHighlight(section, field.key, index, values)
           return (
             <li key={index}>
@@ -864,6 +888,7 @@ function WebsiteManagement() {
                   <span className="adm-wv-entry-pic">
                     <SpotPicture field={photoField} index={index} item={spotOf(photoField, index)} />
                     <SpotTag field={photoField} index={index} item={spotOf(photoField, index)} />
+                    {moreCount > 0 && <span className="adm-wv-more-n" title={`${moreCount} more ${moreCount === 1 ? 'picture' : 'pictures'}`}>+{moreCount}</span>}
                   </span>
                 )}
                 <span className="adm-wv-entry-b">
@@ -903,13 +928,12 @@ function WebsiteManagement() {
   }
 
   const spotCards = (block) => {
-    const spots = blockSpots(section, block).filter((spot) => forms.photos?.[spot.field])
+    const spots = blockSpots(section, block, spotLimitsOf(formContent)).filter((spot) => forms.photos?.[spot.field])
     if (spots.length === 0) return null
     return (
       <ul className="adm-wv-grid is-media">
         {spots.map(({ field, index }) => {
-          const photoField = photoFieldOf(field)
-          const name = listItemName(photoField, index)
+          const name = spotName(field, index)
           const changedHere = entryChanged('photos', field, index)
           const errorHere = entryHasError('photos', field, index)
           return (
@@ -923,7 +947,7 @@ function WebsiteManagement() {
                 type="button"
               >
                 <span className="adm-wv-entry-pic">
-                  <SpotPicture field={field} index={index} item={spotOf(field, index)} />
+                  <SpotPicture field={field} index={index} item={spotOf(field, index)} spot={spotLayout(field, index)} />
                   <SpotTag field={field} index={index} item={spotOf(field, index)} />
                 </span>
                 <span className="adm-wv-entry-b"><span className="t">{name}</span></span>
@@ -988,6 +1012,7 @@ function WebsiteManagement() {
       const index = item.index
       const entry = items[index]
       const photoField = pairedPhotoField(section, field.key)
+      const moreField = moreOf(photoField, index)
       blockKey = blockOfField(section, field.key)
       heading = entryTitle(section, field.key, formContent[section][field.key][index]) || listItemName(field, index)
       highlight = entryHighlight(section, field.key, index, formContent[section][field.key])
@@ -1011,6 +1036,21 @@ function WebsiteManagement() {
               item={forms.photos[photoField][index]}
               onChange={(next) => setValue('photos', photoField, forms.photos[photoField].map((current, position) => (position === index ? next : current)))}
               path={photoField}
+              renderField={renderField('photos')}
+            />
+          )}
+          {moreField && (
+            <MorePhotosEditor
+              errors={errors.photos ?? {}}
+              field={photoFieldOf(moreField)}
+              idPrefix={`website-${moreField}`}
+              items={forms.photos[moreField]}
+              onAdd={(added) => setForms((current) => ({
+                ...current,
+                photos: { ...current.photos, [moreField]: [...current.photos[moreField], added] },
+              }))}
+              onChange={(next) => setValue('photos', moreField, next)}
+              path={moreField}
               renderField={renderField('photos')}
             />
           )}
@@ -1045,12 +1085,12 @@ function WebsiteManagement() {
       if (!field || !spots) return null
       const index = item.index
       blockKey = blockOfSpot(section, item.field, index)
-      heading = listItemName(field, index)
+      heading = spotName(item.field, index)
       highlight = spotHighlight(item.field, index)
       const onChange = (next) => setValue('photos', item.field, spots.map((current, position) => (position === index ? next : current)))
       body = item.field === 'home_video'
         ? <VideoEditor errors={errors.photos ?? {}} field={field} idPrefix="website-home_video-0" item={spots[0]} onChange={onChange} path="home_video" renderField={renderField('photos')} />
-        : <PhotoEditor errors={errors.photos ?? {}} field={field} idPrefix={`website-${item.field}-${index}`} index={index} item={spots[index]} onChange={onChange} path={item.field} renderField={renderField('photos')} />
+        : <PhotoEditor errors={errors.photos ?? {}} field={field} idPrefix={`website-${item.field}-${index}`} index={index} item={spots[index]} name={spotName(item.field, index)} onChange={onChange} path={item.field} renderField={renderField('photos')} spot={spotLayout(item.field, index)} />
     }
     const block = blocks.find((entry) => entry.key === blockKey)
     return { heading, body, step, highlight, block }
@@ -1324,7 +1364,9 @@ function WebsiteManagement() {
     <AdminLayout>
       {header}
 
-      <div aria-label="Website sections" className="adm-w-tabs" role="tablist">
+      {/* While the page is working (a save, or the reload after a discard,
+          a restore or a publish) a click on a tab is ignored: say so. */}
+      <div aria-busy={Boolean(busy)} aria-label="Website sections" className="adm-w-tabs" role="tablist">
         <button aria-selected={section === 'overview'} className={`adm-w-tab ${section === 'overview' ? 'is-active' : ''}`} onClick={() => openSection('overview')} role="tab" type="button">
           Overview
         </button>

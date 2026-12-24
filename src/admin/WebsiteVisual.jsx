@@ -18,7 +18,7 @@ import { sitePhotoSpots } from '../data/sitePhotoSpots.js'
 import { pictureClass } from '../site/pageClasses.js'
 import { SitePreviewContext } from '../site/sitePreviewContext.js'
 import { AdminPhotosContext, hasSamplePhoto } from './websiteMedia.js'
-import { listItemName } from './websiteManagement.js'
+import { isDecorativeSpot, itemToForm, listItemName } from './websiteManagement.js'
 import { spotStatus } from './websiteSections.js'
 import { photoFileProblem, videoFileProblem, websitePhotoTypes, websiteVideoTypes } from './websiteManagementApi.js'
 
@@ -170,8 +170,10 @@ export function LiveView({ section, content, highlight = null, zoom = null, cove
   )
 }
 
-// What a photo spot (or the video) shows now: an address, or ''.
-function useSpotPicture(field, index, item) {
+// What a photo spot (or the video) shows now: an address, or ''. `spot` is
+// the spot as the layout ships it, given only where that depends on the
+// content (the further services).
+function useSpotPicture(field, index, item, spot = sitePhotoSpots[field]?.[index]) {
   const media = useContext(AdminPhotosContext)
   const { ensure, ensureVideo } = media
   const isVideo = field === 'home_video'
@@ -180,7 +182,7 @@ function useSpotPicture(field, index, item) {
     else ensure(item?.image)
   }, [ensure, ensureVideo, isVideo, item?.image, item?.video])
   if (isVideo) return item?.video ? media.videoUrlsOf(item.video)?.poster ?? '' : ''
-  return item?.image ? media.urlOf(item.image) : sitePhotoSpots[field]?.[index]?.photo?.src ?? ''
+  return item?.image ? media.urlOf(item.image) : spot?.photo?.src ?? ''
 }
 
 const statusText = { uploaded: 'Your photo', sample: 'Sample', empty: 'Empty' }
@@ -194,9 +196,9 @@ export function SpotTag({ field, index, item }) {
 }
 
 // A picture of a spot, cropped like on the website.
-export function SpotPicture({ field, index, item, className = '' }) {
-  const src = useSpotPicture(field, index, item)
-  const spot = sitePhotoSpots[field]?.[index]
+export function SpotPicture({ field, index, item, className = '', spot: given }) {
+  const spot = given ?? sitePhotoSpots[field]?.[index]
+  const src = useSpotPicture(field, index, item, spot)
   // Close-up crops (the material swatches) are drawn like on the website.
   const crop = !item?.image && spot?.size
   return (
@@ -284,18 +286,20 @@ function useUpload(kind) {
     const problem = kind === 'video' ? videoFileProblem(file) : photoFileProblem(file)
     if (problem) {
       setState({ busy: false, error: problem })
-      return
+      return false
     }
     setState({ busy: true, error: '' })
     try {
       const stored = kind === 'video' ? await media.uploadVideo(file) : await media.upload(file)
       onDone(stored.id)
       setState({ busy: false, error: '' })
+      return true
     } catch (error) {
       setState({
         busy: false,
         error: error.message || (kind === 'video' ? 'The video could not be uploaded. Please try again.' : 'The photo could not be uploaded. Please try again.'),
       })
+      return false
     }
   }
   return [state, run]
@@ -303,15 +307,17 @@ function useUpload(kind) {
 
 // One photo spot, large: what it shows now, upload or replace, back to the
 // sample, and for an uploaded photo its description and the part to keep
-// in view. `fields` are the Photos document's fields of one spot.
-export function PhotoEditor({ field, index, item, errors, path, idPrefix, onChange, renderField }) {
+// in view. `fields` are the Photos document's fields of one spot. `name`
+// and `spot` are given only where they depend on the content (a further
+// service: its own name, and the sample photo that fits it).
+export function PhotoEditor({ field, index, item, errors, path, idPrefix, onChange, renderField, name: givenName, spot: givenSpot }) {
   const media = useContext(AdminPhotosContext)
-  const spot = sitePhotoSpots[field.key][index]
-  const name = listItemName(field, index)
+  const spot = givenSpot ?? sitePhotoSpots[field.key][index]
+  const name = givenName ?? listItemName(field, index)
   const input = useRef(null)
   const [size, setSize] = useState(null)
   const [upload, runUpload] = useUpload('photo')
-  const src = useSpotPicture(field.key, index, item)
+  const src = useSpotPicture(field.key, index, item, spot)
   const unreadable = Boolean(item.image) && media.urls[item.image] === null
   const choose = (event) => {
     const file = event.target.files?.[0]
@@ -358,11 +364,115 @@ export function PhotoEditor({ field, index, item, errors, path, idPrefix, onChan
       {upload.error && <p className="adm-w-err" role="alert">{upload.error}</p>}
       {imageError && <p className="adm-w-err">{imageError}</p>}
       {item.image && field.fields.filter((sub) => sub.input !== 'photo').map((sub) => renderField(
-        sub.key === 'alt' ? { ...sub, optional: Boolean(field.decorative?.includes(index)) } : sub,
+        sub.key === 'alt' ? { ...sub, optional: isDecorativeSpot(field, index) } : sub,
         `${path}.${index}.${sub.key}`,
         item[sub.key],
         (value) => onChange({ ...item, [sub.key]: value }),
       ))}
+    </div>
+  )
+}
+
+// The further pictures of one tile (a service, a material close-up): add
+// some (several files at once), describe each, put them in order, remove.
+// The tile's first picture is its own photo spot, edited above this; so
+// the pictures here are numbered from 2, the way visitors count them.
+// onAdd(entry) appends one picture; onChange(items) replaces the list.
+export function MorePhotosEditor({ field, items, errors, path, idPrefix, onAdd, onChange, renderField }) {
+  const media = useContext(AdminPhotosContext)
+  const { ensure } = media
+  const input = useRef(null)
+  const [upload, runUpload] = useUpload('photo')
+  const [progress, setProgress] = useState('')
+  const images = items.map((item) => item.image).join('|')
+  useEffect(() => {
+    for (const image of images.split('|')) ensure(image)
+  }, [ensure, images])
+  const room = field.maxItems - items.length
+  const choose = async (event) => {
+    const files = [...(event.target.files ?? [])]
+    event.target.value = ''
+    const taken = files.slice(0, room)
+    for (const [position, file] of taken.entries()) {
+      setProgress(taken.length > 1 ? `Uploading ${position + 1} of ${taken.length}…` : 'Uploading…')
+      const done = await runUpload(file, (id) => onAdd({ ...itemToForm(field), image: id }))
+      if (!done) break
+    }
+    setProgress(files.length > taken.length ? `Only ${taken.length} added: up to ${field.maxItems} more pictures fit here.` : '')
+  }
+  const setItem = (index, next) => onChange(items.map((current, position) => (position === index ? next : current)))
+  const move = (index, by) => {
+    const next = [...items]
+    const [moved] = next.splice(index, 1)
+    next.splice(index + by, 0, moved)
+    onChange(next)
+  }
+  const listError = errors[path]
+  return (
+    <div className="adm-wv-more" id={`${idPrefix}-more`}>
+      <div className="adm-wv-more-h">
+        <h4>More pictures</h4>
+        <span className="adm-wv-count">{items.length} / {field.maxItems}</span>
+      </div>
+      {field.help && <p className="adm-wv-note">{field.help}</p>}
+      {items.length > 0 && (
+        <ol className="adm-wv-more-list">
+          {items.map((item, index) => {
+            const src = media.urlOf(item.image)
+            const unreadable = media.urls[item.image] === null
+            const label = `picture ${index + 2}`
+            return (
+              <li className="adm-wv-more-item" key={`${index}:${item.image}`}>
+                <span className="adm-wv-more-pic">
+                  {src
+                    ? <img alt={item.alt || `Uploaded ${label}`} src={src} style={{ objectPosition: photoFocusPosition[item.focus] }} />
+                    : <span className="adm-wv-none">{unreadable ? 'This photo could not be loaded.' : 'Loading…'}</span>}
+                  <span aria-hidden="true" className="n">{index + 2}</span>
+                </span>
+                <div className="adm-wv-more-b">
+                  {field.fields.filter((sub) => sub.input !== 'photo').map((sub) => renderField(
+                    sub.key === 'alt' ? { ...sub, optional: isDecorativeSpot(field, index) } : sub,
+                    `${path}.${index}.${sub.key}`,
+                    item[sub.key],
+                    (value) => setItem(index, { ...item, [sub.key]: value }),
+                  ))}
+                  <div className="adm-wv-row">
+                    <button aria-label={`Move ${label} earlier`} className="adm-btn adm-btn-soft adm-btn-sm" disabled={index === 0} onClick={() => move(index, -1)} type="button">
+                      <Icon name="arrowUp" />Earlier
+                    </button>
+                    <button aria-label={`Move ${label} later`} className="adm-btn adm-btn-soft adm-btn-sm" disabled={index === items.length - 1} onClick={() => move(index, 1)} type="button">
+                      Later
+                    </button>
+                    <button aria-label={`Remove ${label}`} className="adm-btn adm-btn-soft adm-btn-sm" onClick={() => onChange(items.filter((_, position) => position !== index))} type="button">
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      <div className="adm-wv-media-bar">
+        <input
+          accept={websitePhotoTypes.join(',')}
+          aria-label="Photo files for more pictures"
+          className="adm-w-photo-file"
+          multiple
+          onChange={choose}
+          ref={input}
+          type="file"
+        />
+        <button className="adm-btn adm-btn-dark adm-btn-sm" disabled={upload.busy || room <= 0} onClick={() => input.current?.click()} type="button">
+          <Icon name="plus" />
+          {upload.busy ? progress || 'Uploading…' : 'Add pictures'}
+        </button>
+        {room <= 0 && <span className="adm-wv-size">That is the most that fit here.</span>}
+      </div>
+      <p className="adm-wv-note">Only photos Braunwork may use · JPEG, PNG or WebP · up to 15 MB each · several files can be chosen at once</p>
+      {!upload.busy && progress && <p className="adm-wv-note" role="status">{progress}</p>}
+      {upload.error && <p className="adm-w-err" role="alert">{upload.error}</p>}
+      {listError && <p className="adm-w-err">{listError}</p>}
     </div>
   )
 }

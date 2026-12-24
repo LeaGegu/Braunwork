@@ -6,15 +6,18 @@ import { builtInSiteContent, completePageContent } from '../data/siteContent.js'
 import {
   changedPhotoSections,
   changedWebsiteFields,
+  contentSizeProblem,
   contentToForm,
   contentToSave,
   describeWebsiteError,
   fieldLabel,
   formToContent,
+  isDecorativeSpot,
   isPhotoList,
   isVideoList,
   itemToForm,
   listItemName,
+  morePhotosFieldOf,
   photosPartLabel,
   shownWebsiteFields,
   summarizeWebsiteValue,
@@ -240,13 +243,19 @@ test('history summary of list values is short and marks hidden entries', () => {
   assert.equal(summarizeWebsiteValue(field('home', 'hero_title'), undefined), '')
 })
 
-test('photos form: 26 named spots; an uploaded photo needs a description unless the spot is pure background', () => {
+test('photos form: 26 named spots and 8 for the further services; an uploaded photo needs a description unless the spot is pure background', () => {
   const photoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
   const definition = websiteDocuments.photos
   assert.equal(websiteTabOrder.at(-1), 'photos')
   assert.equal(definition.fields.every((field) => isPhotoList(field) !== isVideoList(field)), true)
   assert.deepEqual(definition.fields.filter(isVideoList).map((field) => field.key), ['home_video'])
-  assert.equal(definition.fields.filter(isPhotoList).reduce((sum, field) => sum + field.names.length, 0), 26)
+  const named = definition.fields.filter((field) => isPhotoList(field) && !field.more)
+  assert.equal(named.filter((field) => field.key !== 'services_other').reduce((sum, field) => sum + field.names.length, 0), 26)
+  assert.equal(definition.fields.find((field) => field.key === 'services_other').names.length, 8)
+  // The lists of further pictures have no fixed spots.
+  const more = definition.fields.filter((field) => field.more)
+  assert.equal(more.length, 12)
+  assert.equal(more.every((field) => isPhotoList(field) && field.names === undefined && field.item === 'Picture'), true)
   const about = definition.fields.find((field) => field.key === 'about')
   assert.equal(listItemName(about, 3), 'Team photo')
   assert.equal(listItemName(websiteDocuments.reviews.fields.find((field) => field.key === 'reviews'), 1), 'Review 2')
@@ -371,4 +380,121 @@ test('photos history: names the spots that have an uploaded photo', () => {
   value[0] = { image: photoId, alt: 'Dark facade at dusk', focus: 'center' }
   value[2] = { image: photoId, alt: '', focus: 'center' }
   assert.equal(summarizeWebsiteValue(about, value), 'Uploaded: Main photo (Dark facade at dusk) · Background of the Vision card')
+})
+
+test('further pictures: where they belong, how they are named, what is stored', () => {
+  const photoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  const field = (key) => websiteDocuments.photos.fields.find((item) => item.key === key)
+  // The list of further pictures of a tile; no other spot has one.
+  assert.equal(morePhotosFieldOf('services', 0), 'services_more_1')
+  assert.equal(morePhotosFieldOf('materials', 5), 'materials_more_6')
+  for (const [key, index] of [['services', 6], ['services', -1], ['about', 0], ['services_other', 0], ['home_video', 0], ['__proto__', 0]]) {
+    assert.equal(morePhotosFieldOf(key, index), null, `${key} ${index}`)
+  }
+  // They are edited on their own section's tab, with the tile they belong to.
+  assert.deepEqual(websiteSectionPhotoFields.services, [
+    'services', 'services_more_1', 'services_more_2', 'services_more_3', 'services_more_4', 'services_more_5', 'services_more_6', 'services_other',
+  ])
+  assert.deepEqual(websiteSectionPhotoFields.materials, [
+    'materials', 'materials_more_1', 'materials_more_2', 'materials_more_3', 'materials_more_4', 'materials_more_5', 'materials_more_6',
+  ])
+  assert.deepEqual(shownWebsiteFields('photos', 'materials').map((item) => item.key), websiteSectionPhotoFields.materials)
+  assert.equal(fieldLabel('photos', 'services_more_2'), 'Tile 2: more pictures')
+  assert.equal(fieldLabel('photos', 'materials_more_4'), 'Sample 4: more pictures')
+  // The tile's own picture is the first, so the further ones count from 2.
+  assert.equal(listItemName(field('services_more_2'), 0), 'Picture 2')
+  assert.equal(listItemName(field('services_other'), 2), 'Other service 3')
+  // Which spots may go without a description: pure background and the material close-ups.
+  assert.equal(isDecorativeSpot(field('about'), 2), true)
+  assert.equal(isDecorativeSpot(field('about'), 0), false)
+  assert.equal(isDecorativeSpot(field('materials'), 5), true)
+  assert.equal(isDecorativeSpot(field('materials_more_1'), 2), true)
+  assert.equal(isDecorativeSpot(field('services_more_1'), 0), false)
+  assert.equal(isDecorativeSpot(field('services_other'), 0), false)
+
+  const form = contentToForm('photos', builtInSiteContent.photos)
+  assert.deepEqual(form.services_more_1, [])
+  assert.equal(form.services_other.length, 8)
+  // A further picture of a service needs a description; a further close-up of a material does not.
+  form.services_more_1 = [{ image: photoId, alt: '', focus: 'center' }, { image: photoId, alt: '  Pull-out pantry  ', focus: 'top' }]
+  form.materials_more_3 = [{ image: photoId, alt: '', focus: 'center' }]
+  form.services_other[1] = { image: photoId, alt: '', focus: 'center' }
+  assert.deepEqual(validateWebsiteForm('photos', form), {
+    'services_more_1.0.alt': 'Describe the photo in a few words.',
+    'services_other.1.alt': 'Describe the photo in a few words.',
+  })
+  form.services_more_1[0].alt = 'Corner drawers'
+  form.services_other[1].alt = 'A fitted office'
+  assert.deepEqual(validateWebsiteForm('photos', form), {})
+  // An entry whose picture was never uploaded (or failed) is not stored.
+  form.services_more_1.push({ image: '', alt: 'left over', focus: 'bottom' })
+  const content = formToContent('photos', form)
+  assert.deepEqual(content.services_more_1, [
+    { image: photoId, alt: 'Corner drawers', focus: 'center' },
+    { image: photoId, alt: 'Pull-out pantry', focus: 'top' },
+  ])
+  assert.deepEqual(content.materials_more_3, [{ image: photoId, alt: '', focus: 'center' }])
+  assert.deepEqual(content.services_other[1], { image: photoId, alt: 'A fitted office', focus: 'center' })
+  assert.deepEqual(content.services_other[0], { image: '', alt: '', focus: 'center' })
+  assert.deepEqual(validateWebsitePageContent('photos', content), content)
+  assert.deepEqual(changedWebsiteFields('photos', form, builtInSiteContent.photos).toSorted(), ['materials_more_3', 'services_more_1', 'services_other'])
+  assert.deepEqual(changedPhotoSections(content, builtInSiteContent.photos), ['services', 'materials'])
+  // Too many for one tile.
+  form.materials_more_3 = Array.from({ length: 4 }, () => ({ image: photoId, alt: '', focus: 'center' }))
+  assert.equal(validateWebsiteForm('photos', form).materials_more_3, 'At most 3 more pictures fit here. Remove one.')
+  assert.equal(field('materials_more_3').help.endsWith('Up to 3 more.'), true)
+  assert.equal(field('services_more_1').help.endsWith('Up to 7 more.'), true)
+  // In the history: counted from the second picture.
+  assert.equal(summarizeWebsiteValue(field('services_more_1'), content.services_more_1), 'Uploaded: Picture 2 (Corner drawers) · Picture 3 (Pull-out pantry)')
+  assert.equal(summarizeWebsiteValue(field('services_more_1'), []), 'None')
+})
+
+test('saving: the lists added on 2026-12-24 are left out while the stored draft lacks them and nothing was added', () => {
+  const photoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  // The stored Photos content is older than the further pictures.
+  const stored = structuredClone(builtInSiteContent.photos)
+  const later = Object.keys(stored).filter((key) => /_more_\d$/.test(key) || key === 'services_other')
+  assert.equal(later.length, 13)
+  for (const key of later) delete stored[key]
+  const form = contentToForm('photos', completePageContent('photos', stored))
+  assert.deepEqual(changedWebsiteFields('photos', form, completePageContent('photos', stored)), [])
+  // An ordinary photo change: none of the later lists is sent, so a database without them accepts the save.
+  form.about[0] = { image: photoId, alt: 'Workshop', focus: 'center' }
+  const saved = contentToSave('photos', form, stored)
+  assert.equal(later.some((key) => Object.hasOwn(saved, key)), false)
+  assert.deepEqual(validateWebsitePageContent('photos', saved), saved)
+  // A further picture: only its own list is sent.
+  form.services_more_4 = [{ image: photoId, alt: 'Walk-in closet', focus: 'center' }]
+  const withMore = contentToSave('photos', form, stored)
+  assert.deepEqual(later.filter((key) => Object.hasOwn(withMore, key)), ['services_more_4'])
+  assert.deepEqual(validateWebsitePageContent('photos', withMore), withMore)
+  // Once stored, a list is always sent, also when it is empty again.
+  const kept = contentToSave('photos', contentToForm('photos', completePageContent('photos', stored)), { ...stored, services_more_4: [] })
+  assert.deepEqual(kept.services_more_4, [])
+})
+
+test('a content that is too large altogether gets a plain message before anything is sent', () => {
+  const photoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  const fill = (alt) => {
+    const photos = structuredClone(builtInSiteContent.photos)
+    for (const [key, value] of Object.entries(photos)) {
+      if (key === 'home_video') continue
+      const count = /^services_more_/.test(key) ? 7 : /^materials_more_/.test(key) ? 3 : value.length
+      photos[key] = Array.from({ length: count }, () => ({ image: photoId, alt, focus: 'center' }))
+    }
+    return photos
+  }
+  // Every spot and list full, every description at its full length in plain letters: fits.
+  const plain = fill('x'.repeat(160))
+  assert.notEqual(validateWebsitePageContent('photos', plain), null)
+  assert.equal(contentSizeProblem('photos', plain), null)
+  // The same in accented letters: every value passes its own rule, the whole is too large.
+  const accented = fill('é'.repeat(160))
+  assert.deepEqual(validateWebsiteForm('photos', contentToForm('photos', accented)), {})
+  assert.equal(validateWebsitePageContent('photos', accented), null)
+  assert.equal(contentSizeProblem('photos', accented), 'The descriptions of the photos are too long altogether. Shorten a few of them and save again.')
+  // Other documents: their own wording; Contact and Footer have no such limit here.
+  assert.equal(contentSizeProblem('process', builtInSiteContent.process), null)
+  assert.equal(contentSizeProblem('contact', builtInSiteContent.contact), null)
+  assert.equal(contentSizeProblem('__proto__', {}), null)
 })

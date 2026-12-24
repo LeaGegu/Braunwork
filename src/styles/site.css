@@ -1478,3 +1478,57 @@ html body .bw-site.mo24 .vw17 .pc17:not([data-hidden]) > img { animation: bw-set
 @media (prefers-reduced-motion: reduce) {
   html body .bw-site .pc17, html body .bw-site .jr17 .pc17[data-hidden], html body .bw-site .st17, html body .bw-site .st17::after, html body .bw-site .st17 > img, html body .bw-site .no17 { transition: none; }
 }
+
+/*  ---- several pictures in one frame (2026-12-24) ----
+    A service with more than one picture: the pictures share the card's frame
+    (.set28). Arrows step through them, the lines at the foot say which one
+    is on show, a click on the picture opens them full screen (the viewer of
+    the project page). The frame sits above the card-wide link, so only the
+    text part of such a card leads to the inquiry form.
+    A material close-up with more than one picture (.more28) shows the next
+    one with another click on the open close-up.  */
+html body .bw-site .set28 { z-index: 1; }
+html body .bw-site .set28 .op28 { position: absolute; inset: 0; display: block; width: 100%; padding: 0; cursor: zoom-in; }
+html body .bw-site .set28 .op28:focus-visible { outline: 2px solid var(--tp2); outline-offset: -5px; }
+html body .bw-site .set28 .ly28 { position: absolute; inset: 0; opacity: 0; transition: opacity .6s cubic-bezier(.3,.6,.2,1); }
+html body .bw-site .set28 .ly28.on { opacity: 1; }
+html body .bw-site .set28 .ly28 img { position: absolute; inset: 0; }
+html body .bw-site .set28 .ar28 { position: absolute; z-index: 2; top: 50%; display: grid; place-items: center; width: 42px; height: 42px; margin-top: -21px; font-size: 16px; line-height: 1; color: var(--tx); background: rgba(var(--vc), .74); border: 1px solid var(--hl); opacity: 0; transition: opacity .3s, background .25s, color .25s, border-color .25s; }
+html body .bw-site .set28 .pv28 { left: 12px; }
+html body .bw-site .set28 .nx28 { right: 12px; }
+html body .bw-site .svc16:hover .set28 .ar28, html body .bw-site .set28:focus-within .ar28 { opacity: 1; }
+html body .bw-site .set28 .ar28:hover { background: var(--tp); border-color: var(--tp); color: var(--on-tp); }
+html body .bw-site .set28 .ar28:focus-visible { outline: 2px solid var(--tp2); outline-offset: 2px; }
+html body .bw-site .set28 .sg28 { position: absolute; z-index: 2; left: 14px; right: 14px; bottom: 13px; display: flex; gap: 5px; pointer-events: none; }
+html body .bw-site .set28 .sg28 i { flex: 1 1 0; height: 3px; background: rgba(244,239,232,.62); box-shadow: 0 0 0 1px rgba(var(--vc), .34), 0 2px 7px rgba(var(--vc), .5); transition: background .4s; }
+html body .bw-site .set28 .sg28 i.on { background: var(--gd); }
+html body .bw-site .set28 .ct28 { position: absolute; z-index: 2; right: 12px; top: 12px; padding: 7px 9px; background: rgba(12,10,9,.8); color: #d9d1c7; font: 600 10.5px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; opacity: 0; transition: opacity .3s; }
+html body .bw-site .svc16:hover .set28 .ct28, html body .bw-site .set28 .op28:focus-visible .ct28 { opacity: 1; }
+@media (hover: none) {
+  html body .bw-site .set28 .ar28, html body .bw-site .set28 .ct28 { opacity: 1; }
+}
+@media (max-width: 620px) {
+  /* The picture is a small one beside the text here: it says how many
+     there are and opens them full screen, where a swipe steps through. */
+  html body .bw-site .set28 .ar28, html body .bw-site .set28 .sg28 { display: none; }
+  html body .bw-site .set28 .ct28 { opacity: 1; top: auto; right: auto; left: 8px; bottom: 8px; padding: 6px 7px; font-size: 9.5px; letter-spacing: .1em; }
+}
+html body .bw-site dialog.vw19 .fr19 { position: relative; }
+html body .bw-site dialog.vw19 .fr19 .bw-sample { left: 50%; top: 14px; transform: translateX(-50%); }
+
+html body .bw-site .sp26.more28[aria-pressed="true"] { cursor: pointer; }
+html body .bw-site.js .sp26.more28 .cu26 { animation: r17fade .5s both; }
+html body .bw-site .tn28 { position: absolute; z-index: 1; right: 14px; top: 12px; display: inline-flex; align-items: stretch; opacity: 0; transition: opacity .4s .22s; font: 600 10.5px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+html body .bw-site .sp26[aria-pressed="true"] .tn28 { opacity: 1; }
+html body .bw-site .tn28 b, html body .bw-site .tn28 i { padding: 7px 9px; background: rgba(12,10,9,.8); font-weight: 600; font-style: normal; }
+html body .bw-site .tn28 b { color: var(--lb); }
+html body .bw-site .tn28 i { color: #d9d1c7; border-left: 1px solid var(--ln); transition: color .25s; }
+html body .bw-site .tn28 i::after { content: " \2192"; }
+html body .bw-site .sp26.more28[aria-pressed="true"]:hover .tn28 i { color: var(--tx); }
+@media (max-width: 900px) {
+  html body .bw-site .sp26.more28 { cursor: pointer; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .bw-site .set28 .ly28, html body .bw-site .set28 .ar28, html body .bw-site .set28 .ct28, html body .bw-site .set28 .sg28 i, html body .bw-site .tn28, html body .bw-site .tn28 i { transition: none; }
+  html body .bw-site.js .sp26.more28 .cu26 { animation: none; }
+}

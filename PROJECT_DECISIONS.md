@@ -1096,3 +1096,60 @@ decisions:
   without pushing.
   Status: [PROJECT_STATUS.md](PROJECT_STATUS.md), "Company wordmark in
   the footer".
+
+## Several pictures per service and material: decisions of 2026-12-24
+
+- **Background:** the owner asked for a review of the company's own
+  photos and videos (a folder on this PC, read only) with
+  recommendations first: "Do not assume that every image should be
+  published. Present your recommendations first so I can review and
+  approve the selections." The Portfolio selection stays with the
+  owner. The review page is outside the repository and stays local;
+  company pictures are never copied into this public repository.
+- **Owner's decision (2026-12-24):** asked whether the shortlisted
+  pictures could go on Services and Materials, the owner was offered
+  "swap" (one photo each, as today) or "add" (several pictures each,
+  which needs new photo places and so a database change with its own
+  approval). Answer: **"2. add yup! just make it look professional as
+  usual!"** It covers building the feature on this PC and PREPARING a
+  database script for approval. **It does not cover** running anything
+  on the shared database, uploading or publishing any picture,
+  committing or pushing.
+- **Asked on 2026-12-24** (with the script explained and the complete
+  file linked): approve the database script W4 and one run of it on
+  the shared database through the runner, a dry run first and then the
+  real change, and a commit to `arvin` without a push? **The owner
+  answered "go" (2026-12-24, about 08:49 PHT).** That covers this one
+  script, one run of it and the commit; not a push, and not uploading
+  or publishing any picture. Once applied, the files in
+  `backend/sql/w4_*.sql` are final like the earlier ones.
+- **Still the owner's, each on its own word:** which pictures go
+  where; the clients' agreement for pictures taken in their shops; the
+  names of the materials shown; the upload and the publish (they
+  change the live website).
+- **Claude Code's decisions, open to the owner's change:**
+  - Up to 8 pictures per service and 4 per material: enough for
+    variety, few enough to load quickly and to keep the tile calm.
+  - The pictures share the tile's own frame (arrows, fine lines, a
+    count, full screen on a click) instead of a new gallery section:
+    the page looks the same at rest and nothing is added that does
+    nothing.
+  - The full-screen view of the project page is reused, so the site
+    has one such view.
+  - On a phone the tile shows the count and opens the full-screen
+    view, where a swipe works, instead of small arrows on a small
+    picture.
+  - Each further service gets its own photo place (eight places,
+    because the list holds up to eight names), with the sample chosen
+    by its name until a photo is published.
+  - A further picture of a service needs a description (it is content
+    and appears as the caption full screen); a further close-up of a
+    material does not (decoration, like the first close-up).
+  - The size limit of the Photos document rises to 32768 bytes; the
+    page says so plainly if a document is still too large.
+  - Still one Photos document: no way to publish one section's or one
+    tile's pictures alone (unchanged rule of 2026-12-15).
+  - A new plain message before sending when a document is too large
+    altogether.
+  Status: [PROJECT_STATUS.md](PROJECT_STATUS.md), "Several pictures
+  per service and material".

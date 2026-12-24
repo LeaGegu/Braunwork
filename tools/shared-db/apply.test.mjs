@@ -27,6 +27,8 @@ import {
   JOURNEY_FUNCTION, JOURNEY_FUNCTION_MD5, JOURNEY_SCHEMA_DIFF, JOURNEY_VERIFY_ERRORS, JOURNEY_VERIFY_TABLES, journeyCommitted, journeyDataChanges, journeyReadiness,
   judgeJourney, judgeJourneyVerify,
   JOURNEY_NOTES_FUNCTION_MD5, JOURNEY_NOTES_SCHEMA_DIFF, JOURNEY_NOTES_VERIFY_REFUSED_SHAPES, journeyNotesCommitted, journeyNotesReadiness, judgeJourneyNotes, judgeJourneyNotesVerify,
+  W4_FIELD_NAMES, W4_FUNCTION_MD5, W4_PHOTOS_LIMIT, W4_SCHEMA_DIFF, W4_VERIFY_ACCEPTED, W4_VERIFY_ERROR, W4_VERIFY_REFUSED, W4_WEBSITE_TABLES, judgeW4, judgeW4Verify,
+  w4Committed, w4DataChanges, w4Readiness,
   stoppedRecord, lookupAddress, toolErrorLine,
 } from './apply.mjs';
 
@@ -44,15 +46,31 @@ import { createHash } from 'node:crypto';
 import { projectFields } from '../../shared/projectSpec.js';
 import { W2_INPUTS, build as buildW2 } from '../website-sql/build-w2.mjs';
 import { build as buildW3 } from '../website-sql/build-w3.mjs';
+import { W4_INPUTS, build as buildW4 } from '../website-sql/build-w4.mjs';
 
 // What a database holds right after W2: the page text W2 seeded.
 const builtInPageContent = W2_INPUTS.seed;
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
 
-test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, M2, the Build Journey, then its switch and descriptions)', () => {
+test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, M2, the Build Journey, its switch and descriptions, then W4)', () => {
   assert.deepEqual(pinProblems(), []);
-  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2', 'journey', 'journeyNotes']);
+  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2', 'journey', 'journeyNotes', 'w4']);
+  // W4 (further pictures of services and materials): the pinned file is exactly what its generator produces (proposed; not approved for the shared database).
+  assert.equal(CHANGES.w4.file, 'backend/sql/w4_website_more_photos.sql');
+  assert.equal(CHANGES.w4.sha256, '511dab97dca76bda01380de02ea8ffd0b2c4e006b84ad319bd1c527ce7d41f04');
+  assert.equal(CHANGES.w4.commitLine, 902);
+  assert.equal(bytes('w4').toString('utf8'), buildW4().files[CHANGES.w4.file]);
+  assert.deepEqual({ ...W4_SCHEMA_DIFF }, { removed: 5, added: 5 });
+  assert.deepEqual([...W4_FIELD_NAMES], ['services_more_1', 'services_more_2', 'services_more_3', 'services_more_4', 'services_more_5', 'services_more_6',
+    'materials_more_1', 'materials_more_2', 'materials_more_3', 'materials_more_4', 'materials_more_5', 'materials_more_6', 'services_other']);
+  assert.deepEqual({ ...W4_PHOTOS_LIMIT }, { before: 24576, after: 32768 });
+  // The two functions W4 replaces are the two W3 replaced; it starts from the text W3 gave them.
+  assert.deepEqual(JSON.parse(JSON.stringify(W4_FUNCTION_MD5)), {
+    'braunwork_private.website_validate_content(text, jsonb)': { w3: 'd2f0e250c06f5d424008f929cca505aa', w4: 'd3108b459f22e29b5caa0cce5f713d0a' },
+    'public.website_save_draft(uuid, text, integer, jsonb, text[], uuid)': { w3: 'de31f0c5ed3e8f4f40a64e70c836e05f', w4: '821ce3ae4a5793a3b03994a256f72665' },
+  });
+  for (const [sig, md5] of Object.entries(W4_FUNCTION_MD5)) assert.equal(md5.w3, W3_FUNCTION_MD5[sig].w3, sig);
   // Build Journey switch and descriptions (P4): the hand-written file that was rehearsed (proposed; not approved for the shared database).
   assert.equal(CHANGES.journeyNotes.file, 'backend/sql/p4_project_journey_notes.sql');
   assert.equal(CHANGES.journeyNotes.sha256, '12ef5e460ec7d2dc74e1c2528b05c487d949374634a6b48a2bb899ee3c8c7c69');
@@ -109,9 +127,10 @@ test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, P
     afterM2: '18a76aa6697c5bcdf9dbda9374deccddd4a7c3967d3da8a77812ce15bd674811',
     afterJourney: '2afe72a4840d9888502617783391e1e089811f3661257801657ac99d07773003',
     afterJourneyNotes: 'c0d80cfd7a8fc4d44569927269fded090a4a5e25d2bb4c8ac5c37d6f7cb8f56b',
+    afterW4: '4be8721a23d7503571c48efafb11a6aef06f020e4f365160dca27b00806f7f4d',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
-  assert.equal(pinProblems(REPO, changed).length, 12);
+  assert.equal(pinProblems(REPO, changed).length, 13);
 });
 
 test('dry runs: exact copies with only the final COMMIT line changed to ROLLBACK (line endings kept), no COMMIT left', () => {
@@ -331,7 +350,7 @@ test('verify.sql: the staff check runs as service_role inside a savepoint that i
 });
 
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
-  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25']);
+  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27']);
   // Customers: P16 runs the existing checks (rolled back) after its readiness
   // check and before its dry run, so a fault unrelated to Customers stops
   // there, before any change; P17 marks the change as started (for the
@@ -382,7 +401,7 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(order24.every((i, k) => i > 0 && (k === 0 || i > order24[k - 1])), JSON.stringify(order24));
   assert.ok(!p24.includes("'apply'"));
   assert.equal(p24.split("sql('journey_notes_snapshot.sql')").length, 3);
-  const p25 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P25') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const p25 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P25') {"), runnerSource.indexOf("} else if (ph.id === 'P26') {"));
   const order25 = ["data.readinessProblems = journeyNotesReadiness(data.before);", "stopIf('P25', data.readinessProblems, data);", "change('P25', 'journeyNotes', 'apply')",
     'judgeJourneyNotes(data.before, data.after)', "verify('P25', 5, data);", "sql('verify_journey_notes.sql')", 'judgeJourneyNotesVerify(v, data.after?.j_data, data.afterChecks?.j_data)',
     "stopIf('P25', [...data.steps.apply.problems, ...(data.journeyNotesProblems ?? []), ...(data.verifyProblems ?? []), ...(data.journeyNotesVerifyProblems ?? [])"].map((x) => p25.indexOf(x));
@@ -392,8 +411,27 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   // The two files of the first Build Journey stage are used by P22/P23 only, and the other way round.
   assert.ok(!p24.includes("sql('journey_snapshot.sql')") && !p25.includes("sql('journey_snapshot.sql')") && !p25.includes("sql('verify_journey.sql')"));
   assert.ok(!p23.includes('journey_notes') && !p23.includes("'journeyNotes'"));
+  // W4 the same way: P26 runs the readiness check, then the existing checks, then its dry run, and never applies;
+  // P27 checks readiness again right before the one change, judges it from outside and asks the rules (read only).
+  const p26 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P26') {"), runnerSource.indexOf("} else if (ph.id === 'P27') {"));
+  const order26 = ['w4Readiness(ready.values)', "stopIf('P26', data.readinessProblems, data);", "verify('P26', 5, data);", "stopIf('P26', data.verifyProblems, data);", "change('P26', 'w4', 'dry')",
+    "stopIf('P26', data.steps.dry.problems, data);", "stopIf('P26', isDeepStrictEqual(data.w4After, data.w4)", "stopIf('P26', sameAs(exports.E12b, base)"].map((x) => p26.indexOf(x));
+  assert.ok(order26.every((i, k) => i > 0 && (k === 0 || i > order26[k - 1])), JSON.stringify(order26));
+  assert.ok(!p26.includes("'apply'"));
+  assert.equal(p26.split("sql('w4_snapshot.sql')").length, 3);
+  const p27 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P27') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const order27 = ['data.readinessProblems = w4Readiness(data.before);', "stopIf('P27', data.readinessProblems, data);", "change('P27', 'w4', 'apply')",
+    'judgeW4(data.before, data.after)', "verify('P27', 5, data);", "sql('verify_w4.sql')", 'judgeW4Verify(v, data.after?.w4_data, data.afterChecks?.w4_data)',
+    "stopIf('P27', [...data.steps.apply.problems, ...(data.w4Problems ?? []), ...(data.verifyProblems ?? []), ...(data.w4VerifyProblems ?? [])"].map((x) => p27.indexOf(x));
+  assert.ok(order27.every((i, k) => i > 0 && (k === 0 || i > order27[k - 1])), JSON.stringify(order27));
+  assert.equal(p27.split("change('P27'").length, 2);
+  assert.ok(!p27.includes("'dry'"));
+  // The W4 files are used by P26/P27 only; the export P27 compares with is the one P25 took (or P0's when the run starts at W4).
+  assert.equal(runnerSource.split("sql('w4_snapshot.sql')").length - 1, 5);
+  assert.equal(runnerSource.split("sql('verify_w4.sql')").length - 1, 1);
+  assert.ok(p25.includes("exportLabels.beforeW4 = 'E12_after_journey_notes';") && p27.includes("exportLabels.beforeW4 ?? (from === 'P26' || from === 'P27' ? 'E0' : '')"));
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
-  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql', 'journey_snapshot.sql', 'journey_notes_snapshot.sql']) {
+  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql', 'journey_snapshot.sql', 'journey_notes_snapshot.sql', 'w4_snapshot.sql', 'verify_w4.sql']) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
     assert.match(code, /^BEGIN READ ONLY;$/m, f);
@@ -2816,6 +2854,223 @@ test('Build Journey switch and descriptions, SQL: one transaction that replaces 
   assert.equal(vcode.split('SET LOCAL ROLE ').length - 1, vcode.split('RESET ROLE;').length - 1);
   for (const line of vcode.split('\n').filter((l) => /^SELECT 'vj_\w+'/.test(l))) assert.match(line, /^SELECT 'vj_\w+', jsonb_build_object\(/, line);
   assert.ok(!/@(?!>)|\b[0-9a-f]{8}-[0-9a-f]{4}-/.test(vcode), 'no address and no fixed ID in the checks');
+});
+
+// ---- W4, further pictures of services and materials: P26/P27 ----
+
+const w4Sigs = Object.keys(W4_FUNCTION_MD5);
+const w4Hash = (n) => ({ count: n, md5: String(n).repeat(32).slice(0, 32) });
+// sql/w4_snapshot.sql before the change: W3 and every later stage, nothing of W4.
+const w4Before = () => ({
+  w4_fields_rule: { count: 1, validated: true, home_video: true, ...Object.fromEntries(W4_FIELD_NAMES.map((n) => [n, false])) },
+  w4_two_functions: Object.fromEntries(w4Sigs.map((s) => [s, { owner: s.startsWith('public.') ? 'braunwork_website_editor' : 'postgres', acl: '{x=X/x}',
+    security_definer: s.startsWith('public.'), config: '{"search_path=\\"\\""}', volatility: s.startsWith('public.') ? 'v' : 's', md5: W4_FUNCTION_MD5[s].w3 }])),
+  w4_other_functions: w4Hash(87), w4_tables: w4Hash(31), w4_roles: w4Hash(34), w4_memberships: w4Hash(26),
+  w4_schema_rights: { public: '{a=U/o}', braunwork_private: '{b=U/o}' },
+  w4_schema_create: { braunwork_website_access_admin: false, braunwork_website_editor: false, braunwork_website_publisher: false },
+  w4_published: Object.fromEntries(W2_ALL_KEYS.map((k) => [k, `h-${k}`])),
+  w4_uses: { versions: 0, above_earlier_limit: 0, largest_bytes: 1282 },
+  w4_accepts_stored: { versions: 14, ok: true },
+  w4_data: { ...Object.fromEntries(W4_WEBSITE_TABLES.map((t, i) => [t, { rows: 9 + i, md5: `m${i}` }])), 'public.inquiries': { rows: 4, md5: 'q' } },
+});
+const w4After = () => {
+  const s = w4Before();
+  for (const n of W4_FIELD_NAMES) s.w4_fields_rule[n] = true;
+  for (const sig of w4Sigs) s.w4_two_functions[sig].md5 = W4_FUNCTION_MD5[sig].w4;
+  return s;
+};
+
+test('W4 readiness: W3 there exactly, nothing of W4 yet, no stored version uses a new field or is larger than the earlier limit, every stored version passes; a second run stops here', () => {
+  assert.deepEqual(w4Sigs.sort(), ['braunwork_private.website_validate_content(text, jsonb)', 'public.website_save_draft(uuid, text, integer, jsonb, text[], uuid)']);
+  assert.equal(W4_WEBSITE_TABLES.length, 5);
+  assert.deepEqual(w4Readiness(w4Before()), []);
+  const bad = (change, match) => {
+    const s = w4Before();
+    change(s);
+    const problems = w4Readiness(s);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((s) => { s.w4_fields_rule.count = 0; s.w4_fields_rule.validated = null; }, /not there or not validated/);
+  bad((s) => { s.w4_fields_rule.validated = false; }, /not there or not validated/);
+  bad((s) => { s.w4_fields_rule.home_video = false; }, /W3 is not applied here/);
+  bad((s) => { s.w4_fields_rule.materials_more_4 = true; }, /already lists: materials_more_4 \(W4 is applied/);
+  bad((s) => { delete s.w4_fields_rule.services_other; }, /already lists: services_other \(W4 is applied, or the rule could not be read\)/);
+  bad((s) => { delete s.w4_two_functions[w4Sigs[0]]; }, /the two functions W4 replaces were not found/);
+  bad((s) => { s.w4_two_functions[w4Sigs[0]].md5 = 'other'; }, /does not have its W3 text/);
+  bad((s) => { s.w4_two_functions[w4Sigs[1]].md5 = W4_FUNCTION_MD5[w4Sigs[1]].w4; }, /already has its W4 text/);
+  bad((s) => { s.w4_uses.versions = 1; }, /use a new field or are larger than the earlier limit: \{"versions":1/);
+  bad((s) => { s.w4_uses.above_earlier_limit = 2; }, /use a new field or are larger than the earlier limit/);
+  bad((s) => { delete s.w4_uses; }, /use a new field or are larger than the earlier limit: null/);
+  // One stored version the rules refuse: the snapshot line is missing.
+  bad((s) => { delete s.w4_accepts_stored; }, /not every stored version passes the rules in place: null/);
+  bad((s) => { s.w4_accepts_stored.ok = false; }, /not every stored version passes/);
+  bad((s) => { s.w4_accepts_stored.versions = 3; }, /not every stored version passes/);
+  bad((s) => { delete s.w4_published.photos; }, /not every website document is published/);
+  bad((s) => { s.w4_published.blog = 'h'; }, /not every website document is published/);
+  bad((s) => { s.w4_schema_create.braunwork_website_editor = true; }, /may create objects in schema public/);
+  bad((s) => { s.w4_schema_create = {}; }, /may create objects in schema public/);
+  for (const k of ['w4_other_functions', 'w4_tables', 'w4_roles', 'w4_memberships', 'w4_schema_rights']) bad((s) => { delete s[k]; }, new RegExp(`${k} could not be read`));
+  bad((s) => { delete s.w4_data[W4_WEBSITE_TABLES[2]]; }, /the stored rows could not be read/);
+  bad((s) => { delete s.w4_data; }, /the stored rows could not be read/);
+  assert.deepEqual(w4Readiness(undefined), ['the W4 snapshot could not be read']);
+  assert.deepEqual(w4Readiness({}), ['the W4 snapshot could not be read']);
+  // After the change: every new name is listed and both functions have the W4 text, so a second run stops here.
+  const again = w4Readiness(w4After());
+  assert.equal(again.length, 3);
+  assert.match(again[0], /^the rule about field names already lists: services_more_1, services_more_2, .*, services_other \(W4 is applied/);
+  assert.ok(again.slice(1).every((p) => / already has its W4 text$/.test(p)));
+});
+
+test('W4: whether the change is there is told by the text of the two functions; stored rows compared table by table', () => {
+  assert.equal(w4Committed(w4Before()), 'no');
+  assert.equal(w4Committed(w4After()), 'yes');
+  const half = w4After();
+  half.w4_two_functions[w4Sigs[0]].md5 = W4_FUNCTION_MD5[w4Sigs[0]].w3;
+  assert.equal(w4Committed(half), 'unknown');
+  const other = w4Before();
+  other.w4_two_functions[w4Sigs[1]].md5 = 'other';
+  assert.equal(w4Committed(other), 'unknown');
+  assert.equal(w4Committed({}), 'unknown');
+  assert.equal(w4Committed(undefined), 'unknown');
+  assert.deepEqual(w4DataChanges(w4Before(), w4After()), []);
+  const busy = w4After();
+  busy.w4_data['public.inquiries'] = { rows: 5, md5: 'r' };
+  assert.deepEqual(w4DataChanges(w4Before(), busy), ['public.inquiries: {"rows":4,"md5":"q"} → {"rows":5,"md5":"r"}']);
+  assert.deepEqual(w4DataChanges(undefined, busy), ['the stored rows could not be read']);
+});
+
+test('judging W4 from outside: the field-name rule lists the new names, the two functions get the generated text with owner, grants and settings as before; everything else as before', () => {
+  assert.deepEqual(judgeW4(w4Before(), w4After()), []);
+  // Somebody working outside the website while the change ran: evidence (w4DataChanges), not a problem.
+  const busy = w4After();
+  busy.w4_data['public.inquiries'] = { rows: 5, md5: 'r' };
+  assert.deepEqual(judgeW4(w4Before(), busy), []);
+  const bad = (change, match) => {
+    const a = w4Before();
+    const b = w4After();
+    change(b, a);
+    const problems = judgeW4(a, b);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((b) => { b.w4_other_functions.md5 = 'x'; }, /w4_other_functions differs/);
+  bad((b) => { b.w4_other_functions.count = 88; }, /w4_other_functions differs/);
+  bad((b) => { b.w4_tables.md5 = 'x'; }, /w4_tables differs/);
+  bad((b) => { b.w4_roles.count = 35; }, /w4_roles differs/);
+  bad((b) => { b.w4_memberships.count = 27; }, /w4_memberships differs/);
+  bad((b) => { b.w4_schema_rights.public = '{editor=UC/o}'; }, /w4_schema_rights differs/);
+  bad((b) => { b.w4_schema_create.braunwork_website_editor = true; }, /w4_schema_create differs/);
+  bad((b) => { b.w4_published.photos = 'other'; }, /w4_published differs/);
+  bad((b) => { b.w4_uses.versions = 1; }, /w4_uses differs/);
+  bad((b) => { b.w4_accepts_stored.versions = 15; }, /w4_accepts_stored differs/);
+  bad((b) => { delete b.w4_accepts_stored; }, /w4_accepts_stored differs from the state before W4 \(or could not be read\)/);
+  for (const t of W4_WEBSITE_TABLES) bad((b) => { b.w4_data[t].md5 = 'changed'; }, new RegExp(`the stored rows of ${t.replace('.', '\\.')} differ`));
+  bad((b) => { b.w4_data[W4_WEBSITE_TABLES[0]].rows += 1; }, /the stored rows of braunwork_private\.website_document_versions differ/);
+  bad((b) => { delete b.w4_data; }, /the stored rows of .* \(or could not be read\)/);
+  bad((b) => { b.w4_fields_rule.materials_more_2 = false; }, /does not list: materials_more_2/);
+  bad((b) => { b.w4_fields_rule.validated = false; }, /not there, not validated or lost a name afterwards/);
+  bad((b) => { b.w4_fields_rule.home_video = false; }, /not there, not validated or lost a name afterwards/);
+  bad((b) => { b.w4_two_functions[w4Sigs[0]].md5 = W4_FUNCTION_MD5[w4Sigs[0]].w3; }, /does not have the generated W4 text/);
+  bad((b) => { b.w4_two_functions[w4Sigs[1]].md5 = 'other'; }, /does not have the generated W4 text/);
+  bad((b) => { b.w4_two_functions[w4Sigs[1]].owner = 'postgres'; }, /owner, grants or settings changed/);
+  bad((b) => { b.w4_two_functions[w4Sigs[1]].acl = '{=X/x}'; }, /owner, grants or settings changed/);
+  bad((b) => { b.w4_two_functions[w4Sigs[1]].security_definer = false; }, /owner, grants or settings changed/);
+  bad((b) => { b.w4_two_functions[w4Sigs[0]].config = ''; }, /owner, grants or settings changed/);
+  bad((b) => { b.w4_two_functions[w4Sigs[0]].volatility = 'v'; }, /owner, grants or settings changed/);
+  bad((b) => { delete b.w4_two_functions[w4Sigs[0]]; }, /were not found afterwards/);
+  bad((b, a) => { a.w4_fields_rule.services_more_3 = true; }, /before the change: .*already lists: services_more_3/);
+  bad((b, a) => { a.w4_uses.versions = 1; b.w4_uses.versions = 1; }, /before the change: stored versions that use a new field/);
+  assert.ok(judgeW4(w4Before(), undefined).some((p) => /after the change could not be read/.test(p)));
+  assert.ok(judgeW4(undefined, undefined).length >= 2);
+  // The state before is not the state after: nothing was applied.
+  assert.ok(judgeW4(w4Before(), w4Before()).length >= 3);
+});
+
+test('judging the W4 checks: exact answers and exactly the nine expected refusals; nothing stored', () => {
+  const rows = () => w4Before().w4_data;
+  const good = () => ({ status: 0, values: {
+    vw_read_only: { read_only: true }, vw_published: { documents: 9, ok: true }, ...Object.fromEntries(W4_VERIFY_ACCEPTED.map((k) => [k, { ok: true }])),
+    vw_sizes: { between_above_earlier_limit: true, between_within_new_limit: true, over_above_new_limit: true },
+    vw_rights: { anon_check: false, authenticated_check: false, service_role_check: false, anon_save: false, authenticated_save: false, service_role_save: true } },
+  errors: W4_VERIFY_REFUSED.map(() => W4_VERIFY_ERROR) });
+  assert.equal(W4_VERIFY_ACCEPTED.length, 8);
+  assert.equal(W4_VERIFY_REFUSED.length, 9);
+  assert.equal(W4_VERIFY_ERROR, 'Invalid content.');
+  assert.deepEqual(judgeW4Verify(good(), rows(), rows()), []);
+  // The other tables may move while the checks run (people working); the five website tables may not.
+  assert.deepEqual(judgeW4Verify(good(), rows(), { ...rows(), 'public.inquiries': { rows: 5, md5: 'r' } }), []);
+  const bad = (change, match, before = rows(), after = rows()) => {
+    const v = good();
+    change(v);
+    const problems = judgeW4Verify(v, before, after);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((v) => { v.status = 3; }, /psql exit 3/);
+  bad((v) => { v.values.vw_read_only.read_only = false; }, /vw_read_only/);
+  bad((v) => { v.values.vw_published.documents = 8; }, /vw_published/);
+  bad((v) => { delete v.values.vw_published; }, /vw_published: null/);
+  for (const k of W4_VERIFY_ACCEPTED) bad((v) => { delete v.values[k]; }, new RegExp(`${k}: null, expected \\{"ok":true\\}`));
+  bad((v) => { v.values.vw_between_limits.ok = false; }, /vw_between_limits/);
+  bad((v) => { v.values.vw_sizes.between_above_earlier_limit = false; }, /vw_sizes/);
+  bad((v) => { v.values.vw_sizes.between_within_new_limit = false; }, /vw_sizes/);
+  bad((v) => { v.values.vw_sizes.over_above_new_limit = false; }, /vw_sizes/);
+  bad((v) => { v.values.vw_rights.service_role_check = true; }, /vw_rights/);
+  bad((v) => { v.values.vw_rights.anon_save = true; }, /vw_rights/);
+  bad((v) => { v.values.vw_rights.service_role_save = false; }, /vw_rights/);
+  // Faulty content that was accepted: its line appears and one refusal is missing.
+  for (const k of W4_VERIFY_REFUSED) bad((v) => { v.values[k] = { ok: true }; v.errors.pop(); }, new RegExp(`${k}: faulty content was accepted`));
+  bad((v) => { v.errors.pop(); }, /refusals: /);
+  bad((v) => { v.errors.push('syntax error at or near "x"'); }, /refusals: /);
+  bad((v) => { v.errors[4] = 'permission denied for schema braunwork_private'; }, /refusals: /);
+  bad(() => {}, /braunwork_private\.website_document_versions is not as it was before the checks/, rows(), { ...rows(), 'braunwork_private.website_document_versions': { rows: 10, md5: 'y' } });
+  bad(() => {}, /braunwork_private\.website_requests is not as it was before the checks/, rows(), { ...rows(), 'braunwork_private.website_requests': { rows: 12, md5: 'changed' } });
+  bad(() => {}, /is not as it was before the checks: null → null/, null, null);
+  assert.ok(judgeW4Verify(undefined, undefined, undefined).length >= 3);
+});
+
+test('W4 SQL files of the runner: read only; the field names, limits and questions in them are the ones of the generated script', () => {
+  const read = (name) => fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', name), 'utf8').replace(/\r\n/g, '\n');
+  const code = (text) => text.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  const rules = W4_INPUTS.specs.photos;
+  assert.deepEqual([...W4_FIELD_NAMES], rules.optional.filter((n) => n !== 'home_video'));
+  assert.equal(rules.maxBytes, W4_PHOTOS_LIMIT.after);
+  // The snapshot: the rule is asked for the field W3 added and for every W4 name, once each; the count of
+  // versions that use a new field names exactly these fields (in the content and in the list of changed fields).
+  const snap = code(read('w4_snapshot.sql'));
+  assert.deepEqual([...snap.matchAll(/'(\w+)', bool_and\(pg_get_constraintdef\(con\.oid\) LIKE '%''(\w+)''%'\)/g)].map((m) => [m[1], m[2]]),
+    ['home_video', ...W4_FIELD_NAMES].map((n) => [n, n]));
+  const lists = [...snap.matchAll(/ARRAY\[('services_more_1'[^\]]*)\]/g)].map((m) => m[1].split(',').map((x) => x.trim().replace(/^'|'$/g, '')));
+  assert.deepEqual(lists, [[...W4_FIELD_NAMES], [...W4_FIELD_NAMES]]);
+  assert.match(snap, new RegExp(`'above_earlier_limit', count\\(\\*\\) FILTER \\(WHERE octet_length\\(v\\.content::text\\) > ${W4_PHOTOS_LIMIT.before}\\)`));
+  assert.deepEqual([...snap.matchAll(/^SELECT '(w4_\w+)'/gm)].map((m) => m[1]), ['w4_fields_rule', 'w4_two_functions', 'w4_other_functions', 'w4_tables', 'w4_roles', 'w4_memberships',
+    'w4_schema_rights', 'w4_schema_create', 'w4_published', 'w4_uses', 'w4_accepts_stored', 'w4_data']);
+  assert.ok(!/@(?!>)|\b[0-9a-f]{8}-[0-9a-f]{4}-/.test(snap), 'no address and no ID in the snapshot');
+  // The checks: the same 13 names; per list the fewest and the most entries of the rules and the running total (68 entries when every list is full).
+  const v = read('verify_w4.sql');
+  const vcode = code(v);
+  assert.match(vcode, /^BEGIN READ ONLY;$/m);
+  assert.equal(vcode.match(/^(BEGIN|ROLLBACK|COMMIT)\b.*$/gm).join(), 'BEGIN READ ONLY;,ROLLBACK;');
+  const names = /^\\set vw_names 'ARRAY\[(.*)\]::text\[\]'$/m.exec(vcode)[1].split(',').map((x) => x.trim().replaceAll("''", ''));
+  assert.deepEqual(names, [...W4_FIELD_NAMES]);
+  const tuples = [.../^\\set vw_lists '\(VALUES (.*)\) AS f\(name, least_n, most_n, before_n\)'$/m.exec(vcode)[1].matchAll(/\(''(\w+)'', (\d+), (\d+), (\d+)\)/g)]
+    .map((m) => [m[1], Number(m[2]), Number(m[3]), Number(m[4])]);
+  let total = 0;
+  const expected = W4_FIELD_NAMES.map((n) => { const row = [n, rules.fields[n][1], rules.fields[n][2], total]; total += rules.fields[n][2]; return row; });
+  assert.deepEqual(tuples, expected);
+  assert.equal(total, 68);
+  // The limits in the size questions are the earlier and the new limit of the Photos document.
+  assert.equal(vcode.split(`> ${W4_PHOTOS_LIMIT.before}`).length - 1, 1);
+  assert.equal(vcode.split(`<= ${W4_PHOTOS_LIMIT.after}`).length - 1, 1);
+  assert.equal(vcode.split(`> ${W4_PHOTOS_LIMIT.after}`).length - 1, 1);
+  assert.equal(vcode.split(`(${W4_PHOTOS_LIMIT.before + 1} - octet_length(`).length - 1, 1);
+  // Its questions, in order: what must be accepted, then what must be refused; every answer is a yes or no.
+  const asked = [...vcode.matchAll(/^(?:EXECUTE vw_photos\(|SELECT )'(vw_\w+)'/gm)].map((m) => m[1]);
+  assert.deepEqual(asked, ['vw_read_only', 'vw_published', ...W4_VERIFY_ACCEPTED, 'vw_sizes', ...W4_VERIFY_REFUSED, 'vw_rights']);
+  assert.equal(vcode.split('braunwork_private.website_validate_content(').length - 1, 6); // the one prepared question, the published documents, the other document; three times as a name in the rights
+  assert.ok(!/\bSET (LOCAL )?ROLE\b/.test(vcode));
+  // No address, and one made-up ID only (the one the W3 snapshot uses; it belongs to no photo).
+  assert.ok(!/@(?!>)/.test(vcode));
+  assert.deepEqual([...new Set(vcode.match(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}\b/g))], ['0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b']);
+  assert.ok(read('w3_snapshot.sql').includes('0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'));
 });
 
 test('a stopped phase is recorded as not ok, with its problems', () => {

@@ -5,11 +5,22 @@
 // { src, poster } per ID.
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { sitePhotoSpots } from '../data/sitePhotoSpots.js'
+import { sitePhotos } from '../data/sitePhotos.js'
+import { furtherServicePhotoKey } from '../site/siteLogic.js'
 import { loadWebsitePhoto, loadWebsiteVideo, uploadWebsitePhoto, uploadWebsiteVideo } from './websiteManagementApi.js'
 
-// Whether a photo spot ships with a photo (a sample, or none at all).
+// Whether a photo spot ships with a photo (a sample, or none at all). A
+// further service always has one: the sample that fits its name.
 export function hasSamplePhoto(field, index) {
-  return Boolean(sitePhotoSpots[field]?.[index]?.photo)
+  return field === 'services_other' || Boolean(sitePhotoSpots[field]?.[index]?.photo)
+}
+
+// The spot as the layout ships it ({ photo, position?, size? }). The spots
+// of the further services follow their names (`names`: the list of names
+// in the Services text), like on the public page.
+export function layoutSpot(field, index, names = []) {
+  if (field === 'services_other') return { photo: sitePhotos[furtherServicePhotoKey(names[index] ?? '', index)] }
+  return sitePhotoSpots[field]?.[index] ?? null
 }
 
 export const AdminPhotosContext = createContext({

@@ -17,7 +17,7 @@ This builds the site (`npm run build`), then `tools/browser-checks/run.mjs`:
 
 1. **Public Contact and Footer** (`check-public.mjs`): the site with no API,
    with W1 switched off, and with published content; desktop and phone width.
-2. **Admin Website page** (`drive-website.mjs`): 203 checks covering admin,
+2. **Admin Website page** (`drive-website.mjs`): 245 checks covering admin,
    staff with access, staff without access, W1 off, and widths 1440, 768
    and 390. The page works visual first: the Overview cards (a picture of
    each public section, status, photo counts), a section's parts as cards
@@ -27,8 +27,11 @@ This builds the site (`npm run build`), then `tools/browser-checks/run.mjs`:
    fails, and an unknown result that must be reloaded), Preview &
    publish (the Photos row publishes the photos of every section
    together), history, restore and discard, the Projects tab, the QR
-   code, the core values, and a database that does not have the later
-   fields yet (a fourth fake API in mode `w2`). The test clip and its
+   code, the core values, the further pictures of a service tile and a
+   material close-up and the photo of a further service (the "More
+   pictures" part, preview and publish, the public set and its
+   full-screen view, phone width), and a database that does not have
+   the later fields yet (a fourth fake API in mode `w2`). The test clip and its
    still picture are in `fixtures/` (a 3-second test pattern, no real
    footage). Test hooks of the fake API: `/__test/bump?key=` (someone
    else saves), `/__test/fail-next-save?key=&mode=unknown|error`,
@@ -38,7 +41,7 @@ This builds the site (`npm run build`), then `tools/browser-checks/run.mjs`:
    admin, staff with project access, view-only staff, Projects switched
    off, the project switch in Staff Management, and phone width.
 5. **Project Website tab and public Portfolio** (`drive-portfolio.mjs`):
-   76 checks covering the Website tab of a project (draft, preview, photo
+   123 checks covering the Website tab of a project (draft, preview, photo
    choice, publish, publish changes, unpublish, a conflict, the layout of
    its buttons), an editor and a view-only staff member, what a visitor
    gets before and after each step (home section, project page, photos,

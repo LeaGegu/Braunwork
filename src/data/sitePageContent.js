@@ -8,6 +8,8 @@
 // ones of shared/websiteContentSpec.js) are not in stored content until
 // someone saves them; until then the website shows their values from here.
 
+import { websiteMorePhotos, websiteMorePhotosField, websiteOtherServiceSpots } from '../../shared/websiteContentSpec.js'
+
 function emptySpots(count) {
   return Array.from({ length: count }, () => ({ image: '', alt: '', focus: 'center' }))
 }
@@ -291,5 +293,12 @@ export const builtInPageContent = deepFreeze({
     contact: emptySpots(1),
     // No uploaded video: the Home hero shows the four large photos.
     home_video: [{ video: '', alt: '', caption: '' }],
+    // No further pictures of a service or a material, and no photo of a
+    // further service: each of those shows a sample that fits its name.
+    ...Object.fromEntries(Object.entries(websiteMorePhotos).flatMap(([section, { tiles }]) => Array.from(
+      { length: tiles },
+      (_, index) => [websiteMorePhotosField(section, index), []],
+    ))),
+    services_other: emptySpots(websiteOtherServiceSpots),
   },
 })

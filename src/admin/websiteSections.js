@@ -12,6 +12,9 @@
 //   fields         the section's own fields shown in this part
 //   photos         photo spots of this part: { field, spots? } (spots =
 //                  the positions within that photo list; all when left out)
+//                  A photo list with one spot per entry of a text list
+//                  (the further services) shows only as many spots as
+//                  there are entries: see spotLimitsOf.
 //   highlight      a CSS selector in the public section, outlined in the
 //                  live picture for this part
 //
@@ -107,7 +110,7 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'tiles',
         title: 'Tiles',
-        where: 'The six tiles with photos.',
+        where: 'The six tiles with photos. A tile can have more pictures: visitors step through them on the tile and open them full screen.',
         fields: ['products'],
         photos: [{ field: 'services' }],
         highlight: '.bw-mosaic',
@@ -115,8 +118,9 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'other',
         title: 'Other services',
-        where: 'The row of further services after the six tiles. Their pictures are fixed sample photos for now.',
+        where: 'The row of further services after the six tiles, each with a photo of its own (a sample photo that fits the name until one is published).',
         fields: ['other_label', 'other_services'],
+        photos: [{ field: 'services_other' }],
         highlight: '.bw-tile-other',
       },
       {
@@ -149,7 +153,7 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'swatches',
         title: 'Swatches',
-        where: 'The board of six close-up photos on the right. One opens when its material is chosen in the list.',
+        where: 'The board of six close-up photos on the right. One opens when its material is chosen in the list. A close-up can have more pictures: another click on the open one shows the next.',
         fields: ['swatches'],
         photos: [{ field: 'materials' }],
         highlight: '.bw-swatches',
@@ -299,6 +303,7 @@ const spotPlaces = {
   home_cards: (index) => `.bw-trio [data-t="${index + 1}"]`,
   about: (index) => ['.bw-stack-main', '.bw-values > :nth-child(1)', '.bw-values > :nth-child(2)', '.bw-team-photo'][index],
   services: (index) => `.bw-tile-${index + 1}`,
+  services_other: (index) => `.bw-tile-other .sa27:nth-child(${index + 1})`,
   materials: (index) => `.bw-swatches > :nth-child(${index + 1})`,
   process: () => '.bw-pcard',
   // The Reviews photo lies behind the whole section, faded.
@@ -359,10 +364,19 @@ export function spotCount(field) {
   return websitePageSpecs.photos.fields[field]?.[1] ?? 0
 }
 
-// The photo spots of a block one by one: [{ field, index }].
-export function blockSpots(section, block) {
+// How many spots of a photo list are in use where that depends on the
+// content: the further services have one spot per name. `content` holds
+// the documents by key (the Services text is the one that counts here).
+export function spotLimitsOf(content) {
+  const names = content?.services?.other_services
+  return { services_other: Array.isArray(names) ? Math.min(names.length, spotCount('services_other')) : 0 }
+}
+
+// The photo spots of a block one by one: [{ field, index }]. `limits`
+// (see spotLimitsOf) shortens a list whose spots follow the content.
+export function blockSpots(section, block, limits = {}) {
   return blockPhotoStrip(section, block).flatMap((photo) => {
-    const count = spotCount(photo.field)
+    const count = limits[photo.field] ?? spotCount(photo.field)
     return (photo.spots ?? Array.from({ length: count }, (_, index) => index)).map((index) => ({ field: photo.field, index }))
   })
 }
@@ -389,15 +403,17 @@ export function spotStatus(field, item, hasSample) {
 // Counts of a section's photo spots in a Photos document: how many show a
 // sample photo or nothing (both need a real photo before launch), and
 // whether a video is set.
-// `hasSample(field, index)` says whether a spot ships with a photo.
-export function sectionPhotoCounts(section, photos, hasSample) {
+// `hasSample(field, index)` says whether a spot ships with a photo;
+// `limits` as in blockSpots. Further pictures of a tile are not spots:
+// they are not counted here.
+export function sectionPhotoCounts(section, photos, hasSample, limits = {}) {
   const counts = { photos: 0, sample: 0, empty: 0, video: false }
   for (const field of websiteSectionPhotoFields[section] ?? []) {
     if (field === 'home_video') {
       counts.video = spotStatus(field, photos?.home_video?.[0]) === 'uploaded'
       continue
     }
-    for (let index = 0; index < spotCount(field); index += 1) {
+    for (let index = 0; index < (limits[field] ?? spotCount(field)); index += 1) {
       counts.photos += 1
       const status = spotStatus(field, photos?.[field]?.[index], hasSample(field, index))
       if (status !== 'uploaded') counts[status] += 1

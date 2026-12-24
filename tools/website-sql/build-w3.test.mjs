@@ -19,11 +19,22 @@ test('the committed W3 files are exactly what the generator builds', () => {
   assert.equal(read(W3_ROLLBACK_FILE), files[W3_ROLLBACK_FILE])
 })
 
-test('the rules W3 embeds are the rules the backend and the forms use today', () => {
+// W3 is applied and final. Its rules are the ones frozen in w3-inputs.json
+// (the shared rules of 2026-12-15). Today's rules have moved on (W4, see
+// build-w4.test.mjs) and may only have added to them: every W3 field keeps
+// its rule, every field W3 made optional is still optional, and a size
+// limit is the same or larger.
+test('the rules W3 embeds are the frozen W3 rules; today\'s rules only add to them', () => {
   assert.deepEqual(W3_INPUTS.pageKeys, [...websitePageKeys])
   for (const key of websitePageKeys) {
-    assert.deepEqual(W3_INPUTS.specs[key], JSON.parse(JSON.stringify({ maxBytes: websitePageSpecs[key].maxBytes, fields: websitePageSpecs[key].fields,
-      optional: websitePageSpecs[key].optional ?? [] })), key)
+    const live = JSON.parse(JSON.stringify({ maxBytes: websitePageSpecs[key].maxBytes, fields: websitePageSpecs[key].fields,
+      optional: websitePageSpecs[key].optional ?? [] }))
+    const frozen = W3_INPUTS.specs[key]
+    assert.ok(live.maxBytes >= frozen.maxBytes, key)
+    for (const [field, rule] of Object.entries(frozen.fields)) assert.deepEqual(live.fields[field], rule, `${key}.${field}`)
+    assert.deepEqual(live.optional.slice(0, frozen.optional.length), frozen.optional, key)
+    // What today's rules have on top is optional too.
+    assert.deepEqual(Object.keys(live.fields).filter((field) => !Object.hasOwn(frozen.fields, field)), live.optional.slice(frozen.optional.length), key)
   }
   const pages = JSON.parse(files[W3_FILE].match(/c_pages CONSTANT jsonb := '(\{.*\})'::jsonb;/)[1])
   assert.deepEqual(pages, pagesSpecJson())

@@ -45,3 +45,22 @@ export function resolvePhotoSpot(spot, entry, urlOf = publishedPhotoUrl, failed 
   // size are set only where the layout sets them).
   return { photo: spot.photo, position: spot.position, size: spot.size, uploaded: false }
 }
+
+// The further pictures of one tile (a service, a material close-up): the
+// entries of its list in the Photos document that name an uploaded photo,
+// in the form the pages use. A picture whose address is in `failed` (it
+// could not be loaded) is left out. No built-in photo stands in here: a
+// further picture exists only once somebody has uploaded one.
+export function resolveMorePhotos(entries, urlOf = publishedPhotoUrl, failed = null) {
+  if (!Array.isArray(entries)) return []
+  return entries.flatMap((entry) => {
+    const src = entry?.image ? urlOf(entry.image) : null
+    if (!src || failed?.has(src)) return []
+    return [{
+      photo: { src, alt: entry.alt ?? '', sample: false },
+      position: photoFocusPosition[entry.focus] ?? photoFocusPosition.center,
+      size: 'cover',
+      uploaded: true,
+    }]
+  })
+}

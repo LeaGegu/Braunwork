@@ -1045,3 +1045,23 @@
   .adm-set-entry { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .adm-set-row { flex-direction: column; gap: 8px; }
 }
+
+/* Further pictures of a tile (a service, a material close-up): the list
+   under the tile's own photo on the Website page. */
+.adm-wv-more { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.adm-wv-more-h { display: flex; align-items: baseline; gap: 10px; }
+.adm-wv-more-h h4 { margin: 0; font: 700 14px/1.3 var(--bw-sans); color: var(--charcoal); }
+.adm-wv-more-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; }
+.adm-wv-more-item { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #fffefb; }
+.adm-wv-more-pic { position: relative; display: grid; place-items: center; align-self: start; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 10px; background: #efe8dd; }
+.adm-wv-more-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.adm-wv-more-pic .adm-wv-none { padding: 8px; font-size: 12px; text-align: center; }
+.adm-wv-more-pic .n { position: absolute; left: 8px; top: 8px; min-width: 22px; padding: 3px 7px; border-radius: 999px; background: rgba(29, 26, 23, 0.78); color: #f2ebe1; font: 700 11px/1.3 var(--bw-sans); text-align: center; }
+.adm-wv-more-b { min-width: 0; }
+.adm-wv-more-b > .adm-wv-field:first-child { margin-top: 0; }
+.adm-wv-more-b > .adm-wv-row { margin-top: 12px; }
+.adm-wv-more > .adm-wv-media-bar { margin-top: 14px; }
+.adm-wv-entry-pic .adm-wv-more-n { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 999px; background: rgba(29, 26, 23, 0.78); color: #f2ebe1; font: 700 11px/1.3 var(--bw-sans); }
+@media (max-width: 560px) {
+  .adm-wv-more-item { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+}

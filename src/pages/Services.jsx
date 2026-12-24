@@ -1,11 +1,13 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import SampleTag from '../components/SampleTag.jsx'
 import { useSiteContent } from '../components/useSiteContent.js'
-import { useSitePhotos } from '../components/useSitePhotos.js'
+import { useMorePhotos, useSitePhotos } from '../components/useSitePhotos.js'
 import { sitePhotos } from '../data/sitePhotos.js'
 import AskLink from '../site/AskLink.jsx'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
+import PhotoViewer from '../site/PhotoViewer.jsx'
+import PictureStack from '../site/PictureStack.jsx'
 import { useMotion } from '../site/motion.js'
 import { navLabel } from '../site/navItems.js'
 import {
@@ -18,17 +20,47 @@ import {
 
 // The photo spots are fixed by the layout (src/data/sitePhotoSpots.js);
 // titles and descriptions come from the Services and Materials content
-// (Website Management), in the same order.
+// (Website Management), in the same order. A service and a material
+// close-up can have further pictures (the Photos document's
+// services_more_N and materials_more_N): a service card then steps through
+// its pictures and opens them full screen; a close-up shows the next one
+// with another click. Each further service has a photo spot of its own
+// (services_other), which shows a sample that fits the name until a photo
+// is published for it.
 
 const columnDelays = ['0s', '.08s', '.16s']
 
 export function ServicesSection() {
   const { services } = useSiteContent()
   const productPhotos = useSitePhotos('services')
+  const { sets: morePhotos, fail } = useMorePhotos('services')
   const products = productPhotos
-    .map((spot, index) => ({ ...spot, ...services.products[index] }))
+    .map((spot, index) => ({
+      ...spot,
+      ...services.products[index],
+      pictures: [spot, ...morePhotos[index]],
+    }))
     .filter((product) => product.title)
-  const further = services.other_services ?? []
+  const furtherNames = services.other_services
+  const furtherSpots = useMemo(
+    // Until a photo is published for it, each shows a labelled sample photo
+    // that fits its name.
+    () => (furtherNames ?? []).map((name, index) => ({ photo: sitePhotos[furtherServicePhotoKey(name, index)] })),
+    [furtherNames],
+  )
+  const furtherPhotos = useSitePhotos('services_other', furtherSpots)
+  const further = furtherNames ?? []
+
+  // The pictures of one service full screen: { tile, index } while open.
+  const [viewing, setViewing] = useState(null)
+  const viewed = viewing ? products[viewing.tile] : null
+  const viewerPhotos = (viewed?.pictures ?? []).map((picture, index) => ({
+    key: `${index}:${picture.photo.src}`,
+    url: picture.photo.src,
+    alt: picture.photo.alt,
+    caption: picture.photo.alt,
+    sample: picture.photo.sample,
+  }))
 
   return (
     <section className="sec" id="services">
@@ -50,10 +82,19 @@ export function ServicesSection() {
               data-service={product.title}
               key={index}
             >
-              <figure className="im16">
-                <img alt={product.photo.alt} loading="lazy" src={product.photo.src} style={{ objectPosition: product.position }} />
-                <SampleTag compact photo={product.photo} />
-              </figure>
+              {product.pictures.length > 1 ? (
+                <PictureStack
+                  onFail={fail}
+                  onOpen={(picture) => setViewing({ tile: index, index: picture })}
+                  pictures={product.pictures}
+                  title={product.title}
+                />
+              ) : (
+                <figure className="im16">
+                  <img alt={product.photo.alt} loading="lazy" src={product.photo.src} style={{ objectPosition: product.position }} />
+                  <SampleTag compact photo={product.photo} />
+                </figure>
+              )}
               <div className="bd16">
                 <span className="no16">{twoDigits(index + 1)}</span>
                 <h3>{product.title}</h3>
@@ -71,13 +112,11 @@ export function ServicesSection() {
             <p className="ah27"><span className="kick">{services.other_label}</span></p>
             <div className="ag27">
               {further.map((name, index) => {
-                // No photo spot exists for these yet, so each shows a labelled
-                // sample photo that fits its name.
-                const photo = sitePhotos[furtherServicePhotoKey(name, index)]
+                const { photo, position } = furtherPhotos[index]
                 return (
                   <article className="sa27" data-service={name} key={index} style={{ '--gi': index }}>
                     <figure className="im27">
-                      <img alt={photo.alt} loading="lazy" src={photo.src} />
+                      <img alt={photo.alt} loading="lazy" src={photo.src} style={{ objectPosition: position }} />
                       <SampleTag compact photo={photo} />
                     </figure>
                     <div className="bd27">
@@ -94,6 +133,15 @@ export function ServicesSection() {
           </Fx>
         )}
       </div>
+
+      <PhotoViewer
+        className="bw-svc-viewer"
+        label={viewed ? `Pictures: ${viewed.title}` : 'Pictures'}
+        onChange={(next) => setViewing(next === null || !viewing ? null : { tile: viewing.tile, index: next })}
+        open={viewing ? viewing.index : null}
+        photos={viewerPhotos}
+        title={viewed?.title ?? ''}
+      />
     </section>
   )
 }
@@ -107,7 +155,15 @@ export function MaterialsSection() {
   const { materials } = useSiteContent()
   const motion = useMotion()
   const swatchPhotos = useSitePhotos('materials')
-  const swatches = swatchPhotos.map((spot, index) => ({ ...spot, ...materials.swatches[index] }))
+  const { sets: moreCloseUps, fail } = useMorePhotos('materials')
+  // Which of its pictures each close-up shows (the first until a visitor
+  // asks for the next one).
+  const [turns, setTurns] = useState({})
+  const swatches = swatchPhotos.map((spot, index) => {
+    const pictures = [spot, ...moreCloseUps[index]]
+    const turn = (turns[index] ?? 0) % pictures.length
+    return { ...pictures[turn], ...materials.swatches[index], pictures, turn }
+  })
   const categories = materials.categories
   const matches = useMemo(() => matchSwatches(categories, materials.swatches), [categories, materials.swatches])
   const board = useRef(null)
@@ -139,10 +195,29 @@ export function MaterialsSection() {
     if (index >= 0) showOnBoard(index)
   }
 
+  // A click on a close-up opens it; another click on the open one shows
+  // its next picture, where it has more than one.
   const pickSwatch = (index) => {
+    if (index === shown && swatches[index].pictures.length > 1) {
+      setTurns((current) => ({ ...current, [index]: (swatches[index].turn + 1) % swatches[index].pictures.length }))
+      return
+    }
     const match = matches[index]
     setChoice({ open: match ? match.group : open, shown: index, picked: match ?? null })
   }
+
+  // The next picture of the open close-up is fetched ahead, so the step to
+  // it does not show an empty frame.
+  const upcoming = swatches[shown] && swatches[shown].pictures.length > 1
+    ? swatches[shown].pictures[(swatches[shown].turn + 1) % swatches[shown].pictures.length].photo.src
+    : null
+  useEffect(() => {
+    if (!upcoming) return undefined
+    const loader = new Image()
+    loader.onerror = () => fail(upcoming)
+    loader.src = upcoming
+    return () => { loader.onerror = null }
+  }, [upcoming, fail])
 
   const pickedGroup = picked ? categories[picked.group] : null
   const pickedName = pickedGroup?.items?.[picked.item]
@@ -206,9 +281,13 @@ export function MaterialsSection() {
             <div aria-label="Close-up photos of materials" className="st26 bw-swatches" ref={board} role="group">
               {swatches.map((swatch, index) => (
                 <button
-                  aria-label={`Close-up: ${[swatch.name, swatch.note].filter(Boolean).join(', ')}`}
+                  aria-label={[
+                    `Close-up: ${[swatch.name, swatch.note].filter(Boolean).join(', ')}`,
+                    swatch.pictures.length > 1 && `picture ${swatch.turn + 1} of ${swatch.pictures.length}`,
+                    swatch.pictures.length > 1 && shown === index && 'press again for the next picture',
+                  ].filter(Boolean).join('; ')}
                   aria-pressed={shown === index}
-                  className="sp26"
+                  className={`sp26${swatch.pictures.length > 1 ? ' more28' : ''}`}
                   key={index}
                   onClick={() => pickSwatch(index)}
                   style={{ '--gi': index }}
@@ -219,6 +298,7 @@ export function MaterialsSection() {
                   <span
                     aria-hidden="true"
                     className="cu26"
+                    key={swatch.photo.src}
                     style={{
                       backgroundImage: `url(${swatch.photo.src})`,
                       backgroundSize: swatch.size,
@@ -227,6 +307,12 @@ export function MaterialsSection() {
                   />
                   <span aria-hidden="true" className="vt26">{swatch.name}</span>
                   <span className="nm26"><b>{swatch.name}</b><i>{swatch.note}</i></span>
+                  {swatch.pictures.length > 1 && (
+                    <span aria-hidden="true" className="tn28">
+                      <b>{swatch.turn + 1} / {swatch.pictures.length}</b>
+                      <i>Next close-up</i>
+                    </span>
+                  )}
                   <SampleTag compact photo={swatch.photo} />
                 </button>
               ))}

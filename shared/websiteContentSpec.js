@@ -20,7 +20,8 @@
 // went into the database (W3, 2026-12-15). A stored document may lack them:
 // content written before they existed stays valid, and whoever reads it
 // uses the website's built-in value for a missing one. When present, an
-// optional field is checked like any other.
+// optional field is checked like any other. The further pictures of the
+// services and materials (2026-12-24) are optional fields of Photos too.
 
 // One photo spot of the layout. image '' keeps the built-in photo (with its
 // own description and framing); alt describes an uploaded photo for people
@@ -33,6 +34,24 @@ const photoSpot = Object.freeze({ image: ['i'], alt: ['s', 0, 160], focus: ['c',
 // uploaded video (same form as a photo ID); alt describes it, caption is
 // the short line next to the pause button.
 const videoSpot = Object.freeze({ video: ['i'], alt: ['s', 0, 160], caption: ['s', 0, 60] })
+
+// Further pictures (2026-12-24). A service tile and a material close-up
+// each keep their one fixed spot (the first picture) and may have more:
+// services_more_1 belongs to the first service tile, materials_more_3 to
+// the third close-up, and so on. Every entry there is an uploaded photo
+// (an entry without one is not shown). services_other has one spot per
+// further service, by its place in the list of names of the Services text.
+export const websiteMorePhotos = Object.freeze({
+  services: Object.freeze({ tiles: 6, max: 7 }),
+  materials: Object.freeze({ tiles: 6, max: 3 }),
+})
+export const websiteOtherServiceSpots = 8
+export const websiteMorePhotosField = (section, index) => `${section}_more_${index + 1}`
+const morePhotoFields = Object.freeze(Object.fromEntries(Object.entries(websiteMorePhotos)
+  .flatMap(([section, { tiles, max }]) => Array.from(
+    { length: tiles },
+    (_, index) => [websiteMorePhotosField(section, index), ['o', 0, max, photoSpot]],
+  ))))
 
 export const websitePageSpecs = Object.freeze({
   home: {
@@ -135,7 +154,7 @@ export const websitePageSpecs = Object.freeze({
   // The fixed photo spots of the layout, section by section (their number
   // and order belong to the layout; see src/data/sitePhotoSpots.js).
   photos: {
-    maxBytes: 24576,
+    maxBytes: 32768,
     fields: {
       home_slides: ['o', 4, 4, photoSpot],
       home_cards: ['o', 3, 3, photoSpot],
@@ -146,8 +165,10 @@ export const websitePageSpecs = Object.freeze({
       reviews: ['o', 1, 1, photoSpot],
       contact: ['o', 1, 1, photoSpot],
       home_video: ['o', 1, 1, videoSpot],
+      ...morePhotoFields,
+      services_other: ['o', websiteOtherServiceSpots, websiteOtherServiceSpots, photoSpot],
     },
-    optional: ['home_video'],
+    optional: ['home_video', ...Object.keys(morePhotoFields), 'services_other'],
   },
 })
 

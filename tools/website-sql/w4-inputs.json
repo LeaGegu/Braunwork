@@ -1,0 +1,1086 @@
+{
+  "note": "The rules of the page documents as backend/sql/w4_website_more_photos.sql embeds them (taken from shared/websiteContentSpec.js on 2026-12-24). build-w4.mjs reads only this file (and the frozen inputs of W2 and W3), so the generated SQL stays what it is when the live rules move on.",
+  "pageKeys": [
+    "home",
+    "about",
+    "services",
+    "materials",
+    "process",
+    "reviews",
+    "photos"
+  ],
+  "specs": {
+    "home": {
+      "maxBytes": 8192,
+      "fields": {
+        "hero_script": [
+          "s",
+          0,
+          40
+        ],
+        "hero_kicker": [
+          "s",
+          1,
+          80
+        ],
+        "hero_title": [
+          "s",
+          1,
+          80
+        ],
+        "hero_title_accent": [
+          "s",
+          0,
+          80
+        ],
+        "hero_lead": [
+          "s",
+          1,
+          400
+        ],
+        "cta_primary": [
+          "s",
+          1,
+          40
+        ],
+        "cta_secondary": [
+          "s",
+          1,
+          40
+        ],
+        "hero_facts": [
+          "l",
+          1,
+          4,
+          1,
+          60
+        ],
+        "hero_side": [
+          "s",
+          0,
+          60
+        ],
+        "slides": [
+          "o",
+          4,
+          4,
+          {
+            "caption": [
+              "s",
+              1,
+              60
+            ]
+          }
+        ],
+        "cards": [
+          "o",
+          3,
+          3,
+          {
+            "label": [
+              "s",
+              1,
+              40
+            ],
+            "title": [
+              "s",
+              1,
+              60
+            ],
+            "description": [
+              "s",
+              1,
+              200
+            ]
+          }
+        ]
+      },
+      "optional": []
+    },
+    "about": {
+      "maxBytes": 16384,
+      "fields": {
+        "label": [
+          "s",
+          1,
+          60
+        ],
+        "heading": [
+          "s",
+          1,
+          80
+        ],
+        "heading_accent": [
+          "s",
+          0,
+          80
+        ],
+        "motto": [
+          "s",
+          0,
+          120
+        ],
+        "intro": [
+          "l",
+          1,
+          3,
+          1,
+          500
+        ],
+        "story": [
+          "o",
+          1,
+          5,
+          {
+            "marker": [
+              "s",
+              1,
+              20
+            ],
+            "title": [
+              "s",
+              1,
+              80
+            ],
+            "description": [
+              "s",
+              1,
+              500
+            ]
+          }
+        ],
+        "badge_label": [
+          "s",
+          1,
+          30
+        ],
+        "badge_value": [
+          "s",
+          1,
+          20
+        ],
+        "badge_text": [
+          "s",
+          1,
+          60
+        ],
+        "vision_label": [
+          "s",
+          1,
+          60
+        ],
+        "vision_title": [
+          "s",
+          1,
+          60
+        ],
+        "vision_text": [
+          "s",
+          1,
+          500
+        ],
+        "mission_label": [
+          "s",
+          1,
+          60
+        ],
+        "mission_title": [
+          "s",
+          1,
+          60
+        ],
+        "mission_text": [
+          "s",
+          1,
+          500
+        ],
+        "values": [
+          "o",
+          2,
+          6,
+          {
+            "title": [
+              "s",
+              1,
+              60
+            ],
+            "description": [
+              "s",
+              1,
+              300
+            ]
+          }
+        ],
+        "team_label": [
+          "s",
+          1,
+          60
+        ],
+        "team_title": [
+          "s",
+          1,
+          60
+        ],
+        "team_text": [
+          "s",
+          1,
+          400
+        ],
+        "core_values_label": [
+          "s",
+          0,
+          60
+        ],
+        "core_values_title": [
+          "s",
+          0,
+          80
+        ],
+        "core_values": [
+          "o",
+          0,
+          6,
+          {
+            "title": [
+              "s",
+              1,
+              60
+            ],
+            "internal": [
+              "s",
+              1,
+              400
+            ],
+            "external": [
+              "s",
+              1,
+              400
+            ]
+          }
+        ]
+      },
+      "optional": [
+        "core_values_label",
+        "core_values_title",
+        "core_values"
+      ]
+    },
+    "services": {
+      "maxBytes": 8192,
+      "fields": {
+        "label": [
+          "s",
+          1,
+          60
+        ],
+        "heading": [
+          "s",
+          1,
+          80
+        ],
+        "heading_accent": [
+          "s",
+          0,
+          80
+        ],
+        "intro": [
+          "s",
+          1,
+          500
+        ],
+        "link_label": [
+          "s",
+          1,
+          40
+        ],
+        "products": [
+          "o",
+          6,
+          6,
+          {
+            "title": [
+              "s",
+              1,
+              60
+            ],
+            "description": [
+              "s",
+              1,
+              200
+            ]
+          }
+        ],
+        "other_label": [
+          "s",
+          1,
+          40
+        ],
+        "other_services": [
+          "l",
+          1,
+          8,
+          1,
+          60
+        ],
+        "cta_label": [
+          "s",
+          1,
+          60
+        ],
+        "cta_title": [
+          "s",
+          1,
+          80
+        ],
+        "cta_button": [
+          "s",
+          1,
+          40
+        ]
+      },
+      "optional": []
+    },
+    "materials": {
+      "maxBytes": 8192,
+      "fields": {
+        "label": [
+          "s",
+          1,
+          60
+        ],
+        "heading": [
+          "s",
+          1,
+          80
+        ],
+        "heading_accent": [
+          "s",
+          0,
+          80
+        ],
+        "intro": [
+          "s",
+          1,
+          500
+        ],
+        "categories": [
+          "o",
+          1,
+          6,
+          {
+            "title": [
+              "s",
+              1,
+              60
+            ],
+            "items": [
+              "l",
+              1,
+              8,
+              1,
+              120
+            ]
+          }
+        ],
+        "swatches": [
+          "o",
+          6,
+          6,
+          {
+            "name": [
+              "s",
+              1,
+              40
+            ],
+            "note": [
+              "s",
+              1,
+              40
+            ]
+          }
+        ]
+      },
+      "optional": []
+    },
+    "process": {
+      "maxBytes": 8192,
+      "fields": {
+        "label": [
+          "s",
+          1,
+          60
+        ],
+        "heading": [
+          "s",
+          1,
+          80
+        ],
+        "heading_accent": [
+          "s",
+          0,
+          80
+        ],
+        "intro": [
+          "s",
+          1,
+          500
+        ],
+        "steps": [
+          "o",
+          2,
+          6,
+          {
+            "title": [
+              "s",
+              1,
+              60
+            ],
+            "description": [
+              "s",
+              1,
+              400
+            ]
+          }
+        ]
+      },
+      "optional": []
+    },
+    "reviews": {
+      "maxBytes": 65536,
+      "fields": {
+        "label": [
+          "s",
+          1,
+          60
+        ],
+        "heading": [
+          "s",
+          1,
+          80
+        ],
+        "heading_accent": [
+          "s",
+          0,
+          80
+        ],
+        "intro": [
+          "s",
+          1,
+          500
+        ],
+        "reviews": [
+          "o",
+          0,
+          30,
+          {
+            "author": [
+              "s",
+              1,
+              80
+            ],
+            "quote": [
+              "t",
+              1,
+              1500
+            ],
+            "hidden": [
+              "b"
+            ]
+          }
+        ],
+        "mentions_label": [
+          "s",
+          1,
+          60
+        ],
+        "mentions": [
+          "o",
+          0,
+          12,
+          {
+            "author": [
+              "s",
+              1,
+              80
+            ],
+            "quote": [
+              "t",
+              1,
+              1500
+            ],
+            "hidden": [
+              "b"
+            ]
+          }
+        ]
+      },
+      "optional": []
+    },
+    "photos": {
+      "maxBytes": 32768,
+      "fields": {
+        "home_slides": [
+          "o",
+          4,
+          4,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "home_cards": [
+          "o",
+          3,
+          3,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "about": [
+          "o",
+          4,
+          4,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "services": [
+          "o",
+          6,
+          6,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "materials": [
+          "o",
+          6,
+          6,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "process": [
+          "o",
+          1,
+          1,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "reviews": [
+          "o",
+          1,
+          1,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "contact": [
+          "o",
+          1,
+          1,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "home_video": [
+          "o",
+          1,
+          1,
+          {
+            "video": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "caption": [
+              "s",
+              0,
+              60
+            ]
+          }
+        ],
+        "services_more_1": [
+          "o",
+          0,
+          7,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "services_more_2": [
+          "o",
+          0,
+          7,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "services_more_3": [
+          "o",
+          0,
+          7,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "services_more_4": [
+          "o",
+          0,
+          7,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "services_more_5": [
+          "o",
+          0,
+          7,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "services_more_6": [
+          "o",
+          0,
+          7,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "materials_more_1": [
+          "o",
+          0,
+          3,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "materials_more_2": [
+          "o",
+          0,
+          3,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "materials_more_3": [
+          "o",
+          0,
+          3,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "materials_more_4": [
+          "o",
+          0,
+          3,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "materials_more_5": [
+          "o",
+          0,
+          3,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "materials_more_6": [
+          "o",
+          0,
+          3,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ],
+        "services_other": [
+          "o",
+          8,
+          8,
+          {
+            "image": [
+              "i"
+            ],
+            "alt": [
+              "s",
+              0,
+              160
+            ],
+            "focus": [
+              "c",
+              [
+                "center",
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            ]
+          }
+        ]
+      },
+      "optional": [
+        "home_video",
+        "services_more_1",
+        "services_more_2",
+        "services_more_3",
+        "services_more_4",
+        "services_more_5",
+        "services_more_6",
+        "materials_more_1",
+        "materials_more_2",
+        "materials_more_3",
+        "materials_more_4",
+        "materials_more_5",
+        "materials_more_6",
+        "services_other"
+      ]
+    }
+  }
+}

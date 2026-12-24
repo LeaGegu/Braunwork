@@ -23,6 +23,7 @@ import {
   sectionPhotoCounts,
   spotCount,
   spotHighlight,
+  spotLimitsOf,
   spotStatus,
   textRole,
   websiteOverviewOrder,
@@ -200,4 +201,31 @@ test('same content ignores the order of keys, not the order of entries', () => {
   assert.ok(sameContent({ a: 1, b: [{ x: 1, y: 2 }] }, { b: [{ y: 2, x: 1 }], a: 1 }))
   assert.ok(!sameContent({ b: [1, 2] }, { b: [2, 1] }))
   assert.ok(!sameContent({ a: '1' }, { a: 1 }))
+})
+
+test('the further services have one photo spot per name; further pictures are not spots', () => {
+  assert.equal(spotCount('services_other'), 8)
+  assert.equal(spotCount('services_more_1'), 0)
+  assert.deepEqual(spotLimitsOf({ services: { other_services: ['Interior design', 'Renovation', 'Fit-out'] } }), { services_other: 3 })
+  assert.deepEqual(spotLimitsOf({ services: { other_services: Array.from({ length: 12 }, (_, index) => `Service ${index}`) } }), { services_other: 8 })
+  for (const content of [undefined, null, {}, { services: {} }, { services: { other_services: 'x' } }]) {
+    assert.deepEqual(spotLimitsOf(content), { services_other: 0 })
+  }
+  const other = sectionBlocks('services').find((block) => block.key === 'other')
+  assert.deepEqual(blockPhotoStrip('services', other), [{ field: 'services_other' }])
+  assert.deepEqual(blockSpots('services', other, { services_other: 2 }), [{ field: 'services_other', index: 0 }, { field: 'services_other', index: 1 }])
+  assert.equal(blockSpots('services', other).length, 8)
+  assert.deepEqual(blockSpots('services', other, { services_other: 0 }), [])
+  assert.equal(blockOfSpot('services', 'services_other', 1), 'other')
+  assert.equal(spotHighlight('services_other', 2), '.bw-tile-other .sa27:nth-child(3)')
+  // Counted: the six tiles and one spot per further service; never the further pictures.
+  const id = '11111111-1111-4111-8111-111111111111'
+  const photos = {
+    services: [{ image: id }],
+    services_more_1: [{ image: id }, { image: id }],
+    services_other: [{ image: '' }, { image: id }],
+  }
+  assert.deepEqual(sectionPhotoCounts('services', photos, () => true, { services_other: 4 }), { photos: 10, sample: 8, empty: 0, video: false })
+  assert.deepEqual(sectionPhotoCounts('services', photos, () => true), { photos: 14, sample: 12, empty: 0, video: false })
+  assert.deepEqual(sectionPhotoCounts('materials', { materials_more_2: [{ image: id }] }, () => true), { photos: 6, sample: 6, empty: 0, video: false })
 })

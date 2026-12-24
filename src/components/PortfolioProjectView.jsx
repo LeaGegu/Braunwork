@@ -3,6 +3,7 @@ import { projectGalleryPhotoIds } from '../../shared/projectWebsiteSpec.js'
 import BuildJourney from '../site/BuildJourney.jsx'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
+import PhotoViewer from '../site/PhotoViewer.jsx'
 import Photo from '../site/ProjectPhoto.jsx'
 import { journeyOfProject } from '../site/journey.js'
 import { splitDescription } from '../site/siteLogic.js'
@@ -25,10 +26,7 @@ import { splitDescription } from '../site/siteLogic.js'
 function PortfolioProjectView({ project, photoUrl, children = null, actions = null }) {
   const [openIndex, setOpenIndex] = useState(null)
   const [flows, setFlows] = useState(false)
-  const viewer = useRef(null)
   const side = useRef(null)
-  const strip = useRef(null)
-  const touch = useRef(null)
   const title = project.title || 'Untitled project'
   // The gallery: the cover first. Photos that stand for the plan, the work
   // on site and "before" in a Build Journey are shown there instead.
@@ -44,33 +42,11 @@ function PortfolioProjectView({ project, photoUrl, children = null, actions = nu
     project.year && { label: 'Completed', value: String(project.year) },
     photoIds.length > 0 && { label: 'Photos', value: String(photoIds.length) },
   ].filter(Boolean)
-  const open = openIndex !== null && openIndex < photoIds.length ? openIndex : null
-  const isOpen = open !== null
-
-  useEffect(() => {
-    const dialog = viewer.current
-    if (!dialog) return
-    if (isOpen && !dialog.open) dialog.showModal()
-    if (!isOpen && dialog.open) dialog.close()
-  }, [isOpen])
-
-  // The page behind the viewer stays where it is.
-  useEffect(() => {
-    if (!isOpen) return undefined
-    const pageStyle = document.documentElement.style
-    const before = pageStyle.getPropertyValue('overflow')
-    pageStyle.setProperty('overflow', 'hidden')
-    return () => pageStyle.setProperty('overflow', before)
-  }, [isOpen])
-
-  // The small photo of the one on show stays in view.
-  useEffect(() => {
-    const row = strip.current
-    const thumb = row?.children[open]
-    if (thumb && row.scrollWidth > row.clientWidth) {
-      row.scrollLeft = thumb.offsetLeft - (row.clientWidth - thumb.offsetWidth) / 2
-    }
-  }, [open])
+  const viewerPhotos = photoIds.map((id, index) => ({
+    key: id,
+    url: photoUrl(id),
+    alt: `${title} — photo ${index + 1}, large view`,
+  }))
 
   // The text stays in view beside the photos only while all of it fits
   // under the top bar; otherwise it scrolls with the page.
@@ -90,43 +66,6 @@ function PortfolioProjectView({ project, photoUrl, children = null, actions = nu
       window.removeEventListener('resize', measure)
     }
   }, [])
-
-  const step = (direction) => {
-    setOpenIndex((current) => (current === null
-      ? current
-      : (current + direction + photoIds.length) % photoIds.length))
-  }
-
-  const onViewerKey = (event) => {
-    if (event.key === 'ArrowRight') {
-      event.preventDefault()
-      step(1)
-    }
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault()
-      step(-1)
-    }
-  }
-
-  // A click on the dark room around the photo closes the viewer.
-  const onViewerClick = (event) => {
-    const { target } = event
-    if (target === event.currentTarget || target.classList.contains('st19') || target.classList.contains('fr19') || target.tagName === 'FIGURE') {
-      setOpenIndex(null)
-    }
-  }
-
-  // A swipe sideways on a touch screen steps through the photos.
-  const onTouchStart = (event) => {
-    touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }
-  }
-  const onTouchEnd = (event) => {
-    if (!touch.current) return
-    const x = event.changedTouches[0].clientX - touch.current.x
-    const y = event.changedTouches[0].clientY - touch.current.y
-    touch.current = null
-    if (Math.abs(x) > 44 && Math.abs(x) > Math.abs(y) * 1.4) step(x < 0 ? 1 : -1)
-  }
 
   return (
     <article className="bw-pf">
@@ -215,45 +154,14 @@ function PortfolioProjectView({ project, photoUrl, children = null, actions = nu
         </section>
       )}
 
-      <dialog
-        aria-label={`Photos: ${title}`}
-        className={`vw19 bw-pf-viewer${photoIds.length < 2 ? ' one' : ''}`}
-        onClick={onViewerClick}
-        onClose={() => setOpenIndex(null)}
-        onKeyDown={onViewerKey}
-        ref={viewer}
-      >
-        {isOpen && (
-          <>
-            <div className="tb19 bar">
-              <span aria-live="polite" className="ct19">{open + 1} | {photoIds.length}</span>
-              <span className="nm19">{title}</span>
-              <button autoFocus className="cl19" onClick={() => setOpenIndex(null)} style={{ marginLeft: 'auto' }} type="button">
-                Close <span aria-hidden="true">✕</span>
-              </button>
-            </div>
-            <div className="st19" onTouchEnd={onTouchEnd} onTouchStart={onTouchStart}>
-              <button aria-label="Previous photo" className="pv19" onClick={() => step(-1)} type="button">←</button>
-              <figure>
-                <div className="fr19 pic">
-                  <Photo alt={`${title} — photo ${open + 1}, large view`} eager key={photoIds[open]} url={photoUrl(photoIds[open])} />
-                </div>
-              </figure>
-              <button aria-label="Next photo" className="nx19" onClick={() => step(1)} type="button">→</button>
-            </div>
-            <div aria-label="Choose a photo" className="th19" ref={strip} role="group">
-              {photoIds.map((id, index) => {
-                const url = photoUrl(id)
-                return (
-                  <button aria-label={`Photo ${index + 1}`} aria-pressed={index === open} key={id} onClick={() => setOpenIndex(index)} type="button">
-                    {url ? <img alt="" loading="lazy" src={url} /> : null}
-                  </button>
-                )
-              })}
-            </div>
-          </>
-        )}
-      </dialog>
+      <PhotoViewer
+        className="bw-pf-viewer"
+        label={`Photos: ${title}`}
+        onChange={setOpenIndex}
+        open={openIndex}
+        photos={viewerPhotos}
+        title={title}
+      />
     </article>
   )
 }

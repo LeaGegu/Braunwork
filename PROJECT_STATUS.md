@@ -3981,7 +3981,7 @@ journey is stored.
   `d057e9a`) and pushed at the owner's word ("push it"): local and
   remote at `d057e9a` at 21:38 PHT.
 
-## Build Journey reworked: four entries as in round 26, a switch, a description per entry, uploads on the card — built 2026-12-23 (about 21:55–22:45 PHT); database script P4 applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`), not pushed
+## Build Journey reworked: four entries as in round 26, a switch, a description per entry, uploads on the card — built 2026-12-23 (about 21:55–22:45 PHT); database script P4 applied on the shared database (2026-12-23, 23:01 PHT); committed on `arvin` (`35539a5`), pushed on 2026-12-24
 
 The owner looked at the first build and sent a screenshot of the round
 26 mockup's list (01 Plan, 02 On site, 03 Turnover, and a "Before /
@@ -4236,7 +4236,7 @@ instead of any change to P3.
 - Committed on `arvin` (`35539a5`, 22:46 PHT, and the record of the
   stage); not pushed (pushing was not asked).
 
-## Company wordmark in the footer — 2026-12-24 (01:05–01:17 PHT); the owner confirmed its spelling; committed on `arvin`, not pushed
+## Company wordmark in the footer — 2026-12-24 (01:05–01:17 PHT); the owner confirmed its spelling; committed on `arvin` (`07fe3b0`) and pushed that day at the owner's word
 
 The owner sent a wordmark file (black lettering on white: the company
 name over a rule, then "CONSTRUCT • DESIGN • MODULAR CABINETS") and
@@ -4279,8 +4279,193 @@ asked: "add this cool logo somewhere on the website as well".
   commit"; pushing was not asked). Not looked at: a real phone,
   Safari, Firefox.
 
+## Several pictures per service and material, a photo per further service (W4) — built and tested on this PC (2026-12-24, morning); database script W4 PROPOSED: not approved, not applied on the shared database; nothing uploaded or published; not committed
+
+**Why.** The owner asked for a review of the company's own photos and
+videos (the folder `Downloads\Braunwork` on this PC, read only). The
+review page was made outside the repository (`Documents\Braunwork asset
+review` on this PC; pictures are named by codes A/B/C/D/T/P; none of
+it is in the repository and none of it is published). Asked why
+pictures were only shortlisted and whether they could go on Services
+and Materials, the owner was offered two ways: swap the one photo each
+has, or let each show several (which needs new photo places, a database
+change). **The owner chose (2026-12-24): "2. add yup! just make it
+look professional as usual!"**
+
+- **What visitors get** (`src/pages/Services.jsx`).
+  - A service whose tile has more than one picture shows them in the
+    tile's own frame (`src/site/PictureStack.jsx`): the tile's own
+    photo first, then the further ones. Arrows on the picture (on
+    hover or keyboard focus), fine lines at its foot (the gold one is
+    the picture on show), a small "N photos" label, and a click on the
+    picture opens them full screen. On a phone (up to 620 px wide) only
+    the label shows and a tap opens the full-screen view, where a swipe
+    steps through. A tile with one picture is exactly as before. The
+    picture of a tile with several no longer leads to the inquiry form;
+    its text still does.
+  - The full-screen view is the project page's viewer, taken out into
+    `src/site/PhotoViewer.jsx` and used by both. It shows the
+    picture's description under it and keeps the "Sample" label on a
+    sample photo.
+  - A material close-up with more pictures says "1 / 4 · Next
+    close-up" while it is open; another click on the open close-up
+    shows the next one.
+  - Each further service ("Other services") has its own photo place.
+    Until a photo is published for it, the sample chosen by its name is
+    shown, labelled as before.
+  - A tile loads only its first picture; the neighbours are fetched
+    when the pointer, a touch or the keyboard reaches the tile.
+- **Rules** (`shared/websiteContentSpec.js`): 13 optional fields in
+  the Photos document. `services_more_1` to `services_more_6` (up to
+  7 entries each, so 8 pictures per service), `materials_more_1` to
+  `materials_more_6` (up to 3 each, so 4 per material), and
+  `services_other` (always 8 places, used by position in the Services
+  text's list of further services, which holds 1 to 8 names). Every
+  entry is a photo spot (photo ID, description, part to keep in view).
+  The size limit of the Photos document rises from 24576 to 32768
+  bytes. Content stored without the new fields stays valid; a save
+  leaves a new field out while the stored draft lacks it and nothing
+  was added (`contentToSave`), so an ordinary photo save still works
+  on a database without W4. It is still ONE Photos document: further
+  pictures are saved, previewed and published together with all other
+  photos.
+- **Website Management.** Services → a tile, and Materials → a
+  swatch: under the tile's own photo a "More pictures" part
+  (`MorePhotosEditor` in `src/admin/WebsiteVisual.jsx`). Several
+  files can be chosen at once (uploaded one after the other); each
+  picture has a description and the part to keep in view, and
+  Earlier, Later and Remove; the tile's card shows "+N". A further
+  picture of a service needs a description, a further close-up of a
+  material does not. Services → Other services: one photo spot per
+  further service, named after it. The Overview now counts 30 photos
+  to replace (the 26 spots and the samples of the four further
+  services); further pictures are not counted as spots. Two plain
+  messages are new: a save the database cannot take yet ("… the
+  further pictures of a service or material, or the photo of a further
+  service: the database may not have the update for them yet"), and a
+  document that is too large altogether (`contentSizeProblem`: every
+  value passes its own rule but the whole does not fit; nothing is
+  sent).
+- **Backend:** no backend file changed. Its checks come from the
+  shared rules file, so the owner's running backend knows the new
+  fields already; `photoIdsOf` walks every list, so a published
+  further picture is served by the existing public photo route and a
+  draft one is not.
+- **State of the live system.** The shared database does NOT have W4:
+  saving a further picture or a further service's photo there is
+  refused, with the plain hint; everything else works as before.
+  Looked at on this PC's development site with the real published
+  content (hidden test browser, reading only, 08:20 PHT): six tiles
+  with one picture each, the four further services with their samples,
+  no page error. **Nothing was uploaded and nothing was published.**
+- **Database script (PROPOSED, not approved, never run on the shared
+  database):** `backend/sql/w4_website_more_photos.sql` (SHA-256
+  `511dab97dca76bda01380de02ea8ffd0b2c4e006b84ad319bd1c527ce7d41f04`,
+  902 lines, final `COMMIT` on line 902) and
+  `w4_website_more_photos_rollback.sql` (`b48767fa…fc4d99df`, 716
+  lines), generated by `node tools/website-sql/build-w4.mjs` from
+  the frozen `tools/website-sql/w4-inputs.json` with pieces of the W3
+  generator (`build-w3.mjs` only exports them now; the W2 and W3
+  files are byte for byte as pinned). Like W3 it changes three things
+  and **no stored row**:
+  1. the CHECK constraint `website_versions_fields_check` also lists
+     the 13 new names;
+  2. the validator `braunwork_private.website_validate_content`: its
+     embedded rules get the 13 fields (optional) and the larger limit
+     of the Photos document; the rules of every other document are
+     identical to W3's (compared); text md5 `d2f0e250…` → `d3108b45…`;
+  3. `public.website_save_draft`: the longer list of field names
+     (md5 `de31f0c5…` → `821ce3ae…`); replaced acting as its owner
+     role through a temporary membership and a temporary CREATE on
+     schema public, both removed in the same transaction.
+  No table, column, role, grant, policy or other function. It runs
+  only on the exact W3 state and refuses a second run; it compares
+  fingerprints of the stored website rows and of the functions' owners
+  and rights before and after, and tests accepted and refused samples
+  inside its own transaction. The rollback puts the W3 state back and
+  refuses while any stored version uses a new field or a Photos
+  version is larger than the earlier limit.
+- **Runner:** P26 (readiness, the existing checks, dry run) and P27
+  (`COMMIT`, a look from outside, the existing checks, the W4 rules
+  asked directly): `tools/shared-db/sql/w4_snapshot.sql`,
+  `verify_w4.sql`; start with `--from=P26`. Structure after it in
+  the rehearsals `4be8721a…806f7f4d` (`LOCAL_EXPECTED.afterW4`; 5
+  export lines replaced by 5). P27's own W4 checks only read (8
+  contents the rules must accept, 9 they must refuse): W1's guard lets
+  only the backend's own database login save a website draft, so save,
+  preview and publish with the new fields are covered by the rehearsal
+  and the stack check, not by the runner.
+- **Tests performed** (this PC; fake API in a browser; throwaway
+  containers with fake data; the shared database not touched):
+  `node --test src shared tools/website-sql tools/shared-db` 399/399
+  (308 + 91); backend `npm test` 488/488; lint clean; build passed;
+  `git diff --check` clean; browser checks against the fake API
+  617/617 (25 + 245 + 21 + 66 + 123 + 70 + 37 + 30; the Website part
+  gained 42 checks: the More pictures part, a further service's photo,
+  preview and publish, the public set, the full-screen view, the
+  material close-ups, phone width, and a database without W4). Two
+  full runs before that one each stopped in the Website part at an
+  older step (138 of 139 and 117 of 118 checks; the other seven parts
+  passed both times, and the Website part run alone passed 245/245
+  twice): after "Discard draft" the page shows its notice a moment
+  before its reload ends, and until then it ignores a click on a
+  section tab; the test clicked in that moment. Older than this work,
+  and not something a person runs into. Fixed: the tab list is marked
+  `aria-busy` while the page works
+  (`src/admin/WebsiteManagement.jsx`) and the test waits for that to
+  end before it clicks a tab; with that, two full runs in a row passed
+  617/617 (08:42 and 08:47 PHT);
+  `rehearse-w4.mjs` 82/82, twice (database and JavaScript rules
+  compared on 922 contents: 279 accepted, 643 refused, the same on
+  both sides); `stack-check-w4.mjs` 36/36, twice (the real backend
+  store, public router and photo store through PostgREST); the runner
+  with `--rehearsal --auto-go --from=P26`, with and without
+  `--backup`: every phase as expected; a second run stopped at P26's
+  readiness; the W4 rollback afterwards brought the structure back to
+  `c0d80cfd…`; on a fresh container `rehearse-w2` 63/63,
+  `rehearse-w3` 65/65 and `stack-check-w3` 26/26 still pass, and the
+  runner chain P8 to P25 ends at the pinned state. Containers and
+  network removed afterwards; Docker Desktop, started for the
+  rehearsals, was quit again.
+- **A look-only preview** ran on this PC for the owner
+  (`http://127.0.0.1:5188/`): a small program outside the repository
+  that serves the built site with the published content plus review
+  pictures under made-up IDs, and refuses everything but reading. It
+  is not part of the repository and not public.
+- **Claude Code's decisions (the owner can overrule each):** 8
+  pictures per service and 4 per material at most; the set inside the
+  tile's own frame (nothing new on the page at rest) instead of a
+  separate gallery; the project page's viewer reused; on a phone the
+  label and the full-screen view instead of small arrows; a photo
+  place for each further service, with the sample by name until then;
+  a description needed for a further picture of a service, not for a
+  material close-up; the Photos size limit raised to 32768 bytes; the
+  picture of a tile with several pictures opens the pictures, its text
+  the inquiry form.
+- **Limits to know:** the first picture of a set is the tile's own
+  photo spot, so while that is a sample the set starts with a labelled
+  sample; a publish covers the photos of every section; replaced or
+  removed photo files stay in Storage; a Photos document with every
+  place full and every description at full length in accented letters
+  would be too large (38617 bytes; in plain letters 23357), which the
+  page says before sending.
+- **Not verified:** the real signed-in page, the shared database and
+  real Storage with the new lists; a real phone, Safari, Firefox; the
+  look with reduced motion; a screen reader.
+- **Open, the owner's:** approval of the W4 script and one run of it
+  (P26, then P27); which review pictures to upload and publish (the
+  clients' agreement for pictures of their shops, the material names,
+  two pictures that need an edge trimmed). An upload and a publish
+  change the live website: only on the owner's word, in a window they
+  sign in to. Not committed.
+
 ## Next steps
 
+- **2026-12-24:** several pictures per service and material are built
+  and tested on this PC (see "Several pictures per service and
+  material"). Next: the owner's approval of the database script W4 and
+  its run (P26/P27), then the choice of pictures and, on the owner's
+  word, their upload and publishing.
 - **2026-12-23:** the public website was rebuilt in the design the
   owner approved (see "Public website rebuilt in the approved dark
   design"; committed and pushed that day) and the Build Journey came
@@ -4288,11 +4473,13 @@ asked: "add this cool logo somewhere on the website as well".
   shared database since 21:32 PHT; committed and pushed). After the
   owner's look it was reworked the same night (see "Build Journey
   reworked": four entries as in round 26, a switch, a description per
-  entry, uploads on the card; committed on `arvin`, not pushed). Its
+  entry, uploads on the card; committed and, with the footer wordmark,
+  pushed on 2026-12-24 at the owner's word: local and remote at
+  `07fe3b0`, checked 2026-12-24, 08:27 PHT). Its
   second database script (P4) is on the shared database since 23:01
   PHT that night, so a Build Journey can be saved on the live system.
   Next: the owner's look at the Build Journey card on a project
-  through the real signed-in page, and the push when they say so.
+  through the real signed-in page.
   Braunwork's own photos, progress photos for a project's journey and
   an official light logo are still needed.
 - **Execution order since 2026-12-12 (owner):** one Admin page at a time;

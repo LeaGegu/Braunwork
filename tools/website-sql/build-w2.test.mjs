@@ -94,7 +94,9 @@ test('today\'s rules are the W2 rules plus optional fields; the W2 seed is still
   for (const key of websitePageKeys) {
     const optional = websiteOptionalFields(key)
     const live = websitePageSpecs[key]
-    assert.equal(live.maxBytes, W2_INPUTS.specs[key].maxBytes, key)
+    // A size limit is the W2 one, or larger (Photos since W4): content
+    // that fitted then still fits.
+    assert.ok(live.maxBytes >= W2_INPUTS.specs[key].maxBytes, key)
     const first = Object.fromEntries(Object.entries(live.fields).filter(([name]) => !optional.includes(name)))
     assert.deepEqual(JSON.parse(JSON.stringify(first)), W2_INPUTS.specs[key].fields, key)
     assert.equal(optional.every((name) => Object.hasOwn(live.fields, name)), true, key)
