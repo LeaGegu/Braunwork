@@ -40,6 +40,19 @@ async function waitFor(expression, timeout = 6000) {
   while (Date.now() < end) { if (await js(`Boolean(${expression})`)) return true; await sleep(100) }
   return false
 }
+// A viewer's top bar: its colour (the first non-transparent one from the bar
+// up), the "Close" text colour and their contrast ratio (WCAG).
+const viewerBar = (dialog) => `(() => {
+  const rgb = (c) => (c.match(/[\\d.]+/g) || []).map(Number)
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+  const bar = document.querySelector(${JSON.stringify(dialog + ' .tb19')})
+  const close = document.querySelector(${JSON.stringify(dialog + ' .cl19')})
+  let el = bar; let bg = [0, 0, 0, 0]
+  while (el) { const c = rgb(getComputedStyle(el).backgroundColor); if (c.length === 3 || c[3] > 0) { bg = c; break } el = el.parentElement }
+  const fg = rgb(getComputedStyle(close).color)
+  const a = lum(bg) + 0.05; const b = lum(fg) + 0.05
+  return { bg: bg.join(','), fg: fg.join(','), bgLight: Math.round(lum(bg) * 1000) / 1000, ratio: Math.round((Math.max(a, b) / Math.min(a, b)) * 10) / 10 }
+})()`
 const q = (value) => JSON.stringify(value)
 const text = (sel) => js(`(document.querySelector(${q(sel)})?.textContent ?? '').replace(/\\s+/g, ' ').trim()`)
 const bodyText = () => js('document.body.textContent')
@@ -852,9 +865,20 @@ try {
   await waitFor(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return Boolean(v && v.readyState >= 2) })()`, 8000)
   check('film preview: opening the tile plays the film full screen, without sound, with the controls',
     await js(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return v.muted && v.controls && v.src.startsWith('blob:') && document.querySelector('dialog.fv19[open] .nm19').textContent === 'Walnut closet build' })()`))
+  const filmBar = await js(viewerBar('dialog.fv19[open]'))
+  check('film preview: the viewer keeps the public dark bar with a readable "Close" (the preview\'s own bar style does not reach it)',
+    filmBar.ratio >= 4.5 && filmBar.bgLight < 0.2, filmBar)
   await js(`document.querySelector('dialog.fv19[open] .cl19').click()`)
   await sleep(300)
   check('film preview: "Close" stops the film and leaves the preview open', (await js(`document.querySelectorAll('dialog.fv19[open], dialog.fv19 video').length`)) === 0 && (await js(`Boolean(document.querySelector('dialog.adm-ps-preview[open]'))`)))
+  await js(`document.querySelector('dialog.adm-ps-preview[open] .bw-pf-cover').click()`)
+  await waitFor(`document.querySelector('dialog.adm-ps-preview dialog.bw-pf-viewer[open] .cl19')`, 8000)
+  const photoBar = await js(viewerBar('dialog.adm-ps-preview dialog.bw-pf-viewer[open]'))
+  const ownBar = await js(`getComputedStyle(document.querySelector('dialog.adm-ps-preview[open] > .bar')).backgroundColor`)
+  check('photo preview: the photo viewer keeps the dark bar with a readable "Close"; the preview\'s own bar stays light',
+    photoBar.ratio >= 4.5 && photoBar.bgLight < 0.2 && ownBar === 'rgb(253, 248, 239)', [photoBar, ownBar])
+  await js(`document.querySelector('dialog.bw-pf-viewer[open] .cl19').click()`)
+  await sleep(200)
   await clickDialog('Close preview')
   await sleep(200)
   await clickButton('Publish changes')

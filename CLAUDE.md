@@ -2057,7 +2057,7 @@ one counts.
   Matcha Mama's is shown. Choosing and publishing one for a real
   project changes the live website: only when the owner asks.
 
-## Project films (P5): "Watch the film" on a project's page — built and tested on this PC (2026-12-24, night); SQL applied on the shared database (2026-12-25, about 01:23 PHT); the films of Joie, Azure Form Pilates Studio and Matcha Mama PUBLISHED at the owner's request (2026-12-25, 02:39–02:40 PHT); committed on `arvin`, not pushed
+## Project films (P5): "Watch the film" on a project's page — built and tested on this PC (2026-12-24, night); SQL applied on the shared database (2026-12-25, about 01:23 PHT); the films of Joie, Azure Form Pilates Studio and Matcha Mama PUBLISHED at the owner's request (2026-12-25, 02:39–02:40 PHT); committed on `arvin` (`6b6b2b2`) and pushed (02:46 PHT); the pale Close bar in the admin Preview fixed (about 03:00 PHT)
 
 Details: `PROJECT_STATUS.md`, "Project films (P5)"; decisions:
 `PROJECT_DECISIONS.md`, "Project films (P5): decisions of
@@ -2168,10 +2168,15 @@ Details: `PROJECT_STATUS.md`, "Project films (P5)"; decisions:
   login (in parts) and its still picture; the public pages checked at
   1440 and 390 px. **Never remove, replace or publish another film
   without the owner asking.**
-- **Small things seen:** in the admin Preview only, the film viewer's
-  top bar is light and its Close button pale (on the public page it is
-  dark and clear); Matcha Mama's tile picture is the film's first
-  frame (the bare site, a little dark).
+- **Small things seen:** Matcha Mama's tile picture is the film's
+  first frame (the bare site, a little dark). In the admin Preview the
+  film and photo viewers' top bar was light with a pale "Close": the
+  rule `.adm-ps-preview .bar` in `src/styles/admin.css` also hit
+  their `.tb19.bar` (they sit inside the preview dialog). Fixed on
+  2026-12-25 to `.adm-ps-preview > .bar`; `drive-portfolio.mjs`
+  now measures the "Close" contrast in both viewers (it failed, 1.1,
+  with the old rule). Keep admin rules for the preview off the public
+  site's own class names.
 - **Rehearsals (throwaway containers, fake data; need Docker
   Desktop):** bring `bw-rehearsal-db` to the W5 state, then
   `node tools/projects-sql/rehearse-p5.mjs` (56 checks),

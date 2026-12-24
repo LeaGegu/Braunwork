@@ -1010,7 +1010,9 @@
 .adm-ps-note { margin-top: 16px; }
 .adm-ps-preview { width: min(96vw, 1360px); max-width: none; height: 94dvh; max-height: none; margin: auto; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--bg-ivory); }
 .adm-ps-preview::backdrop { background: rgba(39, 37, 34, 0.6); }
-.adm-ps-preview .bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 18px; border-bottom: 1px dashed #cfb48d; background: #fdf8ef; font-size: 13.5px; color: var(--charcoal); }
+/* Only the preview's own bar: the photo and film viewers inside the preview
+   have a .bar of their own (the public site's dark one). */
+.adm-ps-preview > .bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 18px; border-bottom: 1px dashed #cfb48d; background: #fdf8ef; font-size: 13.5px; color: var(--charcoal); }
 .adm-ps-preview .bw-pf { padding-top: 56px; }
 .adm-p-photo .adm-tag.rm { display: inline-flex; font-size: 9.5px; }
 

@@ -5247,7 +5247,7 @@ new Before / After description; unticking the S01 crop from the
 gallery. Trade-off the owner chose: the slider now wipes between two
 different views (the bare corner and the shop front), not one spot.
 
-## Project films (P5): "Watch the film" on a project's page — built and tested on this PC (2026-12-24, night); database script P5 applied on the shared database (2026-12-25, about 01:23 PHT); the films of Joie, Azure Form Pilates Studio and Matcha Mama PUBLISHED at the owner's request (2026-12-25, 02:39–02:40 PHT); committed on `arvin`, not pushed
+## Project films (P5): "Watch the film" on a project's page — built and tested on this PC (2026-12-24, night); database script P5 applied on the shared database (2026-12-25, about 01:23 PHT); the films of Joie, Azure Form Pilates Studio and Matcha Mama PUBLISHED at the owner's request (2026-12-25, 02:39–02:40 PHT); committed on `arvin` (`6b6b2b2`) and pushed (02:46 PHT); the pale Close bar in the admin Preview fixed (about 03:00 PHT)
 
 The owner asked where the company's project videos should go and then
 "yes, build the Watch the film for the projects", for the three
@@ -5401,8 +5401,16 @@ photos).
 
 ### Not done, not verified
 
-- In the admin Preview only, the film viewer's top bar is light and its
-  Close button pale (the public page's is dark and clear); not fixed.
+- In the admin Preview only, the film viewer's top bar was light and
+  its Close button pale (the public page's is dark and clear). **Fixed
+  on 2026-12-25 (about 03:00 PHT, at the owner's request):** the
+  preview's own bar rule (`.adm-ps-preview .bar` in
+  `src/styles/admin.css`) also reached the bar of the film and photo
+  viewers inside the preview; it is now `.adm-ps-preview > .bar`. A
+  new browser check measures the "Close" contrast in both viewers in
+  the preview: with the old rule it failed (1.1 : 1, light on light),
+  with the fix all browser checks pass (671/671; Portfolio 146). No
+  backend, database or public-page change.
 - Not verified: a staff member with project access uploading a film;
   replacing or removing a published film on the live system; a real
   phone, Safari, Firefox; a production host with `ffmpeg`.
@@ -5415,9 +5423,10 @@ photos).
   the database script P5 is on the shared database since about 01:23
   PHT, and the films of Joie, Azure Form Pilates Studio and Matcha
   Mama are published since 02:40 PHT at the owner's request (see
-  "Project films (P5)"); committed on `arvin`, not pushed. Next, only
-  when the owner asks: the condo project (parked), a caption per
-  project picture, the light Close bar in the admin Preview.
+  "Project films (P5)"); committed and pushed (`6b6b2b2`). The pale
+  Close bar in the admin Preview is fixed (see "Project films (P5)",
+  "Not done, not verified"). Next, only when the owner asks: the condo
+  project (parked), a caption per project picture.
 - **2026-12-24 (evening):** the highlights of the first screen, a
   video behind Process and more team pictures are built and tested on
   this PC (see "Highlights of the first screen, a video behind
