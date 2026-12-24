@@ -1251,3 +1251,16 @@ decisions:
   connection string in the runner window themselves; applied on the
   shared database on 2026-12-24 (`COMMIT` about 17:56:29 PHT), every
   phase as expected.
+
+## Process video published: decisions of 2026-12-24 (evening)
+
+- **Owner:** "yes, upload the Process clip and publish it". Uploaded,
+  previewed and published through Website Management (Process →
+  Background video) at 18:05:03 PHT; only the Process video changed.
+- **Claude Code's decisions (the owner can overrule each):** the
+  description ("The team in black uniforms arriving at a unit,
+  measuring the rooms and taking out an old door") and the caption
+  ("Kickoff day"), naming no person or position; the caption and Pause
+  button moved just below the fixed top bar and onto the page column,
+  because a visitor who clicks "Process" in the menu could not see
+  them.

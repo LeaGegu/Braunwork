@@ -1553,16 +1553,19 @@ html body .bw-site .sp26.more28[aria-pressed="true"]:hover .tn28 i { color: var(
 }
 
 /* W5 (2026-12-24). The Process section's silent video lies where its photo
-   lay, under the same dark veil and fades; its pause button sits where the
-   sample label sat. */
+   lay, under the same dark veil and fades. Its caption and pause button sit
+   at the top right, just below the fixed top bar (85px, 65px on smaller
+   screens): a visitor who clicks "Process" lands with the section's top
+   under that bar, and the button must not hide there. Its right edge is
+   the page column's (`.w`). */
 html body .bw-site .scene .bg video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 html body .bw-site.mo24 .scene .bg video { will-change: transform; }
-html body .bw-site .scene .bw-proc-film { position: absolute; z-index: 3; right: 20px; top: 20px; display: flex; gap: 1px; align-items: stretch; font: 600 11.5px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; }
+html body .bw-site .scene .bw-proc-film { position: absolute; z-index: 3; right: max(40px, (100% - 1280px) / 2); top: 101px; display: flex; gap: 1px; align-items: stretch; font: 600 11.5px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; }
 html body .bw-site .scene .bw-proc-film span, html body .bw-site .scene .bw-proc-film button { background: rgba(var(--bgc), .8); color: var(--tx); padding: 11px 13px; font: inherit; letter-spacing: inherit; text-transform: inherit; }
 html body .bw-site .scene .bw-proc-film span { color: var(--mu); }
 html body .bw-site .scene .bw-proc-film button:hover { color: var(--tp); }
 @media (max-width: 900px) {
-  html body .bw-site .scene .bw-proc-film { right: 12px; top: 12px; }
+  html body .bw-site .scene .bw-proc-film { right: 20px; top: 77px; }
   html body .bw-site .scene .bw-proc-film span, html body .bw-site .scene .bw-proc-film button { padding: 7px 10px; font-size: 11px; }
 }
 

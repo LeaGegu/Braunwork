@@ -1392,8 +1392,7 @@ decisions: `PROJECT_DECISIONS.md`, "Asset integration: decisions of
   the cut for Process are in `Documents\Braunwork website
   uploads\2026-12-24 videos` on this PC, outside the repository.
   The Process cut (7.9 s, only shots of the team in the black
-  uniform) is NOT on the website: only Home has a place for a video;
-  a place on Process needs a new website migration.
+  uniform) is on the website behind Process since 18:05 PHT (W5).
 - **Three commercial projects (a pilates studio, a matcha shop, a
   café):** real project records with pictures and a saved Website
   draft each, created through the page; **none is published, and
@@ -1413,7 +1412,7 @@ decisions: `PROJECT_DECISIONS.md`, "Asset integration: decisions of
   script is on the shared database since 17:56 PHT); project videos played on a click and a
   caption per project picture are not built (a later script, P5).
 
-## Website highlights, Process video, team pictures (W5) — built and tested on this PC (2026-12-24, evening); SQL applied on the shared database (2026-12-24, 17:56 PHT); committed on `arvin` (`eb919ad`), not pushed
+## Website highlights, Process video, team pictures (W5) — built and tested on this PC (2026-12-24, evening); SQL applied on the shared database (2026-12-24, 17:56 PHT); committed on `arvin` (`eb919ad`), not pushed; the Process video PUBLISHED through the page at the owner's request (18:05 PHT)
 
 Details: `PROJECT_STATUS.md`, "Highlights of the first screen, a video
 behind Process, more team pictures (W5)"; decisions:
@@ -1435,7 +1434,7 @@ behind Process, more team pictures (W5)"; decisions:
   later fields it changes (`laterFieldsRefusal`).
 - **The shared database has W5 since 2026-12-24 (17:56 PHT)**, so
   highlights, a Process video and team pictures can be saved on the
-  live system (none is yet); the local baseline does not have it (a
+  live system; the local baseline does not have it (a
   save there is refused with a plain message; everything else saves).
 - **SQL (approved by the owner and applied on the shared database on
   2026-12-24, so both files are final now, like the W4 files: never
@@ -1463,9 +1462,19 @@ behind Process, more team pictures (W5)"; decisions:
   expected refusals. Shared structure after W5: `6ca24ac9…3e1f90a15e`
   (the same two known lines differ from the rehearsed `51ed2302…`).
   Details: `PROJECT_STATUS.md`, "Shared stage for W5".
-- **Content rules:** choosing highlights, uploading the Process clip
-  and uploading team pictures change the live website: only when the
-  owner asks; team pictures one by one with the owner's approval; no
+- **Process video published, 2026-12-24, 18:04–18:05 PHT: PASS** (the
+  owner's "yes, upload the Process clip and publish it"; in a separate
+  Edge window the owner signed in to). The 7.9 s kickoff cut (only the
+  team in the black uniform, no readable name) cleaned to 1600 × 900,
+  caption "Kickoff day"; published at 18:05:03 PHT ("Goes live:
+  Process."); only `process_video` changed; served without a login.
+  Its caption and Pause button were then moved below the fixed top bar
+  (they hid under it when a visitor clicks "Process"); details:
+  `PROJECT_STATUS.md`, "Process video published through the page".
+  **Never remove or replace it without the owner asking.**
+- **Content rules:** choosing highlights, uploading another Process
+  video and uploading team pictures change the live website: only when
+  the owner asks; team pictures one by one with the owner's approval; no
   names or positions of staff.
 
 ## Projects (P1): internal project management — built; SQL applied on the shared database (2026-12-14, 21:09 PHT); switched on in the owner's `backend/.env` (21:16 PHT); real-use test on the live system passed (2026-12-14)
@@ -2378,7 +2387,9 @@ only for work that is implemented and verified.
    a cut from the company's day-two reel: empty rooms, nobody in view;
    uploaded through Website Management, kept in private Storage, not
    in the repository) plays on this PC's development site only
-   (nothing is deployed). Three more projects exist as unpublished
+   (nothing is deployed). The Process video (since 2026-12-24, 18:05
+   PHT, a cut of the kickoff footage showing the team, who agree to
+   appear) likewise. Three more projects exist as unpublished
    drafts since 2026-12-24; the clients' agreement is not confirmed.
 9. All commits up to `3f6b090` (Gmail work, Migration A support, redesign,
    Reconnect Gmail, W1, offline session tool, docs; the 2026-12-09 push
@@ -2517,9 +2528,10 @@ only for work that is implemented and verified.
 20. **Website highlights, Process video, team pictures (W5),
     2026-12-24:** built and tested on this PC; its script is **on the
     shared database since 17:56 PHT** (every phase as expected).
-    Nothing has been chosen or uploaded through it on the live system
-    yet; team pictures need the owner's one-by-one approval; uploads
-    are re-encoded, not malware-scanned. See "Website highlights,
+    The Process video is published (18:05 PHT, at the owner's
+    request); no highlight or team picture is chosen yet; team
+    pictures need the owner's one-by-one approval; uploads are
+    re-encoded, not malware-scanned. See "Website highlights,
     Process video, team pictures (W5)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database

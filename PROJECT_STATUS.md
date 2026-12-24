@@ -4754,7 +4754,7 @@ decisions of 2026-12-24 (afternoon)".
   pictures on About**, **project videos played on a click** and **a
   caption per project picture**.
 
-## Highlights of the first screen, a video behind Process, more team pictures (W5) — built and tested on this PC (2026-12-24, afternoon and evening); database script W5 applied on the shared database (2026-12-24, 17:56 PHT); committed on `arvin` (`eb919ad`), not pushed
+## Highlights of the first screen, a video behind Process, more team pictures (W5) — built and tested on this PC (2026-12-24, afternoon and evening); database script W5 applied on the shared database (2026-12-24, 17:56 PHT); committed on `arvin` (`eb919ad`), not pushed; the Process video PUBLISHED through the page at the owner's request (2026-12-24, 18:05 PHT)
 
 **Why.** The owner's requests of that afternoon: the kickoff footage
 behind Process (the asset brief: "Process background only"), "on the
@@ -4782,9 +4782,11 @@ shared database, uploading anything or publishing**.
     photo" label stays.
   - **Process:** a published video plays behind the section, muted,
     looping, only while on screen, held for visitors who ask for less
-    motion and with "Save-Data"; a caption and a Pause button sit in the
-    corner. Without a video, or if it cannot play, the section photo
-    shows as before.
+    motion and with "Save-Data"; a caption and a Pause button sit at the
+    top right, just below the fixed top bar, ending on the page column
+    (moved there on 2026-12-24 after the first live look, see "Process
+    video published through the page"). Without a video, or if it
+    cannot play, the section photo shows as before.
   - **About, the team frame:** the team photo and up to 7 further
     pictures in one frame (the same picture set as a service tile;
     opens full screen). With one picture it is as before.
@@ -4814,7 +4816,9 @@ shared database, uploading anything or publishing**.
   database did not have W5, and a highlight, a Process video or a team
   picture was refused there with that plain message. **Since the script
   ran (see "Shared stage for W5" below) they can be saved there.**
-  Nobody has saved one yet. Before the run, looked at
+  The Process video is published since 18:05 PHT (see "Process video
+  published through the page" below); no highlight and no team
+  picture has been saved. Before the run, looked at
   on this PC's development site with the real published content
   (hidden test browser, look only, about 17:15 PHT, 1440 and 390 px):
   highlights Valle Verde Residence, Modular Kitchen, Closet, each with
@@ -4908,8 +4912,51 @@ owner typed into. Asked with the script explained, the owner answered
 - A second run is refused by the readiness check and needs the owner's
   new approval anyway.
 
+### Process video published through the page, 2026-12-24, 18:04–18:05 PHT: PASS
+
+The owner asked: "yes, upload the Process clip and publish it". Done by
+Claude Code in a separate Edge window (its own temporary private
+profile) that the owner signed in to; Claude Code never saw the password
+or the session, and signed out and closed the window afterwards
+(18:06 PHT).
+
+- **Uploaded** in Process → the opening part → Background video: the
+  7.9-second cut of the kickoff footage with only the team in the black
+  uniform (arriving at a unit, measuring the rooms, taking out an old
+  door; no readable name), from `Documents\Braunwork website
+  uploads\2026-12-24 videos` on this PC, outside the repository. The
+  backend cleaned it in about 12 s to 1600 × 900, 8 s, no sound
+  (1.9 MB). Description "The team in black uniforms arriving at a unit,
+  measuring the rooms and taking out an old door", caption "Kickoff
+  day". Saved as a draft (18:04:47); the public content unchanged by
+  the draft.
+- **Previewed:** the Photos row named only Process; the preview played
+  the clip behind the section, muted and looping, with "Kickoff day"
+  and "Pause video".
+- **Published at 18:05:03 PHT** with "Publish all photos"; the question
+  said "Goes live: Process." (the script would have cancelled on any
+  other answer). Afterwards the eight other documents and every other
+  photo field are unchanged; only `process_video` changed. Without a
+  login the video answers 206 `video/mp4` in parts and its still
+  picture 200.
+- **The public page** (hidden test browser, look only, 1440 and 390
+  px): the clip plays behind Process, muted and looping, no sample
+  label, no page error, no sideways scrolling.
+- **Found and fixed:** the caption and Pause button sat 21 px below
+  the section's top. A visitor who clicks "Process" in the menu lands
+  with that top under the fixed top bar (85 px, 65 px from 900 px
+  down), so the button was hidden there. It now sits just below the
+  bar (101 px and 77 px from the section's top) and ends on the page
+  column (`src/styles/site.css`, W5 rules). Measured at 1440, 1180,
+  1024, 901, 900, 768 and 390 px: below the bar, on the column's right
+  edge, over no text. After the move: build and browser checks 648/648 (public 25, Website 276, staff 21, projects 66, portfolio 123, customers 70, dashboard 37, settings 30). Not committed yet.
+
 ### Decisions that were Claude Code's (the owner can overrule each)
 
+- The Process video's description and caption ("Kickoff day"); neither
+  names a person or a position.
+- The caption and Pause button of the Process video sit just below the
+  fixed top bar, on the page column.
 - A highlight names a published project by its public address and a
   service tile by its place; the website fills empty or stale places
   itself, so the first screen never shows a hole.
@@ -4925,10 +4972,9 @@ owner typed into. Asked with the script explained, the owner answered
 
 ### Not done, not verified
 
-- Uploading the Process
-  clip (cut that afternoon, outside the repository), choosing
-  highlights and any team picture: each a live change, only when the
-  owner asks; team pictures one by one with the owner's approval.
+- Choosing highlights and any team picture: each a live change, only
+  when the owner asks; team pictures one by one with the owner's
+  approval.
 - A real phone, Safari, Firefox.
 
 ## Next steps
@@ -4938,8 +4984,10 @@ owner typed into. Asked with the script explained, the owner answered
   this PC (see "Highlights of the first screen, a video behind
   Process, more team pictures (W5)"); committed on `arvin`
   (`eb919ad`, not pushed); the script W5 is on the shared database
-  since 17:56 PHT. Next, only when the owner asks: upload the Process
-  clip, choose highlights, and team pictures approved one by one.
+  since 17:56 PHT. The Process video is published since 18:05 PHT at
+  the owner's request; its caption and Pause button were moved below
+  the top bar (not committed yet). Next, only when the owner asks:
+  choose highlights, and team pictures approved one by one.
 - **2026-12-24 (afternoon):** the full-screen view of the service
   pictures is fixed (not committed yet), the Home video is the cut
   from the company's day-two reel (published 15:21 PHT at the owner's
