@@ -4279,7 +4279,7 @@ asked: "add this cool logo somewhere on the website as well".
   commit"; pushing was not asked). Not looked at: a real phone,
   Safari, Firefox.
 
-## Several pictures per service and material, a photo per further service (W4) — built and tested on this PC (2026-12-24, morning); database script W4 applied on the shared database (2026-12-24, 08:54 PHT); committed on `arvin` (`04b5a46`), not pushed; nothing uploaded or published
+## Several pictures per service and material, a photo per further service (W4) — built and tested on this PC (2026-12-24, morning); database script W4 applied on the shared database (2026-12-24, 08:54 PHT); committed on `arvin` (`04b5a46`), not pushed; the first company pictures UPLOADED AND PUBLISHED through the page at the owner's request (2026-12-24, 09:12 PHT)
 
 **Why.** The owner asked for a review of the company's own photos and
 videos (the folder `Downloads\Braunwork` on this PC, read only). The
@@ -4359,7 +4359,9 @@ look professional as usual!"**
   at on this PC's development site with the real published
   content (hidden test browser, reading only, 08:20 PHT): six tiles
   with one picture each, the four further services with their samples,
-  no page error. **Nothing was uploaded and nothing was published.**
+  no page error. Nothing was uploaded or published at that point; the
+  first pictures followed at 09:12 PHT (see "First company pictures
+  published" below).
 - **Database script (approved by the owner and applied on the shared
   database on 2026-12-24, 08:54 PHT; both files are final: never edit
   or regenerate them, and never change `w4-inputs.json`; a later
@@ -4463,9 +4465,10 @@ look professional as usual!"**
     (git-ignored; it holds `P0_backup.dump`, a copy of real company
     data: never read, share, commit or delete it). Docker Desktop,
     started for the run, was stopped again (08:56 PHT).
-  - **Not done:** no further picture and no further service's photo
-    was saved, previewed or published through the real signed-in
-    page; none is stored.
+  - **Not done in the stage itself:** no further picture and no
+    further service's photo was saved, previewed or published
+    through the real signed-in page (that followed at 09:05–09:12
+    PHT, see "First company pictures published" below).
 - **Tests performed** (this PC; fake API in a browser; throwaway
   containers with fake data; the shared database not touched):
   `node --test src shared tools/website-sql tools/shared-db` 399/399
@@ -4520,25 +4523,104 @@ look professional as usual!"**
   place full and every description at full length in accented letters
   would be too large (38617 bytes; in plain letters 23357), which the
   page says before sending.
-- **Not verified:** saving, previewing and publishing further
-  pictures through the real signed-in page and real Storage (the
-  runner asked the database's rules directly and only read); a real
-  phone, Safari, Firefox; the look with reduced motion; a screen
-  reader.
-- **Open, the owner's:** which review pictures to upload and publish (the
-  clients' agreement for pictures of their shops, the material names,
-  two pictures that need an edge trimmed). An upload and a publish
-  change the live website: only on the owner's word, in a window they
-  sign in to. A push was not asked.
+- **First company pictures published, 2026-12-24 (09:04–09:14 PHT):
+  PASS.** Claude Code proposed a selection from the review (a table of
+  picture codes per place, with the open points named) and asked
+  whether to upload and publish it. **The owner answered: "okay go but
+  they can be reflected on the website management and change right or
+  modify?"** (yes: every picture sits in Website Management under its
+  own place and can be replaced, re-described, reordered or removed
+  there, then Save, Preview, Publish).
+  - **Copies, not originals:** 40 smaller JPEG copies (longest edge at
+    most 2400 px) were made in a new folder outside the repository,
+    `Documents\Braunwork website uploads\2026-12-24` on this PC; the
+    company's folder was only read. Two vanity pictures were trimmed
+    at the right edge on the copies (Claude Code's decision: the edge
+    showed a toilet). Nothing of it is in the repository.
+  - **How:** a separate Edge window with a throwaway profile; the
+    owner signed in themselves (09:04 PHT); Claude Code clicked. The
+    signed-in tab was never reloaded; the owner's own browsers,
+    backend and website were not touched or restarted.
+  - **Uploaded and saved as a draft (09:05:52–09:07:45 PHT), a save
+    after each place, every one "Photos saved":** the six service
+    tiles with 8, 3, 3, 3, 4 and 4 pictures (the tile's own photo and
+    its further pictures, each with a description); the further
+    services Interior Design, Renovation and Interior Fit-out with one
+    picture each ("2D & 3D Design Layout and Visualization" keeps its
+    labelled sample: no fitting picture exists); the six material
+    close-ups with 3, 2, 2, 2, 2 and 2 pictures. 41 uploads from the
+    40 copies (one countertop picture serves Countertops and Quartz).
+    The backend turned each into WebP without camera or location
+    details, as for every upload. Until the publish the public
+    content was unchanged (compared).
+  - **Preview (09:11 PHT):** Preview & publish listed one row,
+    "Photos" ("The photos of every section go live together:
+    Services, Materials."); the preview was looked at on screenshots:
+    every tile with its own picture and the fine lines of its set,
+    the three further services with their pictures, the fourth with
+    its sample label, the materials board with "1 / 3 · Next
+    close-up"; ten of ten pictures loaded.
+  - **Published at 09:12:07 PHT** with the page's "Publish all
+    photos" button; its question named "Goes live: Services,
+    Materials." and nothing else; the page answered "Photos
+    published: Services, Materials."
+  - **Checked right after, without a login:** the other eight
+    documents and every other photo field (Home slides and cards, the
+    Home video, About, Process, Reviews, Contact) are byte for byte as
+    before; the Photos document now has the 13 W4 fields; every place
+    holds the planned picture and description; all 42 pictures the
+    published Photos document names (the 41 new ones and the one
+    About photo that was there before) answer 200 as WebP without
+    camera details (8.5 MB together). The development site as a
+    visitor sees it (hidden test browser, reading only, desktop and
+    phone width): six sets ("8 photos", "3 photos", …), no sample
+    label on any service tile or material close-up, three further
+    services with their own picture and one sample, the full-screen
+    view opens on a set (8 thumbnails, the description as caption), a
+    close-up steps on a click, no sideways overflow, no page error.
+    The Overview of Website Management says "Everything is published"
+    and "14 photos to replace" (29 before).
+  - **Afterwards:** signed out, the test window closed through its
+    own control port, its throwaway profile deleted; the look-only
+    preview on port 5188 stopped (no longer needed).
+  - **Claude Code's decisions (the owner can overrule each in Website
+    Management):** which picture leads each set and their order; every
+    description (plain words for what the picture shows, no shop or
+    client names); the part kept in view on five pictures; the two
+    trimmed copies; one picture used in two places; publishing right
+    after the preview looked as intended.
+  - **Open, said to the owner before the "go" and again after:** the
+    pictures show clients' homes and shops, and the clients'
+    agreement is not confirmed (the four pictures on "Official /
+    Store Installations" most clearly); the Renovation and Interior
+    Fit-out pictures show team members, one also a client's
+    belongings; the material close-ups were matched to the material
+    names by eye, so the company should confirm each; "Public" means
+    this PC's development site (nothing is deployed).
+  - **Left on the live system:** the published pictures and their 41
+    files in the private bucket `website-photos`. The sample photos
+    they replaced are still in the code and in the page's history.
+- **Not verified:** replacing, reordering or removing a further
+  picture on the live system; restore and discard with the new
+  fields; a non-admin staff member; a real phone, Safari, Firefox; the
+  look with reduced motion; a screen reader.
+- **Rule from here:** never remove, replace, reorder or re-describe
+  the published pictures without the owner asking. A push was not
+  asked.
 
 ## Next steps
 
 - **2026-12-24:** several pictures per service and material are built
   and tested on this PC, committed on `arvin` (`04b5a46`, not
   pushed), and the database script W4 is on the shared database since
-  08:54 PHT (see "Several pictures per service and material"). Next:
-  the owner's choice of pictures and, on the owner's word, their
-  upload and publishing in a window the owner signs in to.
+  08:54 PHT (see "Several pictures per service and material"). The
+  first company pictures were uploaded and published through the page
+  at 09:12 PHT at the owner's request (Services, three further
+  services, Materials). Next, the owner's: the clients' agreement for
+  the pictures of their homes and shops, the company's confirmation of
+  the material names, a picture for "2D & 3D Design Layout and
+  Visualization", and the photos of the other sections (14 sample
+  photos are left).
 - **2026-12-23:** the public website was rebuilt in the design the
   owner approved (see "Public website rebuilt in the approved dark
   design"; committed and pushed that day) and the Build Journey came

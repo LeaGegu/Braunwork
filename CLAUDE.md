@@ -1172,7 +1172,7 @@ editing by section, Home video and core values: decisions of
   public repository: a video belongs in Website Management, not in
   the code.
 
-## Website more pictures (W4): several pictures per service and material, a photo per further service — built and tested on this PC (2026-12-24); SQL applied on the shared database (2026-12-24, 08:54 PHT); committed on `arvin` (`04b5a46`), not pushed; nothing uploaded or published
+## Website more pictures (W4): several pictures per service and material, a photo per further service — built and tested on this PC (2026-12-24); SQL applied on the shared database (2026-12-24, 08:54 PHT); committed on `arvin` (`04b5a46`), not pushed; the first company pictures UPLOADED AND PUBLISHED through the page at the owner's request (2026-12-24, 09:12 PHT)
 
 Details: `PROJECT_STATUS.md`, "Several pictures per service and
 material, a photo per further service (W4)"; decisions:
@@ -1310,10 +1310,28 @@ decisions of 2026-12-24".
 - **Tests (2026-12-24):** frontend, shared and tools 399/399; backend
   488/488; browser checks 617/617 (Website 245); rehearsal
   82/82; stack check 36/36; runner rehearsal every phase as expected.
-- **Not verified:** saving, previewing and publishing further
-  pictures through the real signed-in page and real Storage (the
-  runner asked the database's rules directly and only read); a real
-  phone, Safari, Firefox.
+- **First company pictures, 2026-12-24 (09:04–09:14 PHT): PASS**
+  (the owner's "okay go" to a proposed selection; in a separate Edge
+  window the owner signed in to; details in `PROJECT_STATUS.md`,
+  "First company pictures published"). Uploaded, saved, previewed and
+  **published at 09:12:07 PHT**: the six service tiles with 8, 3, 3,
+  3, 4 and 4 pictures, the further services Interior Design,
+  Renovation and Interior Fit-out with one each ("2D & 3D Design
+  Layout and Visualization" keeps its labelled sample), the six
+  material close-ups with 3, 2, 2, 2, 2 and 2 pictures. Every other
+  document and photo field is unchanged; all 42 pictures the
+  published Photos document names answer 200 without a login; the
+  Overview says "14 photos to replace" (29 before). The smaller
+  copies that were uploaded are in `Documents\Braunwork website
+  uploads\2026-12-24` on this PC, outside the repository. Which
+  picture leads a set, the order and every description were Claude
+  Code's choices. **Open:** the clients' agreement (homes and shops;
+  the four store pictures most clearly), two pictures show team
+  members, the material names were matched by eye and need the
+  company's confirmation. "Public" means this PC's development site.
+- **Not verified:** replacing, reordering or removing a further
+  picture on the live system; restore and discard with the new
+  fields; a non-admin staff member; a real phone, Safari, Firefox.
 - **Company photos (2026-12-24):** the company's own photos and videos
   are in `Downloads\Braunwork` on this PC: READ ONLY, never change,
   move or delete anything there, and never copy any of it into this
@@ -1329,7 +1347,10 @@ decisions of 2026-12-24".
 - **Content rule:** uploading and publishing pictures changes the live
   website (and a publish covers the photos of every section): only
   when the owner asks. A set whose first picture is still a sample
-  starts with a labelled sample.
+  starts with a labelled sample. **Never remove, replace, reorder or
+  re-describe the published company pictures without the owner
+  asking.** A description on the website never names a shop or a
+  client.
 
 ## Projects (P1): internal project management — built; SQL applied on the shared database (2026-12-14, 21:09 PHT); switched on in the owner's `backend/.env` (21:16 PHT); real-use test on the live system passed (2026-12-14)
 
@@ -2232,7 +2253,9 @@ only for work that is implemented and verified.
 6. No attachment malware scanning.
 7. Rate limiters are in-memory, per instance.
 8. Public content (reviews, services copy) not yet verified with the company;
-   the page sections still use labelled sample stock photos; the
+   the page sections still use labelled sample stock photos, except
+   Services and Materials since 2026-12-24 (company pictures; the
+   clients' agreement and the material names not confirmed); the
    Portfolio has one real project since 2026-12-15 (photos cut from the
    company profile, the client's agreement not confirmed);
    `src/data/projects.js` is empty. The Home video published on
@@ -2366,10 +2389,13 @@ only for work that is implemented and verified.
     and tested on this PC (fake API in a browser, real backend code
     against a throwaway PostgreSQL). Its database script W4 is **on
     the shared database since 2026-12-24 (08:54 PHT)** (every phase as
-    expected); a further picture has not been saved through the real
-    signed-in page yet. No company picture is uploaded or
-    published; the clients' agreement for pictures of their shops is
-    not confirmed; uploads are re-encoded, not malware-scanned;
+    expected), and the first company pictures were uploaded and
+    published through the real signed-in page that morning (09:12
+    PHT, at the owner's request). The clients' agreement for the
+    pictures of their homes and shops is not confirmed; two pictures
+    show team members; the material names were matched by eye;
+    replacing, reordering and removing a further picture are unused
+    on the live system; uploads are re-encoded, not malware-scanned;
     replaced photo files are never deleted. See "Website more
     pictures (W4)".
 11. **Last-administrator protection was broken in the database

@@ -1127,10 +1127,24 @@ decisions:
   "Shared stage for W4"). The files in `backend/sql/w4_*.sql` and
   `tools/website-sql/w4-inputs.json` are final now, like the earlier
   ones.
-- **Still the owner's, each on its own word:** which pictures go
-  where; the clients' agreement for pictures taken in their shops; the
-  names of the materials shown; the upload and the publish (they
-  change the live website).
+- **Asked on 2026-12-24** (with a table of the proposed pictures per
+  place and the open points: clients' homes and shops, two pictures
+  with team members, material names matched by eye, one further
+  service left on its sample): approve this selection for upload and
+  publishing on the website, as it is or with changes? **The owner
+  answered "okay go but they can be reflected on the website
+  management and change right or modify?" (2026-12-24, in the
+  morning, after the W4 run).** That covers uploading this selection and publishing the
+  Photos document once; the answer to the question is yes (each
+  picture can be replaced, re-described, reordered or removed in
+  Website Management). **Done 2026-12-24, published 09:12:07 PHT**
+  (details in `PROJECT_STATUS.md`, "First company pictures
+  published"). Not covered: any later change of these pictures, a
+  commit of the record, a push.
+- **Still the owner's, each on its own word:** any change of the
+  published pictures; the clients' agreement for pictures taken in
+  their homes and shops; the names of the materials shown; every
+  further upload and publish (they change the live website).
 - **Claude Code's decisions, open to the owner's change:**
   - Up to 8 pictures per service and 4 per material: enough for
     variety, few enough to load quickly and to keep the tile calm.
