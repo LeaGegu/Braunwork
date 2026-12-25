@@ -5543,6 +5543,54 @@ photos).
   originals, if the company has them, would be sharper still.
   "Public" means this PC's development site.
 
+## Two residences published: North Susana and Shangri-La Place — 2026-12-25 (afternoon); PUBLISHED through the page at the owner's request (14:12:27 and 14:12:37 PHT)
+
+- **Why:** after the matching of the company profile with the
+  company's photo folders (the review page outside the repository),
+  the owner asked to publish two residences as projects, naming them
+  by their clients' family names as the profile does; those names
+  stay in the internal records only, never in public text or in this
+  repository.
+- **Where everything comes from:** the photos are the company's own
+  files from the 2024 folders 12 (North Susana) and 14 (Shangri-La
+  Place), copied unchanged into
+  `Documents\Braunwork website uploads\2026-12-25 projects\north-susana`
+  and `...\shangri-la-place` (the company's folder only read). The
+  places, the kind of work and the studios credited (Studio Mara,
+  Hurray Design) come from the profile pages.
+- **How:** in the separate Edge window the owner had signed in to
+  (Claude Code clicked): New project → internal record (Modular
+  Cabinetry, Completed, no dates, the location, the source in the
+  internal notes) → the photos uploaded one at a time → Website tab:
+  public title, category, general location, description, every photo
+  ticked, the first one as cover → draft saved (14:10–14:11 PHT) →
+  preview looked at → "Publish": Shangri-La Place at 14:12:27, North
+  Susana at 14:12:37 PHT, so North Susana leads the list.
+- **Claude Code's choices:** titles by place instead of family names
+  ("North Susana Residence", "Shangri-La Place Residence"); which
+  photos, their order and the covers; the descriptions (only what the
+  photos show, plus the profile's place and studio); category Modular
+  Cabinetry; the general locations "North Susana, Quezon City" and
+  "Mandaluyong City". B042 (already a Services picture) left out;
+  B046 (the Contact background) kept as North Susana's fifth photo;
+  B055 and B061 are also service pictures.
+- **Checked without a login afterwards:** the public list reads
+  North Susana, Shangri-La Place, Valle Verde, Matcha Mama, Azure Form
+  Pilates Studio, Joie; both project answers 200 with only the public
+  fields, the cover is the first photo, the year empty; no family
+  name, source note, picture code or internal word in any public
+  answer; all 14 photos 200, WebP, no camera details (North Susana 5 ×
+  2400 × 1600; Shangri-La Place 8 × 1800 × 2400 and one 960 × 1280);
+  the highlights unchanged. In a hidden test browser at 1440 and 390
+  px: the first screen's places 2 to 4 still Matcha Mama, Azure Form,
+  Joie; the Projects section lists the six in that order with North
+  Susana as "Featured project"; both project pages load, nothing wider
+  than the window, no broken picture, no page errors. Signed out and
+  the window closed afterwards (14:15 PHT).
+- **Open:** the clients' agreement to show their homes, the year.
+  The photos are the size of the company's files. "Public" means this
+  PC's development site.
+
 ## Next steps
 
 - **2026-12-25 (night):** project films ("Watch the film") are built,

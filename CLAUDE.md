@@ -1623,7 +1623,7 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   signed in on the live system. (The bucket `project-photos` was seen
   as private by the owner on 2026-12-15; see the next section.)
 
-## Project Website tab and Portfolio (P2): the public side of a project — built; SQL applied on the shared database (2026-12-15, 10:48 PHT); controlled real-use test on the live system passed with limitations (2026-12-15, 13:00–13:58 PHT); SWITCHED ON in the owner's `backend/.env` (2026-12-15, 15:01 PHT); first real project ("Valle Verde Residence") PUBLISHED at the owner's request (2026-12-15, 15:46 PHT; its photos replaced by the originals on 2026-12-25, 14:02 PHT); production deployment is the owner's separate decision
+## Project Website tab and Portfolio (P2): the public side of a project — built; SQL applied on the shared database (2026-12-15, 10:48 PHT); controlled real-use test on the live system passed with limitations (2026-12-15, 13:00–13:58 PHT); SWITCHED ON in the owner's `backend/.env` (2026-12-15, 15:01 PHT); first real project ("Valle Verde Residence") PUBLISHED at the owner's request (2026-12-15, 15:46 PHT; its photos replaced by the originals on 2026-12-25, 14:02 PHT); two more residences PUBLISHED at the owner's request (2026-12-25, 14:12 PHT); production deployment is the owner's separate decision
 
 Details: `PROJECT_STATUS.md`, "Project Website tab and public
 Portfolio"; decisions: `PROJECT_DECISIONS.md`, "Project Website tab and
@@ -1793,10 +1793,35 @@ Portfolio: decisions of 2026-12-15".
   are now those originals (text unchanged); the cut-outs stay in the
   project's internal photos and answer 404 publicly. Upload copies:
   `Documents\Braunwork website uploads\2026-12-25 valle-verde`.
-  Publishing made it the newest project, so it leads the Projects
-  list ("Featured project"); the first screen kept Matcha Mama, Azure
+  Publishing made it the newest project, so it led the Projects
+  list ("Featured project") until the two residences below were
+  published after it; the first screen kept Matcha Mama, Azure
   Form and Joie because they were pinned as highlights first (see
   "Website highlights, Process video, team pictures (W5)").
+- **Two more residences (2026-12-25, PUBLISHED 14:12 PHT at the
+  owner's request,** naming the two residences by their clients'
+  family names): found by matching the company profile with the
+  company's photo folders (2024 folders 12 and 14); the places and
+  the design studios credited come from the profile. Two new project
+  records (Modular Cabinetry, Completed, no dates; their internal
+  names carry the clients' family names: keep those out of public
+  text and out of this public repository), created through the page
+  with the company's files unchanged (upload copies in
+  `Documents\Braunwork website uploads\2026-12-25 projects`), each
+  with a Website draft: "Shangri-La Place Residence" (Mandaluyong
+  City, 9 photos, with Hurray Design) published 14:12:27 and "North
+  Susana Residence" (North Susana, Quezon City, 5 photos, with Studio
+  Mara) published 14:12:37 PHT, at
+  `/portfolio/shangri-la-place-residence` and
+  `/portfolio/north-susana-residence`. Titles, photo choice and
+  order, covers and descriptions were Claude Code's choices. The
+  public list now starts with North Susana ("Featured project"), then
+  Shangri-La Place, Valle Verde, Matcha Mama, Azure Form, Joie; the
+  first screen is unchanged (pinned highlights). B046 (the Contact
+  background) is also North Susana's fifth photo; B055 and B061 are
+  also service pictures. Open: the clients' agreement, the year.
+  Never unpublish, edit or remove them without the owner asking.
+  Details: `PROJECT_STATUS.md`, "Two residences published".
 - **The live staff sign-in check is deferred by the owner (2026-12-15),
   not failed** (`PROJECT_STATUS.md`, "Pre-activation review"): prepared,
   not run; the staff member signs in themselves; only looks and
@@ -2623,8 +2648,9 @@ only for work that is implemented and verified.
    (nothing is deployed). The Process video (since 2026-12-24, 18:05
    PHT, a cut of the kickoff footage showing the team, who agree to
    appear) likewise. Three more projects are published since
-   2026-12-24 (18:55 PHT, at the owner's request); the clients'
-   agreement is not confirmed.
+   2026-12-24 (18:55 PHT) and two more residences since 2026-12-25
+   (14:12 PHT), each at the owner's request; the clients' agreement
+   is not confirmed.
 9. All commits up to `3f6b090` (Gmail work, Migration A support, redesign,
    Reconnect Gmail, W1, offline session tool, docs; the 2026-12-09 push
    moved `origin/arvin` from `958471f`, the roadmap documentation alignment,
@@ -2698,7 +2724,10 @@ only for work that is implemented and verified.
     real project is published since 15:46 PHT at the owner's request
     (the client's agreement to show the photos, the year and the scope
     are still to confirm; since 2026-12-25 its photos are the
-    company's originals instead of cut-outs from the profile). Not tested live:
+    company's originals instead of cut-outs from the profile). Two
+    more residences are published since 2026-12-25 (14:12 PHT, at the
+    owner's request; the clients' agreement and the year not confirmed
+    either). Not tested live:
     any staff sign-in (the buckets were seen as private by the owner).
     One emptied draft row of the test project stays. No version history
     and no manual order
