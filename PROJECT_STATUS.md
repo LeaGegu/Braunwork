@@ -5815,12 +5815,13 @@ signed in to (Claude Code never saw the password or the session):
   change (more picture places, hardware pictures, pages for the further
   services): built and tested on this PC that night as W6 (next
   section); its script is on the shared database since 20:39 PHT,
-  and the 13 go up only when the owner asks.
+  and 12 of the 13 are published since 21:34 PHT (A046 held back; see
+  "12 photos published in the new places").
 - Not seen on a real phone, Safari or Firefox; the pages render in the
   browser (no link previews per page).
 - Committed and pushed: `d4790c5` (19:11 PHT).
 
-## More places for the website's own pictures and words (W6) — built and tested on this PC (2026-12-25, night); SQL applied on the shared database (2026-12-25, about 20:39 PHT); not committed
+## More places for the website's own pictures and words (W6) — built and tested on this PC (2026-12-25, night); SQL applied on the shared database (2026-12-25, about 20:39 PHT); committed and pushed (`068008d`, 20:45 PHT); 12 photos PUBLISHED in the new places at the owner's request (21:34 PHT)
 
 The owner answered "yes, build and test the database change on this
 PC" to the proposal for the 13 waiting photos (more picture places per
@@ -5995,19 +5996,73 @@ finished window by its own process number at the end).
 - A second run is refused by the readiness check and needs the owner's
   new approval anyway.
 
+### 12 photos published in the new places (2026-12-25, 21:16–21:37 PHT, at the owner's request)
+
+The owner answered "yes, open the window and upload the 13 photos",
+and, after the drafts and the preview, "yes, publish the 12 photos".
+Done in a separate Edge window the owner signed in to (Claude Code
+never saw the password or the session):
+
+- **Held back: A046** (a white kitchen). On a full-size look it shows a
+  handbag on the island, household things on the counters (rice
+  cooker, coffee machine, kitchen roll) and a dark blurry shape in the
+  window that may be a reflection of a person. The owner was told; it
+  goes up only if they still want it.
+- Upload copies (JPEG at the originals' size, the two phone photos
+  turned upright; A080 trimmed by 6 px a side to remove a thin frame;
+  the originals in `Downloads\Braunwork` were only read and are
+  unchanged) in `Documents\Braunwork website uploads\2026-12-25
+  services-more`, outside the repository.
+- Before: Website Management said "Everything is published", so the
+  publish carried nothing else.
+- Added after the pictures already there (their order and descriptions
+  unchanged), a draft saved after each place (21:19): Services → Tiles
+  → Modular Kitchen A036, A063, A077, A152, B075, C049 (now 14
+  pictures); Closet A079, A082 (10); Services → Other services →
+  Interior Fit-out, "More pictures": C046, A080 (3 with its photo);
+  Materials → Material groups → Hardware & Accessories, "Pictures":
+  A049, B015. Descriptions as on the review page, except C049,
+  "Compact wood-grain kitchenette beside the door" (the photo does not
+  show that it is the front door). The study wall A080 went under
+  Interior Fit-out: Claude Code's choice (the review page left it
+  open; it can be moved). No description names a client, a shop or a
+  person. No description of a further service was written or stored.
+- Preview: the tiles showed 14 and 10 photos, Interior Fit-out "3
+  photos" with "See the service"; the Photos row said the photos of
+  "Services, Materials" go live together. **Published at 21:34:32
+  PHT** ("Photos published: Services, Materials.").
+- Checked without a login right after: every other document and every
+  other photo field unchanged; the only field names added are
+  `services_other_more_3` and `materials_group_4`; in the four lists
+  the earlier pictures unchanged and in order, the 12 new ones after
+  them with the planned descriptions; all 12 answer 200 as WebP
+  without camera details. In a fresh browser at 1440 and 390 px:
+  `/services/interior-fit-out` (its own page now, "09", 3
+  photographs, no description), `/services/modular-kitchen` (14),
+  `/services/closet` (10), `/materials/hardware-and-accessories` ("3
+  options · 2 photographs", the two pictures before the options) and
+  the home row (Interior Fit-out "3 photos", "See the service"; the
+  other three further services unchanged): no broken picture, no
+  sideways scrolling, no script errors; the Interior Fit-out and
+  Hardware pages looked at by eye. The window was signed out and
+  closed (21:37).
+- So W6's new places are now used through the real signed-in page on
+  the live system: saved, previewed, published and served.
+- Open: the clients' agreement (as for the other company pictures);
+  Interior Fit-out's page has no description (only the owner's or the
+  company's words go there); "Public" means this PC's development
+  site.
+
 ### Not done, not verified
 
-- **Nothing new is stored yet.** The shared database accepts the new
-  places since 20:39 PHT (shown by the read-only rule checks of P33
-  and, before that, by the stack check on a throwaway copy); saving,
-  previewing and publishing them through the real signed-in page has
-  not been tried yet. The public site looks as before until someone
-  publishes something in them.
-- The 13 waiting photos are not uploaded (W6 is applied now; they go
-  up only when the owner asks); 3 more wait for the company's material
-  names.
+- A046 is held back (see above); 3 more photos wait for the company's
+  material names (A005, A059, A104).
+- No further service has a description yet; Interior Design, Renovation
+  and "2D & 3D Design Layout and Visualization" keep "Request a
+  consultation".
 - Not seen on a real phone, Safari or Firefox.
-- Not committed.
+- Committed and pushed: `068008d` (20:45 PHT); the record of the
+  publish above is not committed.
 
 ## Next steps
 
@@ -6016,8 +6071,10 @@ finished window by its own process number at the end).
   for the website's own pictures and words (W6)"); its script is on
   the shared database since about 20:39 PHT (P32/P33, every phase as
   expected, the owner's "yes, open the window and run the database
-  change"); not committed. Next, only when the owner asks: the 13
-  waiting photos, a commit.
+  change"); committed and pushed (`068008d`). 12 photos are published
+  in the new places since 21:34 PHT at the owner's request (A046 held
+  back). Next, only when the owner asks: A046, a description for
+  Interior Fit-out, a commit of this record.
 - **2026-12-25 (night):** project films ("Watch the film") are built,
   the database script P5 is on the shared database since about 01:23
   PHT, and the films of Joie, Azure Form Pilates Studio and Matcha

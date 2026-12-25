@@ -2506,13 +2506,13 @@ Details: `PROJECT_STATUS.md`, same title.
   Closet (5, now 8: full), Vanity (1), Entertainment Cabinet (1),
   Countertops (3) and Official / Store Installations (2); nothing else
   changed. Upload copies in `Documents\Braunwork website
-  uploads\2026-12-25 services`. The other 16 wait: 3 for the
-  company's material names, 13 for the database change (applied at
-  20:39 PHT; they go up only when the owner asks). **Never
+  uploads\2026-12-25 services`. Of the other 16, 12 went up in the
+  W6 places at 21:34 PHT (see the next section), A046 is held back and
+  3 wait for the company's material names. **Never
   remove, replace, reorder or re-describe them without the owner
   asking.**
 
-## Website more places (W6): 16 pictures per service, a page per further service, pictures of a material group — built and tested on this PC (2026-12-25, night); SQL applied on the shared database (2026-12-25, about 20:39 PHT); not committed
+## Website more places (W6): 16 pictures per service, a page per further service, pictures of a material group — built and tested on this PC (2026-12-25, night); SQL applied on the shared database (2026-12-25, about 20:39 PHT); committed and pushed (`068008d`); 12 photos PUBLISHED in the new places at the owner's request (21:34 PHT)
 
 Details: `PROJECT_STATUS.md`, "More places for the website's own
 pictures and words (W6)".
@@ -2591,9 +2591,25 @@ pictures and words (W6)".
   the screenshots showed one real spacing flaw, fixed in `.dm-ps`; see
   the status file); rehearsal 120/120; stack checks 30/30 and 65/65;
   runner rehearsal every phase as expected.
-- **Content rule:** the 13 waiting photos go up only when the owner
-  asks (W6 is applied since 20:39 PHT); descriptions of further services are
-  the owner's or the company's words, never invented claims.
+- **12 photos published in the new places (2026-12-25, 21:34:32 PHT,
+  the owner's "yes, open the window and upload the 13 photos", then
+  "yes, publish the 12 photos"; in a separate Edge window the owner
+  signed in to):** Modular Kitchen +6 (now 14), Closet +2 (10),
+  Interior Fit-out +2 in its "More pictures" (3 with its photo, so it
+  has its own page `/services/interior-fit-out`, no description) and
+  Hardware & Accessories 2 group pictures; only
+  `services_more_1`, `services_more_2`, `services_other_more_3` and
+  `materials_group_4` changed (checked without a login). A046 held
+  back (a handbag, household things, a possible reflection of a
+  person); the study wall under Interior Fit-out and the C049 caption
+  were Claude Code's choices. Upload copies in `Documents\Braunwork
+  website uploads\2026-12-25 services-more`. **Never remove,
+  replace, reorder or re-describe them without the owner asking.**
+  Details: `PROJECT_STATUS.md`, "12 photos published in the new
+  places".
+- **Content rule:** a photo goes into these places only when the owner
+  asks; descriptions of further services are the owner's or the
+  company's words, never invented claims.
 
 ## Security requirements
 
@@ -2988,10 +3004,11 @@ only for work that is implemented and verified.
     never deleted. See "Project films (P5)".
 22. **Website more places (W6), 2026-12-25:** built and tested on this
     PC; its script is **on the shared database since about 20:39 PHT**
-    (every phase as expected). Nothing is stored in the new places yet;
-    the 13 waiting photos go up only when the owner asks; uploads are
-    re-encoded, not malware-scanned; replaced photo files are never
-    deleted. See "Website more places (W6)".
+    (every phase as expected). 12 photos are published in the new
+    places since 21:34 PHT at the owner's request (the clients'
+    agreement not confirmed; no further service has a description);
+    uploads are re-encoded, not malware-scanned; replaced photo files
+    are never deleted. See "Website more places (W6)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

@@ -1416,3 +1416,16 @@ decisions:
   gave the go for P33 itself after reading a clean dry run, as the
   approval covered both steps; the W6 files are final from now on. Not
   decided: uploading the 13 waiting photos, committing.
+- **Owner, 2026-12-25 (night):** "yes, open the window and upload the
+  13 photos", and after the drafts and the preview, "yes, publish the
+  12 photos" (asked: publish these 12 photos to the live website now,
+  with the study wall under Interior Fit-out). Published at 21:34:32
+  PHT (`PROJECT_STATUS.md`, "12 photos published in the new places").
+  Claude Code's decisions on the way, each told to the owner before the
+  publish: A046 held back (a handbag and household things on the
+  counters, a possible reflection of a person in the window); the
+  study wall A080 under Interior Fit-out (the review page left it
+  open); C049 described as "beside the door" (the photo does not show
+  it is the front door); no description written for Interior Fit-out
+  (only the owner's or the company's words). Not decided: A046, a
+  description for Interior Fit-out, committing this record.
