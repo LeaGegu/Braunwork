@@ -5494,6 +5494,55 @@ photos).
   is a sample). Tests: frontend and shared 320/320, lint clean,
   browser checks 672/672 (Dashboard 38).
 
+## Valle Verde's photos replaced by the originals; the first screen's highlights pinned — 2026-12-25 (afternoon); PUBLISHED through the page at the owner's request (Home 14:01:55, Valle Verde 14:02:31 PHT)
+
+- **Found first:** while matching the company profile (2026, the PDF)
+  with the company's photo folders (a review page outside the
+  repository, `Documents\Braunwork asset review\project-matches.html`;
+  it names clients and is never published), the original files of
+  every picture on Valle Verde's four profile pages turned up in the
+  2024 folders 8 and 9 (1280 px, the full frame; the published
+  pictures were 537 to 1066 px cut-outs from the PDF). The owner:
+  "yes, swap the Valle Verde photos for the originals".
+- **How:** a separate Edge window with a throwaway profile; the owner
+  signed in themselves; Claude Code clicked. The seven originals that
+  match the seven website pictures were copied unchanged into
+  `Documents\Braunwork website uploads\2026-12-25 valle-verde` (the
+  company's folder only read) and uploaded to the project one at a
+  time in the website's order (13:54 PHT, photos 10 to 16); on the
+  Website tab photos 1 to 7 unticked and 10 to 16 ticked, so the order
+  and the cover (the same kitchen view) stay as they were; draft saved
+  13:55 PHT; preview looked at.
+- **The order of the projects:** none of the published projects has a
+  year, so the public list is ordered by the time of publishing, and
+  "Publish changes" cannot be used on a project whose draft equals its
+  published copy (so the other three could not simply be published
+  again). Publishing Valle Verde would have put it into the first
+  screen's strip and pushed Joie out. The owner chose: "publish Valle
+  Verde and pin the three as highlights, joie should still be the the
+  first screen highlights".
+- **Highlights:** Website Management → Home → Highlights: Matcha Mama,
+  Azure Form Pilates Studio, Joie (in that order). Preview & publish
+  listed nothing before the change; draft saved 14:01:23 PHT; preview
+  looked at; **Home published at 14:01:55 PHT**. Without a login
+  afterwards: only `home.highlights` changed.
+- **Valle Verde published at 14:02:31 PHT** ("Publish changes").
+  Without a login afterwards: the seven new pictures answer 200 (1280
+  px, one 1280 × 960 and one 960 × 1280); the seven cut-outs answer
+  404 (they stay in the project's internal photos); title, category,
+  location, text and every other field unchanged; the public list now
+  starts with Valle Verde (shown as "Featured project" in the Projects
+  section), then Matcha Mama, Azure Form, Joie. In a hidden test
+  browser at 1440 and 390 px: the first screen's places 2 to 4 still
+  read Matcha Mama, Azure Form Pilates Studio, Joie; the project page
+  shows the new pictures; no page errors, nothing wider than the
+  window. Signed out and the window closed afterwards.
+- **Open:** the client's agreement to show the photos, the year and
+  the scope (unchanged). The originals are the size the company's
+  files have (1280 px, looks like phone-shared copies); camera
+  originals, if the company has them, would be sharper still.
+  "Public" means this PC's development site.
+
 ## Next steps
 
 - **2026-12-25 (night):** project films ("Watch the film") are built,

@@ -1408,7 +1408,8 @@ decisions: `PROJECT_DECISIONS.md`, "Asset integration: decisions of
   switch on) and "Azure Form Pilates Studio" 18:55:11 PHT, at
   `/portfolio/joie`, `/portfolio/matcha-mama` and
   `/portfolio/azure-form-pilates-studio`. Since then the first
-  screen's places 2 to 4 show these three (no highlight is chosen)
+  screen's places 2 to 4 show these three (since 2026-12-25 pinned
+  as highlights, see W5)
   and the home Build Journey shows Matcha Mama instead of samples.
   Their upload copies are in
   `Documents\Braunwork website uploads\2026-12-24 projects`. The
@@ -1514,6 +1515,13 @@ behind Process, more team pictures (W5)"; decisions:
   description names a person or a position. **Never remove, replace,
   reorder or re-describe them without the owner asking**, and never
   upload a picture of the team with a readable name on it.
+- **Highlights chosen, 2026-12-25 (Home published 14:01:55 PHT, the
+  owner's "pin the three as highlights, joie should still be the the
+  first screen highlights"):** Matcha Mama, Azure Form Pilates Studio
+  and Joie, in that order, so the first screen stays as it was when
+  Valle Verde was published again; only `home.highlights` changed
+  (compared without a login). Never change them without the owner
+  asking.
 - **Content rules:** choosing highlights, uploading another Process
   video and uploading team pictures change the live website: only when
   the owner asks; team pictures one by one with the owner's approval; no
@@ -1615,7 +1623,7 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   signed in on the live system. (The bucket `project-photos` was seen
   as private by the owner on 2026-12-15; see the next section.)
 
-## Project Website tab and Portfolio (P2): the public side of a project — built; SQL applied on the shared database (2026-12-15, 10:48 PHT); controlled real-use test on the live system passed with limitations (2026-12-15, 13:00–13:58 PHT); SWITCHED ON in the owner's `backend/.env` (2026-12-15, 15:01 PHT); first real project ("Valle Verde Residence") PUBLISHED at the owner's request (2026-12-15, 15:46 PHT); production deployment is the owner's separate decision
+## Project Website tab and Portfolio (P2): the public side of a project — built; SQL applied on the shared database (2026-12-15, 10:48 PHT); controlled real-use test on the live system passed with limitations (2026-12-15, 13:00–13:58 PHT); SWITCHED ON in the owner's `backend/.env` (2026-12-15, 15:01 PHT); first real project ("Valle Verde Residence") PUBLISHED at the owner's request (2026-12-15, 15:46 PHT; its photos replaced by the originals on 2026-12-25, 14:02 PHT); production deployment is the owner's separate decision
 
 Details: `PROJECT_STATUS.md`, "Project Website tab and public
 Portfolio"; decisions: `PROJECT_DECISIONS.md`, "Project Website tab and
@@ -1773,10 +1781,22 @@ Portfolio: decisions of 2026-12-15".
   checked and hold nothing internal; the two held-back photos answer
   404. "Public" means this PC's development site today (nothing is
   deployed). Still open, known to the owner: the client's agreement
-  to show the photos, the year, the scope, better photo files. Never
+  to show the photos, the year, the scope. Never
   unpublish it or change its public text or photos without the owner
   asking. Details: `PROJECT_STATUS.md`, "First real Portfolio draft
   prepared" and "First real project published".
+  **Photos replaced by the originals (2026-12-25, published 14:02:31
+  PHT, the owner's "yes, swap the Valle Verde photos for the
+  originals"):** the company's own files of the same pictures (1280 px,
+  the full frame) were found in its photo folders and uploaded to the
+  project in the same order; the seven website photos and the cover
+  are now those originals (text unchanged); the cut-outs stay in the
+  project's internal photos and answer 404 publicly. Upload copies:
+  `Documents\Braunwork website uploads\2026-12-25 valle-verde`.
+  Publishing made it the newest project, so it leads the Projects
+  list ("Featured project"); the first screen kept Matcha Mama, Azure
+  Form and Joie because they were pinned as highlights first (see
+  "Website highlights, Process video, team pictures (W5)").
 - **The live staff sign-in check is deferred by the owner (2026-12-15),
   not failed** (`PROJECT_STATUS.md`, "Pre-activation review"): prepared,
   not run; the staff member signs in themselves; only looks and
@@ -2594,8 +2614,8 @@ only for work that is implemented and verified.
    clients' agreement and the material names not confirmed) and the
    About page's top picture and the Contact background since
    2026-12-25 (a Joie picture and a service kitchen); the
-   Portfolio has one real project since 2026-12-15 (photos cut from the
-   company profile, the client's agreement not confirmed);
+   Portfolio has one real project since 2026-12-15 (since 2026-12-25
+   the company's original photos, the client's agreement not confirmed);
    `src/data/projects.js` is empty. The Home video (since 2026-12-24
    a cut from the company's day-two reel: empty rooms, nobody in view;
    uploaded through Website Management, kept in private Storage, not
@@ -2677,8 +2697,8 @@ only for work that is implemented and verified.
     since 2026-12-15, 15:01 PHT (owner's approval), and the first
     real project is published since 15:46 PHT at the owner's request
     (the client's agreement to show the photos, the year and the scope
-    are still to confirm; its photos are small cut-outs from the
-    company profile). Not tested live:
+    are still to confirm; since 2026-12-25 its photos are the
+    company's originals instead of cut-outs from the profile). Not tested live:
     any staff sign-in (the buckets were seen as private by the owner).
     One emptied draft row of the test project stays. No version history
     and no manual order
@@ -2750,7 +2770,8 @@ only for work that is implemented and verified.
     The Process video is published (18:05 PHT, at the owner's
     request); the team picture was replaced and 7 further team
     pictures published (19:35 PHT, at the owner's request; name
-    stickers retouched away on copies); no highlight is chosen yet;
+    stickers retouched away on copies); since 2026-12-25 Matcha
+    Mama, Azure Form and Joie are pinned as highlights;
     further team pictures need the owner's one-by-one approval; uploads are
     re-encoded, not malware-scanned. See "Website highlights,
     Process video, team pictures (W5)".
