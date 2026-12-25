@@ -1623,7 +1623,7 @@ decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
   signed in on the live system. (The bucket `project-photos` was seen
   as private by the owner on 2026-12-15; see the next section.)
 
-## Project Website tab and Portfolio (P2): the public side of a project — built; SQL applied on the shared database (2026-12-15, 10:48 PHT); controlled real-use test on the live system passed with limitations (2026-12-15, 13:00–13:58 PHT); SWITCHED ON in the owner's `backend/.env` (2026-12-15, 15:01 PHT); first real project ("Valle Verde Residence") PUBLISHED at the owner's request (2026-12-15, 15:46 PHT; its photos replaced by the originals on 2026-12-25, 14:02 PHT); two more residences PUBLISHED at the owner's request (2026-12-25, 14:12 PHT); production deployment is the owner's separate decision
+## Project Website tab and Portfolio (P2): the public side of a project — built; SQL applied on the shared database (2026-12-15, 10:48 PHT); controlled real-use test on the live system passed with limitations (2026-12-15, 13:00–13:58 PHT); SWITCHED ON in the owner's `backend/.env` (2026-12-15, 15:01 PHT); first real project ("Valle Verde Residence") PUBLISHED at the owner's request (2026-12-15, 15:46 PHT; its photos replaced by the originals on 2026-12-25, 14:02 PHT); two more residences PUBLISHED at the owner's request (2026-12-25, 14:12 PHT); 48 more matched projects PUBLISHED at the owner's request (2026-12-25, 14:57–15:04 PHT); production deployment is the owner's separate decision
 
 Details: `PROJECT_STATUS.md`, "Project Website tab and public
 Portfolio"; decisions: `PROJECT_DECISIONS.md`, "Project Website tab and
@@ -1815,13 +1815,35 @@ Portfolio: decisions of 2026-12-15".
   `/portfolio/shangri-la-place-residence` and
   `/portfolio/north-susana-residence`. Titles, photo choice and
   order, covers and descriptions were Claude Code's choices. The
-  public list now starts with North Susana ("Featured project"), then
-  Shangri-La Place, Valle Verde, Matcha Mama, Azure Form, Joie; the
+  public list then started with North Susana ("Featured project"), then
+  Shangri-La Place, Valle Verde, Matcha Mama, Azure Form, Joie (since
+  15:04 PHT the 48 projects below come first); the
   first screen is unchanged (pinned highlights). B046 (the Contact
   background) is also North Susana's fifth photo; B055 and B061 are
   also service pictures. Open: the clients' agreement, the year.
   Never unpublish, edit or remove them without the owner asking.
   Details: `PROJECT_STATUS.md`, "Two residences published".
+- **48 more matched projects (2026-12-25, PUBLISHED 14:57–15:04 PHT
+  at the owner's request,** "publish the other matched projects from
+  the review page", then "add the 4 held projects too"): every other
+  project of the matching review (homes, shops, offices, two exhibit
+  units, a booth) that has photos, created through the page from the
+  company's files (167 photos; upload copies in
+  `Documents\Braunwork website uploads\2026-12-25 projects`; very
+  large files made smaller, five copies trimmed: a person at an edge,
+  a printed label strip). Public titles by place, property or business,
+  never a client's family name (homes of publicly known clients get
+  the city only); no year on any of them. Photos showing personal
+  belongings, people, near-duplicates and every photo marked "please
+  confirm" on the review page left out. Titles, photo choice and order,
+  covers, descriptions and the publishing order were Claude Code's
+  choices. The public list has 54 projects: the 48 first ("Three
+  Salcedo Place Residence" is the "Featured project"), then the six
+  earlier ones; the first screen is unchanged (pinned highlights).
+  Fourteen of the 48 have one photo, and 43 of the photos are about
+  1000 px. Open: the clients' agreement, the years. Never unpublish,
+  edit or remove them without the owner asking. Details:
+  `PROJECT_STATUS.md`, "48 more matched projects published".
 - **The live staff sign-in check is deferred by the owner (2026-12-15),
   not failed** (`PROJECT_STATUS.md`, "Pre-activation review"): prepared,
   not run; the staff member signs in themselves; only looks and
@@ -2648,8 +2670,9 @@ only for work that is implemented and verified.
    (nothing is deployed). The Process video (since 2026-12-24, 18:05
    PHT, a cut of the kickoff footage showing the team, who agree to
    appear) likewise. Three more projects are published since
-   2026-12-24 (18:55 PHT) and two more residences since 2026-12-25
-   (14:12 PHT), each at the owner's request; the clients' agreement
+   2026-12-24 (18:55 PHT), two more residences since 2026-12-25
+   (14:12 PHT) and 48 more matched projects since that afternoon
+   (15:04 PHT), each at the owner's request; the clients' agreement
    is not confirmed.
 9. All commits up to `3f6b090` (Gmail work, Migration A support, redesign,
    Reconnect Gmail, W1, offline session tool, docs; the 2026-12-09 push
@@ -2727,7 +2750,8 @@ only for work that is implemented and verified.
     company's originals instead of cut-outs from the profile). Two
     more residences are published since 2026-12-25 (14:12 PHT, at the
     owner's request; the clients' agreement and the year not confirmed
-    either). Not tested live:
+    either), and 48 more matched projects since 15:04 PHT that day (the
+    same open points; 54 published projects in all). Not tested live:
     any staff sign-in (the buckets were seen as private by the owner).
     One emptied draft row of the test project stays. No version history
     and no manual order

@@ -5591,6 +5591,74 @@ photos).
   The photos are the size of the company's files. "Public" means this
   PC's development site.
 
+## 48 more matched projects published — 2026-12-25 (afternoon); PUBLISHED through the page at the owner's request (14:57–15:04 PHT)
+
+- **Why:** the owner asked "publish the other matched projects from
+  the review page" (the local matching review of the company profile
+  and the photo folders). Claude Code first proposed holding four
+  projects whose only photo is small; the owner answered "add the 4
+  held projects too".
+- **What:** every other matched project that has photos: 39 homes,
+  the two Viro Homes exhibit units at Worldbex 2026, two White Coat
+  Manila fit-outs, an office pantry, an office, two shops and an
+  exhibition booth; 48 project records (Completed, no dates) with 167
+  photos, each with a published Website copy. The 16 projects of the
+  profile with no photos in the folders stay out.
+- **Photos:** the company's own files (the company's folder only
+  read). Copies in
+  `Documents\Braunwork website uploads\2026-12-25 projects\<address>`:
+  114 copied unchanged, 48 made smaller or saved as plain JPEG (at
+  most 2400 px, the backend's own limit) and five trimmed: a person at
+  the right edge of one kitchen photo, and the printed label strip on
+  the four office photos. Left out: near-duplicate
+  shots, photos showing personal belongings (a safe, a child's artwork,
+  awards, a messy desk), photos with people (setup crew and visitors at
+  the booth, workers in one house), a photo dominated by a painting,
+  and every photo the review page marked "please confirm".
+- **Titles and text (Claude Code's choices):** titles by place or
+  property ("Three Salcedo Place Residence", "The Dune House"), by the
+  work where two projects share a place ("Casa Milan Kitchen", "Casa
+  Milan Walk-in Closet", "Capitol Commons Media Wall"), and businesses
+  by the names the profile uses ("Orient Star, Mitsukoshi BGC", "PCMC
+  Studio Office"). No client's family name anywhere public; homes of
+  publicly known clients get only the city as location, and one of
+  them does not credit its design studio. Descriptions say only what
+  the photos show, plus the profile's place and studio credits (Green
+  IDEAS, Hurray Design). Category Modular Cabinetry for homes and the
+  exhibit units, Office / Store Installation for the rest. No year,
+  so the order stays the publishing order.
+- **How:** a separate Edge window the owner signed in to; Claude Code
+  drove it with scripts that searched for each exact internal name
+  before creating (no project created twice), uploaded one photo at a
+  time under the backend's upload limit (120 per 10 minutes), saved
+  every draft (14:40–14:56 PHT) and then published from the weakest to
+  the strongest (14:57:41–15:04:21 PHT), so the strongest leads. One
+  publishing start stopped before anything happened (the Website tab
+  had not loaded yet); fixed with a wait and started again.
+- **Checked without a login afterwards:** the public list has 54
+  projects in exactly the planned order: the 48 (led by "Three Salcedo
+  Place Residence", the "Featured project"), then North Susana,
+  Shangri-La Place, Valle Verde, Matcha Mama, Azure Form, Joie; each of
+  the 48 answers 200 with only the public fields, the planned title,
+  text, location and category, the cover first, no year, no journey,
+  no film; all 167 photos answer 200 as WebP without camera details
+  (long edge 863 to 2400 px, median 1600); no client name word from
+  the profile (38 checked), picture code, source note or internal word
+  in any of the 54 project answers or the list; the highlights
+  unchanged (Matcha Mama, Azure Form, Joie). In a hidden test browser
+  at 1440 and 390 px: the first screen's places 2 to 4 unchanged; the
+  Projects row lists the 54 in that order; three project pages load
+  with nothing wider than the window, no broken picture, no page
+  errors. Signed out and the window closed (15:06 PHT).
+- **Worth knowing:** the Projects row now holds 54 projects, so the
+  three shops and the three residences published earlier sit at its
+  end (the first screen still shows the shops). Fourteen projects have
+  a single photo and 43 of the 167 photos are about 1000 px on their
+  long side (mostly 2023), so those look softer on a large screen. Real years from the company would let the
+  site order the projects by year.
+- **Open:** the clients' agreement (homes, shops, offices, the exhibit
+  units), the years. "Public" means this PC's development site.
+
 ## Next steps
 
 - **2026-12-25 (night):** project films ("Watch the film") are built,
