@@ -78,8 +78,8 @@ one project record.
   page, see "Website more pictures (W4)"; since 2026-12-25
   `FilmViewer.jsx`, a project's film full screen, see "Project films
   (P5)"; since 2026-12-25 evening the pages of their own:
-  `detailPages.js` (addresses, photo shapes and rules, related
-  projects, the home tiles' layout; with tests), `useDetailContent.js`,
+  `detailPages.js` (addresses, the photo rows `photoRows` and
+  `rowRule`, related projects; with tests), `useDetailContent.js`,
   `DetailParts.jsx`, `ClosingBand.jsx`; `PictureStack.jsx` was removed);
   see "Public website design";
   `src/components/` Navbar, Footer, shared UI (`Icon`, `PlanLines`,
@@ -2471,9 +2471,17 @@ decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   `--rehearsal --auto-go --from=P18 [--backup]` on a container at the
   Customers state.
 
-## Services, Materials and the team on pages of their own — built and tested on this PC (2026-12-25, evening); 12 of the recommended photos PUBLISHED at the owner's request (19:02 PHT); committed and pushed (`d4790c5`, 19:11 PHT)
+## Services, Materials and the team on pages of their own — built and tested on this PC (2026-12-25, evening); 12 of the recommended photos PUBLISHED at the owner's request (19:02 PHT); committed and pushed (`d4790c5`, 19:11 PHT); layout made clean and level that night (committed and pushed)
 
-Details: `PROJECT_STATUS.md`, same title.
+Details: `PROJECT_STATUS.md`, same title, and "Services, Materials and
+the team made clean and level".
+
+- **Layout (2026-12-25, night):** the owner found the first layout "too
+  simple and the picture going on different places does not work for
+  me" and approved the rebuilt pages ("yes, update the notes and commit
+  to arvin and push it"). How they look now: "Public website design",
+  "Several pictures". Code only: no backend, SQL, stored content,
+  permission or published picture changed.
 
 - **What exists:** `/services/<name>` (`src/pages/ServicePage.jsx`),
   `/materials/<name>` (`MaterialPage.jsx`) and `/about/team`
@@ -2671,13 +2679,26 @@ the earlier warm ivory and bronze look ("Contemporary Luxury", approved
   picture and "N photos" and leads to the service's own page; the About
   page's team part leads to `/about/team`; a material close-up keeps its
   one frame on the home page (another click shows the next picture) and
-  its group has a page too. The pages of their own are editorial and
-  asymmetrical (numbered photos in their own shapes: a wide one on a row
-  of its own, upright ones in pairs, left and right in turn; captions
-  under them), not the Projects page's design. No gallery strip on the home page, no
-  autoplay. A page of its own never crops a photo; a home tile crops
-  gently in a frame of the photo's shape, and the tile under a shorter
-  one moves up into the room it leaves (`tilePulls`).
+  its group has a page too. **The pages of their own are clean, level
+  and premium** (owner, 2026-12-25, night: the first layout, photos in
+  their own shapes left and right in turn, "does not work for me, it
+  should be clean professional and premium looking"; never bring that
+  zig-zag back): the title and words on the left beside the first photo
+  in a fixed upright frame (4:5, framed on its part to keep in view);
+  the further photos in level rows that fill the column, in their order,
+  each whole, the photos of a row at one height (`photoRows` and
+  `rowRule` in `src/site/detailPages.js`; a row that would pass 720 px
+  or the window's height is made narrower instead of cropping; a photo
+  that would be a sliver beside another stands alone; on a phone mostly
+  one per row); numbered captions under them; the team's group photo
+  across the column; a material's chapter with its words on the left
+  and its photos from column 7, like the lists; the next service beside
+  its photo in the same 4:5 frame. Not the Projects page's design. No
+  gallery strip on the home page, no autoplay. Only a service's opening
+  photo (and the team's group photo on a short window) is trimmed at its
+  edges; full screen shows every photo whole. The six home tiles share
+  one upright frame (4:5) in level rows (no stepped middle column, no
+  tile moved up into another's room).
 - Build Journey (back since 2026-12-23, the owner's request; it had been
   left out of the rebuild without asking): see "Build Journey (P3)". It
   has no before/after while it shows samples (owner, mockup phase:

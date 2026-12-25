@@ -1429,3 +1429,34 @@ decisions:
   it is the front door); no description written for Interior Fit-out
   (only the owner's or the company's words). Not decided: A046, a
   description for Interior Fit-out, committing this record.
+
+## Services, Materials and the team made clean and level: decisions of 2026-12-25 (night)
+
+- **Owner:** "bro, i think the services and meet the team layout is not
+  good at all, i understand what you are trying to do u want to be
+  creative but i think its too simple and the picture going on
+  different places does not work for me, it should be clean
+  professional and premium looking". After looking at the rebuilt
+  pages: "yes, update the notes and commit to arvin and push it". This
+  replaces the "asymmetrical image arrangements" of the brief of
+  2026-12-25 for these pages; the rest of that brief stands (distinct
+  from the Projects page, no crop that damages a photo's composition,
+  each caption with its own photo, nothing invented).
+- **Claude Code's decisions (the owner can overrule each):**
+  - the further photos in level rows that fill the column, in their
+    order, each whole, one height per row; a row that would be too high
+    is made narrower instead of cropping; a photo that would be a sliver
+    beside another stands alone; on a phone mostly one per row;
+  - every service's first photo in the same upright frame (4:5),
+    trimmed at its edges around its part to keep in view (full screen
+    shows it whole); the team's group photo across the column;
+  - a material's chapter on the same line as the lists (column 7);
+    materials without photos as full-width lines;
+  - the next service beside its photo in a 4:5 frame instead of a wide
+    dark strip;
+  - small pictures in the lists of services and material groups (a
+    sample photo shows its number instead: too small for its Sample
+    label);
+  - the six home tiles in one 4:5 frame in level rows, which also
+    removes round 27's stepped middle column (told to the owner before
+    the approval; it can come back if wanted).

@@ -11,8 +11,9 @@ import { longestWord } from '../site/detailPages.js'
 import { useContentReady, useDetailHead, viewerPhotos } from '../site/useDetailContent.js'
 
 // Meet the Team (/about/team): the team's own page. The group photo and
-// the team's text from Website Management open it; the further team
-// pictures follow as a sheet, each in its own shape with its description;
+// the team's text from Website Management open it, the photo across the
+// column; the further team pictures follow in level rows, each whole, with
+// its description;
 // the core values as the company states them for its own team close it.
 // It shows no names, positions or sentences about a person: the words are
 // the About content's, the captions the pictures' descriptions.

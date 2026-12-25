@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
   websiteGroupPhotos,
   websiteGroupPhotosField,
@@ -9,7 +9,7 @@ import { SiteContentReadyContext } from '../components/siteContentReadyContext.j
 import { useSiteContent } from '../components/useSiteContent.js'
 import { useMorePhotos, usePhotoLists, useSitePhotos } from '../components/useSitePhotos.js'
 import { sitePhotos } from '../data/sitePhotos.js'
-import { furtherHasPage, furtherSlugs, photoShape, slugsOf } from './detailPages.js'
+import { furtherHasPage, furtherSlugs, slugsOf } from './detailPages.js'
 import { furtherServicePhotoKey, matchSwatches } from './siteLogic.js'
 
 const groupFields = Array.from({ length: websiteGroupPhotos.groups }, (_, index) => websiteGroupPhotosField(index))
@@ -114,30 +114,56 @@ export function useMaterialGroups() {
   return { materials, groups, fail }
 }
 
-// The shape of each photo ('wide', 'tall', 'square'), learnt by loading it
-// once: { [src]: shape }. A photo not loaded yet has none.
-export function usePhotoShapes(sources) {
+// The width / height of each photo, by its address, and whether every one
+// has loaded or failed (`settled`). The rows of a page are laid out only
+// once all are known, so they do not move while photos arrive.
+export function usePhotoRatios(sources) {
   const key = sources.filter(Boolean).join('\n')
-  const [shapes, setShapes] = useState({})
+  const [state, setState] = useState({ key: '', ratios: {}, done: 0 })
   useEffect(() => {
     if (!key) return undefined
     let active = true
-    const loaders = key.split('\n').map((src) => {
+    const list = key.split('\n')
+    const loaders = list.map((src) => {
       const loader = new Image()
-      loader.onload = () => {
+      const finish = (ratio) => {
         if (!active) return
-        const shape = photoShape(loader.naturalWidth, loader.naturalHeight)
-        setShapes((current) => (current[src] === shape ? current : { ...current, [src]: shape }))
+        setState((current) => {
+          const base = current.key === key ? current : { key, ratios: {}, done: 0 }
+          if (src in base.ratios) return base
+          return { key, ratios: { ...base.ratios, [src]: ratio }, done: base.done + 1 }
+        })
       }
+      loader.onload = () => finish(loader.naturalWidth > 0 && loader.naturalHeight > 0 ? loader.naturalWidth / loader.naturalHeight : null)
+      loader.onerror = () => finish(null)
       loader.src = src
       return loader
     })
     return () => {
       active = false
-      loaders.forEach((loader) => { loader.onload = null })
+      loaders.forEach((loader) => { loader.onload = null; loader.onerror = null })
     }
   }, [key])
-  return shapes
+  const ratios = state.key === key ? state.ratios : {}
+  const settled = !key || (state.key === key && state.done >= key.split('\n').length)
+  return { ratios, settled }
+}
+
+// The inner width of an element, followed as the window changes.
+export function useWidth() {
+  const ref = useRef(null)
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return undefined
+    const measure = () => setWidth(Math.floor(element.getBoundingClientRect().width))
+    measure()
+    if (typeof ResizeObserver !== 'function') return undefined
+    const watch = new ResizeObserver(measure)
+    watch.observe(element)
+    return () => watch.disconnect()
+  }, [])
+  return [ref, width]
 }
 
 const siteTitle = 'Braunwork Builders Corporation'

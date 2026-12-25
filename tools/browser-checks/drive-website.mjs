@@ -79,16 +79,21 @@ const noOverflow = () => js('document.documentElement.scrollWidth <= document.do
 // A page of its own (a service, a material group, the team): scroll it
 // through so every photo comes in and loads, then read each photo: its
 // number and caption, whether the caption is its description, whether it is
-// a sample or published, and whether it keeps its own shape.
+// a sample or published, and whether it keeps its own shape: shown whole
+// (the service's opening photo sits in a fixed upright frame, so it is left
+// out; the team's opening photo may meet its height limit, the window's),
+// and the photos of one row level, the same height and top.
 async function readDetailPhotos(scope = 'body') {
   await js(`(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 400) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)) } window.scrollTo(0, 0) })()`)
+  await waitFor(`[...document.querySelectorAll(${q(`${scope} .dp-sh`)})].every((sheet) => sheet.dataset.ready === 'yes')`)
   await waitFor(`[...document.querySelectorAll(${q(`${scope} figure.dp-ph img`)})].every((img) => img.complete && img.naturalWidth > 0)`)
   return js(`(() => { const figs = [...document.querySelectorAll(${q(`${scope} figure.dp-ph`)})]; return {
     caps: figs.map((f) => ((f.querySelector('.dp-n')?.textContent ?? '') + ' ' + (f.querySelector('.dp-c')?.textContent ?? '')).trim()).join('|'),
     own: figs.every((f) => (f.querySelector('.dp-c')?.textContent ?? '') === f.querySelector('img').alt && f.querySelector('img').alt !== ''),
     sample: figs.map((f) => (f.querySelector('.bw-sample') ? 1 : 0)).join(''),
     published: figs.map((f) => (f.querySelector('img').src.includes('/api/website/photos/') ? 1 : 0)).join(''),
-    shapes: figs.every((f) => { const i = f.querySelector('img'); const r = i.getBoundingClientRect(); return r.width > 0 && Math.abs(i.naturalWidth / i.naturalHeight - r.width / r.height) < 0.02 }),
+    shapes: figs.every((f) => { if (f.matches('.dp-op .ld')) return true; const i = f.querySelector('img'); const r = i.getBoundingClientRect(); const cap = parseFloat(getComputedStyle(f.querySelector('.dp-fr')).maxHeight); return r.width > 0 && (Math.abs(i.naturalWidth / i.naturalHeight - r.width / r.height) < 0.02 || (f.matches('.ld') && cap > 0 && r.height >= cap - 1)) })
+      && [...document.querySelectorAll(${q(`${scope} .dp-row`)})].every((row) => { const b = [...row.querySelectorAll('.dp-fr')].map((x) => x.getBoundingClientRect()); return b.every((x) => Math.abs(x.top - b[0].top) < 1.5 && Math.abs(x.height - b[0].height) < 1.5) }),
     inside: figs.every((f) => { const r = f.querySelector('img').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 }),
   } })()`)
 }

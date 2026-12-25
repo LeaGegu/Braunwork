@@ -68,31 +68,6 @@ export function countText(count, word) {
   return `${number} ${word}${number === 1 ? '' : 's'}`
 }
 
-// The shape of a photo from its size: 'wide', 'tall' or 'square' (within
-// 12 %), or null while the size is unknown.
-// The home page's service tiles: a frame has the height of its photo's
-// shape (upright 4:5, square 1:1, wide 4:3; in widths of the column). In a
-// grid of `columns`, a tile under a shorter one is pulled up by the room
-// that tile leaves empty in its row, so no hole opens under a wide photo.
-// Returns, per tile, how far (in column widths) it is pulled up; the style
-// sheet reads it as --pull3 (three columns) and --pull2 (two). A photo whose
-// shape is not known yet counts as upright, so nothing moves until it is.
-const tileFrames = { wide: 0.75, square: 1, tall: 1.25 }
-export function tilePulls(shapes, columns) {
-  const frames = shapes.map((shape) => tileFrames[shape] ?? tileFrames.tall)
-  const pulls = frames.map(() => 0)
-  if (!Number.isInteger(columns) || columns < 2) return pulls
-  for (let start = 0; start + columns < frames.length; start += columns) {
-    const row = frames.slice(start, start + columns).map((frame, offset) => frame - pulls[start + offset])
-    const height = Math.max(...row)
-    row.forEach((own, offset) => {
-      const below = start + offset + columns
-      if (below < frames.length) pulls[below] = Math.round((height - own) * 10000) / 10000
-    })
-  }
-  return pulls
-}
-
 // The letters of a title's longest word. A page's big title is made small
 // enough for that word to fit its column whole (the style sheet reads it as
 // --lw), so a long word like "Entertainment" is never broken in two.
@@ -101,40 +76,55 @@ export function longestWord(text) {
   return Math.max(1, ...words.map((word) => [...word].length))
 }
 
-export function photoShape(width, height) {
-  if (!(width > 0) || !(height > 0)) return null
-  const ratio = width / height
-  if (ratio >= 1.12) return 'wide'
-  if (ratio <= 1 / 1.12) return 'tall'
-  return 'square'
-}
-
-// Where each picture of a page's sheet of photos goes. A wide photo has a
-// row of its own, set to the left or right in turn; upright and square
-// photos go in pairs, the second a little lower; one left over stands on
-// its own. Returns one { kind: 'wide' | 'pair-a' | 'pair-b' | 'solo',
-// side: 'l' | 'r' } per photo, in order. An unknown shape counts as
-// square.
-export function sheetLayout(shapes) {
-  const placed = []
-  let turn = 0
-  for (let index = 0; index < shapes.length;) {
-    const side = turn % 2 === 0 ? 'l' : 'r'
-    const shape = shapes[index] ?? 'square'
-    const next = index + 1 < shapes.length ? (shapes[index + 1] ?? 'square') : null
-    if (shape === 'wide') {
-      placed.push({ kind: 'wide', side })
-      index += 1
-    } else if (next && next !== 'wide') {
-      placed.push({ kind: 'pair-a', side }, { kind: 'pair-b', side })
-      index += 2
-    } else {
-      placed.push({ kind: 'solo', side })
-      index += 1
+// How a page of its own lays out its photos (owner, 2026-12-25: clean,
+// level and premium, no pictures set here and there). The photos keep the
+// order given in Website Management and are grouped into rows that fill the
+// column exactly: the photos of a row share one height, so each keeps its
+// whole shape and both edges of the sheet line up. All rows are chosen
+// together, the last one too, so their heights stay close to `target` and
+// no row is a stretched leftover; `max` photos at most per row. A photo
+// that would be narrower than `narrow` pixels beside others (its caption
+// squeezed into a sliver) costs a row so much that it stands alone or
+// beside a photo of its own kind instead. A ratio (width / height) that is
+// unknown counts as 1. Returns one { items: [index, …], height } per row,
+// top to bottom.
+export function photoRows(ratios, width, { target, gap = 0, max = 3, narrow = 0 } = {}) {
+  const count = Array.isArray(ratios) ? ratios.length : 0
+  if (!count || !(width > 0) || !(target > 0) || !(max >= 1)) return []
+  const shape = ratios.map((ratio) => (Number.isFinite(ratio) && ratio > 0 ? ratio : 1))
+  const best = [0]
+  const start = [0]
+  for (let end = 1; end <= count; end += 1) {
+    best[end] = Infinity
+    let sum = 0
+    for (let size = 1; size <= max && size <= end; size += 1) {
+      sum += shape[end - size]
+      const height = (width - gap * (size - 1)) / sum
+      let cost = best[end - size] + ((height - target) / target) ** 2
+      if (size > 1) for (let index = end - size; index < end; index += 1) if (shape[index] * height < narrow) cost += 2
+      if (cost < best[end] - 1e-12) {
+        best[end] = cost
+        start[end] = end - size
+      }
     }
-    turn += 1
+  }
+  const placed = []
+  for (let end = count; end > 0; end = start[end]) {
+    const items = []
+    for (let index = start[end]; index < end; index += 1) items.push(index)
+    const sum = items.reduce((total, index) => total + shape[index], 0)
+    placed.unshift({ items, height: Math.round(((width - gap * (items.length - 1)) / sum) * 10) / 10 })
   }
   return placed
+}
+
+// The row rule for a column `width` pixels wide: about three photos of
+// ordinary shape per row on a wide screen, two on a tablet, and on a phone
+// one, or two upright ones side by side.
+export function rowRule(width) {
+  if (width >= 900) return { target: width / 2.9, gap: 16, max: 3, narrow: width * 0.15 }
+  if (width >= 600) return { target: width / 2.1, gap: 14, max: 3, narrow: width * 0.22 }
+  return { target: width / 1.45, gap: 8, max: 2, narrow: width * 0.4 }
 }
 
 // Which published projects a service page lists. The projects only have

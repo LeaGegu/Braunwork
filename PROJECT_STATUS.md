@@ -5669,6 +5669,11 @@ show photos; review the 81 unmatched company photos; explain any database
 change separately first. Decisions are in `PROJECT_DECISIONS.md` only
 where the owner made one; the choices below are Claude Code's.
 
+**The layout below was replaced the same night** at the owner's request
+(level rows instead of photos left and right in turn, one frame for the
+home tiles): see "Services, Materials and the team made clean and
+level". The rest of this section still holds.
+
 ### What was built (code only)
 
 - **A page per service** (`/services/<name>`, `src/pages/ServicePage.jsx`):
@@ -6062,9 +6067,88 @@ never saw the password or the session):
   consultation".
 - Not seen on a real phone, Safari or Firefox.
 - Committed and pushed: `068008d` (20:45 PHT); the record of the
-  publish above is not committed.
+  publish above: `69655a3` (21:39 PHT).
+
+## Services, Materials and the team made clean and level (2026-12-25, night) — built and tested on this PC; committed and pushed
+
+The owner, after looking at the pages of their own: "bro, i think the
+services and meet the team layout is not good at all, i understand what
+you are trying to do u want to be creative but i think its too simple
+and the picture going on different places does not work for me, it
+should be clean professional and premium looking". After looking at the
+rebuilt pages on this PC's development site: "yes, update the notes and
+commit to arvin and push it". The choices below are Claude Code's
+(`PROJECT_DECISIONS.md`, same title).
+
+### What changed (code only)
+
+- **Service pages** (`src/pages/ServicePage.jsx`): the number, title,
+  words and "Request a consultation" on the left (columns 1–5), the
+  first photo on the right (columns 7–12) in the same upright frame
+  (4:5) for every service, framed on its part to keep in view. The
+  further photos follow in **level rows that fill the column**
+  (`PhotoSheet` in `src/site/DetailParts.jsx`; `photoRows` and
+  `rowRule` in `src/site/detailPages.js`): in their order, each
+  whole, the photos of a row at one height, chosen together so the rows
+  stay close to one height (about three photos of ordinary shape per row
+  on a wide screen, two on a tablet). A row that would be higher than
+  720 px or the window is made narrower instead of cropping; a photo
+  that would be a sliver beside another stands alone; on a phone mostly
+  one per row, two of a kind side by side. The sheet is laid out once
+  every photo's shape is known (`usePhotoRatios`, `useWidth` in
+  `src/site/useDetailContent.js`), so nothing moves afterwards.
+- **Next service:** its number, name and count beside its photo in a
+  4:5 frame (no dark strip with words over a cropped photo); the list of
+  all services under it, each with a small picture.
+- **Meet the Team** (`src/pages/TeamPage.jsx`): the group photo across
+  the column (at most about the window's height), the further team
+  pictures in the same level rows.
+- **Material pages** (`src/pages/MaterialPage.jsx`): each chapter with
+  its words on the left (sticky) and its photos in level rows from
+  column 7, the same line as the opening's list and the list of groups;
+  materials without photos as full-width lines; the group's own
+  pictures in level rows across the column. The list of groups has a
+  small picture per group (a sample photo shows its number instead: too
+  small for its Sample label).
+- **Home page** (`src/pages/Services.jsx`): the six service tiles in
+  one upright frame (4:5) in level rows. Removed: the frames in the
+  photo's shape, the tiles moved up into each other's room
+  (`tilePulls`) and round 27's stepped middle column (76 px).
+- Removed helpers: `tilePulls`, `sheetLayout`, `photoShape`,
+  `usePhotoShapes`. Styles in `src/styles/site.css` (the part of the
+  pages of their own and the home tiles).
+- No backend file, SQL, stored content, permission, setting or published
+  picture changed.
+
+### Tests (this PC)
+
+- Frontend, shared and tools 456/456 (the old layout's three tests
+  replaced by two for the rows and the row rule); lint; build; browser
+  checks 722/722 (Website 326), twice. The photo check of the browser
+  checks now also asks that the photos of a row are level; a photo in a
+  row must show its whole shape (only a service's opening photo, and the
+  team's group photo at the window's height, may be trimmed).
+- Looked at as a visitor in a separate headless browser on the owner's
+  running development site (no login), with screenshots while scrolling
+  at 1440, 1920, 768 and 390 px: Modular Kitchen, Closet, Vanity,
+  Official / Store Installations, Interior Fit-out, System Door Fronts,
+  Hardware & Accessories, Meet the Team and the home Services tiles; no
+  sideways scrolling, no broken picture, no script error, no photo in a
+  row cropped (measured: each picture's box against its own shape). The
+  admin Website page's picture of the Services section shows the level
+  tiles too.
+
+### Not done, not verified
+
+- Not seen on a real phone, Safari or Firefox.
 
 ## Next steps
+
+- **2026-12-25 (night):** the pages of their own (services, materials,
+  the team) and the home Services tiles are made clean and level at the
+  owner's request (see "Services, Materials and the team made clean and
+  level"); committed and pushed. Next, only when the owner asks: A046, a
+  description for Interior Fit-out.
 
 - **2026-12-25 (night):** W6, more places for the website's own
   pictures and words, is built and tested on this PC (see "More places
@@ -6073,8 +6157,8 @@ never saw the password or the session):
   expected, the owner's "yes, open the window and run the database
   change"); committed and pushed (`068008d`). 12 photos are published
   in the new places since 21:34 PHT at the owner's request (A046 held
-  back). Next, only when the owner asks: A046, a description for
-  Interior Fit-out, a commit of this record.
+  back); the record committed and pushed (`69655a3`). Next, only when
+  the owner asks: A046, a description for Interior Fit-out.
 - **2026-12-25 (night):** project films ("Watch the film") are built,
   the database script P5 is on the shared database since about 01:23
   PHT, and the films of Joie, Azure Form Pilates Studio and Matcha

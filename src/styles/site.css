@@ -1175,7 +1175,7 @@ html body .bw-site.s1 .sh16 { border-top: 1px solid var(--hl); padding-top: 26px
   html body .bw-site.s1 .ab17 h2 { font-size: clamp(38px, 4.4vw, 66px); line-height: 1.04; }
 }
 @media (min-width: 901px) {
-  html body .bw-site.s1 .sv16 { grid-auto-rows: auto; gap: 60px 32px; padding-bottom: 76px; }
+  html body .bw-site.s1 .sv16 { grid-auto-rows: auto; gap: 64px 32px; }
   html body .bw-site.s1 .svc16 { background: none; border: 0; }
   html body .bw-site.s1 .svc16::before { content: none; }
   html body .bw-site.s1.js .svc16.fx.in:hover, html body .bw-site.s1.js .svc16.fx.in:focus-within { transform: none; box-shadow: none; }
@@ -1186,8 +1186,6 @@ html body .bw-site.s1 .sh16 { border-top: 1px solid var(--hl); padding-top: 26px
   html body .bw-site.s1 .svc16 p { max-width: 29em; margin-bottom: 14px; }
   html body .bw-site.s1 #services .also { margin-top: 8px; }
 }
-@media (min-width: 1001px) { html body .bw-site.s1 .svc16:nth-child(3n+2) { top: 76px; } }
-@media (min-width: 901px) and (max-width: 1000px) { html body .bw-site.s1 .svc16:nth-child(2n) { top: 76px; } }
 @media (min-width: 901px) {
   html body .bw-site.s1 .rv17 .rc { background: none; border: 0; border-top: 1px solid var(--hl); }
   html body .bw-site.s1 .rv17 .rc:hover { box-shadow: none; border-color: var(--br); }
@@ -1225,7 +1223,7 @@ html body .bw-site .sa27:hover .lk2 { color: var(--tp2); gap: 18px; }
 html body .bw-site.mo24 .al27.fx.in .im27 { animation: r24blind 1.15s cubic-bezier(.3,.6,.2,1) calc(var(--gi, 0) * .12s + .1s) backwards; }
 html body .bw-site.mo24 .al27.fx.in .bd27 { animation: r24up .8s cubic-bezier(.2,.7,.2,1) calc(var(--gi, 0) * .12s + .4s) backwards; }
 html body .bw-site.mo24 .al27.fx.in .im27 img { animation: r27drift 12s ease-in-out calc(var(--gi, 0) * -2.6s) infinite alternate; }
-@media (min-width: 901px) { html body .bw-site.s1 .sv16 { padding-bottom: 128px; } }
+@media (min-width: 901px) { html body .bw-site.s1 .sv16 { padding-bottom: 104px; } }
 @media (min-width: 901px) and (max-width: 1000px) { html body .bw-site .ag27 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 32px; } }
 @media (max-width: 900px) {
   html body .bw-site .al27 { margin-top: 28px; padding-top: 20px; }
@@ -1583,21 +1581,10 @@ html body .bw-site dialog.fv19 .st19 figure { grid-column: 2; padding-bottom: 24
     its width / height, is set once it has loaded). The photo rules are in
     src/site/detailPages.js.  */
 
-/* The home page's service tiles take the shape of their photo and say how
-   many pictures the service's page has. */
+/* The home page's service tiles: the same upright frame (4:5) for all six,
+   in level rows (owner, 2026-12-25), and how many pictures the service's
+   page has. */
 html body .bw-site .svc16 .im16 { position: relative; }
-@media (min-width: 901px) {
-  html body .bw-site.s1 .svc16[data-shape="wide"] .im16 { aspect-ratio: 4 / 3; }
-  html body .bw-site.s1 .svc16[data-shape="square"] .im16 { aspect-ratio: 1 / 1; }
-  /* A shorter tile keeps its link under its text instead of at the row's
-     foot, and its click area ends where the tile does. */
-  html body .bw-site.s1 .svc16 { align-self: start; }
-}
-/* The tile under a shorter one moves up into the room it leaves (--pull3,
-   --pull2: column widths, from tilePulls in src/site/detailPages.js; a
-   percentage margin is a share of the column's width). */
-@media (min-width: 1001px) { html body .bw-site.s1 .svc16 { margin-top: calc(var(--pull3, 0) * -100%); } }
-@media (min-width: 901px) and (max-width: 1000px) { html body .bw-site.s1 .svc16 { margin-top: calc(var(--pull2, 0) * -100%); } }
 html body .bw-site .pc29 { position: absolute; z-index: 2; right: 12px; top: 12px; padding: 7px 9px; background: rgba(12,10,9,.8); color: #d9d1c7; font: 600 10.5px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
 @media (max-width: 620px) {
   html body .bw-site .pc29 { top: auto; right: auto; left: 8px; bottom: 8px; padding: 6px 7px; font-size: 9.5px; letter-spacing: .1em; }
@@ -1618,17 +1605,16 @@ html body .bw-site .dp-ct { font: 600 11.5px/1.4 var(--body); letter-spacing: .1
 html body .bw-site .dp-msg { padding: 72px 0 150px; }
 html body .bw-site .dp-msg h1 { font-size: clamp(40px, 5vw, 72px); line-height: 1.04; margin-top: 18px; }
 
-/* The opening: the way back, the number, the title, the words and the
-   first photo. A wide first photo lies under the words, almost the page's
-   width and set to the right; an upright or square one stands beside them. */
-html body .bw-site .dp-op { padding: 60px 0 112px; }
+/* The opening: the way back, the number, the title and the words beside
+   the first photo. The photo sits in the same upright frame (4:5) on every
+   service, framed on its part to keep in view; full screen shows it whole. */
+html body .bw-site .dp-op { padding: 56px 0 104px; }
 html body .bw-site .dp-op .g { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 32px; align-items: end; }
-html body .bw-site .dp-op .tx { grid-column: 1 / span 5; min-width: 0; padding-bottom: 6px; container-type: inline-size; }
+html body .bw-site .dp-op .tx { grid-column: 1 / span 5; min-width: 0; padding-bottom: 46px; container-type: inline-size; }
 html body .bw-site .dp-op .ld { grid-column: 7 / -1; }
-html body .bw-site .dp-op[data-shape="wide"] .tx { grid-column: 1 / span 8; }
-html body .bw-site .dp-op[data-shape="wide"] .ld { grid-column: 2 / -1; margin-top: 64px; }
+html body .bw-site .dp-op .ld .dp-fr { aspect-ratio: 4 / 5; max-height: calc(100svh - 150px); }
 html body .bw-site .dp-op .crumb { margin: 0; }
-html body .bw-site .dp-num { display: block; margin: 30px 0 4px; font: 400 clamp(84px, 10vw, 150px)/.82 var(--head); letter-spacing: .02em; color: transparent; -webkit-text-stroke: 1px rgba(var(--tpc), .55); user-select: none; }
+html body .bw-site .dp-num { display: block; margin: 30px 0 .17em; font: 400 clamp(84px, 10vw, 150px)/.82 var(--head); letter-spacing: .02em; color: transparent; -webkit-text-stroke: 1px rgba(var(--tpc), .55); user-select: none; }
 /* The title is made small enough for its longest word (--lw letters, set
    by the page) to fit the column whole; overflow-wrap is only the last
    resort for a word too long even at the smallest size. */
@@ -1638,42 +1624,44 @@ html body .bw-site .dp-op .dp-ct { margin-top: 22px; }
 html body .bw-site .dp-act { display: flex; align-items: center; gap: 16px 26px; flex-wrap: wrap; margin-top: 34px; }
 html body .bw-site .dp-act .dp-ct { margin: 0; }
 
-/* One photo: its own shape, at most about the window's height; under it its
-   number and its description. Set to the right, the photo and its caption
-   move to the right together. */
+/* One photo and, under it, its number and its description. In a row it
+   has its own shape (--ar, width / height) at the row's height; an opening
+   photo fills its frame. A row that would be higher than 720 px or the
+   window (--cap) is made narrower instead and ends before the column's
+   right edge, so its photos stay whole. */
 html body .bw-site .dp-ph { margin: 0; min-width: 0; }
-html body .bw-site .dp-fr { position: relative; display: block; width: 100%; max-width: min(100%, calc(84svh * var(--ar, 99))); padding: 0; border: 0; background: #0b0a09; cursor: zoom-in; }
-html body .bw-site .dp-fr img { display: block; width: 100%; height: auto; transition: opacity .3s; }
-html body .bw-site .dp-fr:hover img { opacity: .88; }
+html body .bw-site .dp-fr { position: relative; display: block; width: 100%; padding: 0; border: 0; overflow: hidden; background: #0b0a09; cursor: zoom-in; }
+html body .bw-site .dp-fr img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .9s cubic-bezier(.2,.6,.2,1), opacity .3s; }
+html body .bw-site .dp-fr:hover img { transform: scale(1.025); }
 html body .bw-site .dp-fr:focus-visible { outline: 2px solid var(--tp2); outline-offset: 4px; }
-html body .bw-site .dp-ph figcaption { display: flex; justify-content: flex-start; gap: 14px; align-items: baseline; padding-top: 0; max-width: min(100%, calc(84svh * var(--ar, 99))); margin-top: 14px; font-size: 14px; line-height: 1.55; color: var(--mu); }
+html body .bw-site .dp-ph figcaption { display: flex; justify-content: flex-start; gap: 12px; align-items: baseline; margin-top: 13px; font-size: 13.5px; line-height: 1.5; color: var(--mu); }
 html body .bw-site .dp-n { flex: none; font: 600 11px/1 var(--body); letter-spacing: .16em; color: var(--lb); }
 html body .bw-site .dp-c { color: var(--soft); max-width: 44em; }
-html body .bw-site .dp-op .ld :is(.dp-fr, figcaption),
-html body .bw-site .dp-ph[data-side="r"]:is([data-kind="wide"], [data-kind="solo"]) :is(.dp-fr, figcaption),
-html body .bw-site .dp-ph[data-kind="pair-b"] :is(.dp-fr, figcaption) { margin-left: auto; }
 
-/* The sheet of the further photos. */
-html body .bw-site .dp-ps { padding: 0 0 132px; }
-html body .bw-site .dp-sh { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 96px 32px; align-items: start; }
-html body .bw-site .dp-ph[data-kind="wide"] { grid-column: 1 / span 10; }
-html body .bw-site .dp-ph[data-kind="wide"][data-side="r"] { grid-column: 3 / -1; }
-html body .bw-site .dp-ph[data-kind="pair-a"] { grid-column: 1 / span 6; }
-html body .bw-site .dp-ph[data-kind="pair-b"] { grid-column: 7 / -1; margin-top: 140px; }
-html body .bw-site .dp-ph[data-kind="pair-a"][data-side="r"] { margin-top: 140px; }
-html body .bw-site .dp-ph[data-kind="pair-b"][data-side="r"] { margin-top: 0; }
-html body .bw-site .dp-ph[data-kind="solo"] { grid-column: 2 / span 6; }
-html body .bw-site .dp-ph[data-kind="solo"][data-side="r"] { grid-column: 6 / span 6; }
+/* The further photos: level rows that fill the column (photoRows in
+   src/site/detailPages.js; --gap from the row rule). The sheet keeps its
+   room until every photo's shape is known, so nothing jumps. */
+html body .bw-site .dp-ps { padding: 0 0 128px; }
+html body .bw-site .dp-sh { --cap: min(720px, calc(100svh - 110px)); display: flex; flex-direction: column; gap: 46px; min-height: 50vh; }
+html body .bw-site .dp-sh[data-ready] { min-height: 0; }
+html body .bw-site .dp-row { display: flex; gap: var(--gap, 16px); align-items: flex-start; max-width: calc(var(--cap) * var(--sum, 9) + var(--gap, 16px) * (var(--n, 1) - 1)); }
+html body .bw-site .dp-row .dp-fr { aspect-ratio: var(--ar, 1.5); max-height: var(--cap); }
+html body .bw-site .dp-row figcaption { padding-right: 18px; }
 
-/* Headings of the parts after the photos, and the lists of links. */
-html body .bw-site .dp :is(.dp-mx, .dp-pj, .dp-nx) .g { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
-html body .bw-site .dp :is(.dp-mx, .dp-pj) .dh { grid-column: 1 / span 5; }
-html body .bw-site .dp :is(.dp-mx, .dp-pj) .g > :last-child { grid-column: 7 / -1; }
+/* Headings of the parts after the photos, and the lists of links, each
+   with a small picture of where it leads. */
+html body .bw-site .dp :is(.dp-mx .g, .dp-pj .g, .dp-all) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
+html body .bw-site .dp :is(.dp-mx, .dp-pj, .dp-all) .dh { grid-column: 1 / span 5; }
+html body .bw-site .dp :is(.dp-mx .g, .dp-pj .g, .dp-all) > :last-child { grid-column: 7 / -1; }
 html body .bw-site .dp .dh h2 { font-size: clamp(34px, 3.6vw, 54px); line-height: 1.05; margin: 22px 0 18px; }
 html body .bw-site .dp .dh p { color: var(--soft); max-width: 28em; }
 html body .bw-site .dp .dh .lk2 { margin-top: 10px; }
 html body .bw-site .dp-ix { border-top: 1px solid var(--hl); }
-html body .bw-site .dp-ix a { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto 24px; gap: 18px; align-items: baseline; padding: 22px 0; border-bottom: 1px solid var(--ln); text-decoration: none; color: var(--tx); transition: color .25s; }
+html body .bw-site .dp-ix a { display: grid; grid-template-columns: 76px 40px minmax(0, 1fr) auto 24px; gap: 18px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--ln); text-decoration: none; color: var(--tx); transition: color .25s; }
+html body .bw-site .dp-ix .th { display: grid; place-items: center; width: 76px; aspect-ratio: 4 / 3; overflow: hidden; background: #0b0a09; }
+html body .bw-site .dp-ix .th img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .7s cubic-bezier(.2,.6,.2,1); }
+html body .bw-site .dp-ix .th b { font: 400 24px/1 var(--head); color: transparent; -webkit-text-stroke: 1px rgba(var(--tpc), .5); }
+html body .bw-site .dp-ix a:hover .th img { transform: scale(1.07); }
 html body .bw-site .dp-ix .n { font: 600 11.5px/1 var(--body); letter-spacing: .16em; color: var(--lb); }
 html body .bw-site .dp-ix .t { font: 400 clamp(21px, 1.9vw, 27px)/1.2 var(--head); }
 html body .bw-site .dp-ix .c { font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--mu); white-space: nowrap; }
@@ -1681,6 +1669,7 @@ html body .bw-site .dp-ix .a { color: var(--tp); transition: transform .3s; }
 html body .bw-site .dp-ix a:hover { color: var(--tp2); }
 html body .bw-site .dp-ix a:hover .a { transform: translateX(6px); }
 html body .bw-site .dp-ix a[aria-current] { color: var(--mu); }
+html body .bw-site .dp-ix a[aria-current] .th { opacity: .45; }
 html body .bw-site .dp-ix a[aria-current] .a { visibility: hidden; }
 html body .bw-site .dp-ix a:focus-visible, html body .bw-site .dp-pj .pl a:focus-visible, html body .bw-site .dm-ix a:focus-visible { outline: 2px solid var(--tp2); outline-offset: 2px; }
 
@@ -1693,57 +1682,64 @@ html body .bw-site .dp-pj .pl i { grid-column: 2; grid-row: 1 / span 2; align-se
 html body .bw-site .dp-pj .pl a:hover strong { color: var(--tp2); }
 html body .bw-site .dp-pj .pl a:hover i { transform: translateX(6px); }
 
-/* The next service, large, beside the list of all of them. */
+/* The next service: its number and name beside its photo, in the same
+   upright frame (4:5) as the opening; all services under it. */
 html body .bw-site .dp-nx { border-top: 1px solid var(--ln); }
-html body .bw-site .dp-nx .g > :first-child { grid-column: 1 / span 6; }
-html body .bw-site .dp-nx .g > :last-child { grid-column: 8 / -1; }
-html body .bw-site .dp-nx .nx { display: block; text-decoration: none; color: var(--tx); }
-html body .bw-site .dp-nx .nx strong { display: block; margin-top: 24px; font: 400 clamp(40px, 5vw, 78px)/1.02 var(--head); transition: color .3s; overflow-wrap: anywhere; }
-html body .bw-site .dp-nx .nx strong span { display: inline-block; color: var(--tp); transition: transform .35s; }
-html body .bw-site .dp-nx .nx:hover strong { color: var(--tp2); }
+html body .bw-site .dp-nx .nx { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 32px; align-items: center; text-decoration: none; color: var(--tx); }
+html body .bw-site .dp-nx .nx .im { grid-column: 9 / -1; grid-row: 1; position: relative; display: block; overflow: hidden; aspect-ratio: 4 / 5; background: #0b0a09; }
+html body .bw-site .dp-nx .nx .im img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s cubic-bezier(.2,.6,.2,1); }
+html body .bw-site .dp-nx .nx .tt { grid-column: 1 / span 7; grid-row: 1; min-width: 0; }
+html body .bw-site .dp-nx .nx strong { display: block; margin-top: 22px; font: 400 clamp(44px, 5.4vw, 84px)/1.02 var(--head); overflow-wrap: anywhere; transition: color .3s; }
+html body .bw-site .dp-nx .nx strong span { display: inline-block; color: var(--tp2); transition: transform .35s; }
+html body .bw-site .dp-nx .nx .dp-ct { display: block; margin-top: 18px; }
+html body .bw-site .dp-nx .nx:hover .im img { transform: scale(1.035); }
 html body .bw-site .dp-nx .nx:hover strong span { transform: translateX(10px); }
 html body .bw-site .dp-nx .nx:focus-visible { outline: 2px solid var(--tp2); outline-offset: 6px; }
+html body .bw-site .dp-nx .nx .bw-sample { z-index: 3; }
+html body .bw-site .dp-all { margin-top: 112px; }
 
 /* A material group: beside the words, the list of its materials; a
-   material with photos is a chapter (its words stay in view while its
-   photos pass, photos left and right in turn); the others are lines. */
+   material with photos is a chapter (its words on the left stay in view
+   while its photos pass in level rows on the right, the same in every
+   chapter); the others are lines. */
 html body .bw-site .dm-op { padding-bottom: 96px; border-bottom: 1px solid var(--ln); }
-html body .bw-site .dm-op .tx { grid-column: 1 / span 6; }
-html body .bw-site .dm-op .dm-ix { grid-column: 8 / -1; border-top: 1px solid var(--hl); }
+html body .bw-site .dm-op .tx { grid-column: 1 / span 6; padding-bottom: 6px; }
+html body .bw-site .dm-op .dm-ix { grid-column: 7 / -1; border-top: 1px solid var(--hl); }
 html body .bw-site .dm-ix a { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: baseline; padding: 15px 0; border-bottom: 1px solid var(--ln); text-decoration: none; color: var(--soft); font-size: 16px; transition: color .2s; }
 html body .bw-site .dm-ix a:hover { color: var(--tx); }
 html body .bw-site .dm-ix .n { font: 600 11px/1 var(--body); letter-spacing: .16em; color: var(--lb); }
 html body .bw-site .dm-ix .c { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--gd); white-space: nowrap; }
-html body .bw-site .dm-ch { padding: 112px 0; border-bottom: 1px solid var(--ln); scroll-margin-top: 90px; }
+html body .bw-site .dm-ch { padding: 104px 0; border-bottom: 1px solid var(--ln); scroll-margin-top: 90px; }
 html body .bw-site .dm-ch .g { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
-html body .bw-site .dm-ch .tx { grid-column: 1 / span 4; grid-row: 1; position: sticky; top: 120px; min-width: 0; }
-html body .bw-site .dm-ch .dm-ph { grid-column: 6 / -1; grid-row: 1; min-width: 0; }
-html body .bw-site .dm-ch[data-side="r"] .tx { grid-column: 9 / -1; }
-html body .bw-site .dm-ch[data-side="r"] .dm-ph { grid-column: 1 / span 7; }
+html body .bw-site .dm-ch .tx { grid-column: 1 / span 5; grid-row: 1; position: sticky; top: 120px; min-width: 0; }
+html body .bw-site .dm-ch .dm-ph { grid-column: 7 / -1; grid-row: 1; min-width: 0; }
+html body .bw-site .dm-ch .dp-sh { min-height: 30vh; }
+html body .bw-site .dm-ch .dp-sh[data-ready] { min-height: 0; }
 html body .bw-site .dm-ch .n { display: block; font: 400 64px/.9 var(--head); color: transparent; -webkit-text-stroke: 1px rgba(var(--tpc), .55); user-select: none; }
 html body .bw-site .dm-ch h2 { font-size: clamp(32px, 3.2vw, 48px); line-height: 1.08; margin: 22px 0 12px; }
 html body .bw-site .dm-ch .nt { color: var(--soft); font-size: 16px; margin-bottom: 16px; }
 html body .bw-site .dm-ch .dp-ct { margin-bottom: 20px; }
-html body .bw-site .dm-ch .mr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 24px; margin-top: 40px; }
 html body .bw-site .dm-rows { padding: 64px 0; border-bottom: 1px solid var(--ln); }
 html body .bw-site .dm-rows ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 32px; }
-html body .bw-site .dm-rows li { grid-column: 2 / span 10; display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 18px; align-items: baseline; padding: 20px 0; border-top: 1px solid var(--ln); scroll-margin-top: 90px; }
+html body .bw-site .dm-rows li { grid-column: 1 / -1; display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 18px; align-items: baseline; padding: 20px 0; border-top: 1px solid var(--ln); scroll-margin-top: 90px; }
 html body .bw-site .dm-rows li:last-child { border-bottom: 1px solid var(--ln); }
 html body .bw-site .dm-rows .n { font: 600 11.5px/1 var(--body); letter-spacing: .16em; color: var(--lb); }
 html body .bw-site .dm-rows .t { font: 400 clamp(20px, 1.8vw, 26px)/1.25 var(--head); color: var(--tx); }
 html body .bw-site .dm-rows .lk2 { font-size: 11.5px; padding: 6px 0; white-space: nowrap; }
 /* A group's own pictures (W6) sit between the opening and the chapters,
    spaced and divided like a chapter. */
-html body .bw-site .dm-ps { padding: 112px 0; border-bottom: 1px solid var(--ln); }
+html body .bw-site .dm-ps { padding: 104px 0; border-bottom: 1px solid var(--ln); }
 
-/* The team: the title and the team's words over the group photo at the
-   page's width, the further pictures as a sheet, the values to close. */
-html body .bw-site .tm-op { padding: 60px 0 112px; }
+/* The team: the title and the team's words over the group photo across the
+   page's column (in its own shape, at most about the window's height), the
+   further pictures in level rows, the values to close. */
+html body .bw-site .tm-op { padding: 60px 0 96px; }
 html body .bw-site .tm-op .top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px 64px; align-items: end; margin-bottom: 56px; }
 html body .bw-site .tm-op .crumb { margin: 0 0 28px; }
 html body .bw-site .tm-op .tt { min-width: 0; container-type: inline-size; }
 html body .bw-site .tm-op h1 { font-size: max(34px, min(clamp(48px, 6.6vw, 104px), calc(100cqi / (var(--lw, 8) * .56)))); line-height: 1; margin-top: 20px; overflow-wrap: anywhere; }
 html body .bw-site .tm-op .top > p { color: var(--soft); font-size: clamp(17px, 1.4vw, 20px); line-height: 1.6; max-width: 26em; }
+html body .bw-site .tm-op .ld .dp-fr { aspect-ratio: var(--ar, 1.5); max-height: calc(100svh - 140px); }
 html body .bw-site .tm-vl .dh { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 20px 64px; align-items: start; margin-bottom: 72px; }
 html body .bw-site .tm-vl .mt { margin: 0; max-width: 22em; font: 400 clamp(28px, 3vw, 44px)/1.2 var(--head); color: var(--tx); }
 html body .bw-site .tm-vl .vl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 48px 40px; }
@@ -1760,38 +1756,46 @@ html body .bw-site .tm-vl .bk { margin-top: 64px; }
 @media (max-width: 900px) {
   html body .bw-site .dp-msg { padding: 44px 0 96px; }
   html body .bw-site :is(.dp-op, .tm-op) { padding: 36px 0 64px; }
-  html body .bw-site .dp-op .g, html body .bw-site .dp :is(.dp-mx, .dp-pj, .dp-nx) .g, html body .bw-site .dm-ch .g { grid-template-columns: minmax(0, 1fr); row-gap: 36px; }
-  html body .bw-site .dp-op .g > *, html body .bw-site .dp-op[data-shape] :is(.tx, .ld), html body .bw-site .dp :is(.dp-mx, .dp-pj, .dp-nx) .g > :nth-child(n), html body .bw-site .dm-ch .g > *, html body .bw-site .dm-ch[data-side] :is(.tx, .dm-ph) { grid-column: 1 / -1; grid-row: auto; }
-  html body .bw-site .dp-op[data-shape] .ld { margin-top: 4px; }
+  html body .bw-site .dp-op .g, html body .bw-site .dp :is(.dp-mx .g, .dp-pj .g, .dp-all), html body .bw-site .dm-ch .g { grid-template-columns: minmax(0, 1fr); row-gap: 36px; }
+  html body .bw-site .dp-op .g > *, html body .bw-site .dp :is(.dp-mx .g, .dp-pj .g, .dp-all) > :nth-child(n), html body .bw-site .dm-ch .g > * { grid-column: 1 / -1; grid-row: auto; }
+  html body .bw-site .dp-op .tx { padding-bottom: 0; }
+  html body .bw-site .dp-op .ld .dp-fr { max-height: 78svh; }
   html body .bw-site .dp-num { margin-top: 24px; font-size: 76px; }
   html body .bw-site .dp-op h1 { font-size: max(30px, min(clamp(38px, 10.5vw, 56px), calc(100cqi / (var(--lw, 8) * .56)))); margin-bottom: 20px; }
   html body .bw-site .dp-ps { padding-bottom: 72px; }
-  html body .bw-site .dp-sh { grid-template-columns: minmax(0, 1fr); gap: 52px; }
-  html body .bw-site .dp-sh .dp-ph[data-kind][data-side] { grid-column: 1 / -1; margin-top: 0; }
-  html body .bw-site .dp-fr, html body .bw-site .dp-ph figcaption { max-width: min(100%, calc(78svh * var(--ar, 99))); }
-  html body .bw-site .dp-ph[data-kind][data-side] :is(.dp-fr, figcaption), html body .bw-site .dp-op .ld :is(.dp-fr, figcaption) { margin-left: 0; }
-  html body .bw-site .dp-ix a { grid-template-columns: 40px minmax(0, 1fr) 20px; gap: 6px 12px; padding: 18px 0; }
-  html body .bw-site .dp-ix .c { grid-column: 2; grid-row: 2; }
+  html body .bw-site .dp-sh { gap: 30px; }
+  html body .bw-site .dp-sh { --cap: 78svh; }
+  html body .bw-site .dp-ph figcaption { gap: 10px; margin-top: 10px; font-size: 13px; }
+  html body .bw-site .dp-ix a { grid-template-columns: 64px minmax(0, 1fr) 20px; gap: 4px 14px; padding: 12px 0; }
+  html body .bw-site .dp-ix .th { width: 64px; grid-row: 1 / span 2; }
+  html body .bw-site .dp-ix .n { display: none; }
+  html body .bw-site .dp-ix .t { align-self: end; }
+  html body .bw-site .dp-ix .c { grid-column: 2; grid-row: 2; align-self: start; }
   html body .bw-site .dp-ix .a { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+  html body .bw-site .dp-nx .nx { grid-template-columns: minmax(0, 1fr); row-gap: 24px; }
+  html body .bw-site .dp-nx .nx .im { grid-column: 1; grid-row: 1; aspect-ratio: 1 / 1; max-height: 62svh; }
+  html body .bw-site .dp-nx .nx .tt { grid-column: 1; grid-row: 2; }
+  html body .bw-site .dp-nx .nx strong { font-size: clamp(34px, 9.5vw, 46px); margin-top: 12px; }
+  html body .bw-site .dp-all { margin-top: 64px; }
   html body .bw-site .dm-op .dm-ix { margin-top: 8px; }
   html body .bw-site .dm-ch { padding: 64px 0; }
   html body .bw-site .dm-ps { padding: 64px 0; }
   html body .bw-site .dm-ch .tx { position: static; }
   html body .bw-site .dm-ch .n { font-size: 52px; }
-  html body .bw-site .dm-ch .mr { grid-template-columns: minmax(0, 1fr); gap: 36px; margin-top: 36px; }
   html body .bw-site .dm-rows { padding: 40px 0; }
   html body .bw-site .dm-rows ul { grid-template-columns: minmax(0, 1fr); }
   html body .bw-site .dm-rows li { grid-column: 1 / -1; grid-template-columns: 40px minmax(0, 1fr); gap: 4px 12px; }
   html body .bw-site .dm-rows .lk2 { grid-column: 2; justify-self: start; }
   html body .bw-site .tm-op .top, html body .bw-site .tm-vl .dh { grid-template-columns: minmax(0, 1fr); margin-bottom: 36px; }
   html body .bw-site .tm-op h1 { font-size: max(30px, min(clamp(42px, 11.5vw, 64px), calc(100cqi / (var(--lw, 8) * .56)))); }
+  html body .bw-site .tm-op .ld .dp-fr { max-height: 70svh; }
   html body .bw-site .tm-vl .vl { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   html body .bw-site .tm-vl .L { font-size: 64px; }
   html body .bw-site .tm-vl .bk { margin-top: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html body .bw-site :is(.dp-fr img, .dp-ix .a, .dp-pj .pl i, .dp-nx .nx strong span, .abt .tl29 img) { transition: none; }
-  html body .bw-site :is(.dp-ix a:hover .a, .dp-pj .pl a:hover i, .dp-nx .nx:hover strong span, .abt .tl29:hover img) { transform: none; }
+  html body .bw-site :is(.dp-fr img, .dp-ix .a, .dp-ix .th img, .dp-pj .pl i, .dp-nx .nx strong span, .dp-nx .nx .im img, .abt .tl29 img) { transition: none; }
+  html body .bw-site :is(.dp-fr:hover img, .dp-ix a:hover .a, .dp-ix a:hover .th img, .dp-pj .pl a:hover i, .dp-nx .nx:hover strong span, .dp-nx .nx:hover .im img, .abt .tl29:hover img) { transform: none; }
 }
 /* Where the closing band follows a part on the same ground, a fine line
    parts them. */

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { builtInPageContent } from '../data/sitePageContent.js'
 import {
-  countText, furtherHasPage, furtherSlugs, longestWord, tilePulls, photoShape, relatedProjects, sheetLayout, slugOf, slugsOf,
+  countText, furtherHasPage, furtherSlugs, longestWord, photoRows, relatedProjects, rowRule, slugOf, slugsOf,
 } from './detailPages.js'
 
 test('a title becomes an address part', () => {
@@ -54,36 +54,40 @@ test('a further service has a page once it has a description or further pictures
   assert.ok(services.other_descriptions.every((description) => !furtherHasPage(description, 0)))
 })
 
-test('a photo shape comes from its size', () => {
-  assert.equal(photoShape(2400, 1600), 'wide')
-  assert.equal(photoShape(1600, 2400), 'tall')
-  assert.equal(photoShape(1500, 1500), 'square')
-  assert.equal(photoShape(1100, 1000), 'square')
-  assert.equal(photoShape(1130, 1000), 'wide')
-  assert.equal(photoShape(0, 100), null)
-  assert.equal(photoShape(undefined, undefined), null)
+test('photos are grouped, in order, into rows that fill the width', () => {
+  assert.deepEqual(photoRows([], 1000, { target: 300 }), [])
+  assert.deepEqual(photoRows([1.5], 0, { target: 300 }), [])
+  // Six 3:2 photos, about three per row on a wide screen.
+  const six = photoRows([1.5, 1.5, 1.5, 1.5, 1.5, 1.5], 1200, { target: 1200 / 2.9, gap: 16, max: 3 })
+  assert.deepEqual(six.map((row) => row.items), [[0, 1], [2, 3], [4, 5]])
+  assert.equal(six[0].height, Math.round(((1200 - 16) / 3) * 10) / 10)
+  // Every photo once, in its order, and no row above the limit.
+  const mixed = [1.5, 0.75, 0.58, 0.77, 1, 1.33, 2.39, 0.67, 1.24, 0.8]
+  const rows = photoRows(mixed, 1240, { target: 1240 / 2.9, gap: 16, max: 3 })
+  assert.deepEqual(rows.flatMap((row) => row.items), mixed.map((_, index) => index))
+  assert.ok(rows.every((row) => row.items.length >= 1 && row.items.length <= 3))
+  // The rows stay near the target, the last one too.
+  assert.ok(rows.every((row) => row.height > 1240 / 2.9 * 0.6 && row.height < 1240 / 2.9 * 1.5), JSON.stringify(rows))
+  // Each row fills the width: its photos at its height plus the gaps.
+  for (const row of rows) {
+    const used = row.items.reduce((total, index) => total + mixed[index] * row.height, 0) + 16 * (row.items.length - 1)
+    assert.ok(Math.abs(used - 1240) < row.items.length, `${used}`)
+  }
+  // On a phone: a wide photo alone, two upright ones side by side, and an
+  // upright one left over beside its neighbour rather than alone and very tall.
+  const phone = photoRows([1.5, 0.75, 0.75, 1.33, 0.67], 350, { target: 350 / 1.45, gap: 8, max: 2 })
+  assert.deepEqual(phone.map((row) => row.items), [[0], [1, 2], [3, 4]])
+  // A photo that would be a sliver beside another stands alone instead.
+  const kept = photoRows([1.5, 0.75, 0.75, 1.33, 0.67], 350, { target: 350 / 1.45, gap: 8, max: 2, narrow: 140 })
+  assert.deepEqual(kept.map((row) => row.items), [[0], [1, 2], [3], [4]])
+  // Unknown ratios count as square.
+  assert.deepEqual(photoRows([undefined, null, Number.NaN], 900, { target: 450, max: 2 }).flatMap((row) => row.items), [0, 1, 2])
 })
 
-test('the sheet gives wide photos a row and pairs the others', () => {
-  assert.deepEqual(sheetLayout([]), [])
-  assert.deepEqual(sheetLayout(['wide', 'tall', 'tall', 'wide', 'square']), [
-    { kind: 'wide', side: 'l' },
-    { kind: 'pair-a', side: 'r' },
-    { kind: 'pair-b', side: 'r' },
-    { kind: 'wide', side: 'l' },
-    { kind: 'solo', side: 'r' },
-  ])
-  // An upright photo before a wide one stands on its own; unknown shapes
-  // count as square.
-  assert.deepEqual(sheetLayout(['tall', 'wide', null, undefined]), [
-    { kind: 'solo', side: 'l' },
-    { kind: 'wide', side: 'r' },
-    { kind: 'pair-a', side: 'l' },
-    { kind: 'pair-b', side: 'l' },
-  ])
-  // Every photo gets exactly one place.
-  const shapes = ['tall', 'tall', 'tall', 'wide', 'wide', 'square', 'tall', 'square']
-  assert.equal(sheetLayout(shapes).length, shapes.length)
+test('the row rule follows the width of the column', () => {
+  assert.deepEqual(rowRule(1240), { target: 1240 / 2.9, gap: 16, max: 3, narrow: 1240 * 0.15 })
+  assert.deepEqual(rowRule(700), { target: 700 / 2.1, gap: 14, max: 3, narrow: 700 * 0.22 })
+  assert.deepEqual(rowRule(350), { target: 350 / 1.45, gap: 8, max: 2, narrow: 350 * 0.4 })
 })
 
 const projects = [
@@ -129,18 +133,4 @@ test('a title names the length of its longest word', () => {
   assert.equal(longestWord('  Closet '), 6)
   assert.equal(longestWord(''), 1)
   assert.equal(longestWord(undefined), 1)
-})
-
-test('a tile under a shorter one is pulled up by the room that one leaves', () => {
-  const six = ['wide', 'tall', 'tall', 'tall', 'tall', 'wide']
-  // Three columns: Modular Kitchen (wide) is half a column shorter than its row.
-  assert.deepEqual(tilePulls(six, 3), [0, 0, 0, 0.5, 0, 0])
-  // Two columns: the tile under the kitchen is pulled up, and so is the one under it.
-  assert.deepEqual(tilePulls(six, 2), [0, 0, 0.5, 0, 0.5, 0])
-  // A square photo leaves a quarter; a row of the same shape leaves nothing.
-  assert.deepEqual(tilePulls(['square', 'tall', 'tall', 'tall'], 3), [0, 0, 0, 0.25])
-  assert.deepEqual(tilePulls(['wide', 'wide', 'wide', 'tall', 'tall', 'tall'], 3), [0, 0, 0, 0, 0, 0])
-  // Unknown shapes count as upright; one column moves nothing.
-  assert.deepEqual(tilePulls([undefined, null, 'tall', 'wide'], 3), [0, 0, 0, 0])
-  assert.deepEqual(tilePulls(six, 1), [0, 0, 0, 0, 0, 0])
 })

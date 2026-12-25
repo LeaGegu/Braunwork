@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import SampleTag from '../components/SampleTag.jsx'
 import { usePortfolio } from '../components/usePortfolio.js'
 import { portfolioFacts, portfolioProjectPath } from '../data/portfolio.js'
 import AskLink from '../site/AskLink.jsx'
@@ -23,15 +24,15 @@ import {
   useContentReady,
   useDetailHead,
   useMaterialGroups,
-  usePhotoShapes,
   useServicePages,
   viewerPhotos,
 } from '../site/useDetailContent.js'
 
-// The page of one service (/services/<name>): its title, its text and all
-// its pictures, each in its own shape with its description; the materials
-// it is made from, the published projects that show it, the other services
-// and the way to the inquiry form. The address comes from the service's
+// The page of one service (/services/<name>): its title and text beside
+// its first picture (the same frame for every service), then all its
+// further pictures in level rows, each whole with its description; the
+// materials it is made from, the published projects that show it, the next
+// service as a picture, all services, and the way to the inquiry form. The address comes from the service's
 // title in Website Management; an address that names no service says so.
 // A further service (one of the names after the six) has the same page
 // once it has a description or further pictures (W6): its name, its
@@ -49,7 +50,6 @@ function ServiceBody({ slug }) {
 
   const pictures = service?.pictures ?? []
   const [lead, ...rest] = pictures
-  const leadShape = usePhotoShapes([lead?.photo.src])[lead?.photo.src] ?? null
   const [viewing, setViewing] = useState(null)
 
   const crumb = <Crumb label={navLabel('services')} number={service?.number} to="/#services" />
@@ -75,7 +75,7 @@ function ServiceBody({ slug }) {
 
   return (
     <>
-      <section className="dp-op" data-shape={leadShape ?? 'wide'}>
+      <section className="dp-op">
         <div className="w g">
           <Fx className="tx" style={{ '--lw': longestWord(service.title) }}>
             {crumb}
@@ -147,16 +147,29 @@ function ServiceBody({ slug }) {
 
       {next && (
         <section className="sec dp-nx">
-          <div className="w g">
+          <div className="w">
             <Fx>
-              <Link className="nx" to={servicePath(next.slug)}>
-                <span className="kick">Next service</span>
-                <strong>{next.title} <span aria-hidden="true">→</span></strong>
+              <Link aria-label={`Next service: ${next.title}`} className="nx" to={servicePath(next.slug)}>
+                <span className="im">
+                  {next.photo && <img alt="" loading="lazy" src={next.photo.src} style={{ objectPosition: next.position }} />}
+                  <SampleTag compact photo={next.photo} />
+                </span>
+                <span className="tt">
+                  <span className="kick">Next service · {twoDigits(next.number)}</span>
+                  <strong>{next.title} <span aria-hidden="true">→</span></strong>
+                  {next.pictures.length > 1 && <span className="dp-ct">{countText(next.pictures.length, 'photograph')}</span>}
+                </span>
               </Link>
             </Fx>
-            <Fx d=".08s">
-              <ServiceIndex current={service.slug} list={list} />
-            </Fx>
+            <div className="g dp-all">
+              <Fx className="dh hb24">
+                <span className="kick">{navLabel('services')}</span>
+                <h2>All services</h2>
+              </Fx>
+              <Fx d=".08s">
+                <ServiceIndex current={service.slug} list={list} />
+              </Fx>
+            </div>
           </div>
         </section>
       )}

@@ -6,7 +6,7 @@ import { useMorePhotos, useSitePhotos } from '../components/useSitePhotos.js'
 import AskLink from '../site/AskLink.jsx'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
-import { countText, materialPath, servicePath, slugsOf, tilePulls } from '../site/detailPages.js'
+import { countText, materialPath, servicePath, slugsOf } from '../site/detailPages.js'
 import { useMotion } from '../site/motion.js'
 import { navLabel } from '../site/navItems.js'
 import {
@@ -15,7 +15,7 @@ import {
   materialPickFor,
   twoDigits,
 } from '../site/siteLogic.js'
-import { useFurtherServices, usePhotoShapes, useServiceList } from '../site/useDetailContent.js'
+import { useFurtherServices, useServiceList } from '../site/useDetailContent.js'
 
 // The photo spots are fixed by the layout (src/data/sitePhotoSpots.js);
 // titles and descriptions come from the Services and Materials content
@@ -23,8 +23,10 @@ import { useFurtherServices, usePhotoShapes, useServiceList } from '../site/useD
 // each service is one tile with its first picture, and leads to the
 // service's own page (/services/<name>, src/pages/ServicePage.jsx), where
 // all its pictures (the Photos document's services_more_N) are shown with
-// their descriptions. A tile's frame takes the shape of its photo (wide or
-// upright), so it never cuts away half of it. A material close-up can have
+// their descriptions. Every tile has the same upright frame and the tiles
+// stand in level rows (owner, 2026-12-25: clean, nothing set here and
+// there); the frame keeps the photo's part to keep in view, and the
+// service's page shows every photo whole. A material close-up can have
 // further pictures (materials_more_N): another click shows the next one;
 // each material group has its own page as well (/materials/<name>). Each
 // further service has a photo spot of its own (services_other), which shows
@@ -35,10 +37,6 @@ const columnDelays = ['0s', '.08s', '.16s']
 
 export function ServicesSection() {
   const { services, list: products } = useServiceList()
-  const shapes = usePhotoShapes(products.map((product) => product.photo?.src))
-  const tileShapes = products.map((product) => shapes[product.photo?.src])
-  const pulls3 = tilePulls(tileShapes, 3)
-  const pulls2 = tilePulls(tileShapes, 2)
   // Until a photo is published for it, each further service shows a
   // labelled sample photo that fits its name.
   const { list: further } = useFurtherServices(products.map((product) => product.title))
@@ -61,9 +59,7 @@ export function ServicesSection() {
               className={`svc16 bw-tile-${index + 1}`}
               d={columnDelays[index % 3]}
               data-service={product.title}
-              data-shape={shapes[product.photo.src] ?? undefined}
               key={index}
-              style={{ '--pull3': pulls3[index], '--pull2': pulls2[index] }}
             >
               <figure className="im16">
                 <img alt={product.photo.alt} loading="lazy" src={product.photo.src} style={{ objectPosition: product.position }} />

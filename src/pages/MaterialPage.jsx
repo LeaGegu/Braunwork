@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import AskLink from '../site/AskLink.jsx'
 import ClosingBand from '../site/ClosingBand.jsx'
-import { Crumb, DetailFrame, DetailMessage, DetailPhoto, MaterialIndex, PhotoSheet } from '../site/DetailParts.jsx'
+import { Crumb, DetailFrame, DetailMessage, MaterialIndex, PhotoSheet } from '../site/DetailParts.jsx'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
 import PhotoViewer from '../site/PhotoViewer.jsx'
@@ -21,15 +21,14 @@ import { useContentReady, useDetailHead, useMaterialGroups, viewerPhotos } from 
 // after the opening.
 
 // The materials of a group in page order: a chapter for each one with
-// photos (its photos on the left and right in turn), and the ones without
-// photos together in a short list.
+// photos (its words on the left, its photos in level rows beside them, the
+// same way in every chapter), and the ones without photos together in a
+// short list.
 function blocksOf(items) {
   const blocks = []
-  let chapters = 0
   items.forEach((item, index) => {
     if (item.swatch?.pictures.length) {
-      blocks.push({ kind: 'chapter', item, index, side: chapters % 2 === 0 ? 'l' : 'r' })
-      chapters += 1
+      blocks.push({ kind: 'chapter', item, index })
       return
     }
     const last = blocks[blocks.length - 1]
@@ -138,11 +137,10 @@ function MaterialBody({ slug }) {
             </section>
           )
         }
-        const { item, index, side } = block
+        const { item, index } = block
         const own = pictures.filter((picture) => picture.item === item)
-        const [first, ...more] = own
         return (
-          <article className="dm-ch" data-side={side} id={anchors[index]} key={anchors[index]}>
+          <article className="dm-ch" id={anchors[index]} key={anchors[index]}>
             <div className="w g">
               <Fx className="tx">
                 <span className="n">{twoDigits(index + 1)}</span>
@@ -154,25 +152,7 @@ function MaterialBody({ slug }) {
                 </AskLink>
               </Fx>
               <div className="dm-ph">
-                <DetailPhoto
-                  className="ld"
-                  number={numberOf.get(first)}
-                  onOpen={() => setViewing(numberOf.get(first) - 1)}
-                  picture={first}
-                />
-                {more.length > 0 && (
-                  <div className="mr">
-                    {more.map((picture) => (
-                      <DetailPhoto
-                        key={picture.photo.src}
-                        number={numberOf.get(picture)}
-                        onFail={fail}
-                        onOpen={() => setViewing(numberOf.get(picture) - 1)}
-                        picture={picture}
-                      />
-                    ))}
-                  </div>
-                )}
+                <PhotoSheet first={numberOf.get(own[0])} onFail={fail} onOpen={setViewing} pictures={own} />
               </div>
             </div>
           </article>
