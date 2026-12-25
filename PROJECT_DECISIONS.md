@@ -1460,3 +1460,32 @@ decisions:
   - the six home tiles in one 4:5 frame in level rows, which also
     removes round 27's stepped middle column (told to the owner before
     the approval; it can come back if wanted).
+
+## A service's page shows only that service; the next service and the picture cards: decisions of 2026-12-25/26 (night)
+
+- **Owner:** "when a service is clicked remove the materials and projects
+  because it will be overwhelming, just stick to what is cliekd", and for
+  the two parts after the photos "make it look premium … maybe draft 3
+  designs for each". After the local round 28: "the look inside and the
+  Picture cards / but make both much more better than it is. no need to
+  show me just use this but improve it make it more visible, appealing
+  to the eye and much more premium".
+- **Claude Code's decisions (the owner can overrule each):**
+  - the next service with its number in outline figures, as on each
+    service's opening, and two or three of its first photos, large: a
+    photo that would make the row low (below 0.36 × its width) is
+    passed over for a later one of the first six (`lookPick`); one
+    photo only when the service has one;
+  - every photo there whole in its own shape, the row ending with the
+    column; on a phone a sideways row that may peek past the edge;
+  - the picture cards with a fine line carrying the number, the count
+    and an arrow, level in every card; the service's words over the
+    photo only when pointed at (little text at rest);
+  - the same cards for the other material groups on a material group's
+    page (the round-28 choice applied there too, for one look); a group
+    without a photo shows its number and the names of its options
+    instead of an empty frame;
+  - cards large enough to see: three to a row for five or six cards
+    (the six other services as two rows of three, about 413 px wide at
+    1440, instead of six small ones in one row), four for four; three
+    per row on a tablet.

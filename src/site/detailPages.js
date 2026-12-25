@@ -127,25 +127,35 @@ export function rowRule(width) {
   return { target: width / 1.45, gap: 8, max: 2, narrow: width * 0.4 }
 }
 
-// Which published projects a service page lists. The projects only have
-// broad categories, so the words of a project's public title and summary
-// decide; a service whose title matches none of these topics lists none.
-// The list is text only (a project's cover may show another room).
-const projectTopics = [
-  { service: /kitchen/i, project: /\bkitchen/i },
-  { service: /closet|wardrobe/i, project: /\b(closet|wardrobe)/i },
-  { service: /vanit/i, project: /\bvanit/i },
-  { service: /entertainment|media|\btv\b/i, project: /\b(media (wall|console|unit)|entertainment|tv (wall|cabinet|console))/i },
-  { service: /counter/i, project: /\b(stone top|stone island|countertop|quartz|solid surface)/i },
-  { service: /store|office|official|commercial|shop/i, category: 'commercial_installation' },
-]
+// Which of the next service's first photos (their shapes, width / height)
+// its band shows in one level row, in their order: always the first, then
+// each later one that keeps the row at least `low` × its width high, up to
+// `most` (so the photos stay large; a photo that would make the row low is
+// passed over for a later one). If none fits, the first two while they
+// stay at least `least` × the width high; one photo only when there is
+// one, or two would be a thin strip.
+export function lookPick(ratios, width, { gap = 16, low = 0.36, least = 0.25, most = 3 } = {}) {
+  const shapes = ratios
+    .map((ratio, index) => ({ ratio, index }))
+    .filter(({ ratio }) => Number.isFinite(ratio) && ratio > 0)
+  if (!shapes.length) return []
+  if (shapes.length === 1 || !(width > 0)) return [shapes[0].index]
+  const height = (list) => (width - gap * (list.length - 1)) / list.reduce((total, shape) => total + shape.ratio, 0)
+  const picked = [shapes[0]]
+  for (const shape of shapes.slice(1)) {
+    if (picked.length >= most) break
+    if (height([...picked, shape]) >= width * low) picked.push(shape)
+  }
+  if (picked.length === 1 && height(shapes.slice(0, 2)) >= width * least) picked.push(shapes[1])
+  return picked.map((shape) => shape.index)
+}
 
-export function relatedProjects(serviceTitle, projects, limit = 6) {
-  const topic = projectTopics.find((entry) => entry.service.test(String(serviceTitle ?? '')))
-  if (!topic || !Array.isArray(projects)) return []
-  return projects
-    .filter((project) => (topic.category
-      ? project.category === topic.category
-      : topic.project.test(`${project.title ?? ''} ${project.summary ?? ''}`)))
-    .slice(0, limit)
+// The columns of a set of picture cards, so each card stays large: three
+// for up to three cards, four for four, three for five or six (two rows),
+// else two rows as even as they can be, at most seven to a row.
+export function cardColumns(count) {
+  if (!(count > 0)) return 0
+  if (count === 4) return 4
+  if (count <= 6) return 3
+  return Math.min(Math.ceil(count / 2), 7)
 }

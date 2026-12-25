@@ -79,7 +79,8 @@ one project record.
   `FilmViewer.jsx`, a project's film full screen, see "Project films
   (P5)"; since 2026-12-25 evening the pages of their own:
   `detailPages.js` (addresses, the photo rows `photoRows` and
-  `rowRule`, related projects; with tests), `useDetailContent.js`,
+  `rowRule`, the next service's photos `lookPick`, the picture
+  cards' columns `cardColumns`; with tests), `useDetailContent.js`,
   `DetailParts.jsx`, `ClosingBand.jsx`; `PictureStack.jsx` was removed);
   see "Public website design";
   `src/components/` Navbar, Footer, shared UI (`Icon`, `PlanLines`,
@@ -2471,7 +2472,7 @@ decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   `--rehearsal --auto-go --from=P18 [--backup]` on a container at the
   Customers state.
 
-## Services, Materials and the team on pages of their own — built and tested on this PC (2026-12-25, evening); 12 of the recommended photos PUBLISHED at the owner's request (19:02 PHT); committed and pushed (`d4790c5`, 19:11 PHT); layout made clean and level that night (committed and pushed)
+## Services, Materials and the team on pages of their own — built and tested on this PC (2026-12-25, evening); 12 of the recommended photos PUBLISHED at the owner's request (19:02 PHT); committed and pushed (`d4790c5`, 19:11 PHT); layout made clean and level that night (committed and pushed); the next service and the picture cards built from round 28, materials and projects taken off a service's page (2026-12-26, committed and pushed)
 
 Details: `PROJECT_STATUS.md`, same title, and "Services, Materials and
 the team made clean and level".
@@ -2482,6 +2483,13 @@ the team made clean and level".
   to arvin and push it"). How they look now: "Public website design",
   "Several pictures". Code only: no backend, SQL, stored content,
   permission or published picture changed.
+- **After the photos (2026-12-25/26, night):** the owner: "when a
+  service is clicked remove the materials and projects because it will
+  be overwhelming, just stick to what is cliekd", then chose round 28's
+  "A look inside" and "Picture cards" ("make both much more better …
+  more visible, appealing to the eye and much more premium"). How they
+  look: "Public website design", "Several pictures". Code only, like
+  the layout above.
 
 - **What exists:** `/services/<name>` (`src/pages/ServicePage.jsx`),
   `/materials/<name>` (`MaterialPage.jsx`) and `/about/team`
@@ -2692,8 +2700,21 @@ the earlier warm ivory and bronze look ("Contemporary Luxury", approved
   that would be a sliver beside another stands alone; on a phone mostly
   one per row); numbered captions under them; the team's group photo
   across the column; a material's chapter with its words on the left
-  and its photos from column 7, like the lists; the next service beside
-  its photo in the same 4:5 frame. Not the Projects page's design. No
+  and its photos from column 7, like the lists. After the photos a
+  service's page shows only that service (owner, 2026-12-25: no
+  materials, no projects, "just stick to what is cliekd"): the next
+  service (its outline number, name, words and "See the service")
+  beside a level row of two or three of its first photos in their
+  order, each whole and large (`lookPick`: a photo that would make the
+  row low is passed over for a later one; one photo only when the
+  service has one; "+N photos" on the last; on a phone a sideways row),
+  then the other services as picture cards (`PictureCards` in
+  `src/site/DetailParts.jsx`, `cardColumns`: three to a row for five
+  or six cards, so each stays large; a 4:5 photo, the name, a fine line with the number and
+  the count; on hover the service's words rise over the photo; on a
+  phone a sideways row). A material group's page ends with the other
+  groups as the same cards (a group without a photo shows its number
+  and the names of its options in the frame). Not the Projects page's design. No
   gallery strip on the home page, no autoplay. Only a service's opening
   photo (and the team's group photo on a short window) is trimmed at its
   edges; full screen shows every photo whole. The six home tiles share

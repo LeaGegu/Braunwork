@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { builtInPageContent } from '../data/sitePageContent.js'
 import {
-  countText, furtherHasPage, furtherSlugs, longestWord, photoRows, relatedProjects, rowRule, slugOf, slugsOf,
+  cardColumns, countText, furtherHasPage, furtherSlugs, longestWord, lookPick, photoRows, rowRule, slugOf, slugsOf,
 } from './detailPages.js'
 
 test('a title becomes an address part', () => {
@@ -90,36 +90,6 @@ test('the row rule follows the width of the column', () => {
   assert.deepEqual(rowRule(350), { target: 350 / 1.45, gap: 8, max: 2, narrow: 350 * 0.4 })
 })
 
-const projects = [
-  { slug: 'a', title: 'Alpha Residence', category: 'modular_cabinetry', summary: 'Kitchen cabinetry for a house. A long island under a dark veined stone top.' },
-  { slug: 'b', title: 'Beta Walk-in Closet', category: 'modular_cabinetry', summary: 'Wardrobes behind glass doors.' },
-  { slug: 'c', title: 'Gamma Residence', category: 'modular_cabinetry', summary: 'A bathroom vanity with a black stone top and an undermount basin.' },
-  { slug: 'd', title: 'Delta Living Room', category: 'modular_cabinetry', summary: 'A long, low media console beneath the screen.' },
-  { slug: 'e', title: 'Epsilon Store', category: 'commercial_installation', summary: 'Store fit-out with lit shelving.' },
-  { slug: 'f', title: 'Zeta Kitchen', category: 'modular_cabinetry', summary: 'White shaker-style cabinets.' },
-]
-
-test('a service lists the projects whose words match it', () => {
-  const slugs = (title) => relatedProjects(title, projects).map((project) => project.slug)
-  assert.deepEqual(slugs('Modular Kitchen'), ['a', 'f'])
-  assert.deepEqual(slugs('Closet'), ['b'])
-  assert.deepEqual(slugs('Vanity'), ['c'])
-  assert.deepEqual(slugs('Entertainment Cabinet'), ['d'])
-  assert.deepEqual(slugs('Countertops'), ['a', 'c'])
-  assert.deepEqual(slugs('Official / Store Installations'), ['e'])
-  // A title that matches no topic lists nothing; so does a missing list.
-  assert.deepEqual(slugs('2D & 3D Design Layout and Visualization'), [])
-  assert.deepEqual(relatedProjects('Closet', null), [])
-  assert.deepEqual(relatedProjects('Modular Kitchen', projects, 1).map((project) => project.slug), ['a'])
-})
-
-test('every built-in service has a topic of related projects', () => {
-  const kinds = [...projects, { slug: 'g', title: 'X', category: 'x', summary: 'kitchen closet vanity media wall stone top' }]
-  for (const product of builtInPageContent.services.products) {
-    assert.ok(relatedProjects(product.title, kinds).length > 0, product.title)
-  }
-})
-
 test('a count names its word once or in the plural', () => {
   assert.equal(countText(1, 'photograph'), '1 photograph')
   assert.equal(countText(8, 'photograph'), '8 photographs')
@@ -133,4 +103,29 @@ test('a title names the length of its longest word', () => {
   assert.equal(longestWord('  Closet '), 6)
   assert.equal(longestWord(''), 1)
   assert.equal(longestWord(undefined), 1)
+})
+
+test('the band of the next service shows two or three large photos in their order', () => {
+  // Three uprights fit; a third that would make the row low is passed over
+  // for a later one that fits.
+  assert.deepEqual(lookPick([0.75, 0.75, 0.8], 842), [0, 1, 2])
+  assert.deepEqual(lookPick([0.75, 1.333, 0.667], 842), [0, 1])
+  assert.deepEqual(lookPick([0.75, 1.333, 0.667, 0.5], 842), [0, 1, 3])
+  // Two wide photos: a later upright one joins the first instead.
+  assert.deepEqual(lookPick([1.5, 1.5, 0.75], 842), [0, 2])
+  assert.deepEqual(lookPick([1.5, 1.5, 1.5, 1.5, 0.8, 1.5], 842), [0, 4])
+  // None fits: the first two, unless they would be a thin strip.
+  assert.deepEqual(lookPick([1.5, 1.5, 1.5], 842), [0, 1])
+  assert.deepEqual(lookPick([2.4, 2.4], 842), [0])
+  // Fewer photos: what there is.
+  assert.deepEqual(lookPick([0.8, 1], 842), [0, 1])
+  assert.deepEqual(lookPick([1.5], 842), [0])
+  // Nothing to show, no width yet, a photo without a shape.
+  assert.deepEqual(lookPick([], 842), [])
+  assert.deepEqual(lookPick([1.2, 0.8], 0), [0])
+  assert.deepEqual(lookPick([null, 1.2], 842), [1])
+})
+
+test('picture cards: large enough to see, in even rows', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 15].map(cardColumns), [0, 3, 3, 3, 4, 3, 3, 4, 4, 5, 7, 7, 7])
 })

@@ -4,7 +4,7 @@ import SampleTag from '../components/SampleTag.jsx'
 import SiteContentProvider from '../components/SiteContentProvider.jsx'
 import MainLayout from '../layouts/MainLayout.jsx'
 import Fx from './Fx.jsx'
-import { countText, materialPath, photoRows, rowRule, servicePath } from './detailPages.js'
+import { cardColumns, photoRows, rowRule } from './detailPages.js'
 import { twoDigits } from './siteLogic.js'
 import { usePhotoRatios, useWidth } from './useDetailContent.js'
 
@@ -127,55 +127,61 @@ export function PhotoSheet({ pictures, first, onOpen, onFail }) {
   )
 }
 
-// A small picture in a list of links: the photo, framed on its part to
-// keep in view; without one, or for a sample photo (too small here for its
-// "Sample" label), the entry's number in outline.
-function IndexThumb({ picture, number }) {
+// The other services, or the other material groups, as picture cards: a
+// photo in one upright frame (framed on its part to keep in view), the
+// name and the count under it, and on pointing a short text over the
+// photo where there is one. Each card leads to its page. All cards in one
+// row up to six, else two even rows (cardColumns).
+//   cards  [{ key, to, title, picture, count, text, number }]
+export function PictureCards({ label, cards }) {
+  if (!cards.length) return null
   return (
-    <span aria-hidden="true" className="th">
-      {picture?.photo && !picture.photo.sample
-        ? <img alt="" loading="lazy" src={picture.photo.src} style={picture.position ? { objectPosition: picture.position } : undefined} />
-        : <b>{twoDigits(number)}</b>}
-    </span>
-  )
-}
-
-// A material group's first picture: its own, else its first close-up.
-const groupPicture = (group) => group.pictures?.[0]
-  ?? group.items.find((item) => item.swatch?.pictures.length)?.swatch.pictures[0]
-  ?? null
-
-// The material groups as a list of links (a service page and the other
-// groups under a material group's page).
-export function MaterialIndex({ groups, current = null }) {
-  return (
-    <nav aria-label="Material groups" className="dp-ix">
-      {groups.map((group) => (
-        <Link aria-current={group.slug === current ? 'page' : undefined} key={group.slug} to={materialPath(group.slug)}>
-          <IndexThumb number={group.number} picture={groupPicture(group)} />
-          <span className="n">{twoDigits(group.number)}</span>
-          <span className="t">{group.title}</span>
-          <span className="c">{countText(group.items.length, 'option')}</span>
-          <span aria-hidden="true" className="a">→</span>
+    <nav aria-label={label} className="dp-cards" style={{ '--cols': cardColumns(cards.length) }}>
+      {cards.map((card) => (
+        <Link aria-label={`${card.title} (${card.count})`} className="cd" key={card.key} to={card.to}>
+          {card.picture?.photo ? (
+            <span className="im">
+              <img alt="" loading="lazy" src={card.picture.photo.src} style={card.picture.position ? { objectPosition: card.picture.position } : undefined} />
+              <SampleTag compact photo={card.picture.photo} />
+              {card.text ? <span aria-hidden="true" className="vl"><span>{card.text}</span></span> : null}
+            </span>
+          ) : (
+            // No photo yet: its number and its words in the same frame.
+            <span aria-hidden="true" className="im em">
+              <b>{twoDigits(card.number)}</b>
+              {card.text ? <span className="pl">{card.text}</span> : null}
+            </span>
+          )}
+          <span className="nm">{card.title}</span>
+          <span aria-hidden="true" className="ft">
+            <span className="no">{twoDigits(card.number)}</span>
+            <span className="cn">{card.count}</span>
+            <span className="ar">→</span>
+          </span>
         </Link>
       ))}
     </nav>
   )
 }
 
-// The services as a list of links (under a service's page).
-export function ServiceIndex({ list, current = null }) {
+// A section of picture cards under a heading (the label above it, the
+// title, and on the right a short text where there is one).
+export function CardsSection({ className = '', kick, title, text = '', label, cards }) {
+  if (!cards.length) return null
   return (
-    <nav aria-label="All services" className="dp-ix">
-      {list.map((service) => (
-        <Link aria-current={service.slug === current ? 'page' : undefined} key={service.slug} to={servicePath(service.slug)}>
-          <IndexThumb number={service.number} picture={service.pictures?.[0] ?? null} />
-          <span className="n">{twoDigits(service.number)}</span>
-          <span className="t">{service.title}</span>
-          <span className="c">{countText(service.pictures.length, 'photo')}</span>
-          <span aria-hidden="true" className="a">→</span>
-        </Link>
-      ))}
-    </nav>
+    <section className={`sec dp-cs ${className}`.trim()}>
+      <div className="w">
+        <div className="dp-hd">
+          <Fx className="dh hb24">
+            <span className="kick">{kick}</span>
+            <h2>{title}</h2>
+          </Fx>
+          {text ? <Fx as="p" className="ds" d=".06s">{text}</Fx> : null}
+        </div>
+        <Fx d=".1s">
+          <PictureCards cards={cards} label={label} />
+        </Fx>
+      </div>
+    </section>
   )
 }

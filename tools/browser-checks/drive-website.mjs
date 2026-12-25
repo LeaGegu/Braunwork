@@ -97,6 +97,31 @@ async function readDetailPhotos(scope = 'body') {
     inside: figs.every((f) => { const r = f.querySelector('img').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 }),
   } })()`)
 }
+// The band of the next service on a service's page: its first photos at
+// one height, each whole, in the column (on a phone a sideways row that
+// starts in the column).
+async function readNextBand() {
+  await js(`document.querySelector('.dp-nx')?.scrollIntoView({ block: 'center', behavior: 'instant' })`)
+  await waitFor(`document.querySelector('.dp-nx .pw')?.dataset.ready === 'yes' && [...document.querySelectorAll('.dp-nx .fr img')].every((img) => img.complete && img.naturalWidth > 0)`)
+  await sleep(900)
+  return js(`(() => { const band = document.querySelector('.dp-nx'); const frames = [...band.querySelectorAll('.fr')]; const boxes = frames.map((f) => f.getBoundingClientRect()); const col = band.querySelector('.w').getBoundingClientRect(); const row = band.querySelector('.ph'); const scrolls = row.scrollWidth > row.clientWidth + 1; return {
+    kick: band.querySelector('.kick')?.textContent ?? '', number: band.querySelector('.nb')?.textContent ?? '', name: band.querySelector('h2')?.textContent ?? '', to: band.querySelector('a.btn')?.getAttribute('href') ?? '', photos: row.getAttribute('href') ?? '', more: band.querySelector('.mo')?.textContent ?? '', frames: frames.length, scrolls,
+    whole: frames.every((f) => { const i = f.querySelector('img'); const r = f.getBoundingClientRect(); return r.width > 0 && Math.abs(i.naturalWidth / i.naturalHeight - r.width / r.height) < 0.02 }),
+    level: boxes.every((b) => Math.abs(b.top - boxes[0].top) < 1.5 && Math.abs(b.height - boxes[0].height) < 1.5),
+    inside: scrolls ? boxes[0].left >= col.left - 1 && row.getBoundingClientRect().right <= innerWidth + 1 : boxes.every((b) => b.left >= col.left - 1 && b.right <= col.right + 1),
+    height: Math.round(boxes[0]?.height ?? 0), total: frames.length + (Number((band.querySelector('.mo')?.textContent ?? '').match(/\\d+/)?.[0]) || 0),
+  } })()`)
+}
+// The picture cards under a heading: where each leads, its name, its
+// number and count on one level line in every row, every photo in the same
+// upright frame (4:5), inside the column (on a phone a sideways row).
+const readCards = (label) => js(`(() => { const nav = document.querySelector(${q(`nav[aria-label="${label}"]`)}); if (!nav) return null; const cards = [...nav.querySelectorAll('a.cd')]; const col = nav.closest('.w').getBoundingClientRect(); const scrolls = nav.scrollWidth > nav.clientWidth + 1; const rows = new Map(); for (const card of cards) { const top = Math.round(card.querySelector('.im').getBoundingClientRect().top); rows.set(top, [...(rows.get(top) ?? []), card]) } return {
+  hrefs: cards.map((c) => c.getAttribute('href')), names: cards.map((c) => c.querySelector('.nm')?.textContent ?? ''), numbers: cards.map((c) => c.querySelector('.no')?.textContent ?? ''), counts: cards.map((c) => c.querySelector('.cn')?.textContent ?? ''),
+  pictures: cards.filter((c) => c.querySelector('.im img')).length, texts: cards.filter((c) => c.querySelector('.vl')).length, rows: rows.size, scrolls,
+  frames: cards.every((c) => { const r = c.querySelector('.im').getBoundingClientRect(); return r.width > 0 && Math.abs(r.width / r.height - 0.8) < 0.01 }),
+  level: [...rows.values()].every((row) => row.every((c) => Math.abs(c.querySelector('.ft').getBoundingClientRect().top - row[0].querySelector('.ft').getBoundingClientRect().top) < 1.5)),
+  inside: scrolls ? cards[0].getBoundingClientRect().left >= col.left - 1 && nav.getBoundingClientRect().right <= innerWidth + 1 && cards[0].getBoundingClientRect().width > 180 : cards.every((c) => { const r = c.getBoundingClientRect(); return r.left >= col.left - 1 && r.right <= col.right + 1 }),
+} })()`)
 const errorsShown = () => js(`[...document.querySelectorAll('.adm-alert, .adm-w-err, .adm-wv-result')].map((el) => el.innerText).join(' | ')`)
 // Puts a file into a file input the way a person choosing a file does. A
 // picture is drawn in the page; other types get a few bytes of text.
@@ -947,10 +972,25 @@ try {
   await js(`document.querySelector('#services .bw-tile-1 a.lk2').click()`)
   check('public: the tile\'s link opens the service\'s page', await waitFor(`location.pathname === '/services/modular-kitchen' && document.querySelectorAll('figure.dp-ph').length === 3`), await js('location.pathname'))
   const svcPhotos = await readDetailPhotos()
-  const svcHead = await js(`({ title: document.title, h1: document.querySelector('h1')?.textContent.trim(), current: document.querySelector('.dp-ix [aria-current="page"]')?.getAttribute('href') ?? '' })`)
-  check('public: the service\'s page has its title and the three pictures in order, each captioned with its own description', svcHead.title.startsWith('Modular Kitchen') && svcHead.h1 === 'Modular Kitchen' && svcHead.current === '/services/modular-kitchen' && svcPhotos.caps.startsWith('01 ') && svcPhotos.caps.endsWith('|02 Island with seating|03 Pull-out pantry') && svcPhotos.own, JSON.stringify({ ...svcHead, ...svcPhotos }))
+  const svcHead = await js(`({ title: document.title, h1: document.querySelector('h1')?.textContent.trim(), self: document.querySelectorAll('main a[href="/services/modular-kitchen"]').length, extras: document.querySelectorAll('nav[aria-label="Material groups"], .dp-mx, .dp-pj, a[href^="/portfolio/"], a[href^="/materials/"]').length })`)
+  check('public: the service\'s page has its title and the three pictures in order, each captioned with its own description, and no materials or projects (owner, 2026-12-25)', svcHead.title.startsWith('Modular Kitchen') && svcHead.h1 === 'Modular Kitchen' && svcHead.self === 0 && svcPhotos.caps.startsWith('01 ') && svcPhotos.caps.endsWith('|02 Island with seating|03 Pull-out pantry') && svcPhotos.own && svcHead.extras === 0, JSON.stringify({ ...svcHead, ...svcPhotos }))
   check('public: the sample keeps its label, the published pictures have none, and no picture is cropped or stretched', svcPhotos.sample === '100' && svcPhotos.published === '011' && svcPhotos.shapes, JSON.stringify(svcPhotos))
   await shot('public-1440-service-page')
+  // After the photos: the next service with a look at its first photos,
+  // then the other services as picture cards (owner, 2026-12-25, night).
+  const svcCards = await readCards('More services')
+  const svcNext = await readNextBand()
+  check('public: the next service: its number, name and link beside two or three of its photos, each whole, at one height, inside the column', svcNext.kick === 'Next service' && svcNext.number === '02' && svcNext.name === svcCards?.names[0] && svcNext.to === svcCards?.hrefs[0] && svcNext.photos === svcNext.to && svcNext.frames >= Math.min(2, svcNext.total) && svcNext.frames <= 3 && svcNext.whole && svcNext.level && svcNext.inside && svcNext.height >= 200 && !svcNext.scrolls, JSON.stringify(svcNext))
+  await shot('public-1440-service-next', '.dp-nx')
+  check('public: the other services as picture cards: every service but this one, numbered, in the same upright frame, the lines level, inside the column', svcCards && svcCards.hrefs.length === 7 && !svcCards.hrefs.includes('/services/modular-kitchen') && svcCards.hrefs.slice(5).join(',') === '/services/interior-design,/services/interior-fit-out' && svcCards.numbers.join(',') === '02,03,04,05,06,07,09' && svcCards.counts.every((c) => / photos?$/.test(c)) && svcCards.pictures === 7 && svcCards.frames && svcCards.level && svcCards.inside && svcCards.rows === 2 && !svcCards.scrolls, JSON.stringify(svcCards))
+  await hover('nav[aria-label="More services"] a.cd:has(.vl)')
+  await sleep(800)
+  const svcVeil = await js(`(() => { const card = document.querySelector('nav[aria-label="More services"] a.cd:has(.vl)'); const others = [...document.querySelectorAll('nav[aria-label="More services"] .vl')].filter((v) => !card.contains(v)); return { shown: getComputedStyle(card.querySelector('.vl')).opacity, rest: others.map((v) => getComputedStyle(v).opacity).join(','), text: card.querySelector('.vl').textContent.length } })()`)
+  check('public: pointing at a card brings up the service\'s own words over its photo; the other cards stay quiet', svcCards.texts > 0 && svcVeil.shown === '1' && svcVeil.rest.split(',').every((o) => o === '0') && svcVeil.text > 0, JSON.stringify({ texts: svcCards.texts, ...svcVeil }))
+  await shot('public-1440-service-cards', 'section.dp-cs')
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
+  await js(`window.scrollTo(0, 0)`)
+  await sleep(300)
   await js(`document.querySelectorAll('figure.dp-ph .dp-fr')[1].click()`)
   await waitFor(`document.querySelector('dialog.bw-svc-viewer[open]')`)
   await sleep(400)
@@ -987,9 +1027,11 @@ try {
   await js(`document.querySelector('#services .bw-tile-other .sa27:nth-child(3) .bd27 a.lk2').click()`)
   check('public: the further service\'s link opens its page', await waitFor(`location.pathname === '/services/interior-fit-out' && document.querySelectorAll('figure.dp-ph').length === 3`), await js('location.pathname'))
   const fitPhotos = await readDetailPhotos()
-  const fitHead = await js(`({ title: document.title, h1: document.querySelector('h1')?.textContent.trim(), num: document.querySelector('.dp-op .dp-num')?.textContent ?? '', text: document.querySelector('.dp-op .ds')?.textContent ?? '', count: document.querySelector('.dp-op .dp-ct')?.textContent ?? '', index: [...document.querySelectorAll('nav[aria-label="All services"] a')].map((a) => a.getAttribute('href')), current: document.querySelector('.dp-ix [aria-current="page"]')?.getAttribute('href') ?? '' })`)
+  const fitHead = await js(`({ title: document.title, h1: document.querySelector('h1')?.textContent.trim(), num: document.querySelector('.dp-op .dp-num')?.textContent ?? '', text: document.querySelector('.dp-op .ds')?.textContent ?? '', count: document.querySelector('.dp-op .dp-ct')?.textContent ?? '', index: [...document.querySelectorAll('nav[aria-label="More services"] a')].map((a) => a.getAttribute('href')) })`)
   check('public: the further service\'s page has its name, number and description, its photo (still a labelled sample) and its two further pictures with their descriptions', fitHead.title.startsWith('Interior Fit-out') && fitHead.h1 === 'Interior Fit-out' && fitHead.num === '09' && fitHead.text === 'Shop and office interiors fitted out from bare shell to handover.' && fitHead.count === '3 photographs' && fitPhotos.caps.startsWith('01 ') && fitPhotos.caps.endsWith('|02 Counter during the fit-out|03 Finished shelving') && fitPhotos.sample === '100' && fitPhotos.published === '011' && fitPhotos.own && fitPhotos.shapes, JSON.stringify({ ...fitHead, ...fitPhotos }))
-  check('public: the list of services names the six, then the further services that have a page', fitHead.index.length === 8 && fitHead.index[0] === '/services/modular-kitchen' && fitHead.index.slice(6).join(',') === '/services/interior-design,/services/interior-fit-out' && fitHead.current === '/services/interior-fit-out', JSON.stringify(fitHead.index))
+  check('public: the picture cards name the six, then the further services that have a page, but not the page itself', fitHead.index.length === 7 && fitHead.index[0] === '/services/modular-kitchen' && fitHead.index.slice(6).join(',') === '/services/interior-design' && !fitHead.index.includes('/services/interior-fit-out'), JSON.stringify(fitHead.index))
+  const fitNext = await readNextBand()
+  check('public: after the last further service, the next service is the first again, with at least two of its three photos', fitNext.number === '01' && fitNext.to === '/services/modular-kitchen' && fitNext.total === 3 && fitNext.frames >= 2 && fitNext.whole && fitNext.level && fitNext.inside, JSON.stringify(fitNext))
   check('public: no sideways scrolling on a further service\'s page', await noOverflow())
   await shot('public-1440-further-service-page')
   const footerLinks = await js(`JSON.stringify(['Interior Fit-out', 'Renovation'].map((name) => [...document.querySelectorAll('.bw-footer a')].find((a) => a.textContent === name)?.getAttribute('href') ?? ''))`)
@@ -1029,6 +1071,11 @@ try {
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await waitFor(`!document.querySelector('dialog.bw-mat-viewer[open]')`)
   check('public: no sideways scrolling on the material group\'s page', await noOverflow())
+  const matCards = await readCards('More materials')
+  check('public: the other material groups as picture cards, not this one, each with its count of options, the lines level', matCards && matCards.hrefs.length > 0 && matCards.hrefs.every((h) => h.startsWith('/materials/')) && !matCards.hrefs.includes('/materials/system-door-fronts') && matCards.counts.every((c) => / options?$/.test(c)) && matCards.frames && matCards.level && matCards.inside && matCards.rows === (matCards.hrefs.length <= 4 ? 1 : 2), JSON.stringify(matCards))
+  await js(`document.querySelector('nav[aria-label="More materials"]').scrollIntoView({ block: 'center', behavior: 'instant' })`)
+  await sleep(900)
+  await shot('public-1440-material-cards', 'section.dp-cs')
   await js(`document.querySelector('#m-glass-doors .tx a').click()`)
   check('public: "Ask about this material" opens the home page\'s form with the material as the subject', await waitFor(`location.pathname === '/' && document.querySelector('#contact #subject')?.value === 'Glass doors' && document.querySelector('#contact select[name=category]')?.value === 'General Inquiry'`), await js(`(document.querySelector('#contact select[name=category]')?.value ?? '-') + ' / ' + (document.querySelector('#contact #subject')?.value ?? '-')`))
   await send('Page.navigate', { url: `${ON}/materials/hardware-and-accessories` })
@@ -1231,6 +1278,16 @@ try {
   const phonePhotos = await readDetailPhotos()
   check('390 public: the service\'s page shows every picture whole, inside the screen, with its description', phonePhotos.shapes && phonePhotos.inside && phonePhotos.own && (await noOverflow()), JSON.stringify(phonePhotos))
   await shot('public-390-service-page')
+  const phoneNext = await readNextBand()
+  check('390 public: the next service\'s photos are whole, start in the column and end at the screen\'s edge', phoneNext.frames >= Math.min(2, phoneNext.total) && phoneNext.whole && phoneNext.inside && phoneNext.height >= 150 && (await noOverflow()), JSON.stringify(phoneNext))
+  await shot('public-390-service-next', '.dp-nx')
+  const phoneCards = await readCards('More services')
+  check('390 public: the picture cards are a sideways row that starts in the column, large enough to read, the lines level', phoneCards && phoneCards.hrefs.length === 7 && phoneCards.scrolls && phoneCards.frames && phoneCards.level && phoneCards.inside && (await noOverflow()), JSON.stringify(phoneCards))
+  await js(`document.querySelector('section.dp-cs').scrollIntoView({ block: 'start', behavior: 'instant' })`)
+  await sleep(900)
+  await shot('public-390-service-cards', 'section.dp-cs')
+  await js(`window.scrollTo(0, 0)`)
+  await sleep(300)
   await js(`document.querySelector('figure.dp-ph .dp-fr').click()`)
   await waitFor(`document.querySelector('dialog.bw-svc-viewer[open]')`)
   await sleep(400)

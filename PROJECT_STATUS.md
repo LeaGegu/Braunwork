@@ -6142,6 +6142,95 @@ commit to arvin and push it". The choices below are Claude Code's
 
 - Not seen on a real phone, Safari or Firefox.
 
+## A service's page shows only that service; the next service and the picture cards made premium (2026-12-25/26, night) — built and tested on this PC; committed and pushed
+
+The owner, with two screenshots of the parts after the photos: "you can
+improve this designs because theres a lot of empty space, it looks
+hollow, u do not need to fill all the spaces but it should not feel
+empty as well and also when a service is clicked remove the materials
+and projects because it will be overwhelming, just stick to what is
+cliekd, and for the 2 photos i sent, make it look premium … maybe draft
+3 designs for each with different formats." Round 28 of the local
+mockups (three drafts each, `Documents\Braunwork website mockups\r28.html`,
+never published) followed; the owner chose: "the look inside and the
+Picture cards / but make both much more better than it is. no need to
+show me just use this but improve it make it more visible, appealing to
+the eye and much more premium". The details below are Claude Code's
+choices (`PROJECT_DECISIONS.md`, same title). No reference sites were
+looked at for this round.
+
+### What changed (code only)
+
+- **A service's page** (`src/pages/ServicePage.jsx`): no materials and
+  no projects any more; after the photos only the next service, the
+  other services and the closing band. Removed: `relatedProjects` and
+  `projectTopics` (`src/site/detailPages.js`), the materials list and
+  the projects part.
+- **Next service ("a look inside"):** on the alternate ground, its
+  label "Next service", its number in outline figures (as on each
+  service's opening), its name (sized so its longest word fits), its
+  words and "See the service →" on the left (columns 1–4); on the right
+  a level row of two or three of its first photos, each whole in its
+  own shape, the row ending with the column and at most 520 px or the
+  window high. Which: `lookPick` in `src/site/detailPages.js` (of the
+  first six, always the first, then each later one in order that keeps
+  the row at least 0.36 × its width high, up to three; if none does, the
+  first two; one photo only when the service has one or two would be a
+  thin strip). "+N photos" on the last; the photos lead to the service
+  too. On the live content every service shows two or three. On a phone the words come first and the photos are a
+  sideways row at one height that starts in the column and runs to the
+  screen's edge.
+- **Picture cards** (`PictureCards` and `CardsSection` in
+  `src/site/DetailParts.jsx`, `cardColumns` in `detailPages.js`):
+  "More services" with the Services intro on the right, then one card
+  per other service (the page itself left out): its first photo in a
+  4:5 frame, its name, and a fine line with its number (gold), its
+  count and an arrow, level in every card. Pointing at a card brings
+  the photo a little closer, turns the line rose and lets the
+  service's own words rise over the photo (only with a mouse).
+  Columns (`cardColumns`): three for up to three cards, four for four,
+  three for five or six (so the six other services are two rows of
+  three, about 413 px wide at 1440), else two even rows; three per row
+  on a tablet; a sideways row on a phone. Replaced: the list of all services with
+  small pictures (`ServiceIndex`, `IndexThumb`).
+- **A material group's page** (`src/pages/MaterialPage.jsx`): "More
+  materials" as the same cards (count of options; the names of its
+  options over the photo on hover). A group without a photo shows its
+  outline number and the names of its options in the frame. Replaced:
+  `MaterialIndex`.
+- Styles: `src/styles/site.css` (`.dp-nx`, `.dp-hd`, `.dp-cards`;
+  the old `.dp-ix`, `.dp-nx .nx`, `.dp-all` and `.dp-pj` rules
+  removed). The card's count is `.cn`: `.ct` is the Contact
+  section's class.
+- No backend file, SQL, stored content, permission, setting or published
+  picture changed.
+
+### Tests (this PC)
+
+- Frontend, shared and tools 456/456 (two new tests: `lookPick` and
+  `cardColumns`; the related-projects tests removed); lint; build;
+  browser checks 729/729 (Website 333).
+- Browser checks: new checks for the next service (number, name, link,
+  photos whole, level, inside the column; after the last further
+  service the first again), the picture cards (every service but the
+  page itself, numbered, 4:5 frames, level lines, inside the column),
+  the words over a card when pointed at, the material cards, and both
+  parts at 390 px (sideways rows that start in the column, no sideways
+  scrolling of the page); the band must show at least two photos
+  whenever the service has two; the check that a service's page has no
+  materials or projects now also refuses links to material pages.
+- Looked at as a visitor in a separate headless browser on the owner's
+  running development site (no login): at 1440 px the band on all seven
+  service pages, the cards on Modular Kitchen and System Door Fronts and
+  the words over a card; at 1024 px Modular Kitchen's cards; at 390 px
+  Modular Kitchen (Interior Fit-out and System Door Fronts measured
+  only). No sideways scrolling, no broken picture, no photo cropped in
+  the band (measured), a window resize keeps the band's photos.
+
+### Not done, not verified
+
+- Not seen on a real phone, Safari or Firefox.
+
 ## Next steps
 
 - **2026-12-25 (night):** the pages of their own (services, materials,

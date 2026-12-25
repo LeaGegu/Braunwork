@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import AskLink from '../site/AskLink.jsx'
 import ClosingBand from '../site/ClosingBand.jsx'
-import { Crumb, DetailFrame, DetailMessage, MaterialIndex, PhotoSheet } from '../site/DetailParts.jsx'
+import { CardsSection, Crumb, DetailFrame, DetailMessage, PhotoSheet } from '../site/DetailParts.jsx'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
 import PhotoViewer from '../site/PhotoViewer.jsx'
-import { countText, longestWord, slugsOf } from '../site/detailPages.js'
+import { countText, longestWord, materialPath, slugsOf } from '../site/detailPages.js'
 import { navLabel } from '../site/navItems.js'
 import { materialPickFor, twoDigits } from '../site/siteLogic.js'
 import { useContentReady, useDetailHead, useMaterialGroups, viewerPhotos } from '../site/useDetailContent.js'
@@ -37,6 +37,12 @@ function blocksOf(items) {
   })
   return blocks
 }
+
+// A group's picture on its card: its own first picture, else its first
+// close-up.
+const groupPicture = (group) => group.pictures?.[0]
+  ?? group.items.find((item) => item.swatch?.pictures.length)?.swatch.pictures[0]
+  ?? null
 
 function MaterialBody({ slug }) {
   const ready = useContentReady()
@@ -159,17 +165,21 @@ function MaterialBody({ slug }) {
         )
       })}
 
-      <section className="sec alt dp-mx">
-        <div className="w g">
-          <Fx className="dh hb24">
-            <span className="kick">{navLabel('materials')}</span>
-            <Heading accent={materials.heading_accent} main={materials.heading} />
-          </Fx>
-          <Fx d=".08s">
-            <MaterialIndex current={group.slug} groups={groups} />
-          </Fx>
-        </div>
-      </section>
+      <CardsSection
+        cards={groups.filter((entry) => entry !== group).map((entry) => ({
+          key: entry.slug,
+          to: materialPath(entry.slug),
+          title: entry.title,
+          picture: groupPicture(entry),
+          count: countText(entry.items.length, 'option'),
+          text: entry.items.map((item) => item.name).filter(Boolean).join(' · '),
+          number: entry.number,
+        }))}
+        className="alt"
+        kick={navLabel('materials')}
+        label="More materials"
+        title="More materials"
+      />
 
       <ClosingBand />
 
