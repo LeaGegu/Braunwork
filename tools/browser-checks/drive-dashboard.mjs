@@ -111,6 +111,12 @@ try {
   await settled()
   check('admin: the dashboard is the page after signing in', (await js('location.pathname')) === '/admin' && (await js(`document.querySelector('h1')?.textContent`)) === 'Dashboard')
   check('admin: the old "Planned modules" box is gone', !(await has('Planned modules')) && !(await has('Workspace')))
+  // The welcome picture is the website's Contact background: the published
+  // photo, or the layout's sample with its label while none is published.
+  await waitFor(`document.querySelector('.adm-welcome .w-pic img')?.complete && document.querySelector('.adm-welcome .w-pic img').naturalWidth > 0`)
+  const welcomePic = await js(`(() => { const i = document.querySelector('.adm-welcome .w-pic img'); return i ? { src: i.getAttribute('src'), loaded: i.complete && i.naturalWidth > 0, alt: i.alt, label: Boolean(document.querySelector('.adm-welcome .w-pic .bw-sample, .adm-welcome .w-pic [class*=sample]')) } : null })()`)
+  check('welcome picture: the website\'s Contact photo, labelled only while it is a sample',
+    welcomePic?.loaded && welcomePic.alt === '' && welcomePic.label === !welcomePic.src.startsWith('/api/website/photos/'), welcomePic)
   const empty = await Promise.all(['overdue', 'today', 'upcoming'].map(group))
   check('follow-ups: three groups, nothing due yet, each says so',
     empty.every((g) => g?.count === '0') && empty[0].empty === 'Nothing overdue.' && empty[1].empty === 'Nothing due today.' && empty[2].empty === 'Nothing in the next 7 days.', empty)

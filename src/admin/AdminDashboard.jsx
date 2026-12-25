@@ -2,13 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import PlanLines from '../components/PlanLines.jsx'
-import SampleTag from '../components/SampleTag.jsx'
 import { useAuth } from '../auth/useAuth.js'
-import { sitePhotos } from '../data/sitePhotos.js'
 import { projectTypeLabel } from '../../shared/projectSpec.js'
 import AdminLayout from './AdminLayout.jsx'
 import { PageHeader, StatusBadge } from './AdminUi.jsx'
 import ProjectStatusBadge from './ProjectStatusBadge.jsx'
+import PublishedPicture from './PublishedPicture.jsx'
 import { getFirstName } from './adminFormat.js'
 import { loadCustomersAccess, loadCustomerSummary } from './customersApi.js'
 import {
@@ -345,8 +344,8 @@ function AdminDashboard() {
           )}
         </div>
         <div className="w-pic">
-          <img alt="" src={sitePhotos.kitchenDark.src} />
-          <SampleTag photo={sitePhotos.kitchenDark} />
+          {/* The background of the website's Contact section. */}
+          <PublishedPicture decorative section="contact" />
         </div>
       </section>
 

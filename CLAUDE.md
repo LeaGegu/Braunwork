@@ -1424,7 +1424,9 @@ decisions: `PROJECT_DECISIONS.md`, "Asset integration: decisions of
   the end of the island (B046), both published through Website
   Management; copies in `Documents\Braunwork website
   uploads\2026-12-25 about-contact`. **Never remove or replace them
-  without the owner asking.** Details: `PROJECT_STATUS.md`, "One-line
+  without the owner asking.** The admin sign-in page and the
+  Dashboard's welcome card show these two places
+  (`src/admin/PublishedPicture.jsx`), so they change with them. Details: `PROJECT_STATUS.md`, "One-line
   place names in the first screen's strip; About and Contact pictures
   replaced".
 - **Needs a database change:** a video behind Process, the Home

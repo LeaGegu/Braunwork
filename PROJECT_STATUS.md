@@ -5477,6 +5477,22 @@ photos).
   other published photos. "Public" means this PC's development site.
   The About page's second photo (the first core value panel) and the
   Vision background are still labelled samples or project photos.
+- **Admin pages (code, this PC; the owner's "change any sample photos
+  on the admin page as well"):** the sign-in page and the Dashboard's
+  welcome card showed two built-in samples (the house front and the
+  dark kitchen), which are exactly the samples of two website photo
+  places. They now show what the website shows there
+  (`src/admin/PublishedPicture.jsx`): the sign-in page the About
+  page's top picture, the Dashboard the Contact background, each the
+  photo published through Website Management, else the labelled
+  sample; nothing appears until the website's content has answered, so
+  the sample does not flash up first. No company picture is in the
+  code. Seen on the live sign-in page (hidden test browser): the
+  arched-mirror picture, no "Sample" label. The Dashboard was not seen
+  live (it needs a sign-in); the browser checks cover it against the
+  fake API (new check: the picture loads and is labelled only while it
+  is a sample). Tests: frontend and shared 320/320, lint clean,
+  browser checks 672/672 (Dashboard 38).
 
 ## Next steps
 

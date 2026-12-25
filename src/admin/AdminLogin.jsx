@@ -2,12 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logo from '../assets/brand/braunwork-logo.png'
 import PlanLines from '../components/PlanLines.jsx'
-import SampleTag from '../components/SampleTag.jsx'
-import { sitePhotos } from '../data/sitePhotos.js'
 import { useAuth } from '../auth/useAuth.js'
 import { getAdminRedirect } from '../auth/protectedRoutePolicy.js'
+import PublishedPicture from './PublishedPicture.jsx'
 
-const loginPhoto = sitePhotos.darkFacade
 
 function AdminLogin() {
   const { initialized, isAuthenticated, login } = useAuth()
@@ -73,9 +71,9 @@ function AdminLogin() {
   return (
     <main className="adm-login">
       <aside className="adm-login-art">
-        <img alt={loginPhoto.alt} src={loginPhoto.src} />
+        {/* The picture at the top of the website's About page. */}
+        <PublishedPicture sampleClassName="adm-login-sample" section="about" />
         <PlanLines />
-        <SampleTag className="adm-login-sample" photo={loginPhoto} />
         <div className="capt">
           <p className="adm-crumb">Braunwork staff workspace</p>
           <h2>
