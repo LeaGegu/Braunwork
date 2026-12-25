@@ -1410,7 +1410,21 @@ decisions: `PROJECT_DECISIONS.md`, "Asset integration: decisions of
   that is left (`minmax(0, 1fr)`) and the picture is laid into its
   frame with `object-fit: contain`. Do not go back to an auto-sized
   row: a tall picture then runs past the frame and is cut (that was
-  the owner's "appear cropped").
+  the owner's "appear cropped"). **Since 2026-12-26 one fixed frame**
+  (the owner: "build the fixed frame so nothing is cropped but make
+  sure it is not too small or not too big", then "yes, keep this
+  size"): `.mt19` inside `.fr19` (a size container) has the same size
+  for every photo of a view, 4:3 where the room is wider than tall, 4:5
+  where it is taller (a phone held upright), as large as the room
+  allows, at most 1200 × 900 (upright 720 × 900); the photo lies whole
+  inside a margin of the frame's lighter ground (`--mat`, 20 px, 10 px
+  on a phone), never enlarged past its own size; a click on that
+  ground closes the view; below 520 px of height the row of small
+  photos goes. Sizes: 869 × 652 at 1440 × 900, 779 × 584 at
+  1366 × 768, 1109 × 832 at 1920 × 1080, 390 × 488 on a 390 × 844
+  phone (a project page's frame is a little taller: no caption line).
+  Shared by the service, material, team and project pages; the film
+  player has no frame. Never fill the frame by cropping.
 - **Home video:** see "Website later fields (W3)". The upload copy and
   the cut for Process are in `Documents\Braunwork website
   uploads\2026-12-24 videos` on this PC, outside the repository.
@@ -2472,7 +2486,7 @@ decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   `--rehearsal --auto-go --from=P18 [--backup]` on a container at the
   Customers state.
 
-## Services, Materials and the team on pages of their own — built and tested on this PC (2026-12-25, evening); 12 of the recommended photos PUBLISHED at the owner's request (19:02 PHT); committed and pushed (`d4790c5`, 19:11 PHT); layout made clean and level that night (committed and pushed); the next service and the picture cards built from round 28, materials and projects taken off a service's page (2026-12-26, committed and pushed)
+## Services, Materials and the team on pages of their own — built and tested on this PC (2026-12-25, evening); 12 of the recommended photos PUBLISHED at the owner's request (19:02 PHT); committed and pushed (`d4790c5`, 19:11 PHT); layout made clean and level that night (committed and pushed); the next service and the picture cards built from round 28, materials and projects taken off a service's page (2026-12-26, committed and pushed); the full-screen view's fixed frame (2026-12-26, committed and pushed)
 
 Details: `PROJECT_STATUS.md`, same title, and "Services, Materials and
 the team made clean and level".
@@ -2717,7 +2731,8 @@ the earlier warm ivory and bronze look ("Contemporary Luxury", approved
   and the names of its options in the frame). Not the Projects page's design. No
   gallery strip on the home page, no autoplay. Only a service's opening
   photo (and the team's group photo on a short window) is trimmed at its
-  edges; full screen shows every photo whole. The six home tiles share
+  edges; full screen shows every photo whole, in one fixed frame
+  (see "Asset integration", "Full-screen view"). The six home tiles share
   one upright frame (4:5) in level rows (no stepped middle column, no
   tile moved up into another's room).
 - Build Journey (back since 2026-12-23, the owner's request; it had been

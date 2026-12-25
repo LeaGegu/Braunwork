@@ -1497,14 +1497,55 @@ html body .bw-site dialog.vw19 .fr19 .bw-sample { left: 50%; top: 14px; transfor
 html body .bw-site dialog.vw19 .st19 { grid-template-rows: minmax(0, 1fr); }
 html body .bw-site dialog.vw19 .st19 figure { align-self: stretch; height: auto; min-width: 0; }
 html body .bw-site dialog.vw19 .fr19 img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
-/* On a low screen (a laptop window) the row of small photos and the room
-   around the photo give way, so the photo itself stays large. */
-@media (max-height: 760px) and (min-width: 901px) {
+/* On a low screen (a laptop window, a 1366 x 768 screen) the row of small
+   photos and the room around the photo give way, so the photo itself stays
+   large. */
+@media (max-height: 800px) and (min-width: 901px) {
   html body .bw-site dialog.vw19 .tb19 { padding-top: 8px; padding-bottom: 8px; }
   html body .bw-site dialog.vw19 .st19 figure { padding: 14px 0 8px; }
   html body .bw-site dialog.vw19 .st19 figcaption { padding-top: 10px; min-height: 30px; }
   html body .bw-site dialog.vw19 .th19 { padding: 8px 24px 10px; }
   html body .bw-site dialog.vw19 .th19 button { width: 64px; }
+}
+/* One fixed frame (owner, 2026-12-26: "build the fixed frame so nothing is
+   cropped but make sure it is not too small or not too big"). The room left
+   for the photo (.fr19) is measured as a container; inside it the frame
+   (.mt19) has one shape and one size for every photo: 4:3 where that room
+   is wider than tall (a computer, a laptop, a tablet or phone on its side),
+   4:5 where it is taller than wide (a phone or tablet held upright), as
+   large as the room allows, at most 1200 x 900 (upright 720 x 900). Each
+   photo lies whole inside it, inside a margin of the frame's own lighter
+   ground (--mat) that shows on every side, so the frame stays visible with
+   a wide photo too; the ground is wider beside an upright photo or above
+   and below a wide one. A photo keeps its shape and is never enlarged past
+   its own size. Nothing is cut. A click on that ground, like one on the
+   dark room around the frame, closes the view. The film player has no
+   frame (.fv19 keeps its own rules). */
+html body .bw-site dialog.vw19 .fr19:has(> .mt19) { container: vw19 / size; }
+html body .bw-site dialog.vw19 .mt19 { --mat: 20px; position: relative; display: grid; place-items: center; width: min(100cqw, 100cqh * 4 / 3, 1200px); aspect-ratio: 4 / 3; background: #1b1a19; box-shadow: inset 0 0 0 1px var(--ln); }
+@container vw19 (orientation: portrait) {
+  html body .bw-site dialog.vw19 .mt19 { width: min(100cqw, 100cqh * 4 / 5, 720px); aspect-ratio: 4 / 5; }
+}
+html body .bw-site dialog.vw19 .mt19 img { position: absolute; inset: var(--mat); margin: auto; width: auto; height: auto; max-width: calc(100% - 2 * var(--mat)); max-height: calc(100% - 2 * var(--mat)); object-fit: contain; }
+html body .bw-site dialog.vw19 .mt19 .bw-sample { top: calc(var(--mat) + 12px); }
+@media (max-width: 900px) {
+  html body .bw-site dialog.vw19 .mt19 { --mat: 10px; }
+  /* Room for three lines of description, so a longer one never makes the
+     frame smaller on a short phone. */
+  html body .bw-site dialog.vw19 .st19 figcaption { min-height: 72px; }
+}
+/* A very low screen (a phone on its side): the row of small photos goes
+   (the arrows, the arrow keys and a swipe still step through), the arrows
+   sit beside the frame and the caption takes one line, so the frame keeps
+   most of the screen's height instead of a strip of it. */
+@media (max-height: 520px) {
+  html body .bw-site dialog.vw19 .th19 { display: none; }
+  html body .bw-site dialog.vw19 .tb19 { padding-top: 6px; padding-bottom: 6px; }
+  html body .bw-site dialog.vw19 .tb19 .cl19 { height: 40px; }
+  html body .bw-site dialog.vw19:not(.fv19) .st19 { grid-template-columns: 64px minmax(0, 1fr) 64px; }
+  html body .bw-site dialog.vw19 .st19 figure { padding: 10px 0 8px; }
+  html body .bw-site dialog.vw19 .st19 figcaption { padding: 8px 12px 0; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html body .bw-site dialog.vw19 .pv19, html body .bw-site dialog.vw19 .nx19 { position: static; width: 48px; height: 48px; }
 }
 
 html body .bw-site .sp26.more28[aria-pressed="true"] { cursor: pointer; }

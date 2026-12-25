@@ -61,10 +61,11 @@ function PhotoViewer({ className = '', label, onChange, open: wanted, photos, ti
     }
   }
 
-  // A click on the dark room around the photo closes the viewer.
+  // A click on the dark room around the photo (or on the frame's ground
+  // beside it) closes the viewer.
   const onViewerClick = (event) => {
     const { target } = event
-    if (target === event.currentTarget || target.classList.contains('st19') || target.classList.contains('fr19') || target.tagName === 'FIGURE') {
+    if (target === event.currentTarget || target.classList.contains('st19') || target.classList.contains('fr19') || target.classList.contains('mt19') || target.tagName === 'FIGURE') {
       onChange(null)
     }
   }
@@ -106,8 +107,12 @@ function PhotoViewer({ className = '', label, onChange, open: wanted, photos, ti
             <button aria-label="Previous photo" className="pv19" onClick={() => step(-1)} type="button">←</button>
             <figure>
               <div className="fr19 pic">
-                <Photo alt={shown.alt} eager key={shown.key} url={shown.url} />
-                <SampleTag photo={shown} />
+                {/* One frame of the same size for every photo, each photo
+                    whole inside it (site.css, "One fixed frame"). */}
+                <div className="mt19">
+                  <Photo alt={shown.alt} eager key={shown.key} url={shown.url} />
+                  <SampleTag photo={shown} />
+                </div>
               </div>
               {hasCaptions && <figcaption>{shown.caption}</figcaption>}
             </figure>

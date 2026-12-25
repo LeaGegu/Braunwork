@@ -1489,3 +1489,25 @@ decisions:
     (the six other services as two rows of three, about 413 px wide at
     1440, instead of six small ones in one row), four for four; three
     per row on a tablet.
+
+## The full-screen view's fixed frame: decisions of 2026-12-26
+
+- **Owner:** "yes, build the fixed frame so nothing is cropped but make
+  sure it is not too small or not too big, show me how big it is first";
+  after the sheet of sizes: "yes, keep this size, commit to arvin and
+  push it".
+- **Claude Code's decisions (the owner can overrule each):**
+  - one frame shape per screen, from the shapes of the published photos
+    (half of them upright): 4:3 where the room is wider than tall (the
+    shape of the small photos under it and of the project tiles), 4:5
+    where it is taller, so upright photos stay large on a phone;
+  - as large as the room allows, at most 1200 × 900 (upright 720 × 900),
+    so a very large screen keeps a calm margin;
+  - a margin of the frame's lighter ground on every side (20 px, 10 px on
+    a phone), so the frame is visible with a wide photo too; a photo is
+    never enlarged past its own size;
+  - the frame on every full-screen photo view (services, materials, the
+    team, projects), so they match; the film player keeps its own;
+  - on a phone on its side the row of small photos goes, so the frame
+    gets most of the height; the caption on a phone has room for three
+    lines, so the frame never changes size between photos.

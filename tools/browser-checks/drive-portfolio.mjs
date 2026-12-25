@@ -353,6 +353,18 @@ try {
   await waitFor(`document.querySelector('dialog.bw-pf-viewer[open] .bar .ct19').textContent.replace(/\\s/g, '') === '2|2'`)
   check('project page: photos open large and can be stepped through',
     firstLarge.includes(photo3) && (await js(`document.querySelector('dialog.bw-pf-viewer[open] img').src`)).includes(photo1))
+  // One fixed frame for every photo (2026-12-26), each photo whole inside it.
+  const frameOf = `(() => { const f = document.querySelector('dialog.bw-pf-viewer[open] .fr19 > .mt19'); const img = f?.querySelector('img'); if (!img || !img.complete || !img.naturalWidth) return null
+    const b = f.getBoundingClientRect(); const r = img.getBoundingClientRect()
+    return { size: Math.round(b.width) + 'x' + Math.round(b.height), whole: Math.abs((r.width / r.height) / (img.naturalWidth / img.naturalHeight) - 1) < 0.01 && r.left > b.left && r.right < b.right && r.top > b.top && r.bottom < b.bottom } })()`
+  await waitFor(`Boolean(${frameOf})`, 8000)
+  const frameTwo = await js(frameOf)
+  await js(`document.querySelector('dialog.bw-pf-viewer[open] [aria-label="Previous photo"]').click()`)
+  await waitFor(`document.querySelector('dialog.bw-pf-viewer[open] .bar .ct19').textContent.replace(/\\s/g, '') === '1|2'`)
+  await waitFor(`Boolean(${frameOf})`, 8000)
+  const frameOne = await js(frameOf)
+  check('project page: full screen, both photos in one frame of the same size, each whole inside it',
+    frameOne && frameTwo && frameOne.size === frameTwo.size && frameOne.whole && frameTwo.whole, JSON.stringify({ frameOne, frameTwo }))
   await js(`document.querySelector('dialog.bw-pf-viewer[open] .cl19').click()`)
   await sleep(200)
 

@@ -6231,7 +6231,77 @@ looked at for this round.
 
 - Not seen on a real phone, Safari or Firefox.
 
+## The full-screen view's fixed frame (2026-12-26) — built and tested on this PC; committed and pushed
+
+The owner asked: "for the services when an image is clicked is there no
+way the sizes will all be the same?". Claude Code answered that the photos
+would have to be cropped for that, and recommended one fixed, visible
+frame with each photo whole inside it. The owner: "yes, build the fixed
+frame so nothing is cropped but make sure it is not too small or not too
+big, show me how big it is first". Shown a sheet of the sizes, the owner
+answered "yes, keep this size, commit to arvin and push it". The details
+are Claude Code's choices (`PROJECT_DECISIONS.md`, same title).
+
+### What changed (code only)
+
+- `src/site/PhotoViewer.jsx`: the photo and its "Sample" label sit in a
+  frame (`.mt19`) inside the room left for the photo (`.fr19`); a click
+  on the frame's ground closes the view, like one on the dark room.
+- `src/styles/site.css` ("One fixed frame"): `.fr19` is a size
+  container. The frame is 4:3 where that room is wider than tall and 4:5
+  where it is taller (a phone or tablet held upright), as large as the
+  room allows, at most 1200 × 900 (upright 720 × 900). The same size for
+  every photo of a view. The photo lies whole in its own shape inside a
+  margin of the frame's lighter ground (`--mat`: 20 px, 10 px on a
+  phone), so the frame shows with a wide photo too; never enlarged past
+  its own size. Below 520 px of height (a phone on its side) the row of
+  small photos goes (arrows, keys and a swipe still step through), the
+  arrows sit beside the frame and the caption takes one line. On a phone
+  the caption has room for three lines, so a longer description never
+  makes the frame smaller. The low-screen layout now starts at 800 px of
+  height (was 760), so a 1366 × 768 screen gets it too.
+- Measured on the published content (65 service and material photos:
+  32 upright, 10 about square, 23 wide). Frame sizes: 869 × 652 at
+  1440 × 900, 779 × 584 at 1366 × 768, 1109 × 832 at 1920 × 1080,
+  1200 × 900 at 2560 × 1440, 390 × 488 on a 390 × 844 phone, 331 × 414
+  at 360 × 640, 274 × 342 at 320 × 568, 389 × 291 on a phone on its side
+  (844 × 390; it was 224 × 168 before). A project page's frame is a
+  little taller (915 × 686 at 1440 × 900): it has no caption line.
+- It is the same view on the service, material, team and project pages,
+  so all of them got the frame. The film player has none.
+- No backend file, SQL, stored content, permission, setting or published
+  picture changed.
+
+### Tests (this PC)
+
+- Frontend, shared and tools 456/456; lint; build; browser checks
+  734/734 (Website 337, Portfolio 147).
+- New browser checks: on a service's page every photo full screen in one
+  4:3 frame of the same size, each whole in its own shape inside it,
+  never enlarged, the frame inside the screen; the "Sample" label inside
+  the frame; a click on the frame's ground closes the view; at 390 px one
+  upright 4:5 frame; on a project page both photos in one frame of the
+  same size.
+- Looked at as a visitor in a separate headless browser on the owner's
+  running development site (no login): every photo of all seven service
+  pages at 320 × 568 and 360 × 640, Closet and Modular Kitchen at
+  1440 × 900, 1920 × 1080, 1366 × 768, 2560 × 1440, 390 × 844,
+  375 × 667, 844 × 390 and 932 × 430, a project page and the team page
+  at 1440 × 900: one frame size per page, every photo whole, none
+  enlarged, a click on the ground closes. No live photo in a full-screen
+  view is a labelled sample any more, so the label was checked with the
+  fake API only.
+
+### Not done, not verified
+
+- Not seen on a real phone, Safari or Firefox.
+
 ## Next steps
+
+- **2026-12-26:** the full-screen view has one fixed frame at the
+  owner's request (see "The full-screen view's fixed frame"); committed
+  and pushed. Next, only when the owner asks: A046, a description for
+  Interior Fit-out.
 
 - **2026-12-25 (night):** the pages of their own (services, materials,
   the team) and the home Services tiles are made clean and level at the

@@ -115,6 +115,37 @@ async function readNextBand() {
 // The picture cards under a heading: where each leads, its name, its
 // number and count on one level line in every row, every photo in the same
 // upright frame (4:5), inside the column (on a phone a sideways row).
+// The full-screen view's frame (owner, 2026-12-26: "the fixed frame so
+// nothing is cropped"): steps through every photo of the open view and
+// reads the frame's size and the photo inside it.
+async function readViewerFrame(dialog) {
+  const one = `(() => {
+    const d = document.querySelector(${q(dialog + '[open]')}); const frame = d?.querySelector('.fr19 > .mt19'); const img = frame?.querySelector('img')
+    if (!img || !img.complete || !img.naturalWidth) return null
+    const f = frame.getBoundingClientRect(); const r = img.getBoundingClientRect(); const tag = frame.querySelector('.bw-sample')?.getBoundingClientRect()
+    return { at: d.querySelector('.ct19').textContent.replace(/\\s/g, ''), w: Math.round(f.width), h: Math.round(f.height),
+      own: Math.abs((r.width / r.height) / (img.naturalWidth / img.naturalHeight) - 1) < 0.01, notEnlarged: r.width <= img.naturalWidth + 0.5,
+      ground: Math.min(r.left - f.left, f.right - r.right, r.top - f.top, f.bottom - r.bottom), fit: getComputedStyle(img).objectFit,
+      inScreen: f.left >= 0 && f.right <= innerWidth + 0.5 && f.top >= 0 && f.bottom <= innerHeight + 0.5,
+      tagInFrame: tag ? tag.top >= f.top && tag.bottom <= f.bottom && tag.left >= f.left && tag.right <= f.right : null }
+  })()`
+  const count = Number((await text(`${dialog} .ct19`)).split('|')[1])
+  const photos = []
+  for (let k = 0; k < count; k++) {
+    await waitFor(`Boolean(${one})`, 8000)
+    photos.push(await js(one))
+    await clickLabel('Next photo')
+    await sleep(300)
+  }
+  const sizes = [...new Set(photos.map((p) => p && `${p.w}x${p.h}`))]
+  return { sizes, shape: photos[0] ? photos[0].w / photos[0].h : 0, whole: photos.every((p) => p && p.own && p.notEnlarged && p.fit === 'contain' && p.ground >= 8 && p.inScreen), tags: photos.filter((p) => p && p.tagInFrame !== null).map((p) => p.tagInFrame), photos }
+}
+// A click on the frame's own ground, beside the photo.
+async function clickFrameGround(dialog) {
+  const at = await js(`(() => { const r = document.querySelector(${q(dialog + '[open] .mt19')}).getBoundingClientRect(); return { x: r.left + 4, y: r.top + 4 } })()`)
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: at.x, y: at.y, button: 'left', clickCount: 1 })
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at.x, y: at.y, button: 'left', clickCount: 1 })
+}
 const readCards = (label) => js(`(() => { const nav = document.querySelector(${q(`nav[aria-label="${label}"]`)}); if (!nav) return null; const cards = [...nav.querySelectorAll('a.cd')]; const col = nav.closest('.w').getBoundingClientRect(); const scrolls = nav.scrollWidth > nav.clientWidth + 1; const rows = new Map(); for (const card of cards) { const top = Math.round(card.querySelector('.im').getBoundingClientRect().top); rows.set(top, [...(rows.get(top) ?? []), card]) } return {
   hrefs: cards.map((c) => c.getAttribute('href')), names: cards.map((c) => c.querySelector('.nm')?.textContent ?? ''), numbers: cards.map((c) => c.querySelector('.no')?.textContent ?? ''), counts: cards.map((c) => c.querySelector('.cn')?.textContent ?? ''),
   pictures: cards.filter((c) => c.querySelector('.im img')).length, texts: cards.filter((c) => c.querySelector('.vl')).length, rows: rows.size, scrolls,
@@ -999,9 +1030,17 @@ try {
   await sleep(400)
   check('public: full screen, the sample picture keeps its label', (await text('dialog.bw-svc-viewer .ct19')) === '1 | 3' && (await exists('dialog.bw-svc-viewer .fr19 .bw-sample')))
   await shot('public-1440-services-viewer')
+  const deskFrame = await readViewerFrame('dialog.bw-svc-viewer')
+  check('public: full screen, one 4:3 frame of the same size for every photo, each photo whole in its own shape inside it, never enlarged, the frame inside the screen', deskFrame.sizes.length === 1 && Math.abs(deskFrame.shape - 4 / 3) < 0.01 && deskFrame.whole && deskFrame.photos.length === 3, JSON.stringify(deskFrame))
+  check('public: full screen, the "Sample" label of the sample photo sits inside the frame', deskFrame.tags.length === 1 && deskFrame.tags[0] === true, JSON.stringify(deskFrame.tags))
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   check('public: Escape closes the full-screen view', await waitFor(`!document.querySelector('dialog.bw-svc-viewer[open]')`))
+  await js(`document.querySelectorAll('figure.dp-ph .dp-fr')[1].click()`)
+  await waitFor(`document.querySelector('dialog.bw-svc-viewer[open]')`)
+  await sleep(400)
+  await clickFrameGround('dialog.bw-svc-viewer')
+  check('public: a click on the frame\'s ground beside the photo closes the full-screen view', await waitFor(`!document.querySelector('dialog.bw-svc-viewer[open]')`))
   check('public: no sideways scrolling on the service\'s page', await noOverflow())
   // "Request a consultation" on the service's page: the home page's form,
   // with the service chosen (never sent).
@@ -1293,6 +1332,8 @@ try {
   await sleep(400)
   check('390 public: a tap opens the pictures full screen, inside the screen', (await text('dialog.bw-svc-viewer .ct19')) === '1 | 3' && (await js(`(() => { const r = document.querySelector('dialog.bw-svc-viewer .fr19').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && r.width > 200 })()`)))
   await shot('public-390-services-viewer')
+  const phoneFrame = await readViewerFrame('dialog.bw-svc-viewer')
+  check('390 public: full screen, one upright 4:5 frame of the same size for every photo, each photo whole inside it, inside the screen', phoneFrame.sizes.length === 1 && Math.abs(phoneFrame.shape - 4 / 5) < 0.01 && phoneFrame.whole, JSON.stringify(phoneFrame))
   await send('Page.navigate', { url: `${ON}/services/interior-fit-out` })
   await waitFor(`document.querySelectorAll('figure.dp-ph').length === 3`)
   const phoneFit = await readDetailPhotos()
