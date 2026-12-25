@@ -75,6 +75,24 @@ export function useMorePhotos(section) {
   return { sets, fail }
 }
 
+// Several lists of pictures of the Photos document, by field name (the
+// pictures of the material groups, the further pictures of the further
+// services, W6), each like one tile's list above.
+export function usePhotoLists(fields) {
+  const { photos } = useSiteContent()
+  const urlOf = useContext(SitePhotoUrlContext)
+  const [failed, setFailed] = useState(() => new Set())
+  const fail = useCallback((src) => {
+    setFailed((current) => (current.has(src) ? current : new Set(current).add(src)))
+  }, [])
+  const key = fields.join('|')
+  const lists = useMemo(
+    () => (key ? key.split('|') : []).map((field) => resolveMorePhotos(photos?.[field], urlOf, failed)),
+    [photos, key, urlOf, failed],
+  )
+  return { lists, fail }
+}
+
 // One list of further pictures of the Photos document (the team frame's
 // about_team_more), like one tile's list above.
 export function useMorePhotoList(field) {

@@ -31,6 +31,8 @@ import {
   w4Committed, w4DataChanges, w4Readiness,
   W5_FIELD_NAMES, W5_FUNCTION_MD5, W5_SCHEMA_DIFF, W5_VERIFY_ACCEPTED, W5_VERIFY_ERROR, W5_VERIFY_REFUSED, W5_WEBSITE_TABLES, judgeW5, judgeW5Verify,
   w5Committed, w5DataChanges, w5Readiness,
+  W6_FIELD_NAMES, W6_FUNCTION_MD5, W6_PHOTOS_LIMIT, W6_SCHEMA_DIFF, W6_VERIFY_ACCEPTED, W6_VERIFY_ERROR, W6_VERIFY_REFUSED, W6_WEBSITE_TABLES, W6_WIDENED,
+  judgeW6, judgeW6Verify, w6Committed, w6DataChanges, w6Readiness,
   FILM_GRANTS, FILM_POLICIES, FILM_TABLE, FILMS_FUNCTION_MD5, FILMS_SCHEMA_DIFF, FILMS_VERIFY_ERRORS, FILMS_VERIFY_REFUSED_SHAPES, FILMS_VERIFY_TABLES,
   filmsCommitted, filmsDataChanges, filmsReadiness, judgeFilms, judgeFilmsVerify,
   stoppedRecord, lookupAddress, toolErrorLine,
@@ -52,15 +54,38 @@ import { W2_INPUTS, build as buildW2 } from '../website-sql/build-w2.mjs';
 import { build as buildW3 } from '../website-sql/build-w3.mjs';
 import { W4_INPUTS, build as buildW4 } from '../website-sql/build-w4.mjs';
 import { W5_INPUTS, build as buildW5 } from '../website-sql/build-w5.mjs';
+import { W6_INPUTS, build as buildW6 } from '../website-sql/build-w6.mjs';
 
 // What a database holds right after W2: the page text W2 seeded.
 const builtInPageContent = W2_INPUTS.seed;
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
 
-test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, M2, the Build Journey, its switch and descriptions, W4, W5, then the project films)', () => {
+test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, M2, the Build Journey, its switch and descriptions, W4, W5, the project films, then W6)', () => {
   assert.deepEqual(pinProblems(), []);
-  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2', 'journey', 'journeyNotes', 'w4', 'w5', 'films']);
+  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2', 'journey', 'journeyNotes', 'w4', 'w5', 'films', 'w6']);
+  // W6 (descriptions of further services, pictures of material groups and further services, more room, a larger Photos limit):
+  // the pinned file is exactly what its generator produces (proposed; not approved for the shared database).
+  assert.equal(CHANGES.w6.file, 'backend/sql/w6_website_more_places.sql');
+  assert.equal(CHANGES.w6.sha256, '917af934e0b35ae006331943c367ed3616968cd28ae2cb02667ccf01a65924c4');
+  assert.equal(CHANGES.w6.commitLine, 1040);
+  assert.equal(bytes('w6').toString('utf8'), buildW6().files[CHANGES.w6.file]);
+  assert.deepEqual({ ...W6_PHOTOS_LIMIT }, { before: 32768, after: 65536 });
+  assert.deepEqual([...W6_WIDENED], ['services_more_1', 'services_more_2', 'services_more_3', 'services_more_4', 'services_more_5', 'services_more_6']);
+  assert.deepEqual([...W6_FIELD_NAMES], ['other_descriptions', 'materials_group_1', 'materials_group_2', 'materials_group_3', 'materials_group_4', 'materials_group_5',
+    'materials_group_6', 'services_other_more_1', 'services_other_more_2', 'services_other_more_3', 'services_other_more_4', 'services_other_more_5',
+    'services_other_more_6', 'services_other_more_7', 'services_other_more_8']);
+  assert.deepEqual([...W6_WEBSITE_TABLES], [...W5_WEBSITE_TABLES]);
+  assert.deepEqual(JSON.parse(JSON.stringify(W6_FUNCTION_MD5)), {
+    'braunwork_private.website_validate_content(text, jsonb)': { w5: 'b2a3c7e50b0ae4ee5cd87e9de08b7af0', w6: 'd5e39a4b549fdbed3f9781c30223edfd' },
+    'public.website_save_draft(uuid, text, integer, jsonb, text[], uuid)': { w5: 'b04670493a96d4c17d26e6b4d4c67c14', w6: 'd5c1306b7249a9dab101099264873e70' },
+  });
+  for (const [sig, md5] of Object.entries(W6_FUNCTION_MD5)) assert.equal(md5.w5, W5_FUNCTION_MD5[sig].w5, sig);
+  // Measured in the rehearsals of 2026-12-25: the rules line of the content
+  // check, the two changed lists of website_save_draft and the rule about
+  // field names (printed three times, two changed lines each).
+  assert.deepEqual({ ...W6_SCHEMA_DIFF }, { removed: 9, added: 9 });
+  assert.equal(LOCAL_EXPECTED.afterW6, '1bb1d88dcb5e37a95ad431f123c547133ba5ab751c848bc17013f923bea61706');
   // The project films (P5, written by hand; proposed, not approved for the shared database).
   assert.equal(CHANGES.films.sha256, '4bd4250e0f9eb96bda8907959bd312e86d6cdb2009bb11f051fca061c8e338e0');
   assert.equal(CHANGES.films.commitLine, 638);
@@ -153,9 +178,10 @@ test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, P
     afterW4: '4be8721a23d7503571c48efafb11a6aef06f020e4f365160dca27b00806f7f4d',
     afterW5: '51ed2302f9e4dc5bdc235a3da268142e06e82917bed834292ada5a23c1a80931',
     afterFilms: '7bd54f97a24df6513a148e5f6d426c0ef64ab02d9376e32ad1be869574cdda7a',
+    afterW6: '1bb1d88dcb5e37a95ad431f123c547133ba5ab751c848bc17013f923bea61706',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
-  assert.equal(pinProblems(REPO, changed).length, 15);
+  assert.equal(pinProblems(REPO, changed).length, 16);
 });
 
 test('dry runs: exact copies with only the final COMMIT line changed to ROLLBACK (line endings kept), no COMMIT left', () => {
@@ -375,7 +401,7 @@ test('verify.sql: the staff check runs as service_role inside a savepoint that i
 });
 
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
-  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P28', 'P29', 'P30', 'P31']);
+  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P28', 'P29', 'P30', 'P31', 'P32', 'P33']);
   // Customers: P16 runs the existing checks (rolled back) after its readiness
   // check and before its dry run, so a fault unrelated to Customers stops
   // there, before any change; P17 marks the change as started (for the
@@ -486,7 +512,7 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(!p30.includes("'apply'"));
   assert.equal(p30.split("sql('films_snapshot.sql')").length, 3);
   assert.ok(p30.includes("const base = exports.E14 ?? (from === 'P30' ? exports.E0 : null);"));
-  const p31 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P31') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const p31 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P31') {"), runnerSource.indexOf("} else if (ph.id === 'P32') {"));
   const order31 = ['data.readinessProblems = filmsReadiness(data.before);', "stopIf('P31', data.readinessProblems, data);", "change('P31', 'films', 'apply')",
     'judgeFilms(data.before, data.after)', "verify('P31', 5, data);", "sql('verify_films.sql')", 'judgeFilmsVerify(v, data.after?.f_data, data.afterChecks?.f_data)',
     "stopIf('P31', [...data.steps.apply.problems, ...(data.filmsProblems ?? []), ...(data.verifyProblems ?? []), ...(data.filmsVerifyProblems ?? [])"].map((x) => p31.indexOf(x));
@@ -496,8 +522,30 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(p29.includes("exportLabels.beforeFilms = 'E14_after_w5';") && p31.includes("exportLabels.beforeFilms ?? (from === 'P30' || from === 'P31' ? 'E0' : '')"));
   assert.ok(!p29.includes("'films'") && !p29.includes('films_snapshot') && !p29.includes('verify_films') && !p29.includes('judgeFilms'));
   assert.ok(!p31.includes("'w5'") && !p31.includes('w5_snapshot') && !p31.includes('verify_w5'));
+  // W6 the same way: P32 runs the readiness check, then the existing checks, then its dry run, and never applies;
+  // P33 checks readiness again right before the one change, judges it from outside and asks the rules (read only).
+  const p32 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P32') {"), runnerSource.indexOf("} else if (ph.id === 'P33') {"));
+  const order32 = ['w6Readiness(ready.values)', "stopIf('P32', data.readinessProblems, data);", "verify('P32', 5, data);", "stopIf('P32', data.verifyProblems, data);", "change('P32', 'w6', 'dry')",
+    "stopIf('P32', data.steps.dry.problems, data);", "stopIf('P32', isDeepStrictEqual(data.w6After, data.w6)", "stopIf('P32', sameAs(exports.E15b, base)"].map((x) => p32.indexOf(x));
+  assert.ok(order32.every((i, k) => i > 0 && (k === 0 || i > order32[k - 1])), JSON.stringify(order32));
+  assert.ok(!p32.includes("'apply'"));
+  assert.equal(p32.split("sql('w6_snapshot.sql')").length, 3);
+  assert.ok(p32.includes("const base = exports.E15 ?? (from === 'P32' ? exports.E0 : null);"));
+  const p33 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P33') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const order33 = ['data.readinessProblems = w6Readiness(data.before);', "stopIf('P33', data.readinessProblems, data);", "change('P33', 'w6', 'apply')",
+    'judgeW6(data.before, data.after)', "verify('P33', 5, data);", "sql('verify_w6.sql')", 'judgeW6Verify(v, data.after?.w6_data, data.afterChecks?.w6_data)',
+    "stopIf('P33', [...data.steps.apply.problems, ...(data.w6Problems ?? []), ...(data.verifyProblems ?? []), ...(data.w6VerifyProblems ?? [])"].map((x) => p33.indexOf(x));
+  assert.ok(order33.every((i, k) => i > 0 && (k === 0 || i > order33[k - 1])), JSON.stringify(order33));
+  assert.equal(p33.split("change('P33'").length, 2);
+  assert.ok(!p33.includes("'dry'"));
+  // The W6 files are used by P32/P33 only; the export P33 compares with is the one P31 took (or P0's when the run starts at W6).
+  assert.equal(runnerSource.split("sql('w6_snapshot.sql')").length - 1, 5);
+  assert.equal(runnerSource.split("sql('verify_w6.sql')").length - 1, 1);
+  assert.ok(p31.includes("exportLabels.beforeW6 = 'E15_after_films';") && p33.includes("exportLabels.beforeW6 ?? (from === 'P32' || from === 'P33' ? 'E0' : '')"));
+  assert.ok(!p31.includes("'w6'") && !p31.includes('w6_snapshot') && !p31.includes('verify_w6') && !p31.includes('judgeW6'));
+  assert.ok(!p33.includes("'w5'") && !p33.includes('w5_snapshot') && !p33.includes('verify_w5') && !p33.includes("'films'") && !p33.includes('films_snapshot'));
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
-  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql', 'journey_snapshot.sql', 'journey_notes_snapshot.sql', 'w4_snapshot.sql', 'verify_w4.sql', 'w5_snapshot.sql', 'verify_w5.sql', 'films_snapshot.sql']) {
+  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql', 'journey_snapshot.sql', 'journey_notes_snapshot.sql', 'w4_snapshot.sql', 'verify_w4.sql', 'w5_snapshot.sql', 'verify_w5.sql', 'films_snapshot.sql', 'w6_snapshot.sql', 'verify_w6.sql']) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
     assert.match(code, /^BEGIN READ ONLY;$/m, f);
@@ -3620,4 +3668,271 @@ test('project films, SQL: the pinned hashes are the texts in the files; the scri
   // The checks name nobody: no column that identifies a person is reported.
   const verify = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', 'verify_films.sql'), 'utf8');
   assert.ok(!/\b(full_name|email|phone)\b/.test(verify.split('\n').filter((l) => /jsonb_build_object|SELECT 'vf_/.test(l)).join('\n')));
+});
+
+// ---- W6, more places for the website's own pictures and words: P32/P33 ----
+
+const w6Sigs = Object.keys(W6_FUNCTION_MD5);
+const w6Hash = (n) => ({ count: n, md5: String(n).repeat(32).slice(0, 32) });
+// sql/w6_snapshot.sql before the change: W5, the project films and every earlier stage, nothing of W6.
+const w6Before = () => ({
+  w6_fields_rule: { count: 1, validated: true, earlier: true, ...Object.fromEntries(W6_FIELD_NAMES.map((n) => [n, false])) },
+  w6_two_functions: Object.fromEntries(w6Sigs.map((s) => [s, { owner: s.startsWith('public.') ? 'braunwork_website_editor' : 'postgres', acl: '{x=X/x}',
+    security_definer: s.startsWith('public.'), config: '{"search_path=\\"\\""}', volatility: s.startsWith('public.') ? 'v' : 's', md5: W6_FUNCTION_MD5[s].w5 }])),
+  w6_other_functions: w6Hash(88), w6_tables: w6Hash(32), w6_roles: w6Hash(34), w6_memberships: w6Hash(26),
+  w6_schema_rights: { public: '{a=U/o}', braunwork_private: '{b=U/o}' },
+  w6_schema_create: { braunwork_website_access_admin: false, braunwork_website_editor: false, braunwork_website_publisher: false },
+  w6_published: Object.fromEntries(W2_ALL_KEYS.map((k) => [k, `h-${k}`])),
+  w6_uses: { versions: 0, room: 0, big: 0, services_largest_bytes: 2911, photos_largest_bytes: 21480 },
+  w6_accepts_stored: { versions: 31, ok: true },
+  w6_data: { ...Object.fromEntries(W6_WEBSITE_TABLES.map((t, i) => [t, { rows: 9 + i, md5: `m${i}` }])), 'public.inquiries': { rows: 4, md5: 'q' } },
+});
+const w6After = () => {
+  const s = w6Before();
+  for (const n of W6_FIELD_NAMES) s.w6_fields_rule[n] = true;
+  for (const sig of w6Sigs) s.w6_two_functions[sig].md5 = W6_FUNCTION_MD5[sig].w6;
+  return s;
+};
+
+test('W6 readiness: W5 there exactly, nothing of W6 yet; no stored version uses a new field, the more room or the larger limit; a second run stops here', () => {
+  assert.deepEqual(w6Sigs.sort(), ['braunwork_private.website_validate_content(text, jsonb)', 'public.website_save_draft(uuid, text, integer, jsonb, text[], uuid)']);
+  assert.deepEqual(w6Sigs, Object.keys(W5_FUNCTION_MD5).sort());
+  assert.equal(W6_WEBSITE_TABLES.length, 5);
+  assert.deepEqual(w6Readiness(w6Before()), []);
+  const bad = (change, match) => {
+    const s = w6Before();
+    change(s);
+    const problems = w6Readiness(s);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((s) => { s.w6_fields_rule.count = 0; s.w6_fields_rule.validated = null; }, /not there or not validated/);
+  bad((s) => { s.w6_fields_rule.validated = false; }, /not there or not validated/);
+  bad((s) => { s.w6_fields_rule.earlier = false; }, /W5 is not applied here/);
+  bad((s) => { s.w6_fields_rule.earlier = null; }, /W5 is not applied here/);
+  bad((s) => { s.w6_fields_rule.materials_group_4 = true; }, /already lists: materials_group_4 \(W6 is applied/);
+  bad((s) => { delete s.w6_fields_rule.other_descriptions; }, /already lists: other_descriptions \(W6 is applied, or the rule could not be read\)/);
+  bad((s) => { delete s.w6_two_functions[w6Sigs[0]]; }, /the two functions W6 replaces were not found/);
+  bad((s) => { s.w6_two_functions[w6Sigs[0]].md5 = 'other'; }, /does not have its W5 text/);
+  // The W4 text (W5 not applied) is not the W5 text either.
+  bad((s) => { s.w6_two_functions[w6Sigs[0]].md5 = W5_FUNCTION_MD5[w6Sigs[0]].w4; }, /does not have its W5 text/);
+  bad((s) => { s.w6_two_functions[w6Sigs[1]].md5 = W6_FUNCTION_MD5[w6Sigs[1]].w6; }, /already has its W6 text/);
+  bad((s) => { s.w6_uses.versions = 1; }, /use a new field, the more room or the larger limit: \{"versions":1/);
+  bad((s) => { s.w6_uses.room = 1; }, /use a new field, the more room or the larger limit: .*"room":1/);
+  bad((s) => { s.w6_uses.big = 2; }, /use a new field, the more room or the larger limit: .*"big":2/);
+  bad((s) => { delete s.w6_uses.room; }, /use a new field, the more room or the larger limit/);
+  bad((s) => { delete s.w6_uses; }, /use a new field, the more room or the larger limit: null/);
+  // One stored version the rules refuse: the snapshot line is missing.
+  bad((s) => { delete s.w6_accepts_stored; }, /not every stored version passes the rules in place: null/);
+  bad((s) => { s.w6_accepts_stored.ok = false; }, /not every stored version passes/);
+  bad((s) => { s.w6_accepts_stored.versions = 3; }, /not every stored version passes/);
+  bad((s) => { delete s.w6_published.services; }, /not every website document is published/);
+  bad((s) => { s.w6_published.blog = 'h'; }, /not every website document is published/);
+  bad((s) => { s.w6_schema_create.braunwork_website_editor = true; }, /may create objects in schema public/);
+  bad((s) => { s.w6_schema_create = {}; }, /may create objects in schema public/);
+  for (const k of ['w6_other_functions', 'w6_tables', 'w6_roles', 'w6_memberships', 'w6_schema_rights']) bad((s) => { delete s[k]; }, new RegExp(`${k} could not be read`));
+  bad((s) => { delete s.w6_data[W6_WEBSITE_TABLES[2]]; }, /the stored rows could not be read/);
+  bad((s) => { delete s.w6_data; }, /the stored rows could not be read/);
+  assert.deepEqual(w6Readiness(undefined), ['the W6 snapshot could not be read']);
+  assert.deepEqual(w6Readiness({}), ['the W6 snapshot could not be read']);
+  // The size of the largest stored contents is evidence, not a condition.
+  const large = w6Before();
+  large.w6_uses.photos_largest_bytes = 32768;
+  assert.deepEqual(w6Readiness(large), []);
+  // After the change: every new name is listed and both functions have the W6 text, so a second run stops here.
+  const again = w6Readiness(w6After());
+  assert.equal(again.length, 3);
+  assert.match(again[0], /^the rule about field names already lists: other_descriptions, materials_group_1, .*, services_other_more_8 \(W6 is applied/);
+  assert.ok(again.slice(1).every((p) => / already has its W6 text$/.test(p)));
+});
+
+test('W6: whether the change is there is told by the text of the two functions; stored rows compared table by table', () => {
+  assert.equal(w6Committed(w6Before()), 'no');
+  assert.equal(w6Committed(w6After()), 'yes');
+  const half = w6After();
+  half.w6_two_functions[w6Sigs[0]].md5 = W6_FUNCTION_MD5[w6Sigs[0]].w5;
+  assert.equal(w6Committed(half), 'unknown');
+  const other = w6Before();
+  other.w6_two_functions[w6Sigs[1]].md5 = 'other';
+  assert.equal(w6Committed(other), 'unknown');
+  assert.equal(w6Committed({}), 'unknown');
+  assert.equal(w6Committed(undefined), 'unknown');
+  assert.deepEqual(w6DataChanges(w6Before(), w6After()), []);
+  const busy = w6After();
+  busy.w6_data['public.inquiries'] = { rows: 5, md5: 'r' };
+  assert.deepEqual(w6DataChanges(w6Before(), busy), ['public.inquiries: {"rows":4,"md5":"q"} → {"rows":5,"md5":"r"}']);
+  assert.deepEqual(w6DataChanges(undefined, busy), ['the stored rows could not be read']);
+});
+
+test('judging W6 from outside: the field-name rule lists the new names, the two functions get the generated text with owner, grants and settings as before; everything else as before', () => {
+  assert.deepEqual(judgeW6(w6Before(), w6After()), []);
+  // Somebody working outside the website while the change ran: evidence (w6DataChanges), not a problem.
+  const busy = w6After();
+  busy.w6_data['public.inquiries'] = { rows: 5, md5: 'r' };
+  assert.deepEqual(judgeW6(w6Before(), busy), []);
+  const bad = (change, match) => {
+    const a = w6Before();
+    const b = w6After();
+    change(b, a);
+    const problems = judgeW6(a, b);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((b) => { b.w6_other_functions.md5 = 'x'; }, /w6_other_functions differs/);
+  bad((b) => { b.w6_other_functions.count = 89; }, /w6_other_functions differs/);
+  bad((b) => { b.w6_tables.md5 = 'x'; }, /w6_tables differs/);
+  bad((b) => { b.w6_roles.count = 35; }, /w6_roles differs/);
+  bad((b) => { b.w6_memberships.count = 27; }, /w6_memberships differs/);
+  bad((b) => { b.w6_schema_rights.public = '{editor=UC/o}'; }, /w6_schema_rights differs/);
+  bad((b) => { b.w6_schema_create.braunwork_website_editor = true; }, /w6_schema_create differs/);
+  bad((b) => { b.w6_published.photos = 'other'; }, /w6_published differs/);
+  bad((b) => { b.w6_uses.versions = 1; }, /w6_uses differs/);
+  bad((b) => { b.w6_uses.big = 1; }, /w6_uses differs/);
+  bad((b) => { b.w6_uses.services_largest_bytes = 3000; }, /w6_uses differs/);
+  bad((b) => { b.w6_accepts_stored.versions = 32; }, /w6_accepts_stored differs/);
+  bad((b) => { delete b.w6_accepts_stored; }, /w6_accepts_stored differs from the state before W6 \(or could not be read\)/);
+  for (const t of W6_WEBSITE_TABLES) bad((b) => { b.w6_data[t].md5 = 'changed'; }, new RegExp(`the stored rows of ${t.replace('.', '\\.')} differ`));
+  bad((b) => { b.w6_data[W6_WEBSITE_TABLES[0]].rows += 1; }, /the stored rows of braunwork_private\.website_document_versions differ/);
+  bad((b) => { delete b.w6_data; }, /the stored rows of .* \(or could not be read\)/);
+  bad((b) => { b.w6_fields_rule.services_other_more_8 = false; }, /does not list: services_other_more_8/);
+  bad((b) => { b.w6_fields_rule.other_descriptions = null; }, /does not list: other_descriptions/);
+  bad((b) => { b.w6_fields_rule.validated = false; }, /not there, not validated or lost a name afterwards/);
+  bad((b) => { b.w6_fields_rule.earlier = false; }, /not there, not validated or lost a name afterwards/);
+  bad((b) => { b.w6_two_functions[w6Sigs[0]].md5 = W6_FUNCTION_MD5[w6Sigs[0]].w5; }, /does not have the generated W6 text/);
+  bad((b) => { b.w6_two_functions[w6Sigs[1]].md5 = 'other'; }, /does not have the generated W6 text/);
+  bad((b) => { b.w6_two_functions[w6Sigs[1]].owner = 'postgres'; }, /owner, grants or settings changed/);
+  bad((b) => { b.w6_two_functions[w6Sigs[1]].acl = '{=X/x}'; }, /owner, grants or settings changed/);
+  bad((b) => { b.w6_two_functions[w6Sigs[1]].security_definer = false; }, /owner, grants or settings changed/);
+  bad((b) => { b.w6_two_functions[w6Sigs[0]].config = ''; }, /owner, grants or settings changed/);
+  bad((b) => { b.w6_two_functions[w6Sigs[0]].volatility = 'v'; }, /owner, grants or settings changed/);
+  bad((b) => { delete b.w6_two_functions[w6Sigs[0]]; }, /were not found afterwards/);
+  bad((b, a) => { a.w6_fields_rule.other_descriptions = true; }, /before the change: .*already lists: other_descriptions/);
+  bad((b, a) => { a.w6_uses.room = 1; b.w6_uses.room = 1; }, /before the change: stored versions that use a new field, the more room or the larger limit/);
+  assert.ok(judgeW6(w6Before(), undefined).some((p) => /after the change could not be read/.test(p)));
+  assert.ok(judgeW6(undefined, undefined).length >= 2);
+  // The state before is not the state after: nothing was applied.
+  assert.ok(judgeW6(w6Before(), w6Before()).length >= 3);
+});
+
+test('judging the W6 checks: exact answers and exactly the fifteen expected refusals; nothing stored', () => {
+  const rows = () => w6Before().w6_data;
+  const good = () => ({ status: 0, values: {
+    v6_read_only: { read_only: true }, v6_published: { documents: 9, ok: true }, ...Object.fromEntries(W6_VERIFY_ACCEPTED.map((k) => [k, { ok: true }])),
+    v6_sizes: { between_above_earlier_limit: true, between_within_new_limit: true, full_within_new_limit: true, over_above_new_limit: true },
+    v6_rights: { anon_check: false, authenticated_check: false, service_role_check: false, anon_save: false, authenticated_save: false, service_role_save: true } },
+  errors: W6_VERIFY_REFUSED.map(() => W6_VERIFY_ERROR) });
+  assert.equal(W6_VERIFY_ACCEPTED.length, 15);
+  assert.equal(W6_VERIFY_REFUSED.length, 15);
+  assert.equal(W6_VERIFY_ERROR, 'Invalid content.');
+  assert.deepEqual(judgeW6Verify(good(), rows(), rows()), []);
+  // The other tables may move while the checks run (people working); the five website tables may not.
+  assert.deepEqual(judgeW6Verify(good(), rows(), { ...rows(), 'public.inquiries': { rows: 5, md5: 'r' } }), []);
+  const bad = (change, match, before = rows(), after = rows()) => {
+    const v = good();
+    change(v);
+    const problems = judgeW6Verify(v, before, after);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((v) => { v.status = 3; }, /psql exit 3/);
+  bad((v) => { v.values.v6_read_only.read_only = false; }, /v6_read_only/);
+  bad((v) => { v.values.v6_published.documents = 8; }, /v6_published/);
+  bad((v) => { delete v.values.v6_published; }, /v6_published: null/);
+  for (const k of W6_VERIFY_ACCEPTED) bad((v) => { delete v.values[k]; }, new RegExp(`${k}: null, expected \\{"ok":true\\}`));
+  bad((v) => { v.values.v6_fifteen_service_pictures.ok = false; }, /v6_fifteen_service_pictures/);
+  for (const k of ['between_above_earlier_limit', 'between_within_new_limit', 'full_within_new_limit', 'over_above_new_limit']) bad((v) => { v.values.v6_sizes[k] = false; }, /v6_sizes/);
+  bad((v) => { v.values.v6_rights.service_role_check = true; }, /v6_rights/);
+  bad((v) => { v.values.v6_rights.authenticated_save = true; }, /v6_rights/);
+  bad((v) => { v.values.v6_rights.service_role_save = false; }, /v6_rights/);
+  // Faulty content that was accepted: its line appears and one refusal is missing.
+  for (const k of W6_VERIFY_REFUSED) bad((v) => { v.values[k] = { ok: true }; v.errors.pop(); }, new RegExp(`${k}: faulty content was accepted`));
+  bad((v) => { v.errors.pop(); }, /refusals: /);
+  bad((v) => { v.errors.push('syntax error at or near "x"'); }, /refusals: /);
+  bad((v) => { v.errors[4] = 'permission denied for schema braunwork_private'; }, /refusals: /);
+  bad(() => {}, /braunwork_private\.website_document_versions is not as it was before the checks/, rows(), { ...rows(), 'braunwork_private.website_document_versions': { rows: 10, md5: 'y' } });
+  bad(() => {}, /braunwork_private\.website_requests is not as it was before the checks/, rows(), { ...rows(), 'braunwork_private.website_requests': { rows: 12, md5: 'changed' } });
+  bad(() => {}, /is not as it was before the checks: null → null/, null, null);
+  assert.ok(judgeW6Verify(undefined, undefined, undefined).length >= 3);
+});
+
+test('W6 SQL files of the runner: read only; the field names, limits and questions in them are the ones of the generated script', () => {
+  const read = (name) => fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', name), 'utf8').replace(/\r\n/g, '\n');
+  const code = (text) => text.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  const photos = W6_INPUTS.specs.photos;
+  const services = W6_INPUTS.specs.services;
+  const newPhotoLists = photos.optional.slice(W5_INPUTS.specs.photos.optional.length);
+  assert.deepEqual([...W6_FIELD_NAMES], [...services.optional, ...newPhotoLists]);
+  assert.deepEqual(services.optional, ['other_descriptions']);
+  assert.deepEqual(services.fields.other_descriptions, ['l', 8, 8, 0, 300]);
+  assert.equal(newPhotoLists.length, 14);
+  // The limits: Photos from W5's to W6's; every other document as in W5.
+  for (const key of W6_INPUTS.pageKeys) assert.equal(W6_INPUTS.specs[key].maxBytes, key === 'photos' ? W6_PHOTOS_LIMIT.after : W5_INPUTS.specs[key].maxBytes, key);
+  assert.equal(W5_INPUTS.specs.photos.maxBytes, W6_PHOTOS_LIMIT.before);
+  for (const name of W6_WIDENED) assert.deepEqual([W5_INPUTS.specs.photos.fields[name][2], photos.fields[name][2]], [7, 15], name);
+  // The snapshot: the rule is asked for every field W3, W4 and W5 added (all at once) and for every W6 name, once each.
+  const snap = code(read('w6_snapshot.sql'));
+  assert.deepEqual([...snap.matchAll(/'(\w+)', bool_and\(pg_get_constraintdef\(con\.oid\) LIKE '%''(\w+)''%'\)/g)].map((m) => [m[1], m[2]]),
+    W6_FIELD_NAMES.map((n) => [n, n]));
+  const earlier = /unnest\(ARRAY\[([^\]]*)\]\) AS e\(name\)/.exec(snap)[1].split(',').map((x) => x.trim().replace(/^'|'$/g, ''));
+  assert.deepEqual([...earlier].sort(), W5_INPUTS.pageKeys.flatMap((key) => W5_INPUTS.specs[key].optional).sort());
+  assert.equal(earlier.length, 20);
+  // The three things the W6 rollback refuses on, counted the way it counts them.
+  const names = /^\\set w6_photo_names '\{(.*)\}'$/m.exec(snap)[1].split(',');
+  assert.deepEqual(names, newPhotoLists);
+  const uses = /SELECT 'w6_uses'[\s\S]*?;\n/.exec(snap)[0];
+  assert.equal(uses.split("ARRAY['other_descriptions']").length - 1, 3);
+  assert.equal(uses.split("v.content ? 'other_descriptions'").length - 1, 1);
+  assert.equal(uses.split(":'w6_photo_names'::text[]").length - 1, 4);
+  assert.match(uses, /v\.doc_key = 'services' AND \(v\.content \? 'other_descriptions'/);
+  assert.match(uses, /v\.doc_key = 'photos' AND \(v\.content \?\| :'w6_photo_names'::text\[\]/);
+  assert.ok(uses.includes(`unnest(ARRAY[${W6_WIDENED.map((n) => `'${n}'`).join(', ')}]) AS w(name)`));
+  assert.ok(uses.includes(`THEN v.content -> w.name END) > ${W5_INPUTS.specs.photos.fields.services_more_1[2]}))`));
+  assert.ok(uses.includes(`'big', count(*) FILTER (WHERE v.doc_key = 'photos' AND octet_length(v.content::text) > ${W6_PHOTOS_LIMIT.before})`));
+  // ... the very conditions of the generated rollback.
+  const rollback = buildW6().files['backend/sql/w6_website_more_places_rollback.sql'];
+  assert.ok(rollback.includes(`> ${W5_INPUTS.specs.photos.fields.services_more_1[2]}));`));
+  assert.ok(rollback.includes(`(v.doc_key = 'photos' AND pg_catalog.octet_length(v.content::text) > ${W6_PHOTOS_LIMIT.before})`));
+  assert.ok(rollback.includes(`v.content ?| ARRAY[${newPhotoLists.map((n) => `'${n}'`).join(', ')}]::text[]`));
+  assert.deepEqual([...snap.matchAll(/^SELECT '(w6_\w+)'/gm)].map((m) => m[1]), ['w6_fields_rule', 'w6_two_functions', 'w6_other_functions', 'w6_tables', 'w6_roles', 'w6_memberships',
+    'w6_schema_rights', 'w6_schema_create', 'w6_published', 'w6_uses', 'w6_accepts_stored', 'w6_data']);
+  assert.ok(!/@(?!>)|\b[0-9a-f]{8}-[0-9a-f]{4}-/.test(snap), 'no address and no ID in the snapshot');
+  // Apart from its own keys, the snapshot asks the same questions as the W5 snapshot.
+  const statements = (text) => code(text).split(';\n').filter((s) => /^\s*SELECT '(w[56])_(other_functions|tables|roles|memberships|schema_rights|schema_create|published|accepts_stored|data|two_functions)'/.test(s))
+    .map((s) => s.replace(/'w[56]_/g, "'wN_").trim());
+  assert.equal(statements(read('w6_snapshot.sql')).length, 10);
+  assert.deepEqual(statements(read('w6_snapshot.sql')), statements(read('w5_snapshot.sql')));
+  // The checks: the fourteen Photos names; every list of photo spots that may be left out with its most entries (199 in all).
+  const vcode = code(read('verify_w6.sql'));
+  assert.match(vcode, /^BEGIN READ ONLY;$/m);
+  assert.equal(vcode.match(/^(BEGIN|ROLLBACK|COMMIT)\b.*$/gm).join(), 'BEGIN READ ONLY;,ROLLBACK;');
+  const vnames = /^\\set v6_names 'ARRAY\[(.*)\]::text\[\]'$/m.exec(vcode)[1].split(',').map((x) => x.trim().replaceAll("''", ''));
+  assert.deepEqual(vnames, newPhotoLists);
+  const tuples = [.../^\\set v6_lists '\(VALUES (.*)\) AS f\(name, most_n, before_n\)'$/m.exec(vcode)[1].matchAll(/\(''(\w+)'', (\d+), (\d+)\)/g)]
+    .map((m) => [m[1], Number(m[2]), Number(m[3])]);
+  const spot = JSON.stringify(photos.fields.services[3]);
+  let before = 0;
+  const expected = photos.optional.filter((n) => JSON.stringify(photos.fields[n][3]) === spot).map((n) => { const t = [n, photos.fields[n][2], before]; before += photos.fields[n][2]; return t; });
+  assert.deepEqual(tuples, expected);
+  assert.equal(before, 199);
+  // The description rules the checks lean on: eight places, each one line of at most 300 characters.
+  assert.equal(vcode.split('repeat(chr(8364), 300)').length - 1, 1);
+  assert.equal(vcode.split("repeat('d', 301)").length - 1, 1);
+  assert.equal(vcode.split('generate_series(1, 8)').length - 1, 9);
+  // The list rules: 6 pictures of a group, 5 further pictures of a further service, 15 further pictures of a service.
+  assert.deepEqual([photos.fields.materials_group_1[2], photos.fields.services_other_more_1[2], photos.fields.services_more_1[2]], [6, 5, 15]);
+  assert.match(vcode, /EXECUTE v6_photos\('v6_group_full', jsonb_build_object\('materials_group_6', :'v6_six'::jsonb\)\);/);
+  assert.match(vcode, /EXECUTE v6_photos\('v6_further_full', jsonb_build_object\('services_other_more_8', :'v6_five'::jsonb\)\);/);
+  assert.match(vcode, /EXECUTE v6_photos\('v6_refused_seven_group_pictures', jsonb_build_object\('materials_group_1', :'v6_seven'::jsonb\)\);/);
+  assert.match(vcode, /EXECUTE v6_photos\('v6_refused_six_further_pictures', jsonb_build_object\('services_other_more_1', :'v6_six'::jsonb\)\);/);
+  assert.match(vcode, /EXECUTE v6_photos\('v6_refused_sixteen_service_pictures', jsonb_build_object\('services_more_1', :'v6_sixteen'::jsonb\)\);/);
+  // The size questions: the earlier and the new limit of the Photos document.
+  assert.equal(vcode.split(`> ${W6_PHOTOS_LIMIT.before}`).length - 1, 1);
+  assert.equal(vcode.split(`<= ${W6_PHOTOS_LIMIT.after}`).length - 1, 2);
+  assert.equal(vcode.split(`> ${W6_PHOTOS_LIMIT.after}`).length - 1, 1);
+  assert.equal(vcode.split(`(${W6_PHOTOS_LIMIT.before + 1} - octet_length(`).length - 1, 1);
+  // Its questions, in order: what must be accepted, then what must be refused; every answer is a yes or no.
+  const asked = [...vcode.matchAll(/^(?:EXECUTE v6_(?:services|photos)\(|SELECT )'(v6_\w+)'/gm)].map((m) => m[1]);
+  assert.deepEqual(asked, ['v6_read_only', 'v6_published', ...W6_VERIFY_ACCEPTED, 'v6_sizes', ...W6_VERIFY_REFUSED, 'v6_rights']);
+  assert.equal(vcode.split('braunwork_private.website_validate_content(').length - 1, 7); // the two prepared questions, the published documents, the Materials document; three times as a name in the rights
+  assert.ok(!/\bSET (LOCAL )?ROLE\b/.test(vcode));
+  // No address, and one made-up ID only (the one the earlier checks use; it belongs to no photo).
+  assert.ok(!/@(?!>)/.test(vcode));
+  assert.deepEqual([...new Set(vcode.match(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}\b/g))], ['0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b']);
 });

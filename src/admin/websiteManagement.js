@@ -4,9 +4,12 @@ import {
   isWebsitePhotoId,
   jsonbTextLength,
   textProblem,
+  websiteGroupPhotos,
+  websiteGroupPhotosField,
   websiteMorePhotos,
   websiteMorePhotosField,
   websiteOptionalFields,
+  websiteOtherServiceMoreField,
   websiteOtherServiceSpots,
   websitePageSpecs,
 } from '../../shared/websiteContentSpec.js'
@@ -51,6 +54,26 @@ const morePhotoLists = (section, tileName, extra = {}) => Array.from({ length: w
   more: true,
   fields: photoSpotFields,
   ...extra,
+}))
+// W6 (2026-12-25): the pictures of a material group (no first spot of its
+// own, so they count from 1) and the further pictures of a further service
+// (after its one photo spot, so they count from 2).
+const groupPhotoLists = () => Array.from({ length: websiteGroupPhotos.groups }, (_, index) => ({
+  key: websiteGroupPhotosField(index),
+  label: `Group ${index + 1}: pictures`,
+  item: 'Picture',
+  more: true,
+  startAt: 1,
+  fields: photoSpotFields,
+  help: 'Pictures of this material group as a whole, by its place in the list of groups: for example hinges and drawer systems for Hardware & Accessories. Shown on the group’s own page, each with its description as the caption.',
+}))
+const otherMoreLists = () => Array.from({ length: websiteOtherServiceSpots }, (_, index) => ({
+  key: websiteOtherServiceMoreField(index),
+  label: `Other service ${index + 1}: more pictures`,
+  item: 'Picture',
+  more: true,
+  fields: photoSpotFields,
+  help: 'Shown on the further service’s own page after its photo, each with its description as the caption. A further service with a description or more pictures gets a page of its own.',
 }))
 // A video spot (behind the Home headline, behind Process).
 const videoSpotFields = [
@@ -193,6 +216,14 @@ const pageDefinitions = {
       { key: 'cta_label', label: 'Call to action: small label' },
       { key: 'cta_title', label: 'Call to action: title' },
       { key: 'cta_button', label: 'Call to action: button', help: 'Leads to the Contact section.' },
+      {
+        // One text per further service, by its place in the list of names
+        // (W6, 2026-12-25). Edited beside each further service's photos.
+        key: 'other_descriptions',
+        label: 'Other services: descriptions',
+        places: 'other_services',
+        help: 'A short description of the further service, shown on its own page. May be left empty. A further service with a description or more pictures gets a page of its own.',
+      },
     ],
   },
   materials: {
@@ -312,6 +343,8 @@ const pageDefinitions = {
         fields: photoSpotFields,
         help: 'Further pictures on the Meet the Team page, after the team photo, each with its description as the caption; visitors can open them full screen. Describe what a picture shows, without names or positions.',
       },
+      ...groupPhotoLists(),
+      ...otherMoreLists(),
     ],
   },
 }
@@ -347,6 +380,12 @@ function describeField(field, rule) {
       help: field.help ? `${field.help} ${hint}` : hint,
     }
   }
+  if (type === 'l' && field.places) {
+    const [, minItems, maxItems, , max] = rule
+    if (minItems !== maxItems) throw new Error(`Website form definition: ${field.key} needs a fixed number of places.`)
+    const hint = `Up to ${max} characters each.`
+    return { ...field, input: 'places', rule, count: maxItems, help: field.help ? `${field.help} ${hint}` : hint }
+  }
   if (type === 'l') {
     const [, minItems, maxItems, , max] = rule
     const hint = `One per line, ${minItems === maxItems ? minItems : `${minItems} to ${maxItems}`} lines, each up to ${max} characters.`
@@ -358,7 +397,7 @@ function describeField(field, rule) {
     throw new Error(`Website form definition: ${field.key} needs one name per entry.`)
   }
   const hint = field.more
-    ? `Up to ${maxItems} more.`
+    ? `Up to ${maxItems}${field.startAt === 1 ? '' : ' more'}.`
     : fixed
       ? `Always ${plural(minItems, 'entry').replace('entrys', 'entries')}.`
       : `${minItems} to ${maxItems} entries.`
@@ -439,11 +478,13 @@ export const websiteSectionTabs = Object.freeze(websiteTabOrder.filter((key) => 
 // gave their place to the highlights, W5, 2026-12-24).
 export const websiteRetiredPhotoFields = Object.freeze(['home_cards'])
 const moreFieldsOf = (section) => Array.from({ length: websiteMorePhotos[section].tiles }, (_, index) => websiteMorePhotosField(section, index))
+const groupFields = Array.from({ length: websiteGroupPhotos.groups }, (_, index) => websiteGroupPhotosField(index))
+const otherMoreFields = Array.from({ length: websiteOtherServiceSpots }, (_, index) => websiteOtherServiceMoreField(index))
 export const websiteSectionPhotoFields = Object.freeze({
   home: Object.freeze(['home_video', 'home_slides']),
   about: Object.freeze(['about', 'about_team_more']),
-  services: Object.freeze(['services', ...moreFieldsOf('services'), 'services_other']),
-  materials: Object.freeze(['materials', ...moreFieldsOf('materials')]),
+  services: Object.freeze(['services', ...moreFieldsOf('services'), 'services_other', ...otherMoreFields]),
+  materials: Object.freeze(['materials', ...moreFieldsOf('materials'), ...groupFields]),
   process: Object.freeze(['process_video', 'process']),
   reviews: Object.freeze(['reviews']),
   contact: Object.freeze(['contact']),
@@ -483,8 +524,119 @@ export function isVideoField(field) {
 // 'about_team_more'); null where there is none.
 export function morePhotosFieldOf(photoField, index) {
   if (photoField === 'about' && index === 3) return 'about_team_more'
+  // A further service's photo spot and its further pictures (W6).
+  if (photoField === 'services_other') {
+    return Number.isInteger(index) && index >= 0 && index < websiteOtherServiceSpots ? websiteOtherServiceMoreField(index) : null
+  }
   const set = Object.hasOwn(websiteMorePhotos, photoField) ? websiteMorePhotos[photoField] : null
   return set && index >= 0 && index < set.tiles ? websiteMorePhotosField(photoField, index) : null
+}
+
+// One place of a text list kept by place (the description of one further
+// service), as a field of its own for the editor beside that place.
+export function placeField(field) {
+  return {
+    key: field.key,
+    label: 'Description',
+    input: 'paragraph',
+    rule: ['s', 0, field.rule[4]],
+    optional: true,
+    help: field.help,
+  }
+}
+
+// Which earlier entry each entry of a changed list was: an array with, for
+// every position of the new list, the position it had in the old one (or
+// null for a new entry). An entry keeps its things when it moves or when
+// others are removed or added before it: the first unused old entry that
+// is the same (`same`) counts; otherwise an entry that took the place of
+// an old one that is gone (it was renamed or edited) keeps that place.
+// Positions from `newList.length` up to `count` keep what was there unless
+// it moved. Exported for the tests.
+export function followerMap(oldList, newList, count, same) {
+  const used = new Set()
+  const map = Array.from({ length: count }, () => null)
+  newList.forEach((entry, index) => {
+    if (index >= count) return
+    const found = oldList.findIndex((old, position) => !used.has(position) && same(old, entry))
+    if (found >= 0) {
+      map[index] = found
+      used.add(found)
+    }
+  })
+  const stillThere = (position) => newList.some((entry) => same(oldList[position], entry))
+  for (let index = 0; index < count; index += 1) {
+    if (map[index] !== null || used.has(index)) continue
+    const isNamed = index < newList.length
+    if (index < oldList.length && (!isNamed || !stillThere(index))) {
+      map[index] = index
+      used.add(index)
+    } else if (!isNamed && index >= oldList.length) {
+      map[index] = index
+      used.add(index)
+    }
+  }
+  return map
+}
+
+function isIdentity(map) {
+  return map.every((from, index) => from === index)
+}
+
+// What follows a list entry by its place: the further services' photos,
+// further pictures and descriptions follow their names; a material group's
+// pictures follow the group (W6, 2026-12-25).
+const otherServiceFollowers = (forms) => ({
+  photos: ['services_other', ...Array.from({ length: websiteOtherServiceSpots }, (_, index) => websiteOtherServiceMoreField(index))]
+    .filter((key) => Array.isArray(forms.photos?.[key])),
+  services: Array.isArray(forms.services?.other_descriptions) ? ['other_descriptions'] : [],
+})
+
+function rearranged(values, map, empty) {
+  return map.map((from) => (from === null || from >= values.length ? empty() : values[from]))
+}
+
+// The forms after one field changed, with what follows that field's
+// entries moved along. Returns a new forms object; the old one is kept.
+export function withFormValue(forms, docKey, fieldKey, value) {
+  const next = { ...forms, [docKey]: { ...forms[docKey], [fieldKey]: value } }
+  if (docKey === 'services' && fieldKey === 'other_services') {
+    const map = followerMap(splitLines(forms.services?.other_services ?? ''), splitLines(value ?? ''), websiteOtherServiceSpots,
+      (a, b) => a === b)
+    if (isIdentity(map)) return next
+    const followers = otherServiceFollowers(forms)
+    if (followers.photos.length > 0) {
+      const photos = { ...next.photos }
+      if (followers.photos.includes('services_other')) {
+        photos.services_other = rearranged(forms.photos.services_other, map, () => emptyPhotoSpot(websiteDocuments.photos.fields.find((field) => field.key === 'services_other')))
+      }
+      const lists = map.map((from) => (from === null ? [] : forms.photos[websiteOtherServiceMoreField(from)] ?? []))
+      lists.forEach((list, index) => {
+        const key = websiteOtherServiceMoreField(index)
+        if (followers.photos.includes(key)) photos[key] = list
+      })
+      next.photos = photos
+    }
+    if (followers.services.length > 0) {
+      next.services = { ...next.services, other_descriptions: rearranged(forms.services.other_descriptions, map, () => '') }
+    }
+    return next
+  }
+  if (docKey === 'materials' && fieldKey === 'categories' && forms.photos) {
+    // The groups are edited one by one: an entry that moved is the same
+    // object in the new list.
+    const map = followerMap(forms.materials?.categories ?? [], value ?? [], websiteGroupPhotos.groups, (a, b) => a === b)
+    if (isIdentity(map)) return next
+    const photos = { ...next.photos }
+    map.forEach((from, index) => {
+      const key = websiteGroupPhotosField(index)
+      if (!Array.isArray(forms.photos[key])) return
+      photos[key] = from === null ? [] : forms.photos[websiteGroupPhotosField(from)] ?? []
+    })
+    next.photos = photos
+    return next
+  }
+  return next
 }
 
 // Whether a spot is pure background or decoration: its description may
@@ -509,7 +661,7 @@ function emptyPhotoSpot(field) {
 // the entries (photo spots), otherwise "Review 2", "Step 3" and so on.
 export function listItemName(field, index) {
   // Further pictures count on from the tile's own picture, which is the first.
-  return field.names?.[index] ?? `${field.item} ${index + (field.more ? 2 : 1)}`
+  return field.names?.[index] ?? `${field.item} ${index + (field.more ? (field.startAt ?? 2) : 1)}`
 }
 
 function splitLines(value) {
@@ -520,6 +672,7 @@ function fieldToForm(field, value) {
   if (field.input === 'checkbox') return value === true
   if (field.input === 'choice') return field.choices.some((choice) => choice.value === value) ? value : field.choices[0].value
   if (field.input === 'lines') return Array.isArray(value) ? value.join('\n') : ''
+  if (field.input === 'places') return Array.from({ length: field.count }, (_, index) => (typeof value?.[index] === 'string' ? value[index] : ''))
   if (field.input === 'list') {
     return (Array.isArray(value) ? value : []).map((item) => itemToForm(field, item))
   }
@@ -534,6 +687,8 @@ export function itemToForm(field, item) {
 function fieldToContent(field, value) {
   if (field.input === 'checkbox') return value === true
   if (field.input === 'lines') return splitLines(value ?? '')
+  // One paragraph per place: a pasted line break becomes a space.
+  if (field.input === 'places') return Array.from({ length: field.count }, (_, index) => String(value?.[index] ?? '').replace(/\s*\r?\n\s*/g, ' ').trim())
   if (field.input === 'list') {
     // A list of further pictures holds uploaded pictures only.
     const items = field.more ? (value ?? []).filter((item) => item.image !== '') : value ?? []
@@ -610,10 +765,18 @@ function collectFieldErrors(field, value, path, errors) {
     }
     return
   }
+  if (field.input === 'places') {
+    const rule = ['s', 0, field.rule[4]]
+    value.forEach((text, index) => {
+      const problem = textProblem(text, rule)
+      if (problem) errors[`${path}.${index}`] = problemMessages[problem](rule)
+    })
+    return
+  }
   if (field.input === 'list') {
     if (value.length < field.minItems || value.length > field.maxItems) {
       errors[path] = field.more
-        ? `At most ${field.maxItems} more pictures fit here. Remove one.`
+        ? `At most ${field.maxItems}${field.startAt === 1 ? '' : ' more'} pictures fit here. Remove one.`
         : field.fixed
           ? `This list needs exactly ${field.minItems} entries.`
           : `This list needs ${field.minItems} to ${field.maxItems} entries.`
@@ -702,6 +865,10 @@ export function summarizeWebsiteValue(field, value) {
       return item?.hidden === true ? `${text} (hidden)` : text
     }).join(' · ')
   }
+  if (field.input === 'places') {
+    const texts = (Array.isArray(value) ? value : []).map((text, index) => (text ? `${index + 1}: ${text}` : null)).filter(Boolean)
+    return texts.length === 0 ? 'None' : texts.join(' · ')
+  }
   if (Array.isArray(value)) return value.join(' · ')
   return String(value ?? '')
 }
@@ -751,8 +918,13 @@ export function contentToSave(docKey, form, storedDraft) {
 // A refused save that changes a field added to the rules later: the
 // database may not have the update for it yet. The message names only the
 // later fields this save changes, in plain words; null when it changes none.
-function laterFieldWords(key) {
+function laterFieldWords(key, value) {
   if (key === 'highlights') return 'the highlights of the first screen'
+  if (key === 'other_descriptions') return 'the descriptions of the further services'
+  if (key.startsWith('materials_group_')) return 'the pictures of a material group'
+  if (key.startsWith('services_other_more_')) return 'the further pictures of a further service'
+  // A service had at most 8 pictures before W6 (its tile's and 7 more).
+  if (key.startsWith('services_more_') && Array.isArray(value) && value.length > 7) return 'more than 8 pictures of a service'
   if (key.startsWith('core_values')) return 'the core values'
   if (key === 'home_video') return 'the Home background video'
   if (key === 'process_video') return 'the Process background video'
@@ -764,7 +936,7 @@ function laterFieldWords(key) {
 export function laterFieldsRefusal(docKey, content, storedDraft) {
   const words = [...new Set(websiteOptionalFields(docKey)
     .filter((key) => Object.hasOwn(content ?? {}, key) && !sameValue(content[key], storedDraft?.[key]))
-    .map(laterFieldWords))]
+    .map((key) => laterFieldWords(key, content[key])))]
   if (!words.length) return null
   const list = words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`
   return `Not saved. You changed ${list}: the database may not have that update yet. Everything else can be saved; the change stays in the form.`

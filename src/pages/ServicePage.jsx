@@ -24,7 +24,7 @@ import {
   useDetailHead,
   useMaterialGroups,
   usePhotoShapes,
-  useServiceList,
+  useServicePages,
   viewerPhotos,
 } from '../site/useDetailContent.js'
 
@@ -33,10 +33,14 @@ import {
 // it is made from, the published projects that show it, the other services
 // and the way to the inquiry form. The address comes from the service's
 // title in Website Management; an address that names no service says so.
+// A further service (one of the names after the six) has the same page
+// once it has a description or further pictures (W6): its name, its
+// description, its photo and further pictures.
 
 function ServiceBody({ slug }) {
   const ready = useContentReady()
-  const { services, list, fail } = useServiceList()
+  // Every service with a page, the further ones after the six.
+  const { services, pages: list, fail } = useServicePages()
   const { materials, groups } = useMaterialGroups()
   const projects = usePortfolio()
   const service = list.find((entry) => entry.slug === slug) ?? null

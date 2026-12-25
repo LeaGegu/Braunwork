@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import AskLink from '../site/AskLink.jsx'
 import ClosingBand from '../site/ClosingBand.jsx'
-import { Crumb, DetailFrame, DetailMessage, DetailPhoto, MaterialIndex } from '../site/DetailParts.jsx'
+import { Crumb, DetailFrame, DetailMessage, DetailPhoto, MaterialIndex, PhotoSheet } from '../site/DetailParts.jsx'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
 import PhotoViewer from '../site/PhotoViewer.jsx'
@@ -16,7 +16,9 @@ import { useContentReady, useDetailHead, useMaterialGroups, viewerPhotos } from 
 // close-up photos is a chapter of its own (its photos uncropped, with
 // their descriptions); the others stand as short lines between them. Each
 // asks about exactly that material. The address comes from the group's
-// title in Website Management.
+// title in Website Management. Pictures of the group as a whole (W6; not
+// of one material, so they need no material's name) come first, right
+// after the opening.
 
 // The materials of a group in page order: a chapter for each one with
 // photos (its photos on the left and right in turn), and the ones without
@@ -72,7 +74,10 @@ function MaterialBody({ slug }) {
     photo: { ...picture.photo, alt: picture.photo.alt || item.name },
     item,
   })))
-  const numberOf = new Map(pictures.map((picture, index) => [picture, index + 1]))
+  // The group's own pictures, numbered before the close-ups; one without a
+  // description is described by the group's title.
+  const groupPictures = group.pictures.map((picture) => ({ ...picture, photo: { ...picture.photo, alt: picture.photo.alt || group.title } }))
+  const numberOf = new Map(pictures.map((picture, index) => [picture, groupPictures.length + index + 1]))
 
   return (
     <>
@@ -85,6 +90,7 @@ function MaterialBody({ slug }) {
             {materials.intro && <p className="ds">{materials.intro}</p>}
             <p className="dp-ct">
               {countText(group.items.length, 'option')}
+              {groupPictures.length > 0 ? ` · ${countText(groupPictures.length, 'photograph')}` : ''}
               {pictures.length > 0 ? ` · ${countText(pictures.length, 'close-up photo')}` : ''}
             </p>
           </Fx>
@@ -103,6 +109,14 @@ function MaterialBody({ slug }) {
           )}
         </div>
       </section>
+
+      {groupPictures.length > 0 && (
+        <section aria-label={`Pictures: ${group.title}`} className="dp-ps dm-ps">
+          <div className="w">
+            <PhotoSheet first={1} onFail={fail} onOpen={setViewing} pictures={groupPictures} />
+          </div>
+        </section>
+      )}
 
       {blocksOf(group.items).map((block) => {
         if (block.kind === 'rows') {
@@ -181,10 +195,10 @@ function MaterialBody({ slug }) {
 
       <PhotoViewer
         className="bw-mat-viewer"
-        label={`Close-ups: ${group.title}`}
+        label={`${groupPictures.length ? 'Pictures' : 'Close-ups'}: ${group.title}`}
         onChange={setViewing}
         open={viewing}
-        photos={viewerPhotos(pictures)}
+        photos={viewerPhotos([...groupPictures, ...pictures])}
         title={group.title}
       />
     </>

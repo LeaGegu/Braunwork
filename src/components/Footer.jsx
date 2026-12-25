@@ -1,11 +1,12 @@
 import { Link, useLocation } from 'react-router-dom'
+import { websiteOtherServiceMoreField } from '../../shared/websiteContentSpec.js'
 import logo from '../assets/brand/braunwork-logo-on-dark.png'
 // The company's wordmark (the owner's file of 2026-12-24, corporate-wordmark.jpg,
 // black on white): the same shapes with the lettering turned light for this ground.
 import wordmark from '../assets/brand/corporate-wordmark-on-dark.png'
 import Fx from '../site/Fx.jsx'
 import SectionLink from '../site/SectionLink.jsx'
-import { servicePath, slugOf, slugsOf } from '../site/detailPages.js'
+import { furtherHasPage, furtherSlugs, servicePath, slugOf, slugsOf } from '../site/detailPages.js'
 import {
   emailHref,
   footerLocationLine,
@@ -19,10 +20,16 @@ import { useSiteContent } from './useSiteContent.js'
 function Footer() {
   const year = new Date().getFullYear()
   // Contact details come from the Contact content; the tagline stays static.
-  const { contact, footer, services } = useSiteContent()
-  // A service name that matches one of the six services leads to that
-  // service's own page; any other name to the Services section.
-  const serviceSlugs = new Set(slugsOf(services.products.map((product) => product.title)))
+  const { contact, footer, photos, services } = useSiteContent()
+  // A service name that matches one of the six services, or a further
+  // service with a page of its own (a description or further pictures,
+  // W6), leads to that page; any other name to the Services section.
+  const productTitles = services.products.map((product) => product.title)
+  const furtherPages = furtherSlugs(productTitles, services.other_services).filter((_, index) => furtherHasPage(
+    services.other_descriptions?.[index],
+    (photos?.[websiteOtherServiceMoreField(index)] ?? []).filter((entry) => entry?.image).length,
+  ))
+  const serviceSlugs = new Set([...slugsOf(productTitles), ...furtherPages])
   const onHome = useLocation().pathname === '/'
   const logoImage = <img alt="Braunwork — kitchen . closet . vanity" height="257" loading="lazy" src={logo} width="741" />
 

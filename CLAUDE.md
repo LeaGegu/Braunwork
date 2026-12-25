@@ -193,7 +193,8 @@ one project record.
   its switch and descriptions (P4) that night and for the website's
   further pictures (W4) on 2026-12-24 and for the highlights,
   Process video and team pictures (W5) that evening, and for the
-  project films (P5) on 2026-12-25; a
+  project films (P5) on 2026-12-25 and for W6, more places for the
+  website's own pictures and words, that evening; a
   further run needs the owner's new approval, see "Commands"),
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generators, rehearsals and stack checks for the W2,
@@ -280,7 +281,9 @@ one project record.
   `COMMIT` 08:54 PHT); P28/P29 are W5, the highlights, the Process
   video and the team pictures (`--from=P28`; done 2026-12-24,
   `COMMIT` 17:56 PHT); P30/P31 are the project films P5
-  (`--from=P30`; done 2026-12-25, `COMMIT` about 01:23 PHT). On a real
+  (`--from=P30`; done 2026-12-25, `COMMIT` about 01:23 PHT); P32/P33
+  are W6, more places for the website's own pictures and words
+  (`--from=P32`; done 2026-12-25, `COMMIT` about 20:39 PHT). On a real
   run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
@@ -486,7 +489,7 @@ Known state (verified from a structure-only export of the shared DB,
   Migration 2 (M2), since 2026-12-23 the Build Journey text of one
   function (P3, and P4 that night), and since 2026-12-24 the W4 and
   W5 rule changes, and since 2026-12-25 the project films table and
-  function text (P5), none of which this
+  function text (P5) and the W6 rule change, none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -2468,7 +2471,7 @@ decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   `--rehearsal --auto-go --from=P18 [--backup]` on a container at the
   Customers state.
 
-## Services, Materials and the team on pages of their own — built and tested on this PC (2026-12-25, evening); 12 of the recommended photos PUBLISHED at the owner's request (19:02 PHT); not committed
+## Services, Materials and the team on pages of their own — built and tested on this PC (2026-12-25, evening); 12 of the recommended photos PUBLISHED at the owner's request (19:02 PHT); committed and pushed (`d4790c5`, 19:11 PHT)
 
 Details: `PROJECT_STATUS.md`, same title.
 
@@ -2492,9 +2495,10 @@ Details: `PROJECT_STATUS.md`, same title.
   about this material") go to `/#contact`; the choice waits up to 60 s
   for the home page's form and is used once (`waitingPick` in
   `src/site/motion.js`).
-- **Not built (needs the database change the owner has not approved):**
-  more picture places per service, hardware pictures, pages for the four
-  further services, specifications. Review page of the 81 outside the
+- **Built since that night as W6, on the shared database since
+  2026-12-25, about 20:39 PHT (see the next section):** more picture places per service, pictures of a
+  material group (hardware), pages for the further services. Not
+  built: specifications. Review page of the 81 outside the
   repository: `Documents\Braunwork asset review\unmatched-81\index.html`.
 - **12 of the 28 recommended photos published (2026-12-25, 19:02:45
   PHT, the owner's "yes, upload and publish the 12 photos"):** added
@@ -2503,9 +2507,93 @@ Details: `PROJECT_STATUS.md`, same title.
   Countertops (3) and Official / Store Installations (2); nothing else
   changed. Upload copies in `Documents\Braunwork website
   uploads\2026-12-25 services`. The other 16 wait: 3 for the
-  company's material names, 13 for the database change. **Never
+  company's material names, 13 for the database change (applied at
+  20:39 PHT; they go up only when the owner asks). **Never
   remove, replace, reorder or re-describe them without the owner
   asking.**
+
+## Website more places (W6): 16 pictures per service, a page per further service, pictures of a material group — built and tested on this PC (2026-12-25, night); SQL applied on the shared database (2026-12-25, about 20:39 PHT); not committed
+
+Details: `PROJECT_STATUS.md`, "More places for the website's own
+pictures and words (W6)".
+
+- **Why:** the 13 waiting photos of the Services & Materials brief. The
+  owner answered "yes, build and test the database change on this PC":
+  that covers building and testing with throwaway containers only. The
+  run on the shared database came with the owner's separate "yes, open
+  the window and run the database change" (see "Shared stage" below).
+- **Rules** (`shared/websiteContentSpec.js`, all optional):
+  `services_more_1..6` up to 15 entries (were 7);
+  `services.other_descriptions` (exactly 8 places, by the place of each
+  further service; one line, up to 300 characters, empty allowed);
+  `photos.materials_group_1..6` (0–6 photo spots, a group's own
+  pictures); `photos.services_other_more_1..8` (0–5, a further
+  service's pictures after its photo); Photos size limit 65536 bytes
+  (was 32768). It is still ONE Photos document.
+- **Public:** a further service with a description or further pictures
+  has `/services/<name>` (numbered after the six, listed after them;
+  the footer's name links there); otherwise "Request a consultation" as
+  before (`furtherHasPage`, `furtherSlugs` in
+  `src/site/detailPages.js`; `useServicePages` in
+  `src/site/useDetailContent.js`). A material group's page shows its
+  own pictures first (numbered from 1), the close-ups after them.
+- **Website Management:** a further service's item has "Description" and
+  "More pictures"; a material group's item has "Pictures"; each picture
+  needs a description. A database without W6 (the local baseline)
+  refuses a save that uses them, with a plain message
+  (`laterFieldsRefusal`); everything else saves. **The shared
+  database has W6 since 2026-12-25 (about 20:39 PHT)**, so they can be
+  saved on the live system.
+- **SQL (approved by the owner and applied on the shared database on
+  2026-12-25, so both files are final now, like the W5 files: never
+  edit or regenerate them, and never change `w6-inputs.json`; the
+  rollback has never run there and needs its own approval; the header
+  inside still reads "PROPOSED / NOT APPROVED": they were applied
+  exactly as pinned, so that text stays):**
+  `backend/sql/w6_website_more_places.sql` (SHA-256
+  `917af934e0b35ae006331943c367ed3616968cd28ae2cb02667ccf01a65924c4`,
+  final `COMMIT` on line 1040) and its rollback (`c6ba0650…7215a`),
+  generated by `node tools/website-sql/build-w6.mjs` from
+  `tools/website-sql/w6-inputs.json`. Same three objects as W4 and W5
+  (the CHECK constraint, the validator, `website_save_draft`), no stored
+  row, no grant; runs only on the exact W5 state. The rollback refuses
+  while a stored version uses a new field, holds more than 7 further
+  pictures of a service, or is above 32768 bytes. A later change of
+  the rules makes `build-w6.test.mjs` fail on purpose: it needs a new,
+  separately reviewed and approved migration.
+- **Runner:** P32/P33 (`--from=P32`); `tools/shared-db/sql/w6_snapshot.sql`,
+  `verify_w6.sql`; `LOCAL_EXPECTED.afterW6` `1bb1d88d…bea61706` (9 export
+  lines replaced by 9).
+- **Shared stage, 2026-12-25, 20:35–20:40 PHT: PASS**
+  (`--from=P32` in a console window the owner typed into; asked with
+  the script explained, the owner answered "yes, open the window and
+  run the database change" and pasted the connection string). P0: same
+  database as after P5 (`1db0ea74…`), backup saved (32 tables); P32
+  dry run 0 errors, `ROLLBACK`; P33 `COMMIT` about 20:39:22 PHT (2.2
+  s), only the rule and the two functions changed (md5 `d5e39a4b…`,
+  `d5c1306b…`), every row and right unchanged, 15 accepted and the 15
+  expected refusals. Shared structure after W6: `5c4b2a01…2ee84c58`
+  (the same two known lines differ from the rehearsed `1bb1d88d…`).
+  Through the owner's backend right after: nine documents, no new
+  field stored, admin routes 401. Details: `PROJECT_STATUS.md`,
+  "Shared stage for W6".
+- **Rehearsals (throwaway containers, fake data; need Docker
+  Desktop):** bring `bw-rehearsal-db` to the project films state (the
+  runner through P31), then `node tools/website-sql/stack-check-w6.mjs
+  before` (30 checks), `node tools/website-sql/rehearse-w6.mjs` (120
+  checks; leaves W6 applied), `node tools/website-sql/stack-check-w6.mjs
+  after` (65 checks) and the runner with `--rehearsal --auto-go
+  --from=P32 [--backup]` (run the W6 rollback in the container first).
+  Remove the container and network after.
+- **Tests (2026-12-25):** frontend, shared and tools 457/457; backend
+  497/497; browser checks 722/722 in the end (Website 326; the first
+  full run had 8 failures, all from mistakes in the new checks, and
+  the screenshots showed one real spacing flaw, fixed in `.dm-ps`; see
+  the status file); rehearsal 120/120; stack checks 30/30 and 65/65;
+  runner rehearsal every phase as expected.
+- **Content rule:** the 13 waiting photos go up only when the owner
+  asks (W6 is applied since 20:39 PHT); descriptions of further services are
+  the owner's or the company's words, never invented claims.
 
 ## Security requirements
 
@@ -2898,6 +2986,12 @@ only for work that is implemented and verified.
     Storage (a production host needs `ffmpeg` for uploads); uploads
     are re-encoded, not malware-scanned; replaced or removed films are
     never deleted. See "Project films (P5)".
+22. **Website more places (W6), 2026-12-25:** built and tested on this
+    PC; its script is **on the shared database since about 20:39 PHT**
+    (every phase as expected). Nothing is stored in the new places yet;
+    the 13 waiting photos go up only when the owner asks; uploads are
+    re-encoded, not malware-scanned; replaced photo files are never
+    deleted. See "Website more places (W6)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

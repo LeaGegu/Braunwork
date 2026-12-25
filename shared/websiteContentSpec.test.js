@@ -5,11 +5,16 @@ import {
   jsonbTextLength,
   textProblem,
   validateWebsitePageContent,
+  websiteGroupPhotos,
+  websiteGroupPhotosField,
   websiteMorePhotos,
   websiteMorePhotosField,
   websiteOptionalFields,
   websiteHighlightKinds,
   websiteHighlightLimit,
+  websiteOtherDescriptionMax,
+  websiteOtherServiceMore,
+  websiteOtherServiceMoreField,
   websiteOtherServiceSpots,
   websitePageFields,
   websitePageKeys,
@@ -34,10 +39,12 @@ test('the page documents and their sorted field lists', () => {
   assert.deepEqual(websitePageKeys, ['home', 'about', 'services', 'materials', 'process', 'reviews', 'photos'])
   assert.deepEqual(websitePageFields('photos'), [
     'about', 'about_team_more', 'contact', 'home_cards', 'home_slides', 'home_video',
-    'materials', 'materials_more_1', 'materials_more_2', 'materials_more_3', 'materials_more_4', 'materials_more_5', 'materials_more_6',
+    'materials', 'materials_group_1', 'materials_group_2', 'materials_group_3', 'materials_group_4', 'materials_group_5', 'materials_group_6',
+    'materials_more_1', 'materials_more_2', 'materials_more_3', 'materials_more_4', 'materials_more_5', 'materials_more_6',
     'process', 'process_video', 'reviews',
     'services', 'services_more_1', 'services_more_2', 'services_more_3', 'services_more_4', 'services_more_5', 'services_more_6',
-    'services_other',
+    'services_other', 'services_other_more_1', 'services_other_more_2', 'services_other_more_3', 'services_other_more_4',
+    'services_other_more_5', 'services_other_more_6', 'services_other_more_7', 'services_other_more_8',
   ])
   assert.deepEqual(websitePageFields('process'), ['heading', 'heading_accent', 'intro', 'label', 'steps'])
   assert.equal(websitePageFields('contact'), null)
@@ -59,8 +66,12 @@ test('fields added later are optional: content without them stays valid, and the
     'services_more_1', 'services_more_2', 'services_more_3', 'services_more_4', 'services_more_5', 'services_more_6',
     'materials_more_1', 'materials_more_2', 'materials_more_3', 'materials_more_4', 'materials_more_5', 'materials_more_6',
     'services_other', 'process_video', 'about_team_more',
+    'materials_group_1', 'materials_group_2', 'materials_group_3', 'materials_group_4', 'materials_group_5', 'materials_group_6',
+    'services_other_more_1', 'services_other_more_2', 'services_other_more_3', 'services_other_more_4',
+    'services_other_more_5', 'services_other_more_6', 'services_other_more_7', 'services_other_more_8',
   ])
   assert.deepEqual(websiteOptionalFields('home'), ['highlights'])
+  assert.deepEqual(websiteOptionalFields('services'), ['other_descriptions'])
   assert.deepEqual(websiteOptionalFields('process'), [])
   assert.deepEqual(websiteOptionalFields('contact'), [])
   assert.deepEqual(websiteOptionalFields('__proto__'), [])
@@ -207,7 +218,7 @@ test('photo spots: an empty image or the ID of an uploaded photo, a description,
 })
 
 test('further pictures of a tile and the photos of the further services: optional lists with their own limits', () => {
-  assert.deepEqual(websiteMorePhotos, { services: { tiles: 6, max: 7 }, materials: { tiles: 6, max: 3 } })
+  assert.deepEqual(websiteMorePhotos, { services: { tiles: 6, max: 15 }, materials: { tiles: 6, max: 3 } })
   assert.equal(websiteOtherServiceSpots, 8)
   assert.equal(websiteMorePhotosField('services', 0), 'services_more_1')
   assert.equal(websiteMorePhotosField('materials', 5), 'materials_more_6')
@@ -230,9 +241,9 @@ test('further pictures of a tile and the photos of the further services: optiona
   assert.notEqual(validateWebsitePageContent('photos', { ...older, services_more_3: several(2) }), null)
 
   const set = (change) => { const copy = structuredClone(photos); change(copy); return validateWebsitePageContent('photos', copy) }
-  // Up to 7 more per service (8 pictures in all), up to 3 more per material (4 in all).
-  assert.notEqual(set((p) => { p.services_more_1 = several(7) }), null)
-  assert.equal(set((p) => { p.services_more_1 = several(8) }), null)
+  // Up to 15 more per service since W6 (16 pictures in all; 7 more before), up to 3 more per material (4 in all).
+  assert.notEqual(set((p) => { p.services_more_1 = several(15) }), null)
+  assert.equal(set((p) => { p.services_more_1 = several(16) }), null)
   assert.notEqual(set((p) => { p.materials_more_6 = several(3) }), null)
   assert.equal(set((p) => { p.materials_more_6 = several(4) }), null)
   // Six tiles each: there is no seventh list and none numbered 0.
@@ -257,12 +268,64 @@ test('further pictures of a tile and the photos of the further services: optiona
   const long = 'x'.repeat(160)
   for (const [key, value] of Object.entries(fullest)) {
     if (key === 'home_video' || key === 'process_video') fullest[key] = [{ video: id, alt: long, caption: 'x'.repeat(60) }]
-    else if (/_more/.test(key)) fullest[key] = Array.from({ length: key.startsWith('materials') ? 3 : 7 }, () => picture(long))
+    else if (/_more|_group_/.test(key)) fullest[key] = Array.from({ length: websitePageSpecs.photos.fields[key][2] }, () => picture(long))
     else fullest[key] = value.map(() => ({ image: id, alt: long, focus: 'bottom' }))
   }
   assert.deepEqual(validateWebsitePageContent('photos', fullest), fullest)
   assert.ok(jsonbTextLength(fullest) < websitePageSpecs.photos.maxBytes)
-  assert.equal(websitePageSpecs.photos.maxBytes, 32768)
+  assert.equal(websitePageSpecs.photos.maxBytes, 65536)
+})
+
+test('W6: pictures of a material group, further pictures and a description of a further service', () => {
+  const id = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  assert.deepEqual(websiteGroupPhotos, { groups: 6, max: 6 })
+  assert.equal(websiteOtherServiceMore, 5)
+  assert.equal(websiteOtherDescriptionMax, 300)
+  assert.equal(websiteGroupPhotosField(0), 'materials_group_1')
+  assert.equal(websiteGroupPhotosField(5), 'materials_group_6')
+  assert.equal(websiteOtherServiceMoreField(0), 'services_other_more_1')
+  assert.equal(websiteOtherServiceMoreField(7), 'services_other_more_8')
+  const picture = (alt = 'Cabinet hinges in a row') => ({ image: id, alt, focus: 'center' })
+  const several = (count) => Array.from({ length: count }, () => picture())
+
+  // Photos: the built-in content has none; 0 to 6 per group, 0 to 5 per further service.
+  const photos = structuredClone(builtInPageContent.photos)
+  for (let index = 0; index < 6; index += 1) assert.deepEqual(photos[websiteGroupPhotosField(index)], [])
+  for (let index = 0; index < 8; index += 1) assert.deepEqual(photos[websiteOtherServiceMoreField(index)], [])
+  const setPhotos = (change) => { const copy = structuredClone(photos); change(copy); return validateWebsitePageContent('photos', copy) }
+  assert.notEqual(setPhotos((p) => { p.materials_group_3 = several(6) }), null)
+  assert.equal(setPhotos((p) => { p.materials_group_3 = several(7) }), null)
+  assert.notEqual(setPhotos((p) => { p.services_other_more_8 = several(5) }), null)
+  assert.equal(setPhotos((p) => { p.services_other_more_8 = several(6) }), null)
+  assert.equal(setPhotos((p) => { p.materials_group_7 = [] }), null)
+  assert.equal(setPhotos((p) => { p.materials_group_0 = [] }), null)
+  assert.equal(setPhotos((p) => { p.services_other_more_9 = [] }), null)
+  assert.equal(setPhotos((p) => { p.materials_group_1 = [{ image: 'x', alt: '', focus: 'center' }] }), null)
+  assert.equal(setPhotos((p) => { p.services_other_more_1 = [{ video: id, alt: '', caption: '' }] }), null)
+  assert.equal(setPhotos((p) => { p.materials_group_1 = null }), null)
+  // Photos stored before W6 stay valid.
+  const older = structuredClone(photos)
+  for (let index = 0; index < 6; index += 1) delete older[websiteGroupPhotosField(index)]
+  for (let index = 0; index < 8; index += 1) delete older[websiteOtherServiceMoreField(index)]
+  assert.deepEqual(validateWebsitePageContent('photos', older), older)
+
+  // Services: exactly eight descriptions, one line each, '' for none, at most 300 characters.
+  const services = structuredClone(builtInPageContent.services)
+  assert.deepEqual(services.other_descriptions, Array.from({ length: 8 }, () => ''))
+  const olderServices = structuredClone(services)
+  delete olderServices.other_descriptions
+  assert.deepEqual(validateWebsitePageContent('services', olderServices), olderServices)
+  const setServices = (change) => { const copy = structuredClone(services); change(copy); return validateWebsitePageContent('services', copy) }
+  assert.notEqual(setServices((x) => { x.other_descriptions[0] = 'Layouts and 3D views before anything is built.' }), null)
+  assert.notEqual(setServices((x) => { x.other_descriptions[7] = 'x'.repeat(300) }), null)
+  assert.equal(setServices((x) => { x.other_descriptions[7] = 'x'.repeat(301) }), null)
+  assert.equal(setServices((x) => { x.other_descriptions[1] = 'Two\nlines' }), null)
+  assert.equal(setServices((x) => { x.other_descriptions[1] = ' edge' }), null)
+  assert.equal(setServices((x) => { x.other_descriptions[1] = 'a <b> c' }), null)
+  assert.equal(setServices((x) => { x.other_descriptions.pop() }), null)
+  assert.equal(setServices((x) => { x.other_descriptions.push('') }), null)
+  assert.equal(setServices((x) => { x.other_descriptions[2] = null }), null)
+  assert.equal(setServices((x) => { x.other_descriptions = '' }), null)
 })
 
 test('W5: the chosen highlights of the first screen, a video behind Process, more team pictures', () => {

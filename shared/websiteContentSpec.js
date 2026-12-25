@@ -22,6 +22,10 @@
 // uses the website's built-in value for a missing one. When present, an
 // optional field is checked like any other. The further pictures of the
 // services and materials (2026-12-24) are optional fields of Photos too.
+//
+// A rule may also grow later (W6, 2026-12-25: a service's further pictures
+// went from 7 to 15): a list may then hold more entries, and a size limit
+// may be larger. Content that passed the earlier rule passes the new one.
 
 // One photo spot of the layout. image '' keeps the built-in photo (with its
 // own description and framing); alt describes an uploaded photo for people
@@ -42,8 +46,9 @@ const videoSpot = Object.freeze({ video: ['i'], alt: ['s', 0, 160], caption: ['s
 // the third close-up, and so on. Every entry there is an uploaded photo
 // (an entry without one is not shown). services_other has one spot per
 // further service, by its place in the list of names of the Services text.
+// A service may have 15 further pictures since W6 (2026-12-25; 7 before).
 export const websiteMorePhotos = Object.freeze({
-  services: Object.freeze({ tiles: 6, max: 7 }),
+  services: Object.freeze({ tiles: 6, max: 15 }),
   materials: Object.freeze({ tiles: 6, max: 3 }),
 })
 export const websiteOtherServiceSpots = 8
@@ -64,6 +69,28 @@ export const websiteTeamMorePhotos = 7
 export const websiteHighlightKinds = Object.freeze(['project', 'service'])
 export const websiteHighlightLimit = 3
 const highlight = Object.freeze({ kind: ['c', websiteHighlightKinds], ref: ['s', 1, 80] })
+
+// W6 (2026-12-25). Pictures of a whole material group (materials_group_1
+// belongs to the first group of the Materials text, by its place), for
+// groups such as Hardware & Accessories that have no close-up; further
+// pictures of a further service (services_other_more_2 follows the photo
+// spot services_other[1], the second further service); and a short
+// description of each further service (services.other_descriptions, by
+// place, '' for none). With a description or further pictures a further
+// service gets a page of its own on the website.
+export const websiteGroupPhotos = Object.freeze({ groups: 6, max: 6 })
+export const websiteOtherServiceMore = 5
+export const websiteOtherDescriptionMax = 300
+export const websiteGroupPhotosField = (index) => `materials_group_${index + 1}`
+export const websiteOtherServiceMoreField = (index) => `services_other_more_${index + 1}`
+const groupPhotoFields = Object.freeze(Object.fromEntries(Array.from(
+  { length: websiteGroupPhotos.groups },
+  (_, index) => [websiteGroupPhotosField(index), ['o', 0, websiteGroupPhotos.max, photoSpot]],
+)))
+const otherServiceMoreFields = Object.freeze(Object.fromEntries(Array.from(
+  { length: websiteOtherServiceSpots },
+  (_, index) => [websiteOtherServiceMoreField(index), ['o', 0, websiteOtherServiceMore, photoSpot]],
+)))
 
 export const websitePageSpecs = Object.freeze({
   home: {
@@ -130,7 +157,9 @@ export const websitePageSpecs = Object.freeze({
       cta_label: ['s', 1, 60],
       cta_title: ['s', 1, 80],
       cta_button: ['s', 1, 40],
+      other_descriptions: ['l', websiteOtherServiceSpots, websiteOtherServiceSpots, 0, websiteOtherDescriptionMax],
     },
+    optional: ['other_descriptions'],
   },
   materials: {
     maxBytes: 8192,
@@ -168,7 +197,7 @@ export const websitePageSpecs = Object.freeze({
   // The fixed photo spots of the layout, section by section (their number
   // and order belong to the layout; see src/data/sitePhotoSpots.js).
   photos: {
-    maxBytes: 32768,
+    maxBytes: 65536,
     fields: {
       home_slides: ['o', 4, 4, photoSpot],
       home_cards: ['o', 3, 3, photoSpot],
@@ -183,8 +212,13 @@ export const websitePageSpecs = Object.freeze({
       services_other: ['o', websiteOtherServiceSpots, websiteOtherServiceSpots, photoSpot],
       process_video: ['o', 1, 1, videoSpot],
       about_team_more: ['o', 0, websiteTeamMorePhotos, photoSpot],
+      ...groupPhotoFields,
+      ...otherServiceMoreFields,
     },
-    optional: ['home_video', ...Object.keys(morePhotoFields), 'services_other', 'process_video', 'about_team_more'],
+    optional: [
+      'home_video', ...Object.keys(morePhotoFields), 'services_other', 'process_video', 'about_team_more',
+      ...Object.keys(groupPhotoFields), ...Object.keys(otherServiceMoreFields),
+    ],
   },
 })
 

@@ -373,10 +373,12 @@ export function PhotoEditor({ field, index, item, errors, path, idPrefix, onChan
   )
 }
 
-// The further pictures of one tile (a service, a material close-up): add
-// some (several files at once), describe each, put them in order, remove.
-// The tile's first picture is its own photo spot, edited above this; so
-// the pictures here are numbered from 2, the way visitors count them.
+// The further pictures of one tile (a service, a material close-up, a
+// further service): add some (several files at once), describe each, put
+// them in order, remove. The tile's first picture is its own photo spot,
+// edited above this; so the pictures here are numbered from 2, the way
+// visitors count them. A material group has no photo spot of its own: its
+// pictures count from 1 (field.startAt).
 // onAdd(entry) appends one picture; onChange(items) replaces the list.
 export function MorePhotosEditor({ field, items, errors, path, idPrefix, onAdd, onChange, renderField }) {
   const media = useContext(AdminPhotosContext)
@@ -408,10 +410,11 @@ export function MorePhotosEditor({ field, items, errors, path, idPrefix, onAdd, 
     onChange(next)
   }
   const listError = errors[path]
+  const first = field.startAt ?? 2
   return (
     <div className="adm-wv-more" id={`${idPrefix}-more`}>
       <div className="adm-wv-more-h">
-        <h4>More pictures</h4>
+        <h4>{first === 1 ? 'Pictures' : 'More pictures'}</h4>
         <span className="adm-wv-count">{items.length} / {field.maxItems}</span>
       </div>
       {field.help && <p className="adm-wv-note">{field.help}</p>}
@@ -420,14 +423,14 @@ export function MorePhotosEditor({ field, items, errors, path, idPrefix, onAdd, 
           {items.map((item, index) => {
             const src = media.urlOf(item.image)
             const unreadable = media.urls[item.image] === null
-            const label = `picture ${index + 2}`
+            const label = `picture ${index + first}`
             return (
               <li className="adm-wv-more-item" key={`${index}:${item.image}`}>
                 <span className="adm-wv-more-pic">
                   {src
                     ? <img alt={item.alt || `Uploaded ${label}`} src={src} style={{ objectPosition: photoFocusPosition[item.focus] }} />
                     : <span className="adm-wv-none">{unreadable ? 'This photo could not be loaded.' : 'Loading…'}</span>}
-                  <span aria-hidden="true" className="n">{index + 2}</span>
+                  <span aria-hidden="true" className="n">{index + first}</span>
                 </span>
                 <div className="adm-wv-more-b">
                   {field.fields.filter((sub) => sub.input !== 'photo').map((sub) => renderField(

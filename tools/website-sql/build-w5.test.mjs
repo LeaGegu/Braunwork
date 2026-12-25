@@ -6,6 +6,7 @@ import test from 'node:test'
 import { jsonbTextLength, validateWebsitePageContent, websitePageKeys, websitePageSpecs } from '../../shared/websiteContentSpec.js'
 import { builtInPageContent } from '../../src/data/sitePageContent.js'
 import { REPO, W2_INPUTS } from './build-w2.mjs'
+import { isSameOrWider, withRoomOf } from './rules-widening.mjs'
 import {
   W4_FILE, W4_INPUTS, build as buildW4, functionTextMd5 as w4FunctionTextMd5, pagesSpecJson as w4PagesSpecJson,
 } from './build-w4.mjs'
@@ -31,15 +32,22 @@ test('the committed W5 files are exactly what the generator builds', () => {
   assert.equal(read(W5_ROLLBACK_FILE), files[W5_ROLLBACK_FILE])
 })
 
-// The deliberate check: the rules W5 embeds are today's shared rules. A
-// later change of shared/websiteContentSpec.js makes this test fail on
-// purpose; once W5 is applied it needs a new, separately approved
-// migration built the way W5 was built on W4 (and this check moves there).
-test('the rules W5 embeds are the rules the backend and the forms use today', () => {
+// W5 is applied and final. Its rules are the ones frozen in w5-inputs.json
+// (the shared rules of the evening of 2026-12-24). Today's rules have moved
+// on (W6, see build-w6.test.mjs) and may only have added to them: every W5
+// field keeps its rule or, for a list, makes room for more entries, every
+// field W5 made optional is still optional, and a size limit is the same
+// or larger.
+test('the rules W5 embeds are the frozen W5 rules; today\'s rules only add to them or make room', () => {
   assert.deepEqual(W5_INPUTS.pageKeys, [...websitePageKeys])
   for (const key of websitePageKeys) {
-    assert.deepEqual(W5_INPUTS.specs[key], JSON.parse(JSON.stringify({ maxBytes: websitePageSpecs[key].maxBytes, fields: websitePageSpecs[key].fields,
-      optional: websitePageSpecs[key].optional ?? [] })), key)
+    const live = JSON.parse(JSON.stringify({ maxBytes: websitePageSpecs[key].maxBytes, fields: websitePageSpecs[key].fields,
+      optional: websitePageSpecs[key].optional ?? [] }))
+    const frozen = W5_INPUTS.specs[key]
+    assert.ok(live.maxBytes >= frozen.maxBytes, key)
+    for (const [field, rule] of Object.entries(frozen.fields)) assert.ok(isSameOrWider(rule, live.fields[field]), `${key}.${field}`)
+    assert.deepEqual(live.optional.slice(0, frozen.optional.length), frozen.optional, key)
+    assert.deepEqual(Object.keys(live.fields).filter((field) => !Object.hasOwn(frozen.fields, field)), live.optional.slice(frozen.optional.length), key)
   }
   const pages = JSON.parse(files[W5_FILE].match(/c_pages CONSTANT jsonb := '(\{.*\})'::jsonb;/)[1])
   assert.deepEqual(pages, pagesSpecJson())
@@ -71,7 +79,11 @@ test('W5 only adds optional fields to Home and Photos: every W4 rule and size li
     // rules read it), and so does the website's built-in content.
     assert.notEqual(validateWebsitePageContent(key, W2_INPUTS.seed[key], W5_INPUTS.specs), null, key)
     assert.notEqual(validateWebsitePageContent(key, W2_INPUTS.seed[key]), null, key)
-    assert.notEqual(validateWebsitePageContent(key, builtInPageContent[key], W5_INPUTS.specs), null, key)
+    // The built-in content: cut to the fields W5 knows under the W5 rules,
+    // whole under today's rules.
+    const known = Object.fromEntries(Object.entries(builtInPageContent[key]).filter(([field]) => Object.hasOwn(after.fields, field)))
+    assert.notEqual(validateWebsitePageContent(key, known, W5_INPUTS.specs), null, key)
+    assert.notEqual(validateWebsitePageContent(key, builtInPageContent[key]), null, key)
   }
   // The new rules: up to three highlights, each a published project or a
   // service tile named by a short address; one video behind Process, like
@@ -266,7 +278,9 @@ test('the samples of the self-test: accepted and refused as the migration expect
     for (const s of samples.refused) {
       const content = s.js(pub[s.doc])
       assert.equal(validateWebsitePageContent(s.doc, content, W5_INPUTS.specs), null, s.label)
-      assert.equal(validateWebsitePageContent(s.doc, content), null, s.label)
+      // Today's rules refuse it too, unless only the room a later
+      // migration made lets it in (W6: more pictures, a larger limit).
+      assert.equal(validateWebsitePageContent(s.doc, content, withRoomOf(W5_INPUTS.specs)), null, s.label)
     }
   }
   // The samples that need W5 cover every new field.

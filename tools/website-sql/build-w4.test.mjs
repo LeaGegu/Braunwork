@@ -6,6 +6,7 @@ import test from 'node:test'
 import { jsonbTextLength, validateWebsitePageContent, websitePageKeys, websitePageSpecs } from '../../shared/websiteContentSpec.js'
 import { builtInPageContent } from '../../src/data/sitePageContent.js'
 import { REPO, W2_INPUTS } from './build-w2.mjs'
+import { isSameOrWider, withRoomOf } from './rules-widening.mjs'
 import { W3_FILE, W3_INPUTS, build as buildW3, functionTextMd5 as w3FunctionTextMd5, pagesSpecJson as w3PagesSpecJson } from './build-w3.mjs'
 import {
   W4_FILE, W4_INPUTS, W4_ROLLBACK_FILE, build, functionTextMd5, moreFields, pagesSpecJson, raisedLimits, selfTest,
@@ -29,9 +30,10 @@ test('the committed W4 files are exactly what the generator builds', () => {
 
 // W4 is applied and final. Its rules are the ones frozen in w4-inputs.json
 // (the shared rules of the morning of 2026-12-24). Today's rules have moved
-// on (W5, see build-w5.test.mjs) and may only have added to them: every W4
-// field keeps its rule, every field W4 made optional is still optional,
-// and a size limit is the same or larger.
+// on (W5 and W6, see build-w5.test.mjs and build-w6.test.mjs) and may only
+// have added to them: every W4 field keeps its rule or, for a list, makes
+// room for more entries (W6), every field W4 made optional is still
+// optional, and a size limit is the same or larger.
 test('the rules W4 embeds are the frozen W4 rules; today\'s rules only add to them', () => {
   assert.deepEqual(W4_INPUTS.pageKeys, [...websitePageKeys])
   for (const key of websitePageKeys) {
@@ -39,7 +41,7 @@ test('the rules W4 embeds are the frozen W4 rules; today\'s rules only add to th
       optional: websitePageSpecs[key].optional ?? [] }))
     const frozen = W4_INPUTS.specs[key]
     assert.ok(live.maxBytes >= frozen.maxBytes, key)
-    for (const [field, rule] of Object.entries(frozen.fields)) assert.deepEqual(live.fields[field], rule, `${key}.${field}`)
+    for (const [field, rule] of Object.entries(frozen.fields)) assert.ok(isSameOrWider(rule, live.fields[field]), `${key}.${field}`)
     assert.deepEqual(live.optional.slice(0, frozen.optional.length), frozen.optional, key)
     // What today's rules have on top is optional too.
     assert.deepEqual(Object.keys(live.fields).filter((field) => !Object.hasOwn(frozen.fields, field)), live.optional.slice(frozen.optional.length), key)
@@ -225,7 +227,9 @@ test('the samples of the self-test: accepted and refused as the migration expect
     for (const s of samples.refused) {
       const content = s.js(pub[s.doc])
       assert.equal(validateWebsitePageContent(s.doc, content, W4_INPUTS.specs), null, s.label)
-      assert.equal(validateWebsitePageContent(s.doc, content), null, s.label)
+      // Today's rules refuse it too, unless only the room a later
+      // migration made lets it in (W6: more pictures, a larger limit).
+      assert.equal(validateWebsitePageContent(s.doc, content, withRoomOf(W4_INPUTS.specs)), null, s.label)
     }
   }
   // The two size samples do not depend on what is published.

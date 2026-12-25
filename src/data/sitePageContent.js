@@ -8,7 +8,10 @@
 // ones of shared/websiteContentSpec.js) are not in stored content until
 // someone saves them; until then the website shows their values from here.
 
-import { websiteMorePhotos, websiteMorePhotosField, websiteOtherServiceSpots } from '../../shared/websiteContentSpec.js'
+import {
+  websiteGroupPhotos, websiteGroupPhotosField, websiteMorePhotos, websiteMorePhotosField, websiteOtherServiceMoreField,
+  websiteOtherServiceSpots,
+} from '../../shared/websiteContentSpec.js'
 
 function emptySpots(count) {
   return Array.from({ length: count }, () => ({ image: '', alt: '', focus: 'center' }))
@@ -181,6 +184,8 @@ export const builtInPageContent = deepFreeze({
     cta_label: 'Have a project in mind?',
     cta_title: 'Let\'s discuss your space.',
     cta_button: 'Get in Touch',
+    // No description of a further service (W6, 2026-12-25), by place.
+    other_descriptions: Array.from({ length: websiteOtherServiceSpots }, () => ''),
   },
   materials: {
     label: '03 — Materials & Specifications',
@@ -307,5 +312,9 @@ export const builtInPageContent = deepFreeze({
     // pictures (W5, 2026-12-24).
     process_video: [{ video: '', alt: '', caption: '' }],
     about_team_more: [],
+    // No pictures of a material group and no further pictures of a further
+    // service (W6, 2026-12-25).
+    ...Object.fromEntries(Array.from({ length: websiteGroupPhotos.groups }, (_, index) => [websiteGroupPhotosField(index), []])),
+    ...Object.fromEntries(Array.from({ length: websiteOtherServiceSpots }, (_, index) => [websiteOtherServiceMoreField(index), []])),
   },
 })

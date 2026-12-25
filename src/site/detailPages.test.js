@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { builtInPageContent } from '../data/sitePageContent.js'
-import { countText, longestWord, tilePulls, photoShape, relatedProjects, sheetLayout, slugOf, slugsOf } from './detailPages.js'
+import {
+  countText, furtherHasPage, furtherSlugs, longestWord, tilePulls, photoShape, relatedProjects, sheetLayout, slugOf, slugsOf,
+} from './detailPages.js'
 
 test('a title becomes an address part', () => {
   assert.equal(slugOf('Modular Kitchen'), 'modular-kitchen')
@@ -21,6 +23,35 @@ test('address parts are unique and never empty', () => {
   assert.ok(serviceSlugs.every((slug) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)))
   const groupSlugs = slugsOf(materials.categories.map((category) => category.title))
   assert.equal(new Set(groupSlugs).size, materials.categories.length)
+})
+
+test('a further service gets an address after the six services, all different', () => {
+  const products = ['Modular Kitchen', 'Interior Design']
+  assert.deepEqual(furtherSlugs(products, ['Interior Design', 'Renovation', 'Renovation']), ['interior-design-2', 'renovation', 'renovation-2'])
+  assert.deepEqual(furtherSlugs(products, []), [])
+  assert.deepEqual(furtherSlugs(products, undefined), [])
+  assert.deepEqual(furtherSlugs(undefined, ['Renovation']), ['renovation'])
+  // The six services keep the addresses they have on their own.
+  const { services } = builtInPageContent
+  const titles = services.products.map((product) => product.title)
+  const all = slugsOf([...titles, ...services.other_services])
+  assert.deepEqual(all.slice(0, titles.length), slugsOf(titles))
+  assert.deepEqual(all.slice(titles.length), furtherSlugs(titles, services.other_services))
+  assert.equal(new Set(all).size, all.length)
+})
+
+test('a further service has a page once it has a description or further pictures', () => {
+  assert.equal(furtherHasPage('', 0), false)
+  assert.equal(furtherHasPage(undefined, 0), false)
+  assert.equal(furtherHasPage(null, undefined), false)
+  assert.equal(furtherHasPage('  ', 0), false)
+  assert.equal(furtherHasPage('Walls, ceilings and floors.', 0), true)
+  assert.equal(furtherHasPage('', 1), true)
+  assert.equal(furtherHasPage('', 5), true)
+  assert.equal(furtherHasPage('', -1), false)
+  // The built-in content: no further service has a page.
+  const { services } = builtInPageContent
+  assert.ok(services.other_descriptions.every((description) => !furtherHasPage(description, 0)))
 })
 
 test('a photo shape comes from its size', () => {

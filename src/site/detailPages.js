@@ -1,6 +1,7 @@
 // The rules of the pages of their own (2026-12-25): one page per service
-// (/services/<name>), one per material group (/materials/<name>) and the
-// team page (/about/team). Nothing here needs a browser, so it is tested
+// (/services/<name>), one per further service that has more to show than
+// its one photo (also /services/<name>, W6), one per material group
+// (/materials/<name>) and the team page (/about/team). Nothing here needs a browser, so it is tested
 // on its own (detailPages.test.js).
 //
 // How photos are shown on the public website (the photo rules):
@@ -39,6 +40,22 @@ export function slugsOf(titles) {
     taken.add(slug)
     return slug
   })
+}
+
+// The further services (the names listed after the six services): their
+// address parts come after the six services' in one list, so every address
+// is different and a service's address never changes when a further service
+// gets a page.
+export function furtherSlugs(productTitles, names) {
+  const titles = Array.isArray(productTitles) ? productTitles : []
+  return slugsOf([...titles, ...(Array.isArray(names) ? names : [])]).slice(titles.length)
+}
+
+// A further service has a page of its own once it has a description or
+// further pictures (W6). Its one photo alone is on the home page already;
+// a page with nothing more would be empty.
+export function furtherHasPage(description, furtherPictures) {
+  return (typeof description === 'string' && description.trim() !== '') || (Number.isInteger(furtherPictures) && furtherPictures > 0)
 }
 
 export const servicePath = (slug) => `/services/${slug}`

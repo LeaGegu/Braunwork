@@ -24,6 +24,7 @@ import {
   itemToForm,
   listItemName,
   morePhotosFieldOf,
+  placeField,
   summarizeWebsiteValue,
   validateWebsiteForm,
   versionCreatorText,
@@ -31,12 +32,14 @@ import {
   websiteDocuments,
   websiteSectionPhotoFields,
   websiteSectionTabs,
+  withFormValue,
 } from './websiteManagement.js'
 import {
   blockOfField,
   blockOfSpot,
   blockSpots,
   entryHighlight,
+  entryMoreField,
   entrySnippet,
   entryTitle,
   fieldNotes,
@@ -572,7 +575,9 @@ function WebsiteManagement() {
     window.scrollTo?.({ top: 0 })
   }
 
-  const setValue = (key, field, value) => setForms((current) => ({ ...current, [key]: { ...current[key], [field]: value } }))
+  // What belongs to a list entry by its place (a further service's photos
+  // and description, a material group's pictures) moves with the entry.
+  const setValue = (key, field, value) => setForms((current) => withFormValue(current, key, field, value))
 
   const handleSave = async () => {
     if (!canSave) return
@@ -851,7 +856,16 @@ function WebsiteManagement() {
     const key = photoField ? morePhotosFieldOf(photoField, index) : null
     return key && forms.photos?.[key] ? key : null
   }
+  const entryMoreOf = (listKey, index) => {
+    const key = entryMoreField(section, listKey, index)
+    return key && forms.photos?.[key] ? key : null
+  }
   const moreHasError = (key) => Object.keys(errors.photos ?? {}).some((path) => path === key || path.startsWith(`${key}.`))
+  // The description of a further service, kept by its place (W6).
+  const placeOf = (field, index) => {
+    const places = field === 'services_other' ? websiteDocuments.services.fields.find((entry) => entry.key === 'other_descriptions') : null
+    return places && Array.isArray(forms.services?.other_descriptions) ? { field: places, index } : null
+  }
 
   const shownList = (field) => !field.onlyWhileEmpty || (forms[section][field.onlyWhileEmpty]?.length ?? 0) === 0
 
@@ -919,7 +933,7 @@ function WebsiteManagement() {
           const snippet = isHighlight
             ? (values[index]?.kind === 'service' ? 'Service tile' : 'Published project')
             : entrySnippet(section, field.key, values[index])
-          const moreField = moreOf(photoField, index)
+          const moreField = entryMoreOf(field.key, index)
           const moreCount = moreField ? forms.photos[moreField].length : 0
           const changedHere = entryChanged(section, field.key, index) || (photoField && entryChanged('photos', photoField, index))
             || (moreField && changed.photos?.includes(moreField))
@@ -947,6 +961,7 @@ function WebsiteManagement() {
                   {isText && <span className="n">{String(index + 1).padStart(2, '0')}</span>}
                   <span className="t">{name}</span>
                   {isText && snippet && <span className="s">{snippet}</span>}
+                  {isText && moreCount > 0 && <span className="s">{moreCount} {moreCount === 1 ? 'picture' : 'pictures'}</span>}
                 </span>
                 {(changedHere || errorHere || entry.hidden === true) && (
                   <span className="adm-wv-flags">
@@ -988,8 +1003,11 @@ function WebsiteManagement() {
           const name = spotName(field, index)
           const moreField = moreOf(field, index)
           const moreCount = moreField ? forms.photos[moreField].length : 0
+          const place = placeOf(field, index)
           const changedHere = entryChanged('photos', field, index) || (moreField && changed.photos?.includes(moreField))
+            || (place && entryChanged('services', 'other_descriptions', index))
           const errorHere = entryHasError('photos', field, index) || (moreField && moreHasError(moreField))
+            || (place && Boolean(errors.services?.[`other_descriptions.${index}`]))
           return (
             <li key={`${field}-${index}`}>
               <button
@@ -1024,7 +1042,7 @@ function WebsiteManagement() {
     <div className="adm-wv-map">
       {sectionBlocks(section).map((block) => {
         const fields = block.fields.map((key) => fieldOf(section, key)).filter(Boolean)
-        const textFields = fields.filter((field) => field.input !== 'list')
+        const textFields = fields.filter((field) => field.input !== 'list' && field.input !== 'places')
         const lists = fields.filter((field) => field.input === 'list' && shownList(field))
         const countList = lists.find((field) => field.fixed) ?? lists[0]
         return (
@@ -1059,7 +1077,7 @@ function WebsiteManagement() {
       blockKey = block.key
       heading = block.title
       highlight = block.highlight
-      body = block.fields.map((key) => fieldOf(section, key)).filter((field) => field && field.input !== 'list').map(sectionField)
+      body = block.fields.map((key) => fieldOf(section, key)).filter((field) => field && field.input !== 'list' && field.input !== 'places').map(sectionField)
     } else if (item.kind === 'entry') {
       const field = fieldOf(section, item.field)
       const items = forms[section][item.field]
@@ -1067,7 +1085,7 @@ function WebsiteManagement() {
       const index = item.index
       const entry = items[index]
       const photoField = pairedPhotoField(section, field.key)
-      const moreField = moreOf(photoField, index)
+      const moreField = entryMoreOf(field.key, index)
       blockKey = blockOfField(section, field.key)
       heading = entryTitle(section, field.key, formContent[section][field.key][index]) || listItemName(field, index)
       highlight = entryHighlight(section, field.key, index, formContent[section][field.key])
@@ -1156,11 +1174,18 @@ function WebsiteManagement() {
       highlight = spotHighlight(item.field, index)
       const onChange = (next) => setValue('photos', item.field, spots.map((current, position) => (position === index ? next : current)))
       const moreField = moreOf(item.field, index)
+      const place = placeOf(item.field, index)
       body = isVideoField(item.field)
         ? <VideoEditor errors={errors.photos ?? {}} field={field} idPrefix={`website-${item.field}-0`} item={spots[0]} onChange={onChange} path={item.field} renderField={renderField('photos')} />
         : (
           <>
             <PhotoEditor errors={errors.photos ?? {}} field={field} idPrefix={`website-${item.field}-${index}`} index={index} item={spots[index]} name={spotName(item.field, index)} onChange={onChange} path={item.field} renderField={renderField('photos')} spot={spotLayout(item.field, index)} />
+            {place && renderField('services')(
+              placeField(place.field),
+              `other_descriptions.${index}`,
+              forms.services.other_descriptions[index],
+              (value) => setValue('services', 'other_descriptions', forms.services.other_descriptions.map((current, position) => (position === index ? value : current))),
+            )}
             {moreField && (
               <MorePhotosEditor
                 errors={errors.photos ?? {}}

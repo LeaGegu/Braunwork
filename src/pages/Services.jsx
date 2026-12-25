@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import SampleTag from '../components/SampleTag.jsx'
 import { useSiteContent } from '../components/useSiteContent.js'
 import { useMorePhotos, useSitePhotos } from '../components/useSitePhotos.js'
-import { sitePhotos } from '../data/sitePhotos.js'
 import AskLink from '../site/AskLink.jsx'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
@@ -11,13 +10,12 @@ import { countText, materialPath, servicePath, slugsOf, tilePulls } from '../sit
 import { useMotion } from '../site/motion.js'
 import { navLabel } from '../site/navItems.js'
 import {
-  furtherServicePhotoKey,
   inquiryPickFor,
   matchSwatches,
   materialPickFor,
   twoDigits,
 } from '../site/siteLogic.js'
-import { usePhotoShapes, useServiceList } from '../site/useDetailContent.js'
+import { useFurtherServices, usePhotoShapes, useServiceList } from '../site/useDetailContent.js'
 
 // The photo spots are fixed by the layout (src/data/sitePhotoSpots.js);
 // titles and descriptions come from the Services and Materials content
@@ -30,7 +28,8 @@ import { usePhotoShapes, useServiceList } from '../site/useDetailContent.js'
 // further pictures (materials_more_N): another click shows the next one;
 // each material group has its own page as well (/materials/<name>). Each
 // further service has a photo spot of its own (services_other), which shows
-// a sample that fits the name until a photo is published for it.
+// a sample that fits the name until a photo is published for it; one with a
+// description or further pictures (W6) leads to a page of its own too.
 
 const columnDelays = ['0s', '.08s', '.16s']
 
@@ -40,15 +39,9 @@ export function ServicesSection() {
   const tileShapes = products.map((product) => shapes[product.photo?.src])
   const pulls3 = tilePulls(tileShapes, 3)
   const pulls2 = tilePulls(tileShapes, 2)
-  const furtherNames = services.other_services
-  const furtherSpots = useMemo(
-    // Until a photo is published for it, each shows a labelled sample photo
-    // that fits its name.
-    () => (furtherNames ?? []).map((name, index) => ({ photo: sitePhotos[furtherServicePhotoKey(name, index)] })),
-    [furtherNames],
-  )
-  const furtherPhotos = useSitePhotos('services_other', furtherSpots)
-  const further = furtherNames ?? []
+  // Until a photo is published for it, each further service shows a
+  // labelled sample photo that fits its name.
+  const { list: further } = useFurtherServices(products.map((product) => product.title))
 
   return (
     <section className="sec" id="services">
@@ -95,20 +88,31 @@ export function ServicesSection() {
           <Fx className="al27 bw-tile-other">
             <p className="ah27"><span className="kick">{services.other_label}</span></p>
             <div className="ag27">
-              {further.map((name, index) => {
-                const { photo, position } = furtherPhotos[index]
+              {further.map((entry, index) => {
+                const { photo, position, title: name } = entry
                 return (
                   <article className="sa27" data-service={name} key={index} style={{ '--gi': index }}>
                     <figure className="im27">
                       <img alt={photo.alt} loading="lazy" src={photo.src} style={{ objectPosition: position }} />
+                      {entry.hasPage && entry.pictures.length > 1 && (
+                        <span className="pc29">{countText(entry.pictures.length, 'photo')}</span>
+                      )}
                       <SampleTag compact photo={photo} />
                     </figure>
                     <div className="bd27">
-                      <span className="no27">{twoDigits(products.length + index + 1)}</span>
+                      <span className="no27">{twoDigits(entry.number)}</span>
                       <h3>{name}</h3>
-                      <AskLink label={`${services.link_label}: ${name}`} pick={inquiryPickFor(name)}>
-                        {services.link_label}
-                      </AskLink>
+                      {entry.hasPage
+                        ? (
+                            <Link aria-label={`${name}: see the service`} className="lk2" to={servicePath(entry.slug)}>
+                              See the service <span aria-hidden="true">→</span>
+                            </Link>
+                          )
+                        : (
+                            <AskLink label={`${services.link_label}: ${name}`} pick={inquiryPickFor(name)}>
+                              {services.link_label}
+                            </AskLink>
+                          )}
                     </div>
                   </article>
                 )

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { validateWebsiteContent } from '../../backend/services/websiteCms.js'
-import { validateWebsitePageContent, websitePageKeys } from '../../shared/websiteContentSpec.js'
+import { validateWebsitePageContent, websitePageKeys, websitePageSpecs } from '../../shared/websiteContentSpec.js'
 import { builtInSiteContent, completePageContent } from '../data/siteContent.js'
 import {
   changedPhotoSections,
@@ -12,6 +12,7 @@ import {
   laterFieldsRefusal,
   describeWebsiteError,
   fieldLabel,
+  followerMap,
   formToContent,
   isDecorativeSpot,
   isPhotoList,
@@ -20,6 +21,7 @@ import {
   listItemName,
   morePhotosFieldOf,
   photosPartLabel,
+  placeField,
   shownWebsiteFields,
   summarizeWebsiteValue,
   validateWebsiteForm,
@@ -31,6 +33,7 @@ import {
   websiteSectionPhotoFields,
   websiteSectionTabs,
   websiteTabOrder,
+  withFormValue,
 } from './websiteManagement.js'
 import { WebsiteApiError } from './websiteManagementApi.js'
 
@@ -256,7 +259,8 @@ test('photos form: 26 named spots and 8 for the further services; an uploaded ph
   assert.equal(definition.fields.find((field) => field.key === 'services_other').names.length, 8)
   // The lists of further pictures have no fixed spots.
   const more = definition.fields.filter((field) => field.more)
-  assert.equal(more.length, 13)
+  // 6 + 6 for the tiles, the team (W5), 6 groups and 8 further services (W6).
+  assert.equal(more.length, 13 + 6 + 8)
   assert.equal(morePhotosFieldOf('about', 3), 'about_team_more')
   assert.equal(morePhotosFieldOf('about', 2), null)
   assert.equal(more.every((field) => isPhotoList(field) && field.names === undefined && field.item === 'Picture'), true)
@@ -398,15 +402,21 @@ test('further pictures: where they belong, how they are named, what is stored', 
   // The list of further pictures of a tile; no other spot has one.
   assert.equal(morePhotosFieldOf('services', 0), 'services_more_1')
   assert.equal(morePhotosFieldOf('materials', 5), 'materials_more_6')
-  for (const [key, index] of [['services', 6], ['services', -1], ['about', 0], ['services_other', 0], ['home_video', 0], ['__proto__', 0]]) {
+  // A further service's photo spot has its own further pictures (W6).
+  assert.equal(morePhotosFieldOf('services_other', 0), 'services_other_more_1')
+  assert.equal(morePhotosFieldOf('services_other', 7), 'services_other_more_8')
+  for (const [key, index] of [['services', 6], ['services', -1], ['about', 0], ['services_other', 8], ['services_other', -1], ['home_video', 0], ['__proto__', 0]]) {
     assert.equal(morePhotosFieldOf(key, index), null, `${key} ${index}`)
   }
   // They are edited on their own section's tab, with the tile they belong to.
   assert.deepEqual(websiteSectionPhotoFields.services, [
     'services', 'services_more_1', 'services_more_2', 'services_more_3', 'services_more_4', 'services_more_5', 'services_more_6', 'services_other',
+    'services_other_more_1', 'services_other_more_2', 'services_other_more_3', 'services_other_more_4',
+    'services_other_more_5', 'services_other_more_6', 'services_other_more_7', 'services_other_more_8',
   ])
   assert.deepEqual(websiteSectionPhotoFields.materials, [
     'materials', 'materials_more_1', 'materials_more_2', 'materials_more_3', 'materials_more_4', 'materials_more_5', 'materials_more_6',
+    'materials_group_1', 'materials_group_2', 'materials_group_3', 'materials_group_4', 'materials_group_5', 'materials_group_6',
   ])
   assert.deepEqual(shownWebsiteFields('photos', 'materials').map((item) => item.key), websiteSectionPhotoFields.materials)
   assert.equal(fieldLabel('photos', 'services_more_2'), 'Tile 2: more pictures')
@@ -453,7 +463,7 @@ test('further pictures: where they belong, how they are named, what is stored', 
   form.materials_more_3 = Array.from({ length: 4 }, () => ({ image: photoId, alt: '', focus: 'center' }))
   assert.equal(validateWebsiteForm('photos', form).materials_more_3, 'At most 3 more pictures fit here. Remove one.')
   assert.equal(field('materials_more_3').help.endsWith('Up to 3 more.'), true)
-  assert.equal(field('services_more_1').help.endsWith('Up to 7 more.'), true)
+  assert.equal(field('services_more_1').help.endsWith('Up to 15 more.'), true)
   // In the history: counted from the second picture.
   assert.equal(summarizeWebsiteValue(field('services_more_1'), content.services_more_1), 'Uploaded: Picture 2 (Corner drawers) · Picture 3 (Pull-out pantry)')
   assert.equal(summarizeWebsiteValue(field('services_more_1'), []), 'None')
@@ -463,7 +473,7 @@ test('saving: the lists added on 2026-12-24 are left out while the stored draft 
   const photoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
   // The stored Photos content is older than the further pictures.
   const stored = structuredClone(builtInSiteContent.photos)
-  const later = Object.keys(stored).filter((key) => /_more_\d$/.test(key) || key === 'services_other')
+  const later = Object.keys(stored).filter((key) => /^(services|materials)_more_\d$/.test(key) || key === 'services_other')
   assert.equal(later.length, 13)
   for (const key of later) delete stored[key]
   const form = contentToForm('photos', completePageContent('photos', stored))
@@ -489,7 +499,8 @@ test('a content that is too large altogether gets a plain message before anythin
     const photos = structuredClone(builtInSiteContent.photos)
     for (const [key, value] of Object.entries(photos)) {
       if (key === 'home_video' || key === 'process_video') continue
-      const count = /^services_more_|^about_team_more$/.test(key) ? 7 : /^materials_more_/.test(key) ? 3 : value.length
+      const rule = websitePageSpecs.photos.fields[key]
+      const count = rule[1] === rule[2] ? value.length : rule[2]
       photos[key] = Array.from({ length: count }, () => ({ image: photoId, alt, focus: 'center' }))
     }
     return photos
@@ -526,4 +537,137 @@ test('saving: a refused save names only the later fields it changes', () => {
   assert.match(laterFieldsRefusal('photos', more, photos), /^Not saved\. You changed the further pictures of a service or material: /)
   const values = { ...builtInSiteContent.about, core_values_title: 'Ours' }
   assert.match(laterFieldsRefusal('about', values, builtInSiteContent.about), /You changed the core values:/)
+})
+
+test('W6: a further service\'s description and further pictures, a material group\'s pictures', () => {
+  const photoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  const field = (doc, key) => websiteDocuments[doc].fields.find((item) => item.key === key)
+  // The descriptions: one place per further service, edited beside its photo.
+  const places = field('services', 'other_descriptions')
+  assert.equal(places.input, 'places')
+  assert.equal(places.count, 8)
+  assert.deepEqual(placeField(places), { key: 'other_descriptions', label: 'Description', input: 'paragraph', rule: ['s', 0, 300], optional: true, help: places.help })
+  const services = contentToForm('services', builtInSiteContent.services)
+  assert.deepEqual(services.other_descriptions, Array.from({ length: 8 }, () => ''))
+  assert.deepEqual(validateWebsiteForm('services', services), {})
+  services.other_descriptions[1] = '  Layouts and 3D views\nbefore anything is built.  '
+  services.other_descriptions[2] = 'x'.repeat(301)
+  services.other_descriptions[3] = 'a <b>'
+  assert.deepEqual(validateWebsiteForm('services', services), {
+    'other_descriptions.2': 'Use at most 300 characters.',
+    'other_descriptions.3': 'Remove line breaks and the characters < and >.',
+  })
+  services.other_descriptions[2] = ''
+  services.other_descriptions[3] = ''
+  // A pasted line break becomes a space; the edges are trimmed.
+  assert.equal(formToContent('services', services).other_descriptions[1], 'Layouts and 3D views before anything is built.')
+  assert.deepEqual(validateWebsitePageContent('services', formToContent('services', services)), formToContent('services', services))
+  assert.equal(summarizeWebsiteValue(places, formToContent('services', services).other_descriptions), '2: Layouts and 3D views before anything is built.')
+  assert.equal(summarizeWebsiteValue(places, Array.from({ length: 8 }, () => '')), 'None')
+  // Left out of a save while the stored draft lacks them and they are empty.
+  const storedServices = structuredClone(builtInSiteContent.services)
+  delete storedServices.other_descriptions
+  assert.equal(Object.hasOwn(contentToSave('services', contentToForm('services', completePageContent('services', storedServices)), storedServices), 'other_descriptions'), false)
+  assert.deepEqual(contentToSave('services', services, storedServices).other_descriptions[1], 'Layouts and 3D views before anything is built.')
+
+  // The pictures of a material group count from 1; a further service's from 2.
+  assert.equal(listItemName(field('photos', 'materials_group_2'), 0), 'Picture 1')
+  assert.equal(listItemName(field('photos', 'services_other_more_2'), 0), 'Picture 2')
+  assert.equal(fieldLabel('photos', 'materials_group_2'), 'Group 2: pictures')
+  assert.equal(fieldLabel('photos', 'services_other_more_3'), 'Other service 3: more pictures')
+  assert.equal(field('photos', 'materials_group_1').help.endsWith('Up to 6.'), true)
+  assert.equal(field('photos', 'services_other_more_1').help.endsWith('Up to 5 more.'), true)
+  // Both need a description: it is the caption on the page.
+  const photos = contentToForm('photos', builtInSiteContent.photos)
+  photos.materials_group_1 = [{ image: photoId, alt: '', focus: 'center' }]
+  photos.services_other_more_4 = [{ image: photoId, alt: '', focus: 'center' }]
+  assert.deepEqual(validateWebsiteForm('photos', photos), {
+    'materials_group_1.0.alt': 'Describe the photo in a few words.',
+    'services_other_more_4.0.alt': 'Describe the photo in a few words.',
+  })
+  photos.materials_group_1[0].alt = 'Soft-close hinges'
+  photos.services_other_more_4[0].alt = 'A fitted office'
+  assert.deepEqual(validateWebsiteForm('photos', photos), {})
+  photos.materials_group_1 = Array.from({ length: 7 }, () => ({ image: photoId, alt: 'Hinge', focus: 'center' }))
+  assert.equal(validateWebsiteForm('photos', photos).materials_group_1, 'At most 6 pictures fit here. Remove one.')
+  // Their sections.
+  photos.materials_group_1 = [{ image: photoId, alt: 'Soft-close hinges', focus: 'center' }]
+  assert.deepEqual(changedPhotoSections(formToContent('photos', photos), builtInSiteContent.photos), ['services', 'materials'])
+  assert.deepEqual(shownWebsiteFields('photos', 'materials').map((item) => item.key).slice(-6), [
+    'materials_group_1', 'materials_group_2', 'materials_group_3', 'materials_group_4', 'materials_group_5', 'materials_group_6',
+  ])
+})
+
+test('W6: a refused save names the new fields, and an eighth further picture of a service', () => {
+  const photos = structuredClone(builtInSiteContent.photos)
+  for (const key of Object.keys(photos)) if (/_group_|^services_other_more_/.test(key)) delete photos[key]
+  const picture = { image: '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b', alt: 'Drawer', focus: 'center' }
+  const eight = { ...photos, services_more_1: Array.from({ length: 8 }, () => ({ ...picture })) }
+  assert.match(laterFieldsRefusal('photos', eight, photos), /^Not saved\. You changed more than 8 pictures of a service: /)
+  const seven = { ...photos, services_more_1: Array.from({ length: 7 }, () => ({ ...picture })) }
+  assert.match(laterFieldsRefusal('photos', seven, photos), /You changed the further pictures of a service or material:/)
+  const group = { ...photos, materials_group_2: [{ ...picture }], services_other_more_1: [{ ...picture }] }
+  assert.match(laterFieldsRefusal('photos', group, photos), /You changed the pictures of a material group or the further pictures of a further service:/)
+  const services = structuredClone(builtInSiteContent.services)
+  delete services.other_descriptions
+  const described = { ...services, other_descriptions: ['Design', '', '', '', '', '', '', ''] }
+  assert.match(laterFieldsRefusal('services', described, services), /You changed the descriptions of the further services:/)
+})
+
+test('W6: what belongs to a further service or a material group moves with it', () => {
+  const same = (a, b) => a === b
+  // Moved, removed, inserted, swapped, renamed.
+  assert.deepEqual(followerMap(['A', 'B', 'C', 'D'], ['A', 'C', 'D'], 8, same), [0, 2, 3, null, 4, 5, 6, 7])
+  assert.deepEqual(followerMap(['A', 'B'], ['B', 'A'], 8, same), [1, 0, 2, 3, 4, 5, 6, 7])
+  assert.deepEqual(followerMap(['A', 'B'], ['A', 'X', 'B'], 8, same), [0, null, 1, 3, 4, 5, 6, 7])
+  assert.deepEqual(followerMap(['A', 'B'], ['A', 'Bee'], 8, same), [0, 1, 2, 3, 4, 5, 6, 7])
+  // Two of the same name: each keeps its own.
+  assert.deepEqual(followerMap(['A', 'A', 'B'], ['B', 'A', 'A'], 3, same), [2, 0, 1])
+
+  const id = (n) => `${n}b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b`
+  const spot = (n) => ({ image: id(n), alt: `Photo ${n}`, focus: 'center' })
+  const forms = {
+    services: { ...contentToForm('services', builtInSiteContent.services), other_services: 'Design\nRenovation\nFit-out' },
+    photos: contentToForm('photos', builtInSiteContent.photos),
+  }
+  forms.services.other_descriptions = ['About design', 'About renovation', 'About fit-out', '', '', '', '', '']
+  forms.photos.services_other = forms.photos.services_other.map((item, index) => (index < 3 ? spot(index + 1) : item))
+  forms.photos.services_other_more_1 = [spot(4)]
+  forms.photos.services_other_more_3 = [spot(5), spot(6)]
+  // Typing in a name keeps everything where it is (the same object comes back for the photos).
+  const typed = withFormValue(forms, 'services', 'other_services', 'Design\nRenovatio\nFit-out')
+  assert.equal(typed.photos, forms.photos)
+  assert.equal(typed.services.other_descriptions, forms.services.other_descriptions)
+  // Removing Renovation: Fit-out's photo, pictures and description move up with it.
+  const removed = withFormValue(forms, 'services', 'other_services', 'Design\nFit-out')
+  assert.deepEqual(removed.photos.services_other.slice(0, 3), [spot(1), spot(3), { image: '', alt: '', focus: 'center' }])
+  assert.deepEqual(removed.photos.services_other_more_1, [spot(4)])
+  assert.deepEqual(removed.photos.services_other_more_2, [spot(5), spot(6)])
+  assert.deepEqual(removed.photos.services_other_more_3, [])
+  assert.deepEqual(removed.services.other_descriptions.slice(0, 3), ['About design', 'About fit-out', ''])
+  assert.equal(removed.services.other_services, 'Design\nFit-out')
+  // The forms before the change are left as they were.
+  assert.deepEqual(forms.photos.services_other_more_3, [spot(5), spot(6)])
+  // Moving Fit-out first.
+  const moved = withFormValue(forms, 'services', 'other_services', 'Fit-out\nDesign\nRenovation')
+  assert.deepEqual(moved.photos.services_other.slice(0, 3), [spot(3), spot(1), spot(2)])
+  assert.deepEqual(moved.photos.services_other_more_1, [spot(5), spot(6)])
+  assert.deepEqual(moved.photos.services_other_more_2, [spot(4)])
+  assert.deepEqual(moved.services.other_descriptions.slice(0, 3), ['About fit-out', 'About design', 'About renovation'])
+
+  // A material group's pictures follow the group when it moves or one before it goes.
+  const materials = contentToForm('materials', builtInSiteContent.materials)
+  const groups = { materials, photos: { ...forms.photos, materials_group_1: [spot(7)], materials_group_2: [spot(8)] } }
+  const [first, second, ...rest] = materials.categories
+  const swapped = withFormValue(groups, 'materials', 'categories', [second, first, ...rest])
+  assert.deepEqual(swapped.photos.materials_group_1, [spot(8)])
+  assert.deepEqual(swapped.photos.materials_group_2, [spot(7)])
+  const dropped = withFormValue(groups, 'materials', 'categories', [second, ...rest])
+  assert.deepEqual(dropped.photos.materials_group_1, [spot(8)])
+  assert.deepEqual(dropped.photos.materials_group_2, [])
+  // Editing a group's title keeps its pictures.
+  const edited = withFormValue(groups, 'materials', 'categories', [{ ...first, title: 'Other title' }, second, ...rest])
+  assert.equal(edited.photos, groups.photos)
+  // Other fields change only themselves.
+  assert.equal(withFormValue(groups, 'materials', 'heading', 'X').photos, groups.photos)
 })

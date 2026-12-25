@@ -5659,7 +5659,7 @@ photos).
 - **Open:** the clients' agreement (homes, shops, offices, the exhibit
   units), the years. "Public" means this PC's development site.
 
-## Services, Materials and the team on pages of their own — built and tested on this PC (2026-12-25, evening); 12 of the recommended photos PUBLISHED at the owner's request (19:02 PHT); not committed
+## Services, Materials and the team on pages of their own — built and tested on this PC (2026-12-25, evening); 12 of the recommended photos PUBLISHED at the owner's request (19:02 PHT); committed and pushed (`d4790c5`, 19:11 PHT)
 
 The owner's brief "Services & Materials Redesign, 81 Unmatched Photos &
 Meet the Team Storytelling" (2026-12-25): a click on a service or a
@@ -5813,13 +5813,211 @@ signed in to (Claude Code never saw the password or the session):
 - The other 16 recommended photos are not uploaded: 3 wait for the
   company to name the material (A005, A059, A104), 13 need the database
   change (more picture places, hardware pictures, pages for the further
-  services), which is proposed, not built.
+  services): built and tested on this PC that night as W6 (next
+  section); its script is on the shared database since 20:39 PHT,
+  and the 13 go up only when the owner asks.
 - Not seen on a real phone, Safari or Firefox; the pages render in the
   browser (no link previews per page).
+- Committed and pushed: `d4790c5` (19:11 PHT).
+
+## More places for the website's own pictures and words (W6) — built and tested on this PC (2026-12-25, night); SQL applied on the shared database (2026-12-25, about 20:39 PHT); not committed
+
+The owner answered "yes, build and test the database change on this
+PC" to the proposal for the 13 waiting photos (more picture places per
+service, pictures of a material group such as the hardware, pages for
+the further services). That covers building and testing on this PC,
+with throwaway containers only. The run on the shared database came
+with the owner's separate "yes, open the window and run the database
+change" (see "Shared stage for W6" below). The choices below are
+Claude Code's.
+
+### What was built
+
+- **Rules** (`shared/websiteContentSpec.js`; every new field is
+  optional, so stored content without them stays valid):
+  - `photos.services_more_1..6`: 0 to 15 further pictures (16 per
+    service; were 7, so 8);
+  - `services.other_descriptions`: one short description per further
+    service, by its place in the list of further services (exactly 8
+    places, one line each, up to 300 characters, empty allowed);
+  - `photos.materials_group_1..6`: 0 to 6 pictures of a material group
+    as a whole, by the group's place (for example hinges and drawer
+    systems for Hardware & Accessories);
+  - `photos.services_other_more_1..8`: 0 to 5 further pictures of a
+    further service, after its own photo;
+  - the Photos document's size limit 65536 bytes (was 32768); the
+    Services limit stays 8192.
+  New exports: `websiteGroupPhotos`, `websiteGroupPhotosField`,
+  `websiteOtherServiceMore`, `websiteOtherServiceMoreField`,
+  `websiteOtherDescriptionMax`.
+- **Website Management:** Services → Tiles: "More pictures 0 / 15";
+  Services → Other services → a further service: a "Description" box
+  and "More pictures" (up to 5) under its photo; Materials → Material
+  groups → a group: "Pictures" (up to 6, counted from 1). Every such
+  picture needs a description. Removing or moving a further service or
+  a group moves its description and pictures with it. On a database
+  without W6, a save that uses the new places is refused with a plain
+  message naming them (`laterFieldsRefusal`); other saves work.
+- **Public website:** a further service with a description or further
+  pictures gets a page of its own at `/services/<name>`, numbered after
+  the six (07 to 10) and listed after them in the services list on every
+  service page; the footer's name for it leads there. One with neither
+  keeps "Request a consultation", and its address says "Service not
+  found" (`furtherSlugs`, `furtherHasPage` in `src/site/detailPages.js`;
+  `useFurtherServices`, `useServicePages` in
+  `src/site/useDetailContent.js`). On the home row a further service
+  with a page shows "See the service →" and, with more than one picture,
+  "N photos". A material group's page shows the group's own pictures
+  first, numbered from 1, then the close-ups numbered after them; the
+  count line adds "· N photographs"; one full-screen view for all.
+  The pictures are spaced and divided like a chapter (`.dm-ps` in
+  `src/styles/site.css`).
+- **Database script (approved by the owner and applied on the shared
+  database on 2026-12-25, so both files are final now: never edit or
+  regenerate them, and never change `w6-inputs.json`; the rollback has
+  never run there and needs its own approval; the header inside still
+  reads "PROPOSED / NOT APPROVED": they were applied exactly as pinned,
+  so that text stays):** `backend/sql/w6_website_more_places.sql` (SHA-256
+  `917af934e0b35ae006331943c367ed3616968cd28ae2cb02667ccf01a65924c4`,
+  1040 lines, final `COMMIT` on line 1040) and its rollback
+  `w6_website_more_places_rollback.sql` (`c6ba0650…7215a`, 767 lines),
+  generated by `node tools/website-sql/build-w6.mjs` from
+  `tools/website-sql/w6-inputs.json` (with `rules-widening.mjs`). Like
+  W4 and W5 it changes three things and no stored row: the CHECK
+  constraint `website_versions_fields_check` (the new field names), the
+  validator `braunwork_private.website_validate_content` (md5
+  `b2a3c7e5…` → `d5e39a4b…`) and `public.website_save_draft` (the longer
+  field lists; md5 `b0467049…` → `d5c1306b…`; replaced acting as its
+  owner role through a temporary membership and a temporary CREATE on
+  schema public, both removed in the same transaction). No table,
+  column, row, role, grant, policy or other function. It runs only on
+  the exact W5 state and refuses a second run. The rollback puts the W5
+  state back and refuses while any stored version uses a new field,
+  holds more than 7 further pictures for a service, or is above the
+  earlier Photos limit. The applied W2–W5 files stay byte for byte as
+  pinned (`build-w2.mjs` to `build-w5.mjs --check`);
+  `build-w4.test.mjs` and `build-w5.test.mjs` now accept rules that
+  are the same or wider.
+- **Runner:** P32 (readiness, the existing checks, dry run) and P33
+  (`COMMIT`, a look from outside, the existing checks, the W6 rules
+  asked read-only: 15 contents accepted, exactly 15 refused),
+  `--from=P32`; `tools/shared-db/sql/w6_snapshot.sql`, `verify_w6.sql`;
+  structure after it in the rehearsals `1bb1d88d…bea61706`
+  (`LOCAL_EXPECTED.afterW6`; 9 export lines replaced by 9).
+
+### Tests performed (this PC only; fake API; throwaway containers with fake data)
+
+- A throwaway container brought from the baseline through P8 to P31
+  with the runner (every phase as expected, every structure equal to
+  the locally tested state), then:
+- `node tools/website-sql/stack-check-w6.mjs before` (the W5 state):
+  30/30. The real backend code through PostgREST keeps working, and
+  the website's refusal message names the new places.
+- `node tools/website-sql/rehearse-w6.mjs`: 120/120. Dry run, apply,
+  second run refused, rollback (structure back byte for byte), second
+  rollback refused, apply again; each of the rollback's three refusals
+  step by step; only the backend's own login may save; 22 refused
+  Services contents and 23 refused Photos contents; the size limits to
+  the byte (Services 8192 accepted, 8193 refused; Photos 65536 and
+  65537); restore and discard; the database's rules equal the
+  JavaScript rules on 839 contents (304 accepted, 535 refused), and the
+  W5 rules refuse all 261 contents that need W6.
+- `node tools/website-sql/stack-check-w6.mjs after`: 65/65 (pictures
+  uploaded, saved, published and served; a draft one not served).
+- The runner with `--rehearsal --auto-go --from=P32`: a measuring run,
+  the W6 rollback in the container, then a clean run with `--backup`:
+  P0 equal to the project films state (so the rollback restored it), P32
+  and P33 every check as expected, 9 lines replaced by 9, structure
+  equal to the locally tested state. Containers and network removed
+  afterwards.
+- Frontend, shared and tools 457/457; backend 497/497; lint, build
+  and `git diff --check` clean.
+- Browser checks, in the end 722/722 (Website 326, public 25, staff
+  21, projects 66, portfolio 146, customers 70, dashboard 38, settings
+  30). The way there, run by run:
+  - full run: every other suite passed; Website 310/318. All 8
+    failures were in the new checks, from 3 mistakes in them (a text
+    document published without opening its preview first, and from
+    a tab that does not offer it; the wording of a group's card; a
+    selector that also caught the list of material groups) and the
+    failures that followed from those;
+  - Website alone: 318/319 (a fourth mistake: inside the admin
+    preview the link reads "/#contact", as it should); then 319/319;
+  - looking at the screenshots found one real flaw: a group's first
+    picture touched the line under the page's opening. Fixed in
+    `src/styles/site.css` (`.dm-ps`, spaced and divided like a
+    chapter); 7 checks added for it and for a group without
+    close-ups (Hardware & Accessories); after a fresh build Website
+    326/326.
+  The new Website checks cover the three new editors; the
+  descriptions and pictures saved, previewed and published; a further
+  service's page at 1440 and 390 px; one with only a description; one
+  with neither; the footer link; a group's pictures before the
+  close-ups; a group without close-ups.
+
+### Shared stage for W6, 2026-12-25, 20:35–20:40 PHT: PASS
+
+`node tools/shared-db/apply.mjs --from=P32` in a console window the
+owner typed into. Asked with the script explained, the owner answered
+"yes, open the window and run the database change" and pasted the
+connection string themselves (Claude Code never saw it, and closed the
+finished window by its own process number at the end).
+
+- **P0 (20:35 PHT):** the same database as after the P5 stage
+  (structure `1db0ea74…265226d8`, roles unchanged); backup saved (32
+  tables); nothing waiting or locked, no transaction older than 60 s.
+  Row counts as the day's work left them (55 projects, 54 published,
+  3 films, 9 website documents).
+- **P32 (20:38 PHT):** readiness as expected (W5 there exactly, nothing
+  of W6; no stored version uses a new field, more room or the larger
+  limit; all 52 stored versions pass the rules); the existing checks as
+  expected (the same two expected refusals as in the W4, W5 and P5
+  runs); dry run 0 errors, `ROLLBACK` (2.2 s); the W6 snapshot, every
+  stored row and the structure and roles exports unchanged afterwards.
+- **P33:** `COMMIT` at about 20:39:22 PHT (2.2 s; "committed: yes").
+  Only the field-name rule (the new names) and the text of the two
+  functions changed (md5 `d5e39a4b…` and `d5c1306b…`, the rehearsed
+  ones; owner and rights as before); every other function, table,
+  role, membership, schema right, the nine published documents and
+  every stored row unchanged. The existing checks passed and were
+  rolled back; the W6 rules asked read-only: 15 accepted, exactly the
+  15 expected refusals, the size checks as designed, the rights as
+  designed (only the service role saves); nothing stored. 9 export
+  lines replaced by 9; roles export unchanged. Shared structure after
+  W6: `5c4b2a01…2ee84c58` (differs from the rehearsed `1bb1d88d…` in
+  the same two known lines, compared line by line). The run ended
+  "all phases done" at 20:39:52 PHT, without a recovery report.
+- **Right after, through the owner's running backend (look only,
+  20:40 PHT):** the content route answers 200 with the nine documents,
+  no new field stored yet, the fullest service list holds 7, Photos
+  8719 bytes; the admin website routes answer 401; the project list
+  200; the development site answers on localhost.
+- A second run is refused by the readiness check and needs the owner's
+  new approval anyway.
+
+### Not done, not verified
+
+- **Nothing new is stored yet.** The shared database accepts the new
+  places since 20:39 PHT (shown by the read-only rule checks of P33
+  and, before that, by the stack check on a throwaway copy); saving,
+  previewing and publishing them through the real signed-in page has
+  not been tried yet. The public site looks as before until someone
+  publishes something in them.
+- The 13 waiting photos are not uploaded (W6 is applied now; they go
+  up only when the owner asks); 3 more wait for the company's material
+  names.
+- Not seen on a real phone, Safari or Firefox.
 - Not committed.
 
 ## Next steps
 
+- **2026-12-25 (night):** W6, more places for the website's own
+  pictures and words, is built and tested on this PC (see "More places
+  for the website's own pictures and words (W6)"); its script is on
+  the shared database since about 20:39 PHT (P32/P33, every phase as
+  expected, the owner's "yes, open the window and run the database
+  change"); not committed. Next, only when the owner asks: the 13
+  waiting photos, a commit.
 - **2026-12-25 (night):** project films ("Watch the film") are built,
   the database script P5 is on the shared database since about 01:23
   PHT, and the films of Joie, Azure Form Pilates Studio and Matcha

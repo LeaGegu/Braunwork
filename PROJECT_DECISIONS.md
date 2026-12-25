@@ -1384,3 +1384,35 @@ decisions:
 - **Not decided here:** the clients' agreement to show the films (as
   for their photos); a caption per project picture (not built); the
   condo project.
+
+## More places for the website's own pictures and words (W6): decisions of 2026-12-25 (night)
+
+- **Owner:** "yes, build and test the database change on this PC"
+  (after Claude Code's plan: only the rules change, no stored content,
+  tables or permissions; tested on throwaway copies first; a run on
+  the real database needs its own approval and the owner's console
+  window). Not decided: running it on the shared database, uploading
+  the 13 waiting photos, committing.
+- **Claude Code's decisions (the owner can overrule each):**
+  - 16 pictures per service (15 further), up to 6 pictures of a
+    material group as a whole, up to 5 further pictures of a further
+    service, one description of up to 300 characters per further
+    service; the Photos size limit doubled to 65536 bytes so every
+    list can be full at once;
+  - a further service gets a page of its own only once it has a
+    description or further pictures (an empty page helps nobody); its
+    number follows the six; the footer links to it only then;
+  - a material group's own pictures come first on its page, numbered
+    from 1, and each needs a description (it is the caption);
+  - the earlier generator tests for W4 and W5 accept rules that are
+    the same or wider, since W6 widens them; the applied W2 to W5
+    files themselves are unchanged.
+- **Owner, 2026-12-25 (evening):** "yes, open the window and
+  run the database change" (asked: open the console window and run the
+  dry run and then the real database change for the new picture and
+  description places on the shared database). Run P0, P32 and P33 at
+  20:35–20:40 PHT, `COMMIT` about 20:39:22 PHT, every phase as
+  expected (`PROJECT_STATUS.md`, "Shared stage for W6"). Claude Code
+  gave the go for P33 itself after reading a clean dry run, as the
+  approval covered both steps; the W6 files are final from now on. Not
+  decided: uploading the 13 waiting photos, committing.

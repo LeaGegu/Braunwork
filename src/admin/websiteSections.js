@@ -19,9 +19,11 @@
 //                  live picture for this part
 //
 // `listPhotos` pairs a list with a photo list entry by entry (tile 3 and
-// its photo), so each entry shows its own photo.
-import { websitePageSpecs } from '../../shared/websiteContentSpec.js'
-import { isVideoField, websiteDocuments, websiteSectionPhotoFields } from './websiteManagement.js'
+// its photo), so each entry shows its own photo. `listMore` gives an entry
+// of a list without a photo spot a list of pictures of its own (a material
+// group, W6).
+import { websiteGroupPhotos, websiteGroupPhotosField, websitePageSpecs } from '../../shared/websiteContentSpec.js'
+import { isVideoField, morePhotosFieldOf, websiteDocuments, websiteSectionPhotoFields } from './websiteManagement.js'
 
 export const websiteSectionGuide = Object.freeze({
   home: {
@@ -117,8 +119,8 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'other',
         title: 'Other services',
-        where: 'The row of further services after the six tiles, each with a photo of its own (a sample photo that fits the name until one is published).',
-        fields: ['other_label', 'other_services'],
+        where: 'The row of further services after the six tiles, each with a photo of its own (a sample photo that fits the name until one is published). A further service with a description or more pictures gets a page of its own.',
+        fields: ['other_label', 'other_services', 'other_descriptions'],
         photos: [{ field: 'services_other' }],
         highlight: '.bw-tile-other',
       },
@@ -145,7 +147,7 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'groups',
         title: 'Material groups',
-        where: 'The list of materials on the left.',
+        where: 'The list of materials on the left. Each group has a page of its own; a group can have pictures of its own there.',
         fields: ['categories'],
         highlight: '.bw-spec',
       },
@@ -159,6 +161,7 @@ export const websiteSectionGuide = Object.freeze({
       },
     ],
     listPhotos: { swatches: 'materials' },
+    listMore: { categories: (index) => (index >= 0 && index < websiteGroupPhotos.groups ? websiteGroupPhotosField(index) : null) },
   },
   process: {
     where: 'The “Process” section: the heading over its photo and the numbered steps.',
@@ -349,6 +352,15 @@ export function blockOfSpot(section, field, index) {
 // The photo list paired with a list field of the section, if any.
 export function pairedPhotoField(section, fieldKey) {
   return websiteSectionGuide[section]?.listPhotos?.[fieldKey] ?? null
+}
+
+// The list of pictures that belongs to one entry of a list: the further
+// pictures of a tile's photo, or the pictures of a material group; null
+// where there is none.
+export function entryMoreField(section, listKey, index) {
+  const photo = pairedPhotoField(section, listKey)
+  if (photo) return morePhotosFieldOf(photo, index)
+  return websiteSectionGuide[section]?.listMore?.[listKey]?.(index) ?? null
 }
 
 // The list paired with a photo list, if any (the other way round).
