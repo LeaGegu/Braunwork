@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import SampleTag from '../components/SampleTag.jsx'
 import { useSiteContent } from '../components/useSiteContent.js'
 import { useMorePhotos, useSitePhotos } from '../components/useSitePhotos.js'
@@ -6,8 +7,7 @@ import { sitePhotos } from '../data/sitePhotos.js'
 import AskLink from '../site/AskLink.jsx'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
-import PhotoViewer from '../site/PhotoViewer.jsx'
-import PictureStack from '../site/PictureStack.jsx'
+import { countText, materialPath, servicePath, slugsOf, tilePulls } from '../site/detailPages.js'
 import { useMotion } from '../site/motion.js'
 import { navLabel } from '../site/navItems.js'
 import {
@@ -17,30 +17,29 @@ import {
   materialPickFor,
   twoDigits,
 } from '../site/siteLogic.js'
+import { usePhotoShapes, useServiceList } from '../site/useDetailContent.js'
 
 // The photo spots are fixed by the layout (src/data/sitePhotoSpots.js);
 // titles and descriptions come from the Services and Materials content
-// (Website Management), in the same order. A service and a material
-// close-up can have further pictures (the Photos document's
-// services_more_N and materials_more_N): a service card then steps through
-// its pictures and opens them full screen; a close-up shows the next one
-// with another click. Each further service has a photo spot of its own
-// (services_other), which shows a sample that fits the name until a photo
-// is published for it.
+// (Website Management), in the same order. The home page is the overview:
+// each service is one tile with its first picture, and leads to the
+// service's own page (/services/<name>, src/pages/ServicePage.jsx), where
+// all its pictures (the Photos document's services_more_N) are shown with
+// their descriptions. A tile's frame takes the shape of its photo (wide or
+// upright), so it never cuts away half of it. A material close-up can have
+// further pictures (materials_more_N): another click shows the next one;
+// each material group has its own page as well (/materials/<name>). Each
+// further service has a photo spot of its own (services_other), which shows
+// a sample that fits the name until a photo is published for it.
 
 const columnDelays = ['0s', '.08s', '.16s']
 
 export function ServicesSection() {
-  const { services } = useSiteContent()
-  const productPhotos = useSitePhotos('services')
-  const { sets: morePhotos, fail } = useMorePhotos('services')
-  const products = productPhotos
-    .map((spot, index) => ({
-      ...spot,
-      ...services.products[index],
-      pictures: [spot, ...morePhotos[index]],
-    }))
-    .filter((product) => product.title)
+  const { services, list: products } = useServiceList()
+  const shapes = usePhotoShapes(products.map((product) => product.photo?.src))
+  const tileShapes = products.map((product) => shapes[product.photo?.src])
+  const pulls3 = tilePulls(tileShapes, 3)
+  const pulls2 = tilePulls(tileShapes, 2)
   const furtherNames = services.other_services
   const furtherSpots = useMemo(
     // Until a photo is published for it, each shows a labelled sample photo
@@ -50,17 +49,6 @@ export function ServicesSection() {
   )
   const furtherPhotos = useSitePhotos('services_other', furtherSpots)
   const further = furtherNames ?? []
-
-  // The pictures of one service full screen: { tile, index } while open.
-  const [viewing, setViewing] = useState(null)
-  const viewed = viewing ? products[viewing.tile] : null
-  const viewerPhotos = (viewed?.pictures ?? []).map((picture, index) => ({
-    key: `${index}:${picture.photo.src}`,
-    url: picture.photo.src,
-    alt: picture.photo.alt,
-    caption: picture.photo.alt,
-    sample: picture.photo.sample,
-  }))
 
   return (
     <section className="sec" id="services">
@@ -80,28 +68,24 @@ export function ServicesSection() {
               className={`svc16 bw-tile-${index + 1}`}
               d={columnDelays[index % 3]}
               data-service={product.title}
+              data-shape={shapes[product.photo.src] ?? undefined}
               key={index}
+              style={{ '--pull3': pulls3[index], '--pull2': pulls2[index] }}
             >
-              {product.pictures.length > 1 ? (
-                <PictureStack
-                  onFail={fail}
-                  onOpen={(picture) => setViewing({ tile: index, index: picture })}
-                  pictures={product.pictures}
-                  title={product.title}
-                />
-              ) : (
-                <figure className="im16">
-                  <img alt={product.photo.alt} loading="lazy" src={product.photo.src} style={{ objectPosition: product.position }} />
-                  <SampleTag compact photo={product.photo} />
-                </figure>
-              )}
+              <figure className="im16">
+                <img alt={product.photo.alt} loading="lazy" src={product.photo.src} style={{ objectPosition: product.position }} />
+                {product.pictures.length > 1 && (
+                  <span className="pc29">{countText(product.pictures.length, 'photo')}</span>
+                )}
+                <SampleTag compact photo={product.photo} />
+              </figure>
               <div className="bd16">
-                <span className="no16">{twoDigits(index + 1)}</span>
+                <span className="no16">{twoDigits(product.number)}</span>
                 <h3>{product.title}</h3>
                 <p>{product.description}</p>
-                <AskLink label={`${services.link_label}: ${product.title}`} pick={inquiryPickFor(product.title)}>
-                  {services.link_label}
-                </AskLink>
+                <Link aria-label={`${product.title}: see the service`} className="lk2" to={servicePath(product.slug)}>
+                  See the service <span aria-hidden="true">→</span>
+                </Link>
               </div>
             </Fx>
           ))}
@@ -133,15 +117,6 @@ export function ServicesSection() {
           </Fx>
         )}
       </div>
-
-      <PhotoViewer
-        className="bw-svc-viewer"
-        label={viewed ? `Pictures: ${viewed.title}` : 'Pictures'}
-        onChange={(next) => setViewing(next === null || !viewing ? null : { tile: viewing.tile, index: next })}
-        open={viewing ? viewing.index : null}
-        photos={viewerPhotos}
-        title={viewed?.title ?? ''}
-      />
     </section>
   )
 }
@@ -165,6 +140,7 @@ export function MaterialsSection() {
     return { ...pictures[turn], ...materials.swatches[index], pictures, turn }
   })
   const categories = materials.categories
+  const groupSlugs = slugsOf(categories.map((category) => category.title))
   const matches = useMemo(() => matchSwatches(categories, materials.swatches), [categories, materials.swatches])
   const board = useRef(null)
 
@@ -189,9 +165,11 @@ export function MaterialsSection() {
   // another group closes the one that was open.
   const toggleGroup = (group) => setChoice({ open: open === group ? null : group, shown, picked })
 
+  // A material without a close-up leaves no close-up open on the board, so
+  // the board never shows one material's photo under another's name.
   const pickItem = (group, item) => {
     const index = swatchOf(group, item)
-    setChoice({ open: group, shown: index >= 0 ? index : shown, picked: { group, item } })
+    setChoice({ open: group, shown: index, picked: { group, item } })
     if (index >= 0) showOnBoard(index)
   }
 
@@ -270,6 +248,11 @@ export function MaterialsSection() {
                           </li>
                         )
                       })}
+                      <li className="gp29">
+                        <Link className="lk2" to={materialPath(groupSlugs[group])}>
+                          See all {category.title} <span aria-hidden="true">→</span>
+                        </Link>
+                      </li>
                     </ul>
                   </div>
                 </div>

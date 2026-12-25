@@ -89,7 +89,7 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'team',
         title: 'Team',
-        where: 'The end of the About page: the team text and the team photo, which can have more pictures (the first is also on the home page’s About band).',
+        where: 'The end of the About page: the team text and the team photo. The same text, the photo and its further pictures make the Meet the Team page, which the About page leads to (the first photo is also on the home page’s About band).',
         fields: ['team_label', 'team_title', 'team_text'],
         photos: [{ field: 'about', spots: [3] }],
         highlight: '.bw-team',
@@ -109,7 +109,7 @@ export const websiteSectionGuide = Object.freeze({
       {
         key: 'tiles',
         title: 'Tiles',
-        where: 'The six tiles with photos. A tile can have more pictures: visitors step through them on the tile and open them full screen.',
+        where: 'The six tiles with photos. Each tile leads to the service’s own page, which shows all its pictures with their descriptions.',
         fields: ['products'],
         photos: [{ field: 'services' }],
         highlight: '.bw-mosaic',

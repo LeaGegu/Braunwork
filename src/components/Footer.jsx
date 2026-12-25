@@ -5,6 +5,7 @@ import logo from '../assets/brand/braunwork-logo-on-dark.png'
 import wordmark from '../assets/brand/corporate-wordmark-on-dark.png'
 import Fx from '../site/Fx.jsx'
 import SectionLink from '../site/SectionLink.jsx'
+import { servicePath, slugOf, slugsOf } from '../site/detailPages.js'
 import {
   emailHref,
   footerLocationLine,
@@ -18,7 +19,10 @@ import { useSiteContent } from './useSiteContent.js'
 function Footer() {
   const year = new Date().getFullYear()
   // Contact details come from the Contact content; the tagline stays static.
-  const { contact, footer } = useSiteContent()
+  const { contact, footer, services } = useSiteContent()
+  // A service name that matches one of the six services leads to that
+  // service's own page; any other name to the Services section.
+  const serviceSlugs = new Set(slugsOf(services.products.map((product) => product.title)))
   const onHome = useLocation().pathname === '/'
   const logoImage = <img alt="Braunwork — kitchen . closet . vanity" height="257" loading="lazy" src={logo} width="741" />
 
@@ -37,7 +41,11 @@ function Footer() {
             <h4>Services</h4>
             <ul>
               {footer.service_labels.map((label, index) => (
-                <li key={`${index}-${label}`}><SectionLink id="services">{label}</SectionLink></li>
+                <li key={`${index}-${label}`}>
+                  {serviceSlugs.has(slugOf(label))
+                    ? <Link to={servicePath(slugOf(label))}>{label}</Link>
+                    : <SectionLink id="services">{label}</SectionLink>}
+                </li>
               ))}
             </ul>
           </div>

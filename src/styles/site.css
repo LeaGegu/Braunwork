@@ -1483,40 +1483,10 @@ html body .bw-site.mo24 .vw17 .pc17:not([data-hidden]) > img { animation: bw-set
   html body .bw-site .pc17, html body .bw-site .jr17 .pc17[data-hidden], html body .bw-site .st17, html body .bw-site .st17::after, html body .bw-site .st17 > img, html body .bw-site .no17 { transition: none; }
 }
 
-/*  ---- several pictures in one frame (2026-12-24) ----
-    A service with more than one picture: the pictures share the card's frame
-    (.set28). Arrows step through them, the lines at the foot say which one
-    is on show, a click on the picture opens them full screen (the viewer of
-    the project page). The frame sits above the card-wide link, so only the
-    text part of such a card leads to the inquiry form.
-    A material close-up with more than one picture (.more28) shows the next
-    one with another click on the open close-up.  */
-html body .bw-site .set28 { z-index: 1; }
-html body .bw-site .set28 .op28 { position: absolute; inset: 0; display: block; width: 100%; padding: 0; cursor: zoom-in; }
-html body .bw-site .set28 .op28:focus-visible { outline: 2px solid var(--tp2); outline-offset: -5px; }
-html body .bw-site .set28 .ly28 { position: absolute; inset: 0; opacity: 0; transition: opacity .6s cubic-bezier(.3,.6,.2,1); }
-html body .bw-site .set28 .ly28.on { opacity: 1; }
-html body .bw-site .set28 .ly28 img { position: absolute; inset: 0; }
-html body .bw-site .set28 .ar28 { position: absolute; z-index: 2; top: 50%; display: grid; place-items: center; width: 42px; height: 42px; margin-top: -21px; font-size: 16px; line-height: 1; color: var(--tx); background: rgba(var(--vc), .74); border: 1px solid var(--hl); opacity: 0; transition: opacity .3s, background .25s, color .25s, border-color .25s; }
-html body .bw-site .set28 .pv28 { left: 12px; }
-html body .bw-site .set28 .nx28 { right: 12px; }
-html body .bw-site .svc16:hover .set28 .ar28, html body .bw-site .set28:focus-within .ar28 { opacity: 1; }
-html body .bw-site .set28 .ar28:hover { background: var(--tp); border-color: var(--tp); color: var(--on-tp); }
-html body .bw-site .set28 .ar28:focus-visible { outline: 2px solid var(--tp2); outline-offset: 2px; }
-html body .bw-site .set28 .sg28 { position: absolute; z-index: 2; left: 14px; right: 14px; bottom: 13px; display: flex; gap: 5px; pointer-events: none; }
-html body .bw-site .set28 .sg28 i { flex: 1 1 0; height: 3px; background: rgba(244,239,232,.62); box-shadow: 0 0 0 1px rgba(var(--vc), .34), 0 2px 7px rgba(var(--vc), .5); transition: background .4s; }
-html body .bw-site .set28 .sg28 i.on { background: var(--gd); }
-html body .bw-site .set28 .ct28 { position: absolute; z-index: 2; right: 12px; top: 12px; padding: 7px 9px; background: rgba(12,10,9,.8); color: #d9d1c7; font: 600 10.5px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; opacity: 0; transition: opacity .3s; }
-html body .bw-site .svc16:hover .set28 .ct28, html body .bw-site .set28 .op28:focus-visible .ct28 { opacity: 1; }
-@media (hover: none) {
-  html body .bw-site .set28 .ar28, html body .bw-site .set28 .ct28 { opacity: 1; }
-}
-@media (max-width: 620px) {
-  /* The picture is a small one beside the text here: it says how many
-     there are and opens them full screen, where a swipe steps through. */
-  html body .bw-site .set28 .ar28, html body .bw-site .set28 .sg28 { display: none; }
-  html body .bw-site .set28 .ct28 { opacity: 1; top: auto; right: auto; left: 8px; bottom: 8px; padding: 6px 7px; font-size: 9.5px; letter-spacing: .1em; }
-}
+/*  ---- several pictures of a material close-up (2026-12-24) ----
+    A close-up with more than one picture (.more28) shows the next one with
+    another click on the open close-up. (The service tiles' frame of several
+    pictures was replaced by the pages of their own on 2026-12-25.)  */
 html body .bw-site dialog.vw19 .fr19 { position: relative; }
 html body .bw-site dialog.vw19 .fr19 .bw-sample { left: 50%; top: 14px; transform: translateX(-50%); }
 /* The photo full screen is always shown whole. It used to sit in the flow of
@@ -1552,7 +1522,7 @@ html body .bw-site .sp26.more28[aria-pressed="true"]:hover .tn28 i { color: var(
   html body .bw-site .sp26.more28 { cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html body .bw-site .set28 .ly28, html body .bw-site .set28 .ar28, html body .bw-site .set28 .ct28, html body .bw-site .set28 .sg28 i, html body .bw-site .tn28, html body .bw-site .tn28 i { transition: none; }
+  html body .bw-site .tn28, html body .bw-site .tn28 i { transition: none; }
   html body .bw-site.js .sp26.more28 .cu26 { animation: none; }
 }
 
@@ -1571,14 +1541,6 @@ html body .bw-site .scene .bw-proc-film button:hover { color: var(--tp); }
 @media (max-width: 900px) {
   html body .bw-site .scene .bw-proc-film { right: 20px; top: 77px; }
   html body .bw-site .scene .bw-proc-film span, html body .bw-site .scene .bw-proc-film button { padding: 7px 10px; font-size: 11px; }
-}
-
-/* The team frame with several pictures: the same frame as one team photo
-   (wide on a screen, 4:3 on a phone), stepping like a service's pictures. */
-html body .bw-site .abt .tm28 { margin: 0; aspect-ratio: 21 / 9; overflow: hidden; background: #0b0a09; }
-html body .bw-site .abt .tm28 img { display: block; width: 100%; height: 100%; object-fit: cover; aspect-ratio: auto; }
-@media (max-width: 900px) {
-  html body .bw-site .abt .tm28 { aspect-ratio: 4 / 3; }
 }
 
 /* A project's film (2026-12-24): one tile after the cover, its still
@@ -1609,3 +1571,224 @@ html body .bw-site dialog.fv19 .st19 figure { grid-column: 2; padding-bottom: 24
   html body .bw-site .ph19.fm19 .pl19, html body .bw-site .ph19.fm19::before { transition: none; }
   html body .bw-site .ph19.fm19:hover .pl19 { transform: none; }
 }
+
+/*  ---- pages of their own: a service, a material group, the team (2026-12-25) ----
+    Page class "dt" (src/site/pageClasses.js). Set like a printed monograph,
+    not like a project page: a large outlined number beside the title, the
+    photos in their own shapes on a twelve-column sheet (a wide photo on a
+    row of its own, set left or right in turn; upright and square ones in
+    pairs, the second lower), each with its number and description under
+    it; lists are lines of text, not cards. A photo is never cropped here:
+    it is made smaller only to stay within about the window's height (--ar,
+    its width / height, is set once it has loaded). The photo rules are in
+    src/site/detailPages.js.  */
+
+/* The home page's service tiles take the shape of their photo and say how
+   many pictures the service's page has. */
+html body .bw-site .svc16 .im16 { position: relative; }
+@media (min-width: 901px) {
+  html body .bw-site.s1 .svc16[data-shape="wide"] .im16 { aspect-ratio: 4 / 3; }
+  html body .bw-site.s1 .svc16[data-shape="square"] .im16 { aspect-ratio: 1 / 1; }
+  /* A shorter tile keeps its link under its text instead of at the row's
+     foot, and its click area ends where the tile does. */
+  html body .bw-site.s1 .svc16 { align-self: start; }
+}
+/* The tile under a shorter one moves up into the room it leaves (--pull3,
+   --pull2: column widths, from tilePulls in src/site/detailPages.js; a
+   percentage margin is a share of the column's width). */
+@media (min-width: 1001px) { html body .bw-site.s1 .svc16 { margin-top: calc(var(--pull3, 0) * -100%); } }
+@media (min-width: 901px) and (max-width: 1000px) { html body .bw-site.s1 .svc16 { margin-top: calc(var(--pull2, 0) * -100%); } }
+html body .bw-site .pc29 { position: absolute; z-index: 2; right: 12px; top: 12px; padding: 7px 9px; background: rgba(12,10,9,.8); color: #d9d1c7; font: 600 10.5px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+@media (max-width: 620px) {
+  html body .bw-site .pc29 { top: auto; right: auto; left: 8px; bottom: 8px; padding: 6px 7px; font-size: 9.5px; letter-spacing: .1em; }
+}
+/* An open material group leads to its page; the About page's team part to
+   the team's page. */
+html body .bw-site .ls26 li.gp29 { padding: 4px 0 26px; }
+html body .bw-site .ls26 li.gp29::before { content: none; }
+html body .bw-site .ls26 li.gp29 .lk2 { font-size: 11.5px; padding: 6px 0; }
+html body .bw-site .abt .tm29 { display: flex; align-items: center; gap: 14px 22px; flex-wrap: wrap; margin-top: 26px; }
+html body .bw-site .abt .tl29 { position: relative; display: block; overflow: hidden; }
+html body .bw-site .abt .tl29 img { transition: transform .9s cubic-bezier(.2,.6,.2,1); }
+html body .bw-site .abt .tl29:hover img { transform: scale(1.02); }
+html body .bw-site .abt .tl29:focus-visible { outline: 2px solid var(--tp2); outline-offset: 4px; }
+html body .bw-site .dp-ct { font: 600 11.5px/1.4 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--mu); }
+
+/* Messages ("Loading…", "not found"). */
+html body .bw-site .dp-msg { padding: 72px 0 150px; }
+html body .bw-site .dp-msg h1 { font-size: clamp(40px, 5vw, 72px); line-height: 1.04; margin-top: 18px; }
+
+/* The opening: the way back, the number, the title, the words and the
+   first photo. A wide first photo lies under the words, almost the page's
+   width and set to the right; an upright or square one stands beside them. */
+html body .bw-site .dp-op { padding: 60px 0 112px; }
+html body .bw-site .dp-op .g { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 32px; align-items: end; }
+html body .bw-site .dp-op .tx { grid-column: 1 / span 5; min-width: 0; padding-bottom: 6px; container-type: inline-size; }
+html body .bw-site .dp-op .ld { grid-column: 7 / -1; }
+html body .bw-site .dp-op[data-shape="wide"] .tx { grid-column: 1 / span 8; }
+html body .bw-site .dp-op[data-shape="wide"] .ld { grid-column: 2 / -1; margin-top: 64px; }
+html body .bw-site .dp-op .crumb { margin: 0; }
+html body .bw-site .dp-num { display: block; margin: 30px 0 4px; font: 400 clamp(84px, 10vw, 150px)/.82 var(--head); letter-spacing: .02em; color: transparent; -webkit-text-stroke: 1px rgba(var(--tpc), .55); user-select: none; }
+/* The title is made small enough for its longest word (--lw letters, set
+   by the page) to fit the column whole; overflow-wrap is only the last
+   resort for a word too long even at the smallest size. */
+html body .bw-site .dp-op h1 { font-size: max(34px, min(clamp(46px, 6.2vw, 96px), calc(100cqi / (var(--lw, 8) * .56)))); line-height: 1; margin: 0 0 26px; overflow-wrap: anywhere; }
+html body .bw-site .dp-op .ds { color: var(--soft); font-size: clamp(16.5px, 1.3vw, 19px); line-height: 1.6; max-width: 30em; }
+html body .bw-site .dp-op .dp-ct { margin-top: 22px; }
+html body .bw-site .dp-act { display: flex; align-items: center; gap: 16px 26px; flex-wrap: wrap; margin-top: 34px; }
+html body .bw-site .dp-act .dp-ct { margin: 0; }
+
+/* One photo: its own shape, at most about the window's height; under it its
+   number and its description. Set to the right, the photo and its caption
+   move to the right together. */
+html body .bw-site .dp-ph { margin: 0; min-width: 0; }
+html body .bw-site .dp-fr { position: relative; display: block; width: 100%; max-width: min(100%, calc(84svh * var(--ar, 99))); padding: 0; border: 0; background: #0b0a09; cursor: zoom-in; }
+html body .bw-site .dp-fr img { display: block; width: 100%; height: auto; transition: opacity .3s; }
+html body .bw-site .dp-fr:hover img { opacity: .88; }
+html body .bw-site .dp-fr:focus-visible { outline: 2px solid var(--tp2); outline-offset: 4px; }
+html body .bw-site .dp-ph figcaption { display: flex; justify-content: flex-start; gap: 14px; align-items: baseline; padding-top: 0; max-width: min(100%, calc(84svh * var(--ar, 99))); margin-top: 14px; font-size: 14px; line-height: 1.55; color: var(--mu); }
+html body .bw-site .dp-n { flex: none; font: 600 11px/1 var(--body); letter-spacing: .16em; color: var(--lb); }
+html body .bw-site .dp-c { color: var(--soft); max-width: 44em; }
+html body .bw-site .dp-op .ld :is(.dp-fr, figcaption),
+html body .bw-site .dp-ph[data-side="r"]:is([data-kind="wide"], [data-kind="solo"]) :is(.dp-fr, figcaption),
+html body .bw-site .dp-ph[data-kind="pair-b"] :is(.dp-fr, figcaption) { margin-left: auto; }
+
+/* The sheet of the further photos. */
+html body .bw-site .dp-ps { padding: 0 0 132px; }
+html body .bw-site .dp-sh { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 96px 32px; align-items: start; }
+html body .bw-site .dp-ph[data-kind="wide"] { grid-column: 1 / span 10; }
+html body .bw-site .dp-ph[data-kind="wide"][data-side="r"] { grid-column: 3 / -1; }
+html body .bw-site .dp-ph[data-kind="pair-a"] { grid-column: 1 / span 6; }
+html body .bw-site .dp-ph[data-kind="pair-b"] { grid-column: 7 / -1; margin-top: 140px; }
+html body .bw-site .dp-ph[data-kind="pair-a"][data-side="r"] { margin-top: 140px; }
+html body .bw-site .dp-ph[data-kind="pair-b"][data-side="r"] { margin-top: 0; }
+html body .bw-site .dp-ph[data-kind="solo"] { grid-column: 2 / span 6; }
+html body .bw-site .dp-ph[data-kind="solo"][data-side="r"] { grid-column: 6 / span 6; }
+
+/* Headings of the parts after the photos, and the lists of links. */
+html body .bw-site .dp :is(.dp-mx, .dp-pj, .dp-nx) .g { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
+html body .bw-site .dp :is(.dp-mx, .dp-pj) .dh { grid-column: 1 / span 5; }
+html body .bw-site .dp :is(.dp-mx, .dp-pj) .g > :last-child { grid-column: 7 / -1; }
+html body .bw-site .dp .dh h2 { font-size: clamp(34px, 3.6vw, 54px); line-height: 1.05; margin: 22px 0 18px; }
+html body .bw-site .dp .dh p { color: var(--soft); max-width: 28em; }
+html body .bw-site .dp .dh .lk2 { margin-top: 10px; }
+html body .bw-site .dp-ix { border-top: 1px solid var(--hl); }
+html body .bw-site .dp-ix a { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto 24px; gap: 18px; align-items: baseline; padding: 22px 0; border-bottom: 1px solid var(--ln); text-decoration: none; color: var(--tx); transition: color .25s; }
+html body .bw-site .dp-ix .n { font: 600 11.5px/1 var(--body); letter-spacing: .16em; color: var(--lb); }
+html body .bw-site .dp-ix .t { font: 400 clamp(21px, 1.9vw, 27px)/1.2 var(--head); }
+html body .bw-site .dp-ix .c { font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--mu); white-space: nowrap; }
+html body .bw-site .dp-ix .a { color: var(--tp); transition: transform .3s; }
+html body .bw-site .dp-ix a:hover { color: var(--tp2); }
+html body .bw-site .dp-ix a:hover .a { transform: translateX(6px); }
+html body .bw-site .dp-ix a[aria-current] { color: var(--mu); }
+html body .bw-site .dp-ix a[aria-current] .a { visibility: hidden; }
+html body .bw-site .dp-ix a:focus-visible, html body .bw-site .dp-pj .pl a:focus-visible, html body .bw-site .dm-ix a:focus-visible { outline: 2px solid var(--tp2); outline-offset: 2px; }
+
+/* The published projects that show a service: titles, not pictures. */
+html body .bw-site .dp-pj .pl { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hl); }
+html body .bw-site .dp-pj .pl a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; padding: 20px 0; border-bottom: 1px solid var(--ln); text-decoration: none; }
+html body .bw-site .dp-pj .pl strong { font: 400 clamp(20px, 1.7vw, 24px)/1.25 var(--head); color: var(--tx); transition: color .25s; }
+html body .bw-site .dp-pj .pl span { grid-column: 1; font-size: 13.5px; color: var(--mu); }
+html body .bw-site .dp-pj .pl i { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-style: normal; color: var(--tp); transition: transform .3s; }
+html body .bw-site .dp-pj .pl a:hover strong { color: var(--tp2); }
+html body .bw-site .dp-pj .pl a:hover i { transform: translateX(6px); }
+
+/* The next service, large, beside the list of all of them. */
+html body .bw-site .dp-nx { border-top: 1px solid var(--ln); }
+html body .bw-site .dp-nx .g > :first-child { grid-column: 1 / span 6; }
+html body .bw-site .dp-nx .g > :last-child { grid-column: 8 / -1; }
+html body .bw-site .dp-nx .nx { display: block; text-decoration: none; color: var(--tx); }
+html body .bw-site .dp-nx .nx strong { display: block; margin-top: 24px; font: 400 clamp(40px, 5vw, 78px)/1.02 var(--head); transition: color .3s; overflow-wrap: anywhere; }
+html body .bw-site .dp-nx .nx strong span { display: inline-block; color: var(--tp); transition: transform .35s; }
+html body .bw-site .dp-nx .nx:hover strong { color: var(--tp2); }
+html body .bw-site .dp-nx .nx:hover strong span { transform: translateX(10px); }
+html body .bw-site .dp-nx .nx:focus-visible { outline: 2px solid var(--tp2); outline-offset: 6px; }
+
+/* A material group: beside the words, the list of its materials; a
+   material with photos is a chapter (its words stay in view while its
+   photos pass, photos left and right in turn); the others are lines. */
+html body .bw-site .dm-op { padding-bottom: 96px; border-bottom: 1px solid var(--ln); }
+html body .bw-site .dm-op .tx { grid-column: 1 / span 6; }
+html body .bw-site .dm-op .dm-ix { grid-column: 8 / -1; border-top: 1px solid var(--hl); }
+html body .bw-site .dm-ix a { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: baseline; padding: 15px 0; border-bottom: 1px solid var(--ln); text-decoration: none; color: var(--soft); font-size: 16px; transition: color .2s; }
+html body .bw-site .dm-ix a:hover { color: var(--tx); }
+html body .bw-site .dm-ix .n { font: 600 11px/1 var(--body); letter-spacing: .16em; color: var(--lb); }
+html body .bw-site .dm-ix .c { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--gd); white-space: nowrap; }
+html body .bw-site .dm-ch { padding: 112px 0; border-bottom: 1px solid var(--ln); scroll-margin-top: 90px; }
+html body .bw-site .dm-ch .g { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
+html body .bw-site .dm-ch .tx { grid-column: 1 / span 4; grid-row: 1; position: sticky; top: 120px; min-width: 0; }
+html body .bw-site .dm-ch .dm-ph { grid-column: 6 / -1; grid-row: 1; min-width: 0; }
+html body .bw-site .dm-ch[data-side="r"] .tx { grid-column: 9 / -1; }
+html body .bw-site .dm-ch[data-side="r"] .dm-ph { grid-column: 1 / span 7; }
+html body .bw-site .dm-ch .n { display: block; font: 400 64px/.9 var(--head); color: transparent; -webkit-text-stroke: 1px rgba(var(--tpc), .55); user-select: none; }
+html body .bw-site .dm-ch h2 { font-size: clamp(32px, 3.2vw, 48px); line-height: 1.08; margin: 22px 0 12px; }
+html body .bw-site .dm-ch .nt { color: var(--soft); font-size: 16px; margin-bottom: 16px; }
+html body .bw-site .dm-ch .dp-ct { margin-bottom: 20px; }
+html body .bw-site .dm-ch .mr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 24px; margin-top: 40px; }
+html body .bw-site .dm-rows { padding: 64px 0; border-bottom: 1px solid var(--ln); }
+html body .bw-site .dm-rows ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 32px; }
+html body .bw-site .dm-rows li { grid-column: 2 / span 10; display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 18px; align-items: baseline; padding: 20px 0; border-top: 1px solid var(--ln); scroll-margin-top: 90px; }
+html body .bw-site .dm-rows li:last-child { border-bottom: 1px solid var(--ln); }
+html body .bw-site .dm-rows .n { font: 600 11.5px/1 var(--body); letter-spacing: .16em; color: var(--lb); }
+html body .bw-site .dm-rows .t { font: 400 clamp(20px, 1.8vw, 26px)/1.25 var(--head); color: var(--tx); }
+html body .bw-site .dm-rows .lk2 { font-size: 11.5px; padding: 6px 0; white-space: nowrap; }
+
+/* The team: the title and the team's words over the group photo at the
+   page's width, the further pictures as a sheet, the values to close. */
+html body .bw-site .tm-op { padding: 60px 0 112px; }
+html body .bw-site .tm-op .top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px 64px; align-items: end; margin-bottom: 56px; }
+html body .bw-site .tm-op .crumb { margin: 0 0 28px; }
+html body .bw-site .tm-op .tt { min-width: 0; container-type: inline-size; }
+html body .bw-site .tm-op h1 { font-size: max(34px, min(clamp(48px, 6.6vw, 104px), calc(100cqi / (var(--lw, 8) * .56)))); line-height: 1; margin-top: 20px; overflow-wrap: anywhere; }
+html body .bw-site .tm-op .top > p { color: var(--soft); font-size: clamp(17px, 1.4vw, 20px); line-height: 1.6; max-width: 26em; }
+html body .bw-site .tm-vl .dh { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 20px 64px; align-items: start; margin-bottom: 72px; }
+html body .bw-site .tm-vl .mt { margin: 0; max-width: 22em; font: 400 clamp(28px, 3vw, 44px)/1.2 var(--head); color: var(--tx); }
+html body .bw-site .tm-vl .vl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 48px 40px; }
+html body .bw-site .tm-vl .vl li { padding-top: 26px; border-top: 1px solid var(--hl); }
+html body .bw-site .tm-vl .L { display: block; font: 400 88px/.85 var(--head); color: transparent; -webkit-text-stroke: 1px rgba(var(--tpc), .55); user-select: none; }
+html body .bw-site .tm-vl h2 { font-size: 26px; line-height: 1.2; margin: 26px 0 12px; }
+html body .bw-site .tm-vl h2 b { font-weight: 400; color: var(--tp); }
+html body .bw-site .tm-vl .vl p { color: var(--soft); font-size: 15px; line-height: 1.65; }
+html body .bw-site .tm-vl .bk { margin-top: 64px; }
+
+@media (max-width: 1100px) {
+  html body .bw-site .tm-vl .vl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  html body .bw-site .dp-msg { padding: 44px 0 96px; }
+  html body .bw-site :is(.dp-op, .tm-op) { padding: 36px 0 64px; }
+  html body .bw-site .dp-op .g, html body .bw-site .dp :is(.dp-mx, .dp-pj, .dp-nx) .g, html body .bw-site .dm-ch .g { grid-template-columns: minmax(0, 1fr); row-gap: 36px; }
+  html body .bw-site .dp-op .g > *, html body .bw-site .dp-op[data-shape] :is(.tx, .ld), html body .bw-site .dp :is(.dp-mx, .dp-pj, .dp-nx) .g > :nth-child(n), html body .bw-site .dm-ch .g > *, html body .bw-site .dm-ch[data-side] :is(.tx, .dm-ph) { grid-column: 1 / -1; grid-row: auto; }
+  html body .bw-site .dp-op[data-shape] .ld { margin-top: 4px; }
+  html body .bw-site .dp-num { margin-top: 24px; font-size: 76px; }
+  html body .bw-site .dp-op h1 { font-size: max(30px, min(clamp(38px, 10.5vw, 56px), calc(100cqi / (var(--lw, 8) * .56)))); margin-bottom: 20px; }
+  html body .bw-site .dp-ps { padding-bottom: 72px; }
+  html body .bw-site .dp-sh { grid-template-columns: minmax(0, 1fr); gap: 52px; }
+  html body .bw-site .dp-sh .dp-ph[data-kind][data-side] { grid-column: 1 / -1; margin-top: 0; }
+  html body .bw-site .dp-fr, html body .bw-site .dp-ph figcaption { max-width: min(100%, calc(78svh * var(--ar, 99))); }
+  html body .bw-site .dp-ph[data-kind][data-side] :is(.dp-fr, figcaption), html body .bw-site .dp-op .ld :is(.dp-fr, figcaption) { margin-left: 0; }
+  html body .bw-site .dp-ix a { grid-template-columns: 40px minmax(0, 1fr) 20px; gap: 6px 12px; padding: 18px 0; }
+  html body .bw-site .dp-ix .c { grid-column: 2; grid-row: 2; }
+  html body .bw-site .dp-ix .a { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+  html body .bw-site .dm-op .dm-ix { margin-top: 8px; }
+  html body .bw-site .dm-ch { padding: 64px 0; }
+  html body .bw-site .dm-ch .tx { position: static; }
+  html body .bw-site .dm-ch .n { font-size: 52px; }
+  html body .bw-site .dm-ch .mr { grid-template-columns: minmax(0, 1fr); gap: 36px; margin-top: 36px; }
+  html body .bw-site .dm-rows { padding: 40px 0; }
+  html body .bw-site .dm-rows ul { grid-template-columns: minmax(0, 1fr); }
+  html body .bw-site .dm-rows li { grid-column: 1 / -1; grid-template-columns: 40px minmax(0, 1fr); gap: 4px 12px; }
+  html body .bw-site .dm-rows .lk2 { grid-column: 2; justify-self: start; }
+  html body .bw-site .tm-op .top, html body .bw-site .tm-vl .dh { grid-template-columns: minmax(0, 1fr); margin-bottom: 36px; }
+  html body .bw-site .tm-op h1 { font-size: max(30px, min(clamp(42px, 11.5vw, 64px), calc(100cqi / (var(--lw, 8) * .56)))); }
+  html body .bw-site .tm-vl .vl { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  html body .bw-site .tm-vl .L { font-size: 64px; }
+  html body .bw-site .tm-vl .bk { margin-top: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .bw-site :is(.dp-fr img, .dp-ix .a, .dp-pj .pl i, .dp-nx .nx strong span, .abt .tl29 img) { transition: none; }
+  html body .bw-site :is(.dp-ix a:hover .a, .dp-pj .pl a:hover i, .dp-nx .nx:hover strong span, .abt .tl29:hover img) { transform: none; }
+}
+/* Where the closing band follows a part on the same ground, a fine line
+   parts them. */
+html body .bw-site.dt .bw-cta-band { border-top: 1px solid var(--ln); }

@@ -7,8 +7,7 @@ import { useMorePhotoList, useSitePhotos } from '../components/useSitePhotos.js'
 import { portfolioPhotoUrl } from '../data/portfolio.js'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
-import PhotoViewer from '../site/PhotoViewer.jsx'
-import PictureStack from '../site/PictureStack.jsx'
+import { countText, teamPath } from '../site/detailPages.js'
 import { valuePanelPhotos } from '../site/siteLogic.js'
 import { SitePreviewContext } from '../site/sitePreviewContext.js'
 
@@ -214,20 +213,12 @@ function About() {
   )
 }
 
-// The team: its text and one frame of pictures (the team photo, then the
-// further team pictures of W5). With several, visitors step through them
-// in the frame and open them full screen; no names or positions are shown.
+// The team on the About page: its text and the team photo, leading to the
+// team's own page (/about/team, src/pages/TeamPage.jsx), where all the team
+// pictures are shown with their descriptions. No names or positions.
 function Team({ about, teamPhoto }) {
-  const { pictures: more, fail } = useMorePhotoList('about_team_more')
-  const pictures = [teamPhoto, ...more].filter(Boolean)
-  const [viewing, setViewing] = useState(null)
-  const viewerPhotos = pictures.map((picture, index) => ({
-    key: `${index}:${picture.photo.src}`,
-    url: picture.photo.src,
-    alt: picture.photo.alt,
-    caption: picture.photo.alt,
-    sample: picture.photo.sample,
-  }))
+  const { pictures: more } = useMorePhotoList('about_team_more')
+  const pictures = [teamPhoto, ...more].filter((picture) => picture?.photo)
   const [first] = pictures
 
   return (
@@ -238,15 +229,20 @@ function Team({ about, teamPhoto }) {
             <span className="kick">{about.team_label}</span>
             <Heading main={about.team_title} />
           </div>
-          <p>{about.team_text}</p>
+          <div>
+            <p>{about.team_text}</p>
+            <div className="tm29">
+              <Link className="btn" to={teamPath}>Meet the team <span aria-hidden="true">→</span></Link>
+              {pictures.length > 1 && <span className="dp-ct">{countText(pictures.length, 'photograph')}</span>}
+            </div>
+          </div>
         </Fx>
-        {pictures.length > 1 ? (
-          <Fx className="bw-team-photo bw-team-set">
-            <PictureStack className="tm28" onFail={fail} onOpen={setViewing} pictures={pictures} title="The team" />
-          </Fx>
-        ) : first ? (
+        {first ? (
           <Fx as="figure" className="bw-team-photo">
-            <img alt={first.photo.alt} loading="lazy" src={first.photo.src} style={{ objectPosition: first.position }} />
+            <Link aria-label="Meet the team: all pictures" className="tl29" to={teamPath}>
+              <img alt={first.photo.alt} loading="lazy" src={first.photo.src} style={{ objectPosition: first.position }} />
+              <SampleTag compact photo={first.photo} />
+            </Link>
           </Fx>
         ) : (
           <Fx className="nop27 bw-team-photo">
@@ -254,14 +250,6 @@ function Team({ about, teamPhoto }) {
           </Fx>
         )}
       </div>
-      <PhotoViewer
-        className="bw-team-viewer"
-        label="Pictures: the team"
-        onChange={setViewing}
-        open={viewing}
-        photos={viewerPhotos}
-        title="The team"
-      />
     </section>
   )
 }

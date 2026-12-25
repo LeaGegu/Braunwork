@@ -61,7 +61,12 @@ one project record.
   in the order Home, Services, Materials, Projects, Build Journey
   (`Journey.jsx`, since 2026-12-23), Process, Reviews, a
   short About band, Contact; the About page itself is `/about`,
-  `src/pages/AboutPage.jsx` around the default export of `About.jsx`);
+  `src/pages/AboutPage.jsx` around the default export of `About.jsx`;
+  since 2026-12-25 a page per service `/services/<name>`
+  (`ServicePage.jsx`), per material group `/materials/<name>`
+  (`MaterialPage.jsx`) and the team's page `/about/team`
+  (`TeamPage.jsx`), see "Services, Materials and the team on pages of
+  their own");
   `src/site/` the public design's own helpers since 2026-12-23 (wrapper
   classes `pageClasses.js`, motion and "seen once" `motion.js` + `Fx.jsx`,
   `Heading.jsx`, `AskLink.jsx`, `SectionLink.jsx`, `navItems.js`,
@@ -69,11 +74,14 @@ one project record.
   category list, `siteLogic.js` the rules that need no browser, with
   tests; `BuildJourney.jsx`, `journey.js` and `ProjectPhoto.jsx` for
   the Build Journey, see "Build Journey (P3)"; since 2026-12-24
-  `PictureStack.jsx`, several pictures in one frame, and
   `PhotoViewer.jsx`, the full-screen view shared with the project
   page, see "Website more pictures (W4)"; since 2026-12-25
   `FilmViewer.jsx`, a project's film full screen, see "Project films
-  (P5)"); see "Public website design";
+  (P5)"; since 2026-12-25 evening the pages of their own:
+  `detailPages.js` (addresses, photo shapes and rules, related
+  projects, the home tiles' layout; with tests), `useDetailContent.js`,
+  `DetailParts.jsx`, `ClosingBand.jsx`; `PictureStack.jsx` was removed);
+  see "Public website design";
   `src/components/` Navbar, Footer, shared UI (`Icon`, `PlanLines`,
   `SampleTag`), and the W1 content provider (`SiteContentProvider.jsx`,
   `siteContentContext.js`, `useSiteContent.js`); `src/data/` static data
@@ -1207,7 +1215,11 @@ decisions of 2026-12-24".
   did NOT cover uploading or publishing any picture, nor the
   database run; the run and a commit without a push came with the
   owner's "go" the same morning.
-- **What exists (public, `src/pages/Services.jsx`):** a service tile
+- **What exists (public, `src/pages/Services.jsx`):** *(since
+  2026-12-25 evening a tile shows one picture and "N photos" and leads
+  to the service's own page, which shows them all; the frame below and
+  `PictureStack.jsx` are gone: see "Services, Materials and the team on
+  pages of their own")* a service tile
   with more than one picture shows them in its own frame
   (`src/site/PictureStack.jsx`: arrows, fine lines, an "N photos"
   label; a click opens them full screen; on a phone only the label and
@@ -2456,6 +2468,45 @@ decisions: `PROJECT_DECISIONS.md`, "Settings, Activity history (A1)".
   `--rehearsal --auto-go --from=P18 [--backup]` on a container at the
   Customers state.
 
+## Services, Materials and the team on pages of their own — built and tested on this PC (2026-12-25, evening); 12 of the recommended photos PUBLISHED at the owner's request (19:02 PHT); not committed
+
+Details: `PROJECT_STATUS.md`, same title.
+
+- **What exists:** `/services/<name>` (`src/pages/ServicePage.jsx`),
+  `/materials/<name>` (`MaterialPage.jsx`) and `/about/team`
+  (`TeamPage.jsx`), routes in `src/main.jsx`; the home tiles, the
+  materials list ("See all <group> →") and the About page's team part
+  lead there; the footer's service names lead to their service's page
+  when the name matches. Addresses come from the titles (`slugOf`,
+  `slugsOf` in `src/site/detailPages.js`): renaming a service in
+  Website Management changes its address.
+- **Same content, no new fields:** everything comes from the Services,
+  Materials, About and Photos documents as they are (W5). No backend,
+  SQL, stored content or permission changed. A page says "Loading…"
+  until the site's content has loaded (`SiteContentReadyContext`), then
+  "not found" only for a name that does not exist.
+- **Captions:** the photo's description is its caption (and its text
+  for screen readers). A material close-up without a description is
+  described by its material's name.
+- **Inquiry links from these pages** ("Request a consultation", "Ask
+  about this material") go to `/#contact`; the choice waits up to 60 s
+  for the home page's form and is used once (`waitingPick` in
+  `src/site/motion.js`).
+- **Not built (needs the database change the owner has not approved):**
+  more picture places per service, hardware pictures, pages for the four
+  further services, specifications. Review page of the 81 outside the
+  repository: `Documents\Braunwork asset review\unmatched-81\index.html`.
+- **12 of the 28 recommended photos published (2026-12-25, 19:02:45
+  PHT, the owner's "yes, upload and publish the 12 photos"):** added
+  through Website Management after the existing further pictures of
+  Closet (5, now 8: full), Vanity (1), Entertainment Cabinet (1),
+  Countertops (3) and Official / Store Installations (2); nothing else
+  changed. Upload copies in `Documents\Braunwork website
+  uploads\2026-12-25 services`. The other 16 wait: 3 for the
+  company's material names, 13 for the database change. **Never
+  remove, replace, reorder or re-describe them without the owner
+  asking.**
+
 ## Security requirements
 
 Always validate input on the backend, enforce auth and permissions, keep
@@ -2509,11 +2560,20 @@ the earlier warm ivory and bronze look ("Contemporary Luxury", approved
   (Services → Other services), which the shared database accepts
   since W4 was applied that morning (see "Website more pictures
   (W4)").
-- Several pictures in one frame (since 2026-12-24, the owner's "2. add
-  yup! just make it look professional as usual!"): a service tile or a
-  material close-up with more than one picture keeps its one frame;
-  nothing new appears on the page at rest. Keep it that way: no
-  separate gallery strip, no autoplay.
+- Several pictures (since 2026-12-24, the owner's "2. add yup! just
+  make it look professional as usual!"; for services and the team
+  changed by the owner's brief of 2026-12-25, "Services & Materials
+  Redesign … Meet the Team Storytelling"): a service tile shows one
+  picture and "N photos" and leads to the service's own page; the About
+  page's team part leads to `/about/team`; a material close-up keeps its
+  one frame on the home page (another click shows the next picture) and
+  its group has a page too. The pages of their own are editorial and
+  asymmetrical (numbered photos in their own shapes: a wide one on a row
+  of its own, upright ones in pairs, left and right in turn; captions
+  under them), not the Projects page's design. No gallery strip on the home page, no
+  autoplay. A page of its own never crops a photo; a home tile crops
+  gently in a frame of the photo's shape, and the tile under a shorter
+  one moves up into the room it leaves (`tilePulls`).
 - Build Journey (back since 2026-12-23, the owner's request; it had been
   left out of the rebuild without asking): see "Build Journey (P3)". It
   has no before/after while it shows samples (owner, mockup phase:

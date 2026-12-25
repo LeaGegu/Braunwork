@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import SiteContentProvider from '../components/SiteContentProvider.jsx'
-import { useSiteContent } from '../components/useSiteContent.js'
 import MainLayout from '../layouts/MainLayout.jsx'
-import Fx from '../site/Fx.jsx'
-import Heading from '../site/Heading.jsx'
+import ClosingBand from '../site/ClosingBand.jsx'
 import { aboutParts } from '../site/navItems.js'
 import About from './About.jsx'
 
@@ -40,23 +37,6 @@ function Dots() {
   )
 }
 
-// The closing band: the Services call to action from Website Management.
-function Closing() {
-  const { services, home } = useSiteContent()
-  return (
-    <section className="sec alt abc bw-cta-band">
-      <Fx className="w hb24">
-        {services.cta_label && <span className="kick">{services.cta_label}</span>}
-        <Heading main={services.cta_title} />
-        <div className="bs">
-          <Link className="btn f" to="/#contact">{services.cta_button}</Link>
-          <Link className="btn" to="/#projects">{home.cta_secondary}</Link>
-        </div>
-      </Fx>
-    </section>
-  )
-}
-
 function AboutPage() {
   useEffect(() => {
     // A new page starts at its top, without the site's scrolling animation.
@@ -71,7 +51,7 @@ function AboutPage() {
       <MainLayout currentPage="about" page="about">
         <Dots />
         <About />
-        <Closing />
+        <ClosingBand />
       </MainLayout>
     </SiteContentProvider>
   )

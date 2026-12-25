@@ -67,7 +67,8 @@ test('every photo spot of a section belongs to exactly one part', () => {
   }
 })
 
-const sources = ['pages', 'components'].flatMap((folder) => fs.readdirSync(path.join(root, folder))
+// The public sections' code: the pages and the parts they share.
+const sources = ['pages', 'components', 'site'].flatMap((folder) => fs.readdirSync(path.join(root, folder))
   .filter((name) => name.endsWith('.jsx'))
   .map((name) => fs.readFileSync(path.join(root, folder, name), 'utf8'))).join('\n')
 

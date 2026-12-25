@@ -5659,6 +5659,165 @@ photos).
 - **Open:** the clients' agreement (homes, shops, offices, the exhibit
   units), the years. "Public" means this PC's development site.
 
+## Services, Materials and the team on pages of their own — built and tested on this PC (2026-12-25, evening); 12 of the recommended photos PUBLISHED at the owner's request (19:02 PHT); not committed
+
+The owner's brief "Services & Materials Redesign, 81 Unmatched Photos &
+Meet the Team Storytelling" (2026-12-25): a click on a service or a
+material should open its own presentation instead of a collection of
+pictures; Meet the Team becomes a story of its own; one consistent way to
+show photos; review the 81 unmatched company photos; explain any database
+change separately first. Decisions are in `PROJECT_DECISIONS.md` only
+where the owner made one; the choices below are Claude Code's.
+
+### What was built (code only)
+
+- **A page per service** (`/services/<name>`, `src/pages/ServicePage.jsx`):
+  the number, the title, the description, "Request a consultation" (the
+  inquiry form with the service filled in), the count and the first
+  picture in its own shape; then the further pictures laid out by shape
+  (a wide one on a row of its own, upright and square ones in pairs,
+  left and right in turn; `sheetLayout`), each with its number and its
+  description as the caption; the materials; up to six published
+  projects whose public text mentions the service (`relatedProjects`,
+  topic words per service; Official / Store by the category Commercial
+  Installation); the next service with the list of all six; the closing
+  band; the full-screen view.
+- **A page per material group** (`/materials/<name>`,
+  `src/pages/MaterialPage.jsx`): a chapter for each material with
+  close-ups (the close-up and its further pictures, sides in turn), the
+  materials without photos as a short list, each with "Ask about this
+  material"; the other groups; the full-screen view. A close-up without a
+  description of its own (one is not required) is described by its
+  material's name.
+- **The team's page** (`/about/team`, `src/pages/TeamPage.jsx`): the
+  team's label, title and text, the team photo, the further team pictures
+  with their descriptions, the four core values (the "For our team"
+  texts), a way back to About. No names, positions or new sentences: only
+  text already in Website Management.
+- **Home page:** each service tile shows its first picture in a frame of
+  its shape (wide 4:3, square 1:1, upright 4:5 as before), "N photos"
+  when there are more, and "See the service →"; the frame with arrows
+  (`src/site/PictureStack.jsx`) is removed. The tile under a shorter one
+  moves up into the room it leaves (`tilePulls`, three and two columns),
+  so no hole opens under a wide photo. An open material group ends
+  with "See all <group> →". **Fixed:** choosing a material without a
+  close-up left the previous material's close-up open on the board under
+  the new name; now no close-up stays open. **About page:** the team part
+  shows the team photo and "Meet the team →" with the count.
+- **Big titles** are made small enough for their longest word to fit
+  whole ("Entertainment" broke in two before; `longestWord`).
+- **Footer:** a service name that matches one of the six services leads
+  to that service's page (any other name to the Services section).
+- **Shared pieces:** `src/site/detailPages.js` (addresses, shapes, the
+  layout of a sheet, related projects, title size; with tests; its first
+  lines are the photo rules), `useDetailContent.js`, `DetailParts.jsx`,
+  `ClosingBand.jsx` (moved out of the About page),
+  `src/components/siteContentReadyContext.js` (the site's content has
+  finished loading, so a page never says "not found" while the built-in
+  content is still shown). "Request a consultation" and "Ask about this
+  material" also work from these pages: the choice waits up to 60 s for
+  the home page's form.
+- **Photo rules:** a page of its own never crops a photo; it is made
+  smaller only to stay within about the window's height; full screen
+  shows the whole photo; the description is the caption; a tile on the
+  home page crops gently within a frame of the photo's shape.
+- **Admin:** only help texts changed (the tile, the further pictures of a
+  service, of a material and of the team, the consultation link). The
+  admin's pictures of the sections show the new tiles and team part.
+- No backend file, SQL, stored content, permission, setting or published
+  picture changed. It works with the Photos document as it is (W5).
+
+### Image-click findings
+
+The full-screen view itself was right (each picture with its own
+description). What was wrong: wide photos were cut to an upright frame on
+the tiles; the wrong close-up stayed open (fixed above); close-ups had no
+caption or full-screen view (the material pages have both now); the four
+further services cannot be opened (they have one photo and no
+description: needs the database change below).
+
+### The 81 unmatched photos (review)
+
+Review page outside the repository:
+`Documents\Braunwork asset review\unmatched-81\index.html`. 28
+recommended (12 fit places that exist today, 3 after the company confirms
+the material, 13 need the database change), 3 already on the website, 50
+left out (people, personal belongings, clutter, unfinished work, near
+duplicates, too small).
+
+### Tests performed (this PC only; fake API in a browser; the owner's dev site read without a login)
+
+- Frontend, shared and tools: `node --test src shared tools/website-sql tools/shared-db`
+  438/438 (new: 9 tests in `src/site/detailPages.test.js`; the admin
+  test now also looks in `src/site` for the public class names).
+- `npm run lint` clean; `npm run build` passed; `git diff --check` clean.
+- `npm run check:browser` (fake API): 684/684, all 8 suites (Public
+  Contact and Footer 25, Website 288, Staff 21, Projects 66, Portfolio
+  146, Customers 70, Dashboard 38, Settings 30). The Website suite's old
+  checks of the picture frame were replaced by checks of the tile, the
+  service's page (order, captions, sample label, no cropping, full
+  screen), the material group's page, the team's page, "Request a
+  consultation" and "Ask about this material" (the form gets the choice,
+  once; never sent), at 1440 and 390 px. A first run had 5 wrong
+  expectations in the new checks (the test data has no team photo; one
+  check read an old help text), corrected; no page defect.
+- The owner's running dev site, public pages only, no login, nothing
+  saved: the home page, About and the 11 new pages at 1440, 1024, 820
+  and 390 px: 46 photos per width, every photo in its own shape, every
+  caption its photo's description, no sideways scrolling, no script
+  errors. The 46 photo–caption pairs were looked at one by one on
+  contact sheets: no wrong pair (one photo, the white top from the
+  corner, is on the Countertops page and under Quartz with two different
+  descriptions; the material names were matched by eye on 2026-12-24 and
+  still need the company's confirmation). The home tiles: 60 px between
+  tiles in every column at 1440 (three columns) and 960 (two).
+- Backend tests not run: no backend file changed.
+
+### 12 photos published (2026-12-25, 19:00–19:06 PHT, at the owner's request)
+
+The owner answered "yes, upload and publish the 12 photos" (the 12 that
+fit places that exist today). Done in a separate Edge window the owner
+signed in to (Claude Code never saw the password or the session):
+
+- Upload copies (re-encoded JPEG, same size as the originals, which are
+  at most 1500 px; the originals in `Downloads\Braunwork` were only
+  read and are unchanged) in `Documents\Braunwork website
+  uploads\2026-12-25 services`, outside the repository.
+- Before: Preview & publish said "Nothing to publish: the saved drafts
+  match the website", so the publish carried nothing else.
+- Services → each tile → "More pictures", added AFTER the pictures each
+  service already had (their order and descriptions unchanged), a draft
+  saved after each service (19:01–19:02): Closet A127, B037, A150, A151,
+  A096 (now 8 pictures, the most a service holds); Vanity B035 (4);
+  Entertainment Cabinet B070 (4); Countertops A108, A111, A072 (7);
+  Official / Store Installations B071, C040 (6). Order and descriptions
+  as on the review page, except A072, described as "Island with its top
+  folding down to the floor" (the photo shows one end only). No
+  description names a client, a shop or a person.
+- Preview: the tiles showed 8, 8, 4, 4, 7 and 6 photos; the Photos row
+  said "Goes live: Services." **Published at 19:02:45 PHT** ("Photos
+  published: Services.").
+- Checked without a login right after: every other document and every
+  other photo field unchanged; in the five lists the earlier pictures
+  unchanged and in order, the 12 new ones after them with the planned
+  descriptions; all 12 answer 200 as WebP without camera details. The
+  five service pages at 1440 and 390 px: 29 pictures each width, every
+  one in its own shape, every caption its picture's description, no
+  sideways scrolling, no script errors; the Closet page looked at by eye.
+  The window was signed out and closed (19:06).
+- Open: the clients' agreement (homes and offices, as for the other
+  company pictures); "Public" means this PC's development site.
+
+### Not done, not verified
+
+- The other 16 recommended photos are not uploaded: 3 wait for the
+  company to name the material (A005, A059, A104), 13 need the database
+  change (more picture places, hardware pictures, pages for the further
+  services), which is proposed, not built.
+- Not seen on a real phone, Safari or Firefox; the pages render in the
+  browser (no link previews per page).
+- Not committed.
+
 ## Next steps
 
 - **2026-12-25 (night):** project films ("Watch the film") are built,

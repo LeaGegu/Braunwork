@@ -180,7 +180,7 @@ const pageDefinitions = {
     fields: [
       ...sectionHead,
       { key: 'intro', label: 'Introduction' },
-      { key: 'link_label', label: 'Link under the introduction', help: 'Leads to the Contact section.' },
+      { key: 'link_label', label: 'Consultation link', help: 'The button on each service’s own page and the link under each further service. Leads to the Contact section with the service filled in.' },
       {
         key: 'products',
         label: 'Service tiles',
@@ -284,11 +284,11 @@ const pageDefinitions = {
       photoSpots('reviews', 'Reviews', ['Section photo']),
       photoSpots('contact', 'Contact', ['Background photo'], { decorative: [0] }),
       ...morePhotoLists('services', 'Tile', {
-        help: 'Visitors step through these on the service’s card, after its first picture, and can open them full screen.',
+        help: 'Shown on the service’s own page after its first picture, each with its description as the caption; visitors can open them full screen. The tile on the home page shows the first picture and how many there are.',
       }),
       ...morePhotoLists('materials', 'Sample', {
         decorative: 'all',
-        help: 'Further close-ups of this material: another click on the open close-up shows the next one.',
+        help: 'Further close-ups of this material: another click on the open close-up shows the next one, and the material group’s own page shows them all with their descriptions.',
       }),
       photoSpots(
         'services_other',
@@ -310,7 +310,7 @@ const pageDefinitions = {
         item: 'Picture',
         more: true,
         fields: photoSpotFields,
-        help: 'Further pictures in the team frame of the About page, after the team photo. Visitors step through them and can open them full screen. Describe what a picture shows, without names or positions.',
+        help: 'Further pictures on the Meet the Team page, after the team photo, each with its description as the caption; visitors can open them full screen. Describe what a picture shows, without names or positions.',
       },
     ],
   },

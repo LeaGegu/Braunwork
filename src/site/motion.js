@@ -170,10 +170,15 @@ export function useWordLines(ref, key) {
 
 // "Ask about this": tells the inquiry form which category to choose (and,
 // if its Subject is still empty, what to write there). The link itself
-// leads to the form.
+// leads to the form. On another page (a service, a material group) the form
+// is not there yet: the choice waits until the home page's form appears,
+// for at most a minute.
 const pickEvent = 'braunwork:inquiry-pick'
+const pickWait = 60_000
+let waitingPick = null
 
 export function sendInquiryPick(pick) {
+  waitingPick = { pick, at: Date.now() }
   window.dispatchEvent(new CustomEvent(pickEvent, { detail: pick }))
 }
 
@@ -181,8 +186,14 @@ export function useInquiryPick(onPick) {
   const handler = useRef(onPick)
   useEffect(() => { handler.current = onPick })
   useEffect(() => {
-    const listen = (event) => handler.current(event.detail ?? {})
+    const listen = (event) => {
+      waitingPick = null
+      handler.current(event.detail ?? {})
+    }
     window.addEventListener(pickEvent, listen)
+    const waiting = waitingPick
+    waitingPick = null
+    if (waiting && Date.now() - waiting.at < pickWait) handler.current(waiting.pick ?? {})
     return () => window.removeEventListener(pickEvent, listen)
   }, [])
 }
