@@ -2647,7 +2647,7 @@ pictures and words (W6)".
   asks; descriptions of further services are the owner's or the
   company's words, never invented claims.
 
-## Admin pages made calm and dark (2026-12-26) — built and tested on this PC; committed and pushed (`435b0a7`); live email check passed that night
+## Admin pages made calm and dark (2026-12-26) — built and tested on this PC; committed and pushed (`435b0a7`); live email check passed that night; lightened to "soft charcoal" at the owner's choice (2026-12-27, not committed)
 
 Details: `PROJECT_STATUS.md`, "Admin pages made calm and dark …";
 decisions: `PROJECT_DECISIONS.md`, "Admin pages made calm and dark:
@@ -2667,7 +2667,15 @@ decisions of 2026-12-26".
   without it. `usesDarkLook(pathname)` in `src/admin/dashboardNavigation.js`
   decides: `/admin`, `/admin/inquiries…`, `/admin/projects…`,
   `/admin/customers…`. The colour tokens are switched on
-  `.adm-app.is-dark > .adm-main` only. A responsive layout rule of
+  `.adm-app.is-dark > .adm-main` only. **Since 2026-12-27 every colour
+  is a role** (`--x-bg`, `--x-ink`, `--x-muted`, `--x-clay`, `--x-gold`,
+  …) set in ONE palette block at the start of part 2 of the file: the
+  owner's "soft charcoal" (ground `#2a2928`, sidebar `#1b1a19`; the
+  near-black of 2026-12-26 was "too dark"). Change the look there; keep
+  every text role at least 4.5:1 on `--x-bg` and `--x-field`. Literal
+  colours stay only for the sidebar frame, text over photos (`.adm-hello`
+  and the sign-in picture reset the roles to their own values) and the
+  dark photo, film and Preview viewers. A responsive layout rule of
   `admin.css` that a dark rule overrides must be repeated in the dark
   file's own media blocks (the dark rules win at every width). Before
   changing the frame rules, check that none reaches the content of a

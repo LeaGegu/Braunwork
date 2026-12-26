@@ -6528,7 +6528,42 @@ except one test inquiry and one staff reply to Resend's test address.
   programs (Outlook, Yahoo).
 - Not seen on a real phone, Safari or Firefox.
 
+## Admin look lightened to "soft charcoal" (2026-12-27) — built and tested on this PC; not committed
+
+The owner found the dark admin "too dark". Two lighter looks were shown
+side by side on ten screens (fake data only, nothing changed): A, the
+same look on a clearly lighter grey, and B, light pages with the dark
+sidebar (Claude Code's recommendation). The owner chose A: "i like the
+soft charcoal".
+
+- **What changed:** only `src/styles/admin-dark.css`. Its colours are now
+  roles (`--x-bg`, `--x-ink`, `--x-muted`, `--x-clay`, `--x-gold` and so
+  on) set in one palette block at the start of part 2, so the look is
+  changed there and nowhere else. The values: page ground `#2a2928` (was
+  `#121110`), fields `#31302e`, the sidebar `#1b1a19` (was `#0e0d0c`, on
+  every admin page: the frame the owner approved restyling), text a step
+  lighter to keep it readable. Every text colour is at least 4.5:1 on the
+  ground and on a field (the faintest grey of the near-black look was
+  4.2). Text over photos (the Dashboard's welcome picture, the sign-in
+  picture), the photo and film viewers and the Preview bar keep their
+  colours. Layout, wording and behaviour are unchanged.
+- **Checked:** the token version with the old values drew the old look
+  pixel for pixel on the ten screens (apart from letter edges on the
+  welcome photo, which vary between runs); the built site with the new
+  values draws the chosen preview pixel for pixel, apart from photos,
+  which vary between runs. Website Management and Settings: none of the
+  373 rules of the file reaches their content (28 views). Frontend,
+  shared and tools 474/474; lint clean; build ok; browser checks
+  779/779 (all nine suites; Website 337).
+- **Not done:** not committed; not looked at on a real phone, Safari or
+  Firefox. The comparison page stays outside the repository (Claude
+  Code's scratch folder).
+
 ## Next steps
+
+- **2026-12-27:** the admin look is lightened to "soft charcoal" at the
+  owner's choice (see that section); built and tested on this PC, not
+  committed.
 
 - **2026-12-26 (night):** the admin pages made calm and dark, the
   sign-in error handling and the quicker confirmations are built, tested

@@ -1555,3 +1555,16 @@ Code's, except where the owner is quoted.
 - **Not done (optional ideas, not built):** threading the first staff
   reply under the confirmation email in the customer's mail program; a
   notice to staff when a customer answers.
+
+## Admin look lightened: decisions of 2026-12-27
+
+- **The look (owner):** the owner found the dark admin "too dark". Shown
+  two lighter options side by side (A: the same look on a lighter
+  neutral grey; B: light pages with the dark sidebar, which Claude Code
+  recommended), the owner chose A: "i like the soft charcoal".
+- **How (Claude Code):** the colours became roles in one palette block,
+  so a later change of the look is one place; the sidebar was lifted with
+  the pages (`#1b1a19`) so the frame does not stand out as a black bar;
+  text colours were lifted so each stays at least 4.5:1; text over photos
+  and the viewers keep their colours. Grounds stay neutral grey, not
+  brown (the owner's standing wish).
