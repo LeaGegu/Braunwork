@@ -239,7 +239,7 @@ function CustomerDetails({ customerId, access, request, onBack, initialNotice = 
           </section>
 
           <section aria-labelledby="customer-inquiries-heading" className="adm-card adm-p-sect">
-            <div className="adm-card-h"><h2 id="customer-inquiries-heading">Inquiries</h2><small>Linked by staff from the inquiry page</small></div>
+            <div className="adm-card-h"><h2 id="customer-inquiries-heading">Inquiries</h2></div>
             <div className="adm-p-sect-b">
               {customer.inquiries.length === 0 ? <p className="adm-p-none">No inquiry is linked to this customer.</p> : (
                 <ul className="adm-cu-links">
@@ -259,7 +259,7 @@ function CustomerDetails({ customerId, access, request, onBack, initialNotice = 
 
           {access.projects && (
             <section aria-labelledby="customer-projects-heading" className="adm-card adm-p-sect">
-              <div className="adm-card-h"><h2 id="customer-projects-heading">Projects</h2><small>Linked on the project or created from an inquiry</small></div>
+              <div className="adm-card-h"><h2 id="customer-projects-heading">Projects</h2></div>
               <div className="adm-p-sect-b">
                 {customer.projects.length === 0 ? <p className="adm-p-none">No project is linked to this customer.</p> : (
                   <ul className="adm-cu-links">
@@ -291,7 +291,7 @@ function CustomerDetails({ customerId, access, request, onBack, initialNotice = 
             </dl>
           </div>
           <div className="adm-card">
-            <h2>History <small>Links only</small></h2>
+            <h2>History</h2>
             {customer.activity.length === 0 ? <p className="adm-p-none">Nothing linked or unlinked yet.</p> : (
               <ol className="adm-cu-history">
                 {customer.activity.map((row) => (
@@ -335,7 +335,6 @@ function CustomerDetails({ customerId, access, request, onBack, initialNotice = 
         title="Remove this contact?"
         warning="Inquiries keep their own email and phone; nothing else changes."
       />
-      <p className="adm-foot">Braunwork Builders Corporation · Customer Management</p>
     </section>
   )
 }

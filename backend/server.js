@@ -247,6 +247,8 @@ app.use(
   '/api/inquiries',
   createPublicInquiriesRouter({
     submitPublicInquiry: createPublicInquirySubmitter(supabaseAdmin),
+    // Resend: send the confirmation and the company notice at once.
+    onInquirySaved: resendParts ? () => resendParts.worker.wake() : null,
     rateLimitWindowMs: getPositiveIntegerEnv(
       'PUBLIC_INQUIRY_RATE_LIMIT_WINDOW_MS',
       15 * 60 * 1000,

@@ -463,12 +463,6 @@ function ProjectDetails({ projectId, access, request, onBack, initialNotice = ''
           </button>
         </div>
       )}
-      {websiteOn && (
-        <p className="adm-help adm-p-sides">
-          One project, two sides. <b>Project · internal</b> is for staff only and is never shown on the website.{' '}
-          <b>Website · public</b> holds what visitors may see in the Projects section; only an administrator publishes it.
-        </p>
-      )}
 
       {tab === 'website' && websiteOn && (
         siteError ? (
@@ -603,7 +597,6 @@ function ProjectDetails({ projectId, access, request, onBack, initialNotice = ''
         title={statusPlan?.title ?? 'Change the status?'}
         warning={statusPlan?.note || 'Nothing else about the project changes.'}
       />
-      <p className="adm-foot">Braunwork Builders Corporation · Project Management</p>
     </section>
   )
 }

@@ -1511,3 +1511,47 @@ decisions:
   - on a phone on its side the row of small photos goes, so the frame
     gets most of the height; the caption on a phone has room for three
     lines, so the frame never changes size between photos.
+
+## Admin pages made calm and dark: decisions of 2026-12-26
+
+The owner's brief asked for the routine choices to be made without asking
+("Do not ask me to decide every small design detail"); these are Claude
+Code's, except where the owner is quoted.
+
+- **The frame (owner):** asked whether the shared sidebar and background
+  may change on every admin page, the owner chose "Yes, restyle the frame
+  (Recommended)". The content of Website Management and Settings stays
+  as it was; only the frame around it changed.
+- **Three states, display only:** New, In progress (in_progress and
+  waiting), Closed (resolved and archived). The backend already treats
+  Waiting like In progress (reminders count it as open) and Archived like
+  Resolved; no email, permission or other rule tells them apart (only the
+  database's list of allowed values names them), so showing them apart
+  only added things to look at. No stored value changes: picking the current state saves
+  nothing; In progress saves `in_progress`, Closed saves `resolved`.
+  Merging the stored values (a database change) was not proposed; it
+  would need the owner's approval and gains nothing on screen.
+- **The list opens on Open:** closed inquiries are one click away
+  (Closed, All). The sort dropdown was removed (newest first is what the
+  list is for; the backend still accepts the sort parameter).
+- **Reminders kept:** the reminder on an inquiry is how staff are told to
+  act; the Dashboard shows the ones due (overdue and today together) and
+  what is coming up only when there is something. The three always-shown
+  boxes and the six counters were removed; the counts live beside Open,
+  Closed and All in Inquiry Management.
+- **Quoted emails:** hidden only when recognised for certain; when in
+  doubt the whole email is shown; the full email is always one click
+  away; the stored email is never changed. Accepted limit: an Outlook
+  reply header counts as the start of a quote that runs to the end
+  (that is how Outlook writes replies), so an answer typed inside an
+  Outlook quote needs "Show full email".
+- **Sign-in failures:** an unreachable Supabase is reported as such (503)
+  after one quick retry; a refusal stays 401. Nothing about who may sign
+  in changed.
+- **Confirmation timing:** the sender is woken right after a saved
+  inquiry instead of waiting for its next minute. The provider, keys,
+  reply addresses and matching stay as they were (no approval asked for,
+  none needed).
+- **Not done (optional ideas, not built):** threading the first staff
+  reply under the confirmation email in the customer's mail program; a
+  notice to staff when a customer answers.

@@ -85,3 +85,15 @@ export function getDashboardNavigationGroups(
     }))
     .filter((group) => group.items.length > 0)
 }
+
+// The pages that wear the dark look of the public website: the Dashboard,
+// Inquiries, Projects and Customers. Every other admin page (Website
+// Management, Settings, the planned-module pages) keeps its own look; only
+// the shared sidebar is the same everywhere.
+const darkSections = ['/admin/inquiries', '/admin/projects', '/admin/customers']
+
+export function usesDarkLook(pathname) {
+  const path = String(pathname ?? '').replace(/\/+$/, '') || '/'
+  if (path === '/admin') return true
+  return darkSections.some((section) => path === section || path.startsWith(`${section}/`))
+}

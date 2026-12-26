@@ -9,7 +9,6 @@ import CustomerDetails from './CustomerDetails.jsx'
 import CustomerForm from './CustomerForm.jsx'
 import { createCustomer, loadCustomers, loadCustomersAccess, loadCustomerSummary } from './customersApi.js'
 import {
-  customerFilterOptions,
   describeCustomerError,
   describeCustomerListEmpty,
   initialCustomerFilters,
@@ -17,7 +16,6 @@ import {
 } from './customers.js'
 import { formatProjectTimestamp, pageCount } from './projects.js'
 
-const footer = <p className="adm-foot">Braunwork Builders Corporation · Customer Management</p>
 
 // Customer Management: the list (search, Active/Archived/All), a new
 // customer, and one customer's profile. Only administrators and staff who
@@ -117,7 +115,6 @@ function CustomerManagement() {
           <span>{accessError}</span>
           <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={checkAccess} type="button">Try again</button>
         </div>
-        {footer}
       </>,
     )
   }
@@ -139,7 +136,6 @@ function CustomerManagement() {
           <Icon name="info" />
           <span><b>Customer management is not switched on yet.</b> It becomes available once the administrator has set it up.</span>
         </p>
-        {footer}
       </>,
     )
   }
@@ -152,7 +148,6 @@ function CustomerManagement() {
           <Icon name="lock" />
           <span><b>No customer access.</b> Customers are shown to administrators and to staff who manage inquiries. Ask an administrator if you need it.</span>
         </p>
-        {footer}
       </>,
     )
   }
@@ -161,6 +156,7 @@ function CustomerManagement() {
     return shell(
       <>
         <button className="adm-back" onClick={backToList} type="button"><Icon name="arrowLeft" />All customers</button>
+        <PageHeader crumb="Customer Management" title="New customer" />
         <CustomerForm
           onCancel={backToList}
           onSubmit={async (customer, contacts) => {
@@ -169,9 +165,7 @@ function CustomerManagement() {
             navigate(`/admin/customers/${encodeURIComponent(saved.id)}`, { replace: true })
           }}
           submitLabel="Create customer"
-          title="New customer"
         />
-        {footer}
       </>,
     )
   }
@@ -208,7 +202,6 @@ function CustomerManagement() {
           </button>
         )}
         crumb="Customer Management"
-        description="The people and companies Braunwork works with: their contacts, private notes, inquiries and projects. Internal only."
         title="Customers"
       />
 
@@ -229,24 +222,22 @@ function CustomerManagement() {
 
       <section aria-label="Customer list and search">
         <form className="adm-cu-filters" onSubmit={(event) => { event.preventDefault(); applyFilters({ ...filters, search: searchInput.trim() }) }}>
-          <label>
-            <span className="adm-label">Search</span>
+          <label className="adm-search">
+            <span className="sr-only">Search</span>
+            <Icon name="search" />
             <input
               className="adm-input"
               maxLength={customerLimits.search}
               onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="Name, company, location, email or phone"
+              placeholder="Search name, company, location, email or phone"
+              type="search"
               value={searchInput}
             />
           </label>
-          <label>
-            <span className="adm-label">Show</span>
-            <select className="adm-select" onChange={(event) => applyFilters({ ...filters, filter: event.target.value })} value={filters.filter}>
-              {customerFilterOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </label>
-          <button className="adm-btn adm-btn-dark" type="submit"><Icon name="search" />Search</button>
-          <button className="adm-btn adm-btn-text" onClick={() => { setSearchInput(''); applyFilters(initialCustomerFilters) }} type="button">Clear</button>
+          <button className="sr-only" type="submit">Search</button>
+          {(searchInput || filters.search || filters.filter !== initialCustomerFilters.filter) && (
+            <button className="adm-btn adm-btn-text adm-btn-sm" onClick={() => { setSearchInput(''); applyFilters(initialCustomerFilters) }} type="button">Clear</button>
+          )}
         </form>
 
         <div aria-busy={isLoading} className="adm-card adm-list">
@@ -306,7 +297,6 @@ function CustomerManagement() {
           </div>
         </div>
       </section>
-      {footer}
     </>,
   )
 }

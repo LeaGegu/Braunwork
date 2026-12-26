@@ -8,6 +8,8 @@ import {
   loadRecentInquiries,
   localDayWindow,
   moreLabel,
+  needsAttention,
+  openInquiryCount,
   pluralize,
   projectOverview,
 } from './dashboard.js'
@@ -107,4 +109,36 @@ test('small wording helpers', () => {
   assert.equal(moreLabel(2, 2), '')
   assert.equal(pluralize(1, 'customer'), '1 customer')
   assert.equal(pluralize(0, 'customer'), '0 customers')
+})
+
+test('counts open inquiries as new, in progress and waiting', () => {
+  assert.equal(openInquiryCount({ total: 9, new: 2, in_progress: 3, waiting: 1, resolved: 2, archived: 1 }), 6)
+  assert.equal(openInquiryCount(null), 0)
+  assert.equal(openInquiryCount({ new: -1, in_progress: 'x', waiting: 4 }), 4)
+})
+
+test('needs attention: new inquiries, overdue and today reminders, held emails', () => {
+  const data = {
+    overdue: { count: 6, items: [item({ id: 'a' }), item({ id: 'b' }), item({ id: 'c' }), item({ id: 'd' }), item({ id: 'e' })] },
+    today: { count: 1, items: [item({ id: 'f' })] },
+    upcoming: { count: 2, items: [item({ id: 'g' }), item({ id: 'h' })] },
+  }
+  const result = needsAttention({ summary: { new: 3 }, followUps: data, heldCount: 2 })
+  assert.equal(result.newCount, 3)
+  assert.equal(result.dueCount, 7)
+  assert.deepEqual(result.due.map((entry) => entry.id), ['a', 'b', 'c', 'd', 'e'])
+  assert.ok(result.due.every((entry) => entry.group === 'overdue'))
+  assert.equal(result.dueMore, 'and 2 more')
+  assert.equal(result.heldCount, 2)
+  assert.equal(result.any, true)
+  // Upcoming reminders are not "needs attention".
+  assert.ok(!result.due.some((entry) => entry.id === 'g'))
+})
+
+test('needs attention is empty when nothing is due', () => {
+  const none = { overdue: { count: 0, items: [] }, today: { count: 0, items: [] }, upcoming: { count: 3, items: [] } }
+  const result = needsAttention({ summary: { new: 0 }, followUps: none, heldCount: 0 })
+  assert.equal(result.any, false)
+  assert.equal(result.dueMore, '')
+  assert.equal(needsAttention().any, false)
 })

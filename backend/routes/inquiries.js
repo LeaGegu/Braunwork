@@ -14,6 +14,13 @@ const inquiryStatuses = new Set([
   'resolved',
   'archived',
 ]);
+// Groups the inquiry list may filter by: the page shows three states
+// (New, In progress, Closed) over the five stored values, and its Open and
+// Closed views ask for several stored values at once.
+const inquiryStatusGroups = new Map([
+  ['open', ['new', 'in_progress', 'waiting']],
+  ['closed', ['resolved', 'archived']],
+]);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const inquiryListFields =
   'id, name, email, phone, category, subject, status, assigned_to, follow_up_at, follow_up_note, created_at, updated_at';
@@ -128,7 +135,11 @@ function parseInquiryQuery(query) {
   }
   if (
     search.length > 100 ||
-    (status !== undefined && !inquiryStatuses.has(status)) ||
+    (
+      status !== undefined &&
+      !inquiryStatuses.has(status) &&
+      !inquiryStatusGroups.has(status)
+    ) ||
     (
       category !== undefined &&
       (
@@ -227,7 +238,12 @@ function applyInquiryFilters(query, filters) {
       );
     }
   }
-  if (filters.status) {
+  if (filters.status && inquiryStatusGroups.has(filters.status)) {
+    filteredQuery = filteredQuery.in(
+      'status',
+      inquiryStatusGroups.get(filters.status),
+    );
+  } else if (filters.status) {
     filteredQuery = filteredQuery.eq('status', filters.status);
   }
   if (filters.category) {

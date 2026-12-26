@@ -74,7 +74,7 @@ function CustomerForm({ initial = null, initialContacts = [], withContacts = tru
 
   return (
     <form className="adm-card adm-p-form adm-cu-form" noValidate onSubmit={submit}>
-      <h2 className="adm-cu-h">{title}</h2>
+      {title && <h2 className="adm-cu-h">{title}</h2>}
       {note}
       <div className="adm-cu-grid">
         {field('name', 'Name', { max: customerLimits.name, placeholder: 'Full name of the customer', required: true })}
@@ -127,7 +127,7 @@ function CustomerForm({ initial = null, initialContacts = [], withContacts = tru
 
       {failure && <p className="adm-alert is-error" role="alert">{failure}</p>}
       <div className="adm-p-form-acts">
-        <button className="adm-btn adm-btn-dark" disabled={saving || unknown} type="submit">{saving ? 'Saving…' : submitLabel}</button>
+        <button className="adm-btn adm-btn-bronze" disabled={saving || unknown} type="submit">{saving ? 'Saving…' : submitLabel}</button>
         <button className="adm-btn adm-btn-soft" disabled={saving} onClick={onCancel} type="button">Cancel</button>
       </div>
     </form>

@@ -112,3 +112,33 @@ export function moreLabel(count, shown) {
 export function pluralize(count, one, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`
 }
+
+// Open inquiries: new, in progress and waiting (the page's New and In
+// progress); the same set as the Open view of Inquiry Management.
+export function openInquiryCount(summary) {
+  const count = (key) => (isCount(summary?.[key]) ? summary[key] : 0)
+  return count('new') + count('in_progress') + count('waiting')
+}
+
+// What someone has to act on now: new inquiries nobody has started,
+// reminders that are overdue or due today, and (administrators) received
+// emails waiting for a decision. Upcoming reminders are listed apart.
+export function needsAttention({ summary = null, followUps = null, heldCount = 0 } = {}) {
+  const newCount = isCount(summary?.new) ? summary.new : 0
+  const overdue = followUps?.overdue ?? { count: 0, items: [] }
+  const today = followUps?.today ?? { count: 0, items: [] }
+  const due = [
+    ...overdue.items.map((item) => ({ ...item, group: 'overdue' })),
+    ...today.items.map((item) => ({ ...item, group: 'today' })),
+  ]
+  const dueCount = overdue.count + today.count
+  const held = isCount(heldCount) ? heldCount : 0
+  return {
+    newCount,
+    due: due.slice(0, dashboardListSize),
+    dueCount,
+    dueMore: moreLabel(dueCount, Math.min(due.length, dashboardListSize)),
+    heldCount: held,
+    any: newCount > 0 || dueCount > 0 || held > 0,
+  }
+}

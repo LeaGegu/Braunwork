@@ -5,6 +5,16 @@ import {
   requireAuthenticatedUser,
 } from '../middleware/requireAuth.js';
 import { isPasswordValid } from '../../shared/passwordPolicy.js';
+import {
+  isAuthServiceFailure,
+  isDatabaseServiceFailure,
+  withOneRetry,
+} from '../middleware/authServiceFailure.js';
+
+const serviceUnavailableResponse = {
+  success: false,
+  message: 'Authentication service is temporarily unavailable.',
+};
 
 export function createAuthRouter({
   supabaseAdmin,
@@ -45,12 +55,25 @@ export function createAuthRouter({
       let data;
       try {
         const loginSupabase = req.app.locals.createSupabaseClient();
-        const result = await loginSupabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
+        const result = await withOneRetry(
+          () => loginSupabase.auth.signInWithPassword({
+            email: email.trim(),
+            password,
+          }),
+          (attempt) => isAuthServiceFailure(attempt?.error),
+        );
 
-        if (result.error || !result.data.user || !result.data.session) {
+        // Not reaching Supabase is not a wrong password.
+        if (isAuthServiceFailure(result.error)) {
+          return res.status(503).json(serviceUnavailableResponse);
+        }
+        if (result.error?.status === 429) {
+          return res.status(429).json({
+            success: false,
+            message: 'Too many login attempts. Please try again later.',
+          });
+        }
+        if (result.error || !result.data?.user || !result.data?.session) {
           return res.status(401).json({
             success: false,
             message: 'Invalid email or password.',
@@ -59,10 +82,7 @@ export function createAuthRouter({
 
         data = result.data;
       } catch {
-        return res.status(503).json({
-          success: false,
-          message: 'Authentication service is temporarily unavailable.',
-        });
+        return res.status(503).json(serviceUnavailableResponse);
       }
 
       let staffProfile;
@@ -71,12 +91,15 @@ export function createAuthRouter({
           req.app.locals.createAuthenticatedSupabaseClient(
             data.session.access_token,
           );
-        const { data: profile, error } = await authenticatedSupabase
-          .from('staff_profiles')
-          .select('id, full_name, role, can_manage_inquiries, is_active')
-          .eq('id', data.user.id)
-          .eq('is_active', true)
-          .maybeSingle();
+        const { data: profile, error } = await withOneRetry(
+          () => authenticatedSupabase
+            .from('staff_profiles')
+            .select('id, full_name, role, can_manage_inquiries, is_active')
+            .eq('id', data.user.id)
+            .eq('is_active', true)
+            .maybeSingle(),
+          isDatabaseServiceFailure,
+        );
 
         if (error) {
           return res.status(503).json({
@@ -140,7 +163,7 @@ export function createAuthRouter({
       if (result.error) {
         const serviceUnavailable =
           typeof result.error.status !== 'number' ||
-          result.error.status >= 500;
+          isAuthServiceFailure(result.error);
         return res.status(serviceUnavailable ? 503 : 401).json({
           success: false,
           message: serviceUnavailable
@@ -236,7 +259,7 @@ export function createAuthRouter({
 
         if (error) {
           const serviceUnavailable =
-            typeof error.status !== 'number' || error.status >= 500;
+            typeof error.status !== 'number' || isAuthServiceFailure(error);
           return res.status(serviceUnavailable ? 503 : 401).json({
             success: false,
             message: serviceUnavailable

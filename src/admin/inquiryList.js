@@ -13,6 +13,50 @@ export const inquirySummaryFields = [
   'resolved',
   'archived',
 ]
+// The page shows three states over the five stored values; nothing stored
+// changes. New = new; In progress = in_progress or waiting; Closed =
+// resolved or archived. Choosing a state writes new, in_progress or
+// resolved. The Open and Closed views of the list ask the backend for the
+// status groups open (new, in_progress, waiting) and closed.
+export const inquiryStates = [
+  { key: 'new', label: 'New', write: 'new', statuses: ['new'] },
+  {
+    key: 'in_progress',
+    label: 'In progress',
+    write: 'in_progress',
+    statuses: ['in_progress', 'waiting'],
+  },
+  {
+    key: 'closed',
+    label: 'Closed',
+    write: 'resolved',
+    statuses: ['resolved', 'archived'],
+  },
+]
+
+export const inquiryListViews = [
+  { key: 'open', label: 'Open' },
+  { key: 'closed', label: 'Closed' },
+  { key: '', label: 'All' },
+]
+
+export function inquiryStateOf(status) {
+  return inquiryStates.find((state) => state.statuses.includes(status)) ?? null
+}
+
+export function inquiryStateLabel(status) {
+  return inquiryStateOf(status)?.label ?? 'Unknown'
+}
+
+// The stored value to write when staff choose a state; null when the
+// inquiry is already in that state (nothing to save).
+export function inquiryStatusForState(currentStatus, stateKey) {
+  const state = inquiryStates.find((item) => item.key === stateKey)
+  if (!state) return null
+  if (state.statuses.includes(currentStatus)) return null
+  return state.write
+}
+
 const inquiryIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const gmailMessageIdPattern = /^[A-Za-z0-9_-]{1,255}$/

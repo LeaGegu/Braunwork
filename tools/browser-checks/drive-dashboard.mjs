@@ -58,20 +58,29 @@ async function login(base, email) {
 // The page is settled when the header button reads "Refresh" again.
 const settled = () => waitFor(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Refresh' && !b.disabled)`, 8000)
 const refresh = async () => { await clickButton('Refresh'); await sleep(150); await settled() }
-const group = (key) => js(`(() => {
-  const g = document.querySelector('.adm-dash-fu-g[data-group=${key}]')
-  if (!g) return null
+// "Needs attention": the flags (new inquiries, held emails), the reminders
+// due (overdue and today together), the quiet line, and what is coming up.
+const attention = () => js(`(() => {
+  const s = document.querySelector('.adm-dash-attn')
+  if (!s) return null
+  const list = (box) => box ? {
+    label: box.querySelector('.adm-label')?.textContent ?? '',
+    names: [...box.querySelectorAll('.adm-dash-list li b')].map((b) => b.textContent),
+    groups: [...box.querySelectorAll('.adm-dash-list li')].map((li) => li.dataset.group),
+    when: [...box.querySelectorAll('.adm-dash-list li .when')].map((x) => x.textContent),
+    notes: [...box.querySelectorAll('.adm-dash-list li .note')].map((x) => x.textContent),
+    links: [...box.querySelectorAll('.adm-dash-list a')].map((a) => a.getAttribute('href')),
+    more: box.querySelector('.adm-dash-more')?.textContent ?? '',
+  } : null
   return {
-    count: g.querySelector('.adm-dash-fu-h b').textContent,
-    names: [...g.querySelectorAll('.adm-dash-list li b')].map((b) => b.textContent),
-    when: [...g.querySelectorAll('.adm-dash-list li .when')].map((s) => s.textContent),
-    links: [...g.querySelectorAll('.adm-dash-list a')].map((a) => a.getAttribute('href')),
-    empty: g.querySelector('.adm-dash-none')?.textContent ?? '',
-    more: g.querySelector('.adm-dash-more')?.textContent ?? '',
+    flags: [...s.querySelectorAll('.adm-dash-flag')].map((a) => ({ key: a.dataset.attention, n: a.querySelector('b').textContent, text: a.querySelector('span').textContent, href: a.getAttribute('href') })),
+    none: s.querySelector('[data-attention=none]')?.textContent ?? '',
+    due: list(s.querySelector('[data-attention=due]')),
+    upcoming: list(s.querySelector('[data-attention=upcoming]')),
+    alerts: s.querySelectorAll('[role=alert]').length,
   }
 })()`)
-const stat = (key) => js(`(() => { const s = document.querySelector('[data-stat=${key}]'); return s ? { value: s.querySelector('b').textContent, small: s.querySelector('small').textContent, href: s.getAttribute('href') } : null })()`)
-const overviewValue = (label) => js(`(() => { const c = [...document.querySelectorAll('.adm-stats .adm-stat')].find((x) => x.textContent.includes(${q(label)})); return c ? c.querySelector('b').textContent : null })()`)
+const stat = (key) => js(`(() => { const s = document.querySelector('[data-stat=${key}]'); return s ? { label: s.querySelector('.k').textContent, value: s.querySelector('b').textContent, small: s.querySelector('small')?.textContent ?? '', href: s.getAttribute('href') } : null })()`)
 const recentNames = (headingId) => js(`[...(document.getElementById(${q(headingId)})?.closest('section')?.querySelectorAll('.adm-dash-list li b') ?? [])].map((b) => b.textContent)`)
 const requested = (pattern) => js(`performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname).filter((p) => ${pattern}.test(p))`)
 const hook = (base, pathAndQuery) => fetch(`${base}${pathAndQuery}`).then((r) => r.json())
@@ -85,10 +94,11 @@ function localDay(offsetDays, hour, minute = 0) {
   return d.toISOString()
 }
 async function setFollowUp(base, subject, at, extra = '') {
-  const result = await hook(base, `/__test/inquiry-follow-up?subject=${encodeURIComponent(subject)}&at=${encodeURIComponent(at)}${extra}`)
+  const result = await hook(base, `/__test/inquiry-follow-up?subject=${encodeURIComponent(subject)}${at === null ? '' : `&at=${encodeURIComponent(at)}`}${extra}`)
   if (!result.ok) throw new Error(`could not set a follow-up for ${subject}`)
   return result.id
 }
+const samples = ['Sample kitchen inquiry', 'Sample closet inquiry', 'Sample renovation inquiry']
 
 try {
   await getJson(`http://127.0.0.1:${DEBUG_PORT}/json/version`)
@@ -106,23 +116,33 @@ try {
   await send('Page.enable'); await send('Runtime.enable')
   await desktop()
 
-  // ================= Admin, nothing due yet =================
+  // ================= Admin: three new inquiries, nothing due =================
   await login(ON, 'admin@example.com')
   await settled()
-  check('admin: the dashboard is the page after signing in', (await js('location.pathname')) === '/admin' && (await js(`document.querySelector('h1')?.textContent`)) === 'Dashboard')
-  check('admin: the old "Planned modules" box is gone', !(await has('Planned modules')) && !(await has('Workspace')))
-  // The welcome picture is the website's Contact background: the published
-  // photo, or the layout's sample with its label while none is published.
-  await waitFor(`document.querySelector('.adm-welcome .w-pic img')?.complete && document.querySelector('.adm-welcome .w-pic img').naturalWidth > 0`)
-  const welcomePic = await js(`(() => { const i = document.querySelector('.adm-welcome .w-pic img'); return i ? { src: i.getAttribute('src'), loaded: i.complete && i.naturalWidth > 0, alt: i.alt, label: Boolean(document.querySelector('.adm-welcome .w-pic .bw-sample, .adm-welcome .w-pic [class*=sample]')) } : null })()`)
-  check('welcome picture: the website\'s Contact photo, labelled only while it is a sample',
-    welcomePic?.loaded && welcomePic.alt === '' && welcomePic.label === !welcomePic.src.startsWith('/api/website/photos/'), welcomePic)
-  const empty = await Promise.all(['overdue', 'today', 'upcoming'].map(group))
-  check('follow-ups: three groups, nothing due yet, each says so',
-    empty.every((g) => g?.count === '0') && empty[0].empty === 'Nothing overdue.' && empty[1].empty === 'Nothing due today.' && empty[2].empty === 'Nothing in the next 7 days.', empty)
+  check('admin: the dashboard is the page after signing in, with a greeting', (await js('location.pathname')) === '/admin' && /^Good (morning|afternoon|evening), Sample$/.test(await js(`document.querySelector('h1')?.textContent`) ?? ''), await js(`document.querySelector('h1')?.textContent`))
+  check('admin: the dark look is on', await js(`document.querySelector('.adm-app')?.classList.contains('is-dark')`))
+  check('admin: the old counter boxes are gone (no Total/Waiting/Archived overview, no three follow-up boxes)',
+    !(await js(`Boolean(document.querySelector('.adm-stats, .adm-dash-fu, .adm-dash-fu-g, #followups-heading, #business-heading'))`)) && !(await has('Inquiry overview')) && !(await has('Planned modules')))
+  // The picture is the website's Contact background: the published photo, or
+  // the layout's sample with its label while none is published.
+  await waitFor(`document.querySelector('.adm-hello .pic img')?.complete && document.querySelector('.adm-hello .pic img').naturalWidth > 0`)
+  const helloPic = await js(`(() => { const i = document.querySelector('.adm-hello .pic img'); return i ? { src: i.getAttribute('src'), loaded: i.complete && i.naturalWidth > 0, alt: i.alt, label: Boolean(document.querySelector('.adm-hello .pic .bw-sample, .adm-hello .pic [class*=sample]')) } : null })()`)
+  check('picture: the website\'s Contact photo, labelled only while it is a sample',
+    helloPic?.loaded && helloPic.alt === '' && helloPic.label === !helloPic.src.startsWith('/api/website/photos/'), helloPic)
+  let att = await attention()
+  check('needs attention: "3 new inquiries to start", linking to Inquiry Management',
+    att?.flags.length === 1 && att.flags[0].key === 'new' && att.flags[0].n === '3' && att.flags[0].text === 'new inquiries to start' && att.flags[0].href === '/admin/inquiries', att)
+  check('needs attention: no reminder list and nothing coming up while none is set', !att.due && !att.upcoming && !att.none, att)
+  check('needs attention: no received-emails flag while that feature is off', !att.flags.some((f) => f.key === 'held'))
 
-  // ================= Follow-ups set =================
-  const anaId = await setFollowUp(ON, 'Sample kitchen inquiry', localDay(-2, 10), '&note=Call%20back%20about%20the%20sink')
+  // ---- All started: one quiet line ----
+  for (const subject of samples) await setFollowUp(ON, subject, null, '&status=in_progress')
+  await refresh()
+  att = await attention()
+  check('nothing to do: one quiet line instead of empty boxes', att.none === 'Nothing needs attention. All caught up.' && att.flags.length === 0 && !att.due && !att.upcoming, att)
+
+  // ================= Reminders set =================
+  const anaId = await setFollowUp(ON, 'Sample kitchen inquiry', localDay(-2, 10), '&note=Call%20back%20about%20the%20sink&status=new')
   const benId = await setFollowUp(ON, 'Sample closet inquiry', localDay(0, 15), '&status=in_progress')
   await setFollowUp(ON, 'Sample renovation inquiry', localDay(3, 10, 30), '&status=waiting')
   for (let i = 1; i <= 6; i++) await setFollowUp(ON, `Overdue sample ${i}`, localDay(-1, 8 + i), '&add=1')
@@ -130,35 +150,37 @@ try {
   await setFollowUp(ON, 'Far sample', localDay(9, 10), '&add=1')
   await refresh()
 
-  const overdue = await group('overdue')
-  check('follow-ups: overdue counts only open inquiries (7; the resolved one is left out)', overdue.count === '7' && !overdue.names.includes('Sample Person 10'), overdue)
-  check('follow-ups: overdue shows the oldest 5, oldest first', overdue.names.length === 5 && overdue.names[0] === 'Ana Sample', overdue.names)
-  check('follow-ups: "and 2 more" points to Inquiry Management', overdue.more.startsWith('and 2 more'), overdue.more)
-  check('follow-ups: overdue time says how late it is', /^2 days overdue · was /.test(overdue.when[0] ?? ''), overdue.when[0])
-  check('follow-ups: the follow-up note is shown', await js(`document.querySelector('.adm-dash-fu-g[data-group=overdue] .note')?.textContent === 'Call back about the sink'`))
-  const today = await group('today')
-  check('follow-ups: due today has the one for today, with its time', today.count === '1' && today.names[0] === 'Ben Sample' && /^Today · /.test(today.when[0] ?? ''), today)
-  const upcoming = await group('upcoming')
-  check('follow-ups: next 7 days has the one in 3 days, not the one in 9', upcoming.count === '1' && upcoming.names[0] === 'Dina Sample', upcoming)
-  check('follow-ups: each item links to its inquiry', overdue.links[0] === `/admin/inquiries/${anaId}` && today.links[0] === `/admin/inquiries/${benId}`, [overdue.links[0], today.links[0]])
+  att = await attention()
+  check('needs attention: new inquiries counted (8)', att.flags.find((f) => f.key === 'new')?.n === '8', att.flags)
+  check('reminders: overdue and today together, open inquiries only ("8 reminders due"; the resolved one left out)', att.due?.label === '8 reminders due' && !att.due.names.includes('Sample Person 10'), att.due)
+  check('reminders: at most 5 shown, oldest first, then "and 3 more"', att.due.names.length === 5 && att.due.names[0] === 'Ana Sample' && att.due.more === 'and 3 more', att.due)
+  check('reminders: an overdue one says how late it is', att.due.groups[0] === 'overdue' && /^2 days overdue · was /.test(att.due.when[0] ?? ''), att.due.when[0])
+  check('reminders: the reminder note is shown', att.due.notes.includes('Call back about the sink'), att.due.notes)
+  check('reminders: each item links to its inquiry', att.due.links[0] === `/admin/inquiries/${anaId}`, att.due.links[0])
+  check('coming up: the one in 3 days, not the one in 9', att.upcoming?.names.length === 1 && att.upcoming.names[0] === 'Dina Sample' && att.upcoming.label === 'Coming up · next 7 days', att.upcoming)
 
-  check('inquiry overview: counts by status', (await overviewValue('Total')) === '11' && (await overviewValue('Resolved')) === '1' && (await overviewValue('Waiting')) === '1', [await overviewValue('Total'), await overviewValue('Resolved')])
+  const openInq = await stat('open-inquiries')
   const active = await stat('active-projects')
   const completed = await stat('completed-projects')
   const customers = await stat('customers')
-  check('projects: active = Planning + Ongoing + On hold', active?.value === '2' && active.small === 'Planning 1 · Ongoing 1 · On hold 0', active)
-  check('projects: completed counted on its own', completed?.value === '1' && completed.small === '3 projects in all', completed)
-  check('customers: active count with the archived ones beside it', customers?.value === '3' && customers.small === 'Active · 1 archived', customers)
+  check('figures: open inquiries = new + in progress + waiting, with the total beside it', openInq?.value === '10' && openInq.small === '11 in all' && openInq.href === '/admin/inquiries', openInq)
+  check('figures: active projects = Planning + Ongoing + On hold', active?.value === '2' && active.small === 'Planning 1 · Ongoing 1 · On hold 0', active)
+  check('figures: completed projects on their own', completed?.value === '1' && completed.small === '3 projects in all', completed)
+  check('figures: active customers with the archived ones beside them', customers?.value === '3' && customers.small === '1 archived', customers)
   const inquiriesShown = await recentNames('recent-inquiries-heading')
-  check('recent inquiries: at most 5', inquiriesShown.length === 5, inquiriesShown)
+  check('latest inquiries: at most 5', inquiriesShown.length === 5, inquiriesShown)
+  check('latest inquiries: three states only on the badges', await js(`[...document.getElementById('recent-inquiries-heading').closest('section').querySelectorAll('[data-inquiry-state]')].every((b) => ['new', 'in_progress', 'closed'].includes(b.dataset.inquiryState))`))
   const projectsShown = await recentNames('recent-projects-heading')
   check('recent projects: shown with type and "Updated"', projectsShown.length >= 1 && projectsShown.length <= 5 && (await has('Updated ')), projectsShown)
   check('desktop: no sideways scrolling', await noOverflow())
   await shot('dashboard-1440-admin')
 
   // ---- Links ----
-  await js(`document.querySelector('.adm-dash-fu-g[data-group=overdue] .adm-dash-list a').click()`)
-  check('link: an overdue item opens that inquiry', await waitFor(`location.pathname === ${q(`/admin/inquiries/${anaId}`)}`))
+  await js(`document.querySelector('[data-attention=due] .adm-dash-list a').click()`)
+  check('link: a reminder opens that inquiry', await waitFor(`location.pathname === ${q(`/admin/inquiries/${anaId}`)}`))
+  await go('/admin'); await settled()
+  await js(`document.querySelector('.adm-dash-flag[data-attention=new]').click()`)
+  check('link: the new-inquiries flag opens Inquiry Management', await waitFor(`location.pathname === '/admin/inquiries'`))
   await go('/admin'); await settled()
   await js(`document.querySelector('[data-stat=active-projects]').click()`)
   check('link: Active projects opens Project Management', await waitFor(`location.pathname === '/admin/projects'`))
@@ -166,44 +188,47 @@ try {
   await js(`document.querySelector('[data-stat=customers]').click()`)
   check('link: Customers opens Customer Management', await waitFor(`location.pathname === '/admin/customers'`))
   await go('/admin'); await settled()
+  check('today\'s reminder is still there after moving around', (await attention()).due?.label === '8 reminders due' && benId)
 
   // ---- One part fails, the others stay ----
   await hook(ON, '/__test/inquiries-fail-next?path=/api/admin/inquiries/follow-ups')
   await refresh()
-  const fuSection = `document.getElementById('followups-heading').closest('section')`
-  check('failure: follow-ups show their own error and "Try again"', await js(`Boolean(${fuSection}.querySelector('[role=alert]')) && [...${fuSection}.querySelectorAll('button')].some((b) => b.textContent === 'Try again')`))
-  check('failure: the other parts still show', (await overviewValue('Total')) === '11' && (await stat('active-projects'))?.value === '2' && (await stat('customers'))?.value === '3')
-  await js(`[...${fuSection}.querySelectorAll('button')].find((b) => b.textContent === 'Try again').click()`)
+  att = await attention()
+  check('failure: reminders show their own error and "Try again"', att.alerts === 1 && await js(`[...document.querySelector('.adm-dash-attn').querySelectorAll('button')].some((b) => b.textContent === 'Try again')`), att)
+  check('failure: the other parts still show', att.flags.find((f) => f.key === 'new')?.n === '8' && (await stat('open-inquiries'))?.value === '10' && (await stat('active-projects'))?.value === '2' && (await stat('customers'))?.value === '3')
+  await js(`[...document.querySelector('.adm-dash-attn').querySelectorAll('button')].find((b) => b.textContent === 'Try again').click()`)
   await sleep(150); await settled()
-  check('failure: "Try again" brings the follow-ups back', (await group('overdue'))?.count === '7')
+  check('failure: "Try again" brings the reminders back', (await attention()).due?.label === '8 reminders due')
   await hook(ON, '/__test/projects-fail-next')
   await refresh()
-  const bizSection = `document.getElementById('business-heading').closest('section')`
-  check('failure: a projects error shows once, customers still show', await js(`${bizSection}.querySelectorAll('[role=alert]').length === 1`) && !(await stat('active-projects')) && (await stat('customers'))?.value === '3' && !(await js(`Boolean(document.getElementById('recent-projects-heading'))`)))
+  const figSection = `document.getElementById('figures-heading').closest('section')`
+  check('failure: a projects error shows once, customers still show', await js(`${figSection}.querySelectorAll('[role=alert]').length === 1`) && !(await stat('active-projects')) && (await stat('customers'))?.value === '3' && !(await js(`Boolean(document.getElementById('recent-projects-heading'))`)))
   await refresh()
   check('failure: Refresh brings the projects back', (await stat('active-projects'))?.value === '2' && (await js(`Boolean(document.getElementById('recent-projects-heading'))`)))
 
   // ---- Phone width ----
   await phone(); await sleep(300)
   check('phone: no sideways scrolling', await noOverflow())
-  check('phone: follow-up groups stack in one column', await js(`getComputedStyle(document.querySelector('.adm-dash-fu')).gridTemplateColumns.split(' ').length === 1`))
+  check('phone: figures two to a row, the two lists in one column',
+    await js(`getComputedStyle(document.querySelector('.adm-figs')).gridTemplateColumns.split(' ').length === 2 && getComputedStyle(document.querySelector('.adm-dash-recents')).gridTemplateColumns.split(' ').length === 1`),
+    await js(`[getComputedStyle(document.querySelector('.adm-figs')).gridTemplateColumns, getComputedStyle(document.querySelector('.adm-dash-recents')).gridTemplateColumns]`))
   await shot('dashboard-390-admin')
   await desktop()
 
   // ================= Staff with inquiry rights =================
   await login(ON, 'inquiries@example.com')
   await settled()
-  check('inquiry staff: sees follow-ups and customers', (await group('overdue'))?.count === '7' && (await stat('customers'))?.value === '3')
+  check('inquiry staff: sees what needs attention and the customers', (await attention())?.due?.label === '8 reminders due' && (await stat('customers'))?.value === '3')
+  check('inquiry staff: the page does not ask for received emails (administrators only)', (await requested('/^\\/api\\/admin\\/received-emails/')).length === 0)
 
   // ================= Staff without inquiry rights =================
   await login(ON, 'viewer@example.com')
   await settled()
-  check('viewer: no follow-ups, inquiry overview, recent inquiries or customers',
-    !(await js(`Boolean(document.querySelector('.adm-dash-fu, .adm-stats, #recent-inquiries-heading, [data-stat=customers]'))`)))
-  check('viewer: a short note says who sees inquiries', await has('Inquiries, follow-ups and customers are shown to administrators and staff with inquiry-management access.'))
+  check('viewer: no attention list, inquiry figure, latest inquiries or customers',
+    !(await js(`Boolean(document.querySelector('.adm-dash-attn, [data-stat=open-inquiries], #recent-inquiries-heading, [data-stat=customers]'))`)))
+  check('viewer: a short note says who sees inquiries', await has('Inquiries and customers are shown to administrators and staff with inquiry access.'))
   check('viewer: projects are shown', (await stat('active-projects'))?.value === '2' && (await js(`Boolean(document.getElementById('recent-projects-heading'))`)))
-  check('viewer: the page asks nothing about inquiries or customers', (await requested('/^\\/api\\/admin\\/(inquiries|customers)/')).length === 0, await requested('/^\\/api\\/admin\\/(inquiries|customers)/'))
-  check('viewer: no "Open Inquiry Management" button', !(await has('Open Inquiry Management')))
+  check('viewer: the page asks nothing about inquiries, customers or received emails', (await requested('/^\\/api\\/admin\\/(inquiries|customers|received-emails)/')).length === 0, await requested('/^\\/api\\/admin\\/(inquiries|customers|received-emails)/'))
   await shot('dashboard-1440-viewer')
   await phone(); await sleep(300)
   check('viewer phone: no sideways scrolling', await noOverflow())
@@ -212,8 +237,9 @@ try {
   // ================= Projects and Customers switched off =================
   await login(OFF, 'admin@example.com')
   await settled()
-  check('off: no projects or customers part, no error', !(await js(`Boolean(document.querySelector('#business-heading, #recent-projects-heading, [role=alert]'))`)))
-  check('off: follow-ups and recent inquiries still show', Boolean(await group('overdue')) && (await recentNames('recent-inquiries-heading')).length === 3)
+  check('off: no projects or customers figures, no error', !(await js(`Boolean(document.querySelector('[data-stat=active-projects], [data-stat=completed-projects], [data-stat=customers], #recent-projects-heading, [role=alert]'))`)))
+  check('off: what needs attention, the open inquiries and the latest inquiries still show',
+    (await attention())?.flags[0]?.n === '3' && (await stat('open-inquiries'))?.value === '3' && (await recentNames('recent-inquiries-heading')).length === 3)
   await shot('dashboard-1440-off')
 } catch (error) {
   problems.push(`driver: ${error.message}`)

@@ -123,9 +123,27 @@ export function createPublicInquiriesRouter({
   rateLimitWindowMs = 15 * 60 * 1000,
   rateLimitMax = 5,
   logger = console,
+  // Optional: called after an inquiry was saved (the email worker's wake), so
+  // the confirmation goes out at once instead of at the next regular run.
+  onInquirySaved = null,
 }) {
   if (typeof submitPublicInquiry !== 'function') {
     throw new TypeError('submitPublicInquiry must be a function.');
+  }
+  if (onInquirySaved !== null && typeof onInquirySaved !== 'function') {
+    throw new TypeError('onInquirySaved must be a function.');
+  }
+
+  // After the answer was sent; never delays it, never fails the request.
+  function afterSaved() {
+    if (!onInquirySaved) {
+      return;
+    }
+    setImmediate(() => {
+      Promise.resolve()
+        .then(() => onInquirySaved())
+        .catch(() => logger.error('Inquiry email wake-up failed.', { code: 'WAKE_FAILED' }));
+    });
   }
 
   const router = express.Router();
@@ -210,11 +228,14 @@ export function createPublicInquiriesRouter({
     }
 
     // The confirmation email is queued by the database in the same transaction
-    // and sent later by the background worker; it never delays this response.
-    return res.status(201).json({
+    // and sent by the background worker, woken right after this response; it
+    // never delays this response.
+    res.status(201).json({
       success: true,
       message: 'Your inquiry has been submitted.',
     });
+    afterSaved();
+    return undefined;
   });
 
   return router;

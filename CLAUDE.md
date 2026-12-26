@@ -111,7 +111,9 @@ one project record.
 - `src/styles/` design system: `site.css` (the public website; every rule
   sits under the wrapper class `bw-site`, see "Public website design") and
   `admin.css` (`adm-` classes); the admin's palette tokens in
-  `src/index.css`.
+  `src/index.css`; since 2026-12-26 `admin-dark.css` (the dark look of
+  the Dashboard, Inquiries, Projects, Customers, the sign-in page and the
+  sidebar; see "Admin pages made calm and dark").
 - `src/admin/` admin UI. Shared shell `AdminLayout.jsx` with the grouped
   sidebar from `dashboardNavigation.js`. Routes in `src/main.jsx`:
   `/admin/login`, `/admin/invite`, `/admin` (dashboard),
@@ -2382,11 +2384,15 @@ Details: `PROJECT_STATUS.md`, "Customers (Migration 1)".
 Details: `PROJECT_STATUS.md`, "Dashboard (roadmap Phase 9)".
 
 - `/admin` (`src/admin/AdminDashboard.jsx`, logic in
-  `src/admin/dashboard.js`): follow-ups (overdue, due today, next 7
-  days; open inquiries only; 5 per group with "and N more"), inquiry
-  counts, active projects (Planning + Ongoing + On hold) and completed
-  projects, active customers (archived beside it), 5 recent inquiries
-  and 5 recent projects. Read only, no charts, no database change.
+  `src/admin/dashboard.js`; reworked 2026-12-26, see "Admin pages made
+  calm and dark"): "Needs attention" (new inquiries to start, received
+  emails to review for administrators, reminders due = overdue + today,
+  5 shown with "and N more"; "Coming up · next 7 days" only when there
+  is one; one quiet line when nothing is due), four figures (open
+  inquiries with the total, active projects = Planning + Ongoing + On
+  hold, completed projects, active customers with the archived ones),
+  the 5 latest inquiries and the 5 recently updated projects. Read only,
+  no charts, no database change.
 - Inquiry and customer parts only for administrators and staff with
   inquiry rights (the backend decides; the page does not ask
   otherwise); projects for every active staff member; a switched-off
@@ -2641,6 +2647,64 @@ pictures and words (W6)".
   asks; descriptions of further services are the owner's or the
   company's words, never invented claims.
 
+## Admin pages made calm and dark (2026-12-26) — built and tested on this PC; committed on `arvin`, not pushed
+
+Details: `PROJECT_STATUS.md`, "Admin pages made calm and dark …";
+decisions: `PROJECT_DECISIONS.md`, "Admin pages made calm and dark:
+decisions of 2026-12-26".
+
+- **Scope (owner's brief):** Dashboard, Inquiry Management, Project
+  Management, Customer Management and the sign-in page only. **Never
+  restyle or change the content of Website Management or Settings**
+  without the owner asking; the owner approved restyling the shared frame
+  (sidebar, background) around every admin page.
+- **How it is built:** `src/styles/admin-dark.css` (imported after
+  `admin.css`). A rule for an existing admin class starts with
+  `.adm-app.is-dark` (or `.adm-login.is-dark`, `.adm-center.is-dark`);
+  only the sidebar frame rules and the classes that only the new pages
+  render (`adm-hello`, `adm-dash-*`, `adm-fig*`, `adm-ist`, `adm-quoted`,
+  `adm-reply-to`, `adm-notes-sect`, `adm-files-sect`) are written
+  without it. `usesDarkLook(pathname)` in `src/admin/dashboardNavigation.js`
+  decides: `/admin`, `/admin/inquiries…`, `/admin/projects…`,
+  `/admin/customers…`. The colour tokens are switched on
+  `.adm-app.is-dark > .adm-main` only. A responsive layout rule of
+  `admin.css` that a dark rule overrides must be repeated in the dark
+  file's own media blocks (the dark rules win at every width). Before
+  changing the frame rules, check that none reaches the content of a
+  Website Management or Settings page.
+- **Inquiry states, display only:** New; In progress = `in_progress` +
+  `waiting`; Closed = `resolved` + `archived` (`inquiryStates`,
+  `inquiryStatusForState` in `src/admin/inquiryList.js`;
+  `InquiryStateBadge.jsx`). Picking the state an inquiry is already in
+  saves nothing; In progress saves `in_progress`, Closed saves
+  `resolved`. The list opens on Open; the backend list accepts
+  `status=open|closed` besides the five stored values. **The shared
+  `StatusBadge` and `formatInquiryStatus` stay as they are** (Website
+  Management, Staff and Settings use them). Changing stored status
+  values is a database change: owner's approval.
+- **Received emails:** `src/admin/emailQuotes.js` shows only the new
+  part of a received email, "Show full email" one click away; when in
+  doubt the whole email (a forward, answers between quoted lines, also
+  inside Gmail's quote box, anything after a quote; Yahoo and
+  Thunderbird quotes are never trimmed). Limit: Outlook's reply header
+  starts a quote that runs to the end, so an answer typed inside it is
+  seen only with "Show full email". Display only: never change a stored
+  email.
+- **Sign-in:** `backend/middleware/authServiceFailure.js`: an
+  unreachable Supabase (status 0 or 5xx) gets one retry after 300 ms and
+  then 503; a refusal stays 401. Never map a service failure to 401
+  again: the page then signs the person out ("about two errors before
+  signing in" on this PC's unsteady connection).
+- **Confirmations (Resend):** the sender is woken right after a saved
+  inquiry (`wake()`), besides its 60 s round.
+- **Browser checks:** `drive-dashboard.mjs` (rewritten),
+  `drive-inquiries.mjs` (new: views, three states, quoted replies; port
+  9349); the fake API (`mock-customers.mjs`) filters the list by
+  status, search, category and assignee, saves a status, and has a
+  sample email conversation on Dina Sample's inquiry (six entries: the
+  form, a staff reply, a trimmed plain-text and a trimmed Gmail reply,
+  and two replies with answers between quotes that stay whole).
+
 ## Security requirements
 
 Always validate input on the backend, enforce auth and permissions, keep
@@ -2658,9 +2722,13 @@ is the owner's approved "round 27" design** ("yes this is the one, build
 it"): neutral charcoal grounds, Braunwork's dusty rose-clay as the brand
 colour, a touch of muted gold for the smallest things (labels, fine
 lines), Marcellus headings, Manrope body. Details: `PROJECT_STATUS.md`,
-"Public website rebuilt in the approved dark design". The admin pages keep
-the earlier warm ivory and bronze look ("Contemporary Luxury", approved
-2026-11-27; previews and the A/B/C concepts in `docs/design-concepts/`).
+"Public website rebuilt in the approved dark design". Since 2026-12-26 the
+Dashboard, Inquiry Management, Project Management, Customer Management,
+the sign-in page and the sidebar of every admin page use this dark look
+too (see "Admin pages made calm and dark"); the content of Website
+Management and Settings keeps the earlier warm ivory and bronze look
+("Contemporary Luxury", approved 2026-11-27; previews and the A/B/C
+concepts in `docs/design-concepts/`).
 - The owner's standing wishes (2026-12-23): no gradients as decoration
   ("looks ai made"; a dark veil that keeps text readable over a photo is
   fine), no brown grounds and no orange-leaning clay, quiet motion, little

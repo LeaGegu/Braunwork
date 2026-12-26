@@ -1,6 +1,16 @@
+import {
+  isAuthServiceFailure,
+  isDatabaseServiceFailure,
+  withOneRetry,
+} from './authServiceFailure.js';
+
 const unauthorizedResponse = {
   success: false,
   message: 'A valid Bearer access token is required.',
+};
+const serviceUnavailableResponse = {
+  success: false,
+  message: 'Sign-in could not be checked right now. Please try again.',
 };
 
 async function authenticateUser(req, res) {
@@ -16,10 +26,20 @@ async function authenticateUser(req, res) {
 
   let user;
   try {
-    const { data, error } = await req.app.locals.supabase.auth.getUser(accessToken);
-    user = error ? null : data.user;
+    const { data, error } = await withOneRetry(
+      () => req.app.locals.supabase.auth.getUser(accessToken),
+      (attempt) => isAuthServiceFailure(attempt?.error),
+    );
+    // Not reaching Supabase says nothing about the token: answer 503, so the
+    // page offers "try again" instead of signing the person out. Nothing is
+    // let through either way.
+    if (isAuthServiceFailure(error)) {
+      res.status(503).json(serviceUnavailableResponse);
+      return false;
+    }
+    user = error ? null : data?.user;
   } catch {
-    res.status(401).json(unauthorizedResponse);
+    res.status(503).json(serviceUnavailableResponse);
     return false;
   }
 
@@ -48,12 +68,15 @@ export async function requireAuth(req, res, next) {
   try {
     const authenticatedSupabase =
       req.app.locals.createAuthenticatedSupabaseClient(req.accessToken);
-    const { data, error } = await authenticatedSupabase
-      .from('staff_profiles')
-      .select('id, full_name, role, can_manage_inquiries, is_active')
-      .eq('id', req.user.id)
-      .eq('is_active', true)
-      .maybeSingle();
+    const { data, error } = await withOneRetry(
+      () => authenticatedSupabase
+        .from('staff_profiles')
+        .select('id, full_name, role, can_manage_inquiries, is_active')
+        .eq('id', req.user.id)
+        .eq('is_active', true)
+        .maybeSingle(),
+      isDatabaseServiceFailure,
+    );
 
     if (error) {
       return res.status(503).json({

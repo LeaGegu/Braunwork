@@ -34,7 +34,12 @@ function ReceivedEmailsPanel({ request }) {
     return () => clearTimeout(timer)
   }, [load])
 
-  if (state.loading || !state.enabled) {
+  // Nothing waiting and nothing to report: no box at all.
+  if (
+    state.loading ||
+    !state.enabled ||
+    (state.emails.length === 0 && !state.error && !notice && !actionError)
+  ) {
     return null
   }
 
@@ -73,14 +78,13 @@ function ReceivedEmailsPanel({ request }) {
         <small>
           {state.emails.length === 0
             ? 'Nothing waiting.'
-            : `${state.emails.length} waiting · administrators only`}
+            : `${state.emails.length} waiting`}
         </small>
       </div>
       <div className="adm-held-body">
         <p className="adm-help">
-          Customer replies are added to their inquiry automatically when the
-          sender is known and verified. Anything else waits here: attach it
-          to the right inquiry, or reject it.
+          Emails from an unknown or unverified sender wait here. Attach each
+          to its inquiry, or reject it.
         </p>
         {state.error && <p className="adm-alert is-error" role="alert">{state.error}</p>}
         {actionError && <p className="adm-alert is-error" role="alert">{actionError}</p>}

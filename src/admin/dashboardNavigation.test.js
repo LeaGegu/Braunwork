@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   getDashboardNavigation,
   getDashboardNavigationGroups,
+  usesDarkLook,
 } from './dashboardNavigation.js'
 
 test('admin navigation includes all six tabs in order', () => {
@@ -106,4 +107,13 @@ test('staff with inquiry permission can access the inquiry workspace', () => {
     'Project Management',
     'Website Management',
   ])
+})
+
+test('only the Dashboard, Inquiries, Projects and Customers use the dark look', () => {
+  for (const path of ['/admin', '/admin/', '/admin/inquiries', '/admin/inquiries/abc', '/admin/projects', '/admin/projects/new', '/admin/customers/x/']) {
+    assert.equal(usesDarkLook(path), true, path)
+  }
+  for (const path of ['/admin/website', '/admin/settings', '/admin/settings/team', '/admin/staff', '/admin/login', '/admin/inquiries-old', '/admin/projectsx', '/', '', undefined]) {
+    assert.equal(usesDarkLook(path), false, String(path))
+  }
 })

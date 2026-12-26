@@ -169,7 +169,7 @@ function InquiryCustomerCard({ inquiryId, request }) {
 
   return (
     <div className="adm-card adm-cu-card">
-      <h2>Customer <small>Staff confirm every link</small></h2>
+      <h2>Customer</h2>
       {notice && <p className="adm-cu-ok" role="status">{notice}</p>}
       {failure && <p className="err" role="alert">{failure}</p>}
 

@@ -364,3 +364,33 @@ test('converts an empty optional phone value to null', async () => {
   });
   assert.equal(receivedArguments.p_phone, null);
 });
+
+test('wakes the email worker after a saved inquiry, after the answer, and never fails the request', async () => {
+  const adminClient = { async rpc() { return createdResult; } };
+  const submitPublicInquiry = createPublicInquirySubmitter(adminClient);
+  let wakes = 0;
+  await withServer({ submitPublicInquiry, onInquirySaved: () => { wakes += 1; } }, async (url) => {
+    const response = await postJson(url, validInquiry);
+    assert.equal(response.status, 201);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(wakes, 1);
+  });
+  await withServer({ submitPublicInquiry, onInquirySaved: () => { throw new Error('private'); } }, async (url) => {
+    const response = await postJson(url, validInquiry);
+    assert.equal(response.status, 201);
+    assert.equal((await response.text()).includes('private'), false);
+  });
+});
+
+test('does not wake the email worker when nothing was saved', async () => {
+  let wakes = 0;
+  const failing = createPublicInquirySubmitter({ async rpc() { return { data: null, error: { code: 'XX000' } }; } });
+  await withServer({ submitPublicInquiry: failing, onInquirySaved: () => { wakes += 1; } }, async (url) => {
+    const response = await postJson(url, validInquiry);
+    assert.equal(response.status, 503);
+    const invalid = await postJson(url, { ...validInquiry, email: 'not-an-email' });
+    assert.equal(invalid.status, 400);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(wakes, 0);
+  });
+});

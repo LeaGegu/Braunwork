@@ -477,3 +477,49 @@ test('poller: a failure that goes on is logged again hourly, and recovery is log
   await poller.runOnce();
   assert.equal(errors.length, 3);
 });
+
+test('worker: wake() runs at once instead of at the next regular run, and never twice at once', async () => {
+  const { store, calls } = fakeStore({ confirmationJobs: [] });
+  const resend = fakeResend(async () => 'em_w');
+  const worker = createResendOutboundWorker({ settings: settings(), store, resend, logger: quiet });
+  assert.equal(worker.wake(), false, 'a stopped worker does not wake');
+  worker.start({ intervalMs: 3_600_000 });
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const claimsAfterStart = calls.filter((c) => c.name === 'claimConfirmations').length;
+    assert.equal(claimsAfterStart, 1, 'the first run happens at start');
+    // A new inquiry was saved: without wake() it would wait an hour here.
+    assert.equal(worker.wake(), true);
+    assert.equal(worker.wake(), true, 'a second wake before the run changes nothing');
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.equal(calls.filter((c) => c.name === 'claimConfirmations').length, 2);
+  } finally {
+    worker.stop();
+  }
+});
+
+test('worker: a wake during a run asks for exactly one more run right after it', async () => {
+  let release;
+  let claims = 0;
+  const { store } = fakeStore();
+  store.claimConfirmations = async () => {
+    claims += 1;
+    if (claims === 1) {
+      await new Promise((resolve) => { release = resolve; });
+    }
+    return [];
+  };
+  const worker = createResendOutboundWorker({ settings: settings(), store, resend: fakeResend(async () => 'x'), logger: quiet });
+  worker.start({ intervalMs: 3_600_000 });
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(claims, 1);
+    assert.equal(worker.wake(), true);
+    assert.equal(worker.wake(), true);
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.equal(claims, 2, 'one more run, not one per wake');
+  } finally {
+    worker.stop();
+  }
+});

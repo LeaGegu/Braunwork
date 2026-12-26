@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import logo from '../assets/brand/braunwork-logo.png'
+import logo from '../assets/brand/braunwork-logo-on-dark.png'
 import Icon from '../components/Icon.jsx'
-import PlanLines from '../components/PlanLines.jsx'
 import { useAuth } from '../auth/useAuth.js'
 import { Avatar } from './AdminUi.jsx'
-import { getDashboardNavigationGroups } from './dashboardNavigation.js'
+import { getDashboardNavigationGroups, usesDarkLook } from './dashboardNavigation.js'
 
 function AdminLayout({ children }) {
   const { user, staffProfile, logout } = useAuth()
@@ -22,6 +21,7 @@ function AdminLayout({ children }) {
     staffProfile.can_manage_inquiries,
   )
   const hasPlanned = groups.some((group) => group.items.some((item) => item.planned))
+  const isDark = usesDarkLook(location.pathname)
 
   const handleLogout = async () => {
     if (isLoggingOut) {
@@ -42,9 +42,8 @@ function AdminLayout({ children }) {
   const closeMenu = () => setMenuOpen(false)
 
   return (
-    <div className={`adm-app ${menuOpen ? 'is-menu-open' : ''}`}>
+    <div className={`adm-app ${isDark ? 'is-dark' : ''} ${menuOpen ? 'is-menu-open' : ''}`}>
       <aside className="adm-side">
-        <PlanLines className="adm-side-plan" />
         <div className="adm-brandrow">
           <Link
             aria-label="Braunwork admin dashboard"
@@ -68,7 +67,6 @@ function AdminLayout({ children }) {
         </div>
 
         <div className="adm-side-panel" id="adm-navigation-panel">
-          <p className="adm-ws">Admin workspace</p>
           <nav aria-label="Admin navigation">
             {groups.map((group) => (
               <div key={group.label}>

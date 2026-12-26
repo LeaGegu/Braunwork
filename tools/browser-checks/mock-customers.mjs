@@ -19,6 +19,20 @@ export function createCustomersMock({ enabled, profiles, projects, addProject, p
     { id: '30000000-0000-4000-8000-000000000003', name: 'Dina Sample', email: 'dina.sample@example.com', phone: '', category: 'Renovation', subject: 'Sample renovation inquiry', message: 'Sample message about a renovation.' },
   ].map((row) => ({ ...row, status: 'new', created_at: now(), updated_at: now(), assigned_to: null, assigned_to_name: null, follow_up_at: null, follow_up_note: null, customer_id: null }))
 
+  // A short email conversation on Dina Sample's inquiry, as the backend
+  // returns it: a staff reply, then three answers from the customer. Mail
+  // programs quote the earlier email under an answer; the page shows only
+  // the new part when the quote is recognised for certain.
+  const conversation = new Map([[inquiries[2].id, [
+    { id: '31000000-0000-4000-8000-000000000001', message_type: 'outbound', sender_id: 'a0000000-0000-4000-8000-000000000005', body: 'Hello Dina,\nThank you for your message. Could we visit on Saturday morning?', html_body: null, sender_email: null, recipient_email: 'dina.sample@example.com', subject: 'Re: Sample renovation inquiry', received_at: null, created_at: '2026-12-02T02:00:00.000Z', delivery: { status: 'delivered' } },
+    { id: '31000000-0000-4000-8000-000000000002', message_type: 'inbound', sender_id: null, body: 'Saturday works for us. See you at nine.\n\nOn Wed, 2 Dec 2026 at 10:00, Braunwork Builders Corporation <inquiries@example.com> wrote:\n> Hello Dina,\n> Thank you for your message. Could we visit on Saturday morning?\n> Old quoted line', html_body: null, sender_email: 'dina.sample@example.com', recipient_email: 'reply@example.com', subject: 'Re: Sample renovation inquiry', received_at: '2026-12-02T03:00:00.000Z', created_at: '2026-12-02T03:00:05.000Z' },
+    { id: '31000000-0000-4000-8000-000000000003', message_type: 'inbound', sender_id: null, body: 'One more thing: the kitchen wall is load-bearing.', html_body: '<div dir="ltr">One more thing: the kitchen wall is load-bearing.</div><br><div class="gmail_quote"><div class="gmail_attr">On Wed, 2 Dec 2026 at 10:00 Braunwork wrote:</div><blockquote class="gmail_quote">Hello Dina, Old quoted HTML line</blockquote></div>', sender_email: 'dina.sample@example.com', recipient_email: 'reply@example.com', subject: 'Re: Sample renovation inquiry', received_at: '2026-12-02T04:00:00.000Z', created_at: '2026-12-02T04:00:05.000Z' },
+    { id: '31000000-0000-4000-8000-000000000004', message_type: 'inbound', sender_id: null, body: 'Answers below.\n\n> Could we visit on Saturday morning?\nYes, after nine.\n> Old quoted question', html_body: null, sender_email: 'dina.sample@example.com', recipient_email: 'reply@example.com', subject: 'Re: Sample renovation inquiry', received_at: '2026-12-02T05:00:00.000Z', created_at: '2026-12-02T05:00:05.000Z' },
+    { id: '31000000-0000-4000-8000-000000000005', message_type: 'inbound', sender_id: null, body: 'Answers below.', html_body: '<div dir="ltr">Answers below.</div><br><div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">On Wed, 2 Dec 2026 at 10:00 Braunwork wrote:<br></div><blockquote class="gmail_quote">Gmail quoted question one</blockquote><div>Yes, the side gate is open after nine.</div><blockquote class="gmail_quote">Gmail quoted question two</blockquote></div>', sender_email: 'dina.sample@example.com', recipient_email: 'reply@example.com', subject: 'Re: Sample renovation inquiry', received_at: '2026-12-02T06:00:00.000Z', created_at: '2026-12-02T06:00:05.000Z' },
+  ]]])
+  const inquiryStatusList = ['new', 'in_progress', 'waiting', 'resolved', 'archived']
+  const inquiryGroups = { open: ['new', 'in_progress', 'waiting'], closed: ['resolved', 'archived'] }
+
   const customers = []
   const contacts = []
   const links = new Map() // project id -> { customer_id, source_inquiry_id, updated_at }
@@ -108,7 +122,7 @@ export function createCustomersMock({ enabled, profiles, projects, addProject, p
   }
 
   // ---- Inquiries (enough for the inquiry page) ----
-  function inquiriesApi(req, res, url, me) {
+  async function inquiriesApi(req, res, url, me) {
     const p = url.pathname
     if (!accessOf(me).canManage) return fail(res, 403, 'Inquiry access is required.')
     if (failNextInquiry && p === failNextInquiry) { failNextInquiry = ''; return fail(res, 503, 'Database unavailable.') }
@@ -136,16 +150,42 @@ export function createCustomersMock({ enabled, profiles, projects, addProject, p
     if (p === '/api/admin/inquiries/assignees') {
       return send(res, 200, { success: true, data: Object.values(profiles).filter((pr) => pr.is_active && (pr.role === 'admin' || pr.can_manage_inquiries)).map((pr) => ({ id: pr.id, full_name: pr.full_name })) })
     }
+    // The list, following backend/routes/inquiries.js: status is a stored
+    // status or a group ("open", "closed"); search, category and assignee
+    // narrow it further; newest first.
     if (p === '/api/admin/inquiries') {
-      const data = inquiries.map(({ customer_id, message, ...row }) => { void customer_id; void message; return row })
+      const status = url.searchParams.get('status') ?? ''
+      if (status && !inquiryStatusList.includes(status) && !inquiryGroups[status]) return fail(res, 400, 'Invalid inquiry query parameters.')
+      const statuses = inquiryGroups[status] ?? (status ? [status] : null)
+      const q = (url.searchParams.get('search') ?? '').trim().toLowerCase()
+      const category = url.searchParams.get('category') ?? ''
+      const assigned = url.searchParams.get('assigned_to') ?? ''
+      const data = inquiries
+        .filter((row) => !statuses || statuses.includes(row.status))
+        .filter((row) => !q || [row.name, row.email, row.subject].some((v) => String(v ?? '').toLowerCase().includes(q)))
+        .filter((row) => !category || row.category === category)
+        .filter((row) => !assigned || (assigned === 'unassigned' ? !row.assigned_to : row.assigned_to === assigned))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .map(({ customer_id, message, ...row }) => { void customer_id; void message; return row })
       return send(res, 200, { success: true, data, pagination: { page: 1, limit: 20, total: data.length, totalPages: 1 } })
+    }
+    const statusPath = /^\/api\/admin\/inquiries\/([0-9a-f-]{36})\/status$/.exec(p)
+    if (statusPath && req.method === 'PATCH') {
+      const target = inquiries.find((item) => item.id === statusPath[1])
+      if (!target) return fail(res, 404, 'Inquiry not found.')
+      const body = await readBody(req)
+      if (!inquiryStatusList.includes(body.status)) return fail(res, 400, 'Invalid status.')
+      Object.assign(target, { status: body.status, updated_at: now() })
+      const { customer_id, ...inquiry } = target
+      void customer_id
+      return send(res, 200, { success: true, inquiry })
     }
     const one = /^\/api\/admin\/inquiries\/([0-9a-f-]{36})$/.exec(p)
     const row = one && inquiries.find((item) => item.id === one[1])
     if (!row) return fail(res, 404, 'Inquiry not found.')
     const { customer_id, ...inquiry } = row
     void customer_id
-    return send(res, 200, { success: true, inquiry, messages: [], activities: [], confirmation: null })
+    return send(res, 200, { success: true, inquiry, messages: conversation.get(row.id) ?? [], activities: [], confirmation: null })
   }
 
   // ---- Customers ----

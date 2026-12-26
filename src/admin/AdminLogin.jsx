@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import logo from '../assets/brand/braunwork-logo.png'
-import PlanLines from '../components/PlanLines.jsx'
+import logo from '../assets/brand/braunwork-logo-on-dark.png'
 import { useAuth } from '../auth/useAuth.js'
 import { getAdminRedirect } from '../auth/protectedRoutePolicy.js'
 import PublishedPicture from './PublishedPicture.jsx'
@@ -59,7 +58,7 @@ function AdminLogin() {
 
   if (!initialized || isAuthenticated) {
     return (
-      <main aria-busy="true" className="adm-center">
+      <main aria-busy="true" className="adm-center is-dark">
         <div className="adm-loading">
           <img alt="Braunwork — kitchen . closet . vanity" src={logo} />
           <p role="status">Checking your session…</p>
@@ -69,11 +68,10 @@ function AdminLogin() {
   }
 
   return (
-    <main className="adm-login">
+    <main className="adm-login is-dark">
       <aside className="adm-login-art">
         {/* The picture at the top of the website's About page. */}
         <PublishedPicture sampleClassName="adm-login-sample" section="about" />
-        <PlanLines />
         <div className="capt">
           <p className="adm-crumb">Braunwork staff workspace</p>
           <h2>
@@ -82,9 +80,6 @@ function AdminLogin() {
             Driven by systems.
           </h2>
           <p className="tag">Focused on quality</p>
-          <p className="sub">
-            A dedicated workspace for the people behind every project.
-          </p>
         </div>
       </aside>
 
@@ -97,7 +92,6 @@ function AdminLogin() {
           />
           <p className="adm-crumb">Secure workspace</p>
           <h1>Admin Portal</h1>
-          <p className="sub">Sign in to access your Braunwork account.</p>
 
           <form noValidate onSubmit={handleSubmit}>
             <div>

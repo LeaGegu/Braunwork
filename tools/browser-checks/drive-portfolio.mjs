@@ -159,7 +159,7 @@ try {
   // ================= Admin: prepare the public side =================
   await login(ON, 'admin@example.com')
   await openProject()
-  check('project page: tabs "Project · internal" and "Website · public", with a line on the two sides', (await tabText('Project')) === 'Project · internal' && (await tabText('Website')) === 'Website · public' && (await has('One project, two sides.')))
+  check('project page: tabs "Project · internal" and "Website · public"', (await tabText('Project')) === 'Project · internal' && (await tabText('Website')) === 'Website · public')
   check('project page: photos are described as internal unless chosen and published', await has('internal unless chosen and published on the Website tab'))
   await openWebsiteTab()
   check('website tab: starts as "Not published", private', (await websiteState()) === 'Not published' && (await has('This project is private.')))
@@ -886,9 +886,11 @@ try {
   await js(`document.querySelector('dialog.adm-ps-preview[open] .bw-pf-cover').click()`)
   await waitFor(`document.querySelector('dialog.adm-ps-preview dialog.bw-pf-viewer[open] .cl19')`, 8000)
   const photoBar = await js(viewerBar('dialog.adm-ps-preview dialog.bw-pf-viewer[open]'))
-  const ownBar = await js(`getComputedStyle(document.querySelector('dialog.adm-ps-preview[open] > .bar')).backgroundColor`)
-  check('photo preview: the photo viewer keeps the dark bar with a readable "Close"; the preview\'s own bar stays light',
-    photoBar.ratio >= 4.5 && photoBar.bgLight < 0.2 && ownBar === 'rgb(253, 248, 239)', [photoBar, ownBar])
+  // Since 2026-12-26 the Projects page is dark, and so is the preview's own
+  // bar (charcoal with light text); the viewer's bar is still its own.
+  const ownBar = await js(`(() => { const s = getComputedStyle(document.querySelector('dialog.adm-ps-preview[open] > .bar')); return [s.backgroundColor, s.color] })()`)
+  check('photo preview: the photo viewer keeps the dark bar with a readable "Close"; the preview\'s own bar is the dark page\'s, with light text',
+    photoBar.ratio >= 4.5 && photoBar.bgLight < 0.2 && ownBar[0] === 'rgb(26, 24, 23)' && ownBar[1] === 'rgb(244, 239, 232)', [photoBar, ownBar])
   await js(`document.querySelector('dialog.bw-pf-viewer[open] .cl19').click()`)
   await sleep(200)
   await clickDialog('Close preview')

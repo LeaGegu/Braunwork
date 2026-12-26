@@ -249,3 +249,56 @@ test('logout failure clears local state and reports that revocation is unconfirm
   assert.equal(client.hasSession(), false)
   assert.equal(client.getSnapshot().isAuthenticated, false)
 })
+
+test('login keeps the backend-verified sign-in when only the /me check gets no answer', async () => {
+  for (const meFailure of [
+    async () => { throw new TypeError('Failed to fetch') },
+    async () => currentUserResponse(503),
+    async () => currentUserResponse(502),
+  ]) {
+    const client = createAuthClient(async (path) =>
+      path.endsWith('/login') ? loginResponse() : meFailure(),
+    )
+    const result = await login(client)
+    assert.equal(result.isAuthenticated, true)
+    assert.deepEqual(result.staffProfile, staffProfile)
+    assert.equal(client.hasSession(), true)
+  }
+})
+
+test('login still refuses when /me says the session is not valid', async () => {
+  const client = createAuthClient(async (path) =>
+    path.endsWith('/login') ? loginResponse() : currentUserResponse(401),
+  )
+  await assert.rejects(login(client), { message: 'Your session has expired. Please sign in again.' })
+  assert.equal(client.hasSession(), false)
+})
+
+test('a sign-in the service could not answer is not reported as a wrong password', async () => {
+  for (const status of [500, 502, 503, 504]) {
+    const client = createAuthClient(async () => jsonResponse(status, { message: 'private' }))
+    await assert.rejects(login(client), {
+      message: 'Sign-in is temporarily unavailable. Please try again in a moment.',
+    })
+  }
+})
+
+test('a refresh that gets no answer keeps the session for the next try', async () => {
+  let refreshes = 0
+  const client = createAuthClient(async (path) => {
+    if (path.endsWith('/login')) return loginResponse()
+    if (path.endsWith('/refresh')) {
+      refreshes += 1
+      return jsonResponse(503, { message: 'private' })
+    }
+    if (path.endsWith('/private')) return currentUserResponse(401)
+    return currentUserResponse()
+  })
+  await login(client)
+  await assert.rejects(client.request('/api/private'), {
+    message: 'Unable to refresh your session right now.',
+  })
+  assert.equal(refreshes, 1)
+  assert.equal(client.hasSession(), true)
+  assert.equal(client.getSnapshot().isAuthenticated, true)
+})

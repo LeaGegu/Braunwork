@@ -6296,7 +6296,214 @@ are Claude Code's choices (`PROJECT_DECISIONS.md`, same title).
 
 - Not seen on a real phone, Safari or Firefox.
 
+## Admin pages made calm and dark; sign-in errors and slow confirmations fixed; replies shown without the quoted emails (2026-12-26) — built and tested on this PC; committed on `arvin`, not pushed
+
+The owner's brief of 2026-12-26 (night): errors before the admin sign-in
+works; confirmation emails that arrive late; staff replies that do not
+reach the customer; each email in an inquiry repeating the whole earlier
+conversation; fewer statuses and follow-up boxes; a cleaner Dashboard;
+the Dashboard, Inquiry Management, Project Management, Customer
+Management and the sign-in page redesigned like the public website;
+Website Management and Settings NOT to be touched. Asked about the shared
+frame, the owner chose "Yes, restyle the frame (Recommended)": the
+sidebar and background around every admin page are restyled, the content
+of Website Management and Settings is not. Details of the choices:
+`PROJECT_DECISIONS.md`, same title.
+
+### Sign-in errors: what was found
+
+- `POST /api/auth/login` answered every Supabase failure with 401
+  "Invalid email or password", also when Supabase could not be reached
+  (a network failure, status 0) or answered with a server error (5xx).
+- `requireAuth` answered a failed token check with 401 also when the
+  check itself could not reach Supabase; the page then cleared the
+  sign-in and said the session had expired. `/api/auth/refresh` did the
+  same for status 0.
+- Proven in the code: an unreachable Supabase was reported as a wrong
+  password or an expired session. The best explanation of the owner's
+  "about two errors, then it works", not seen live: this PC's connection
+  to Cloudflare (which Supabase is behind) drops connections now and then
+  (measured 2026-12-13), most often on the first requests after the
+  window opens. The one sign-in watched that night showed no error.
+- Fixed: `backend/middleware/authServiceFailure.js` (new) tells "Supabase
+  could not be reached" from "refused"; login, the token check and
+  refresh try once more after 300 ms (only within 5 s of the start) and
+  then answer 503 "Authentication service is temporarily unavailable." /
+  "Sign-in could not be checked right now. Please try again." instead of
+  401. A wrong password and a refused token are still 401, as before;
+  429 is passed on. `src/auth/authClient.js` keeps the sign-in on a 503
+  (it is not a refusal) and says so plainly. No check was removed or
+  weakened.
+
+### Confirmation emails and staff replies: what was found
+
+- The live provider is **Resend** (Settings → System: "Sent through:
+  Resend"), not Gmail (step 9 of 2026-12-17). Nothing about the provider,
+  its settings or keys was changed.
+- Confirmations: the database queues the email with the inquiry; the
+  Resend sender ran every 60 s, so the hand-over to Resend took 16–56 s
+  after a submission (read on the live system, read only). Now the sender
+  is woken right after a saved inquiry (`wake()` in
+  `backend/services/resendOutboundWorker.js`, called from
+  `backend/routes/publicInquiries.js` after the answer; no double runs; a
+  failed wake only logs a code). Delivery after the hand-over is Resend's
+  and the customer's mail provider's.
+- Staff replies: the code sends them and records them only after Resend
+  accepted them; earlier staff replies on the live system were handed to
+  Resend and recorded (read only). No code fault was found. Likely causes to
+  check with a real inbox: the customer's spam folder; the first staff
+  reply starts a new conversation in the customer's mail program (it is
+  not threaded under the confirmation); a reply sent from the company
+  Gmail to the notice email instead of from the inquiry page; an answer
+  from a different address than the inquiry's, which is held for review.
+- Not changed: the provider, `EMAIL_REPLY_CODE_SECRET`, the reply
+  addresses, the matching of received emails to inquiries, any stored
+  email.
+
+### Replies shown without the quoted emails
+
+- `src/admin/emailQuotes.js` (new): for a received email the inquiry page
+  shows only what the sender newly wrote, with "Show full email" (and
+  back) under it. Plain text: an "On … wrote:" line, ">" lines at the end,
+  an Outlook header block. HTML (read in an inert copy): Gmail's quote,
+  Apple Mail's and Proton's quotes, Outlook's reply header. When in doubt
+  the whole email is shown: a forward, an answer written between quoted
+  lines (also when the email ends with a quote, in plain text and inside
+  Gmail's quote box: both found by the new browser check and fixed that
+  night), anything after the quote. Yahoo and Thunderbird quotes are
+  never trimmed (their layout always counts as "in doubt"). The stored
+  email is never changed; the email frame keeps its sandbox and blocked
+  images. A "Re:" subject that only repeats the inquiry's is not shown.
+- Limit: Outlook's reply header starts a quote that runs to the end, so
+  an answer typed inside an Outlook quote is seen only with "Show full
+  email". Tested: plain text by unit tests, Gmail's HTML in the browser
+  check (fake emails); Apple Mail, Proton and Outlook HTML only by
+  reading the code, not with real emails.
+
+### Statuses and reminders
+
+- Old: five statuses everywhere (New, In Progress, Waiting, Resolved,
+  Archived), a status and a sort dropdown on the list, the list opening
+  on every inquiry; the Dashboard with six inquiry counters and three
+  follow-up boxes (Overdue, Due today, Next 7 days), each saying
+  "Nothing …" when empty.
+- New, display only (no stored value, table or rule changed): three
+  states. New = new; In progress = in_progress and waiting; Closed =
+  resolved and archived (`inquiryStates` in `src/admin/inquiryList.js`,
+  the badge `InquiryStateBadge.jsx`). The list opens on Open (new, in
+  progress, waiting) with Closed and All beside it, each with its count;
+  the backend list accepts `status=open` and `status=closed` besides the
+  five stored values. On an inquiry the state is three buttons; picking
+  In progress saves `in_progress`, Closed saves `resolved`, New saves
+  `new`; picking the state it is already in saves nothing, so a stored
+  Waiting or Archived stays until someone picks another state. The
+  reminder (date and note) stays on each inquiry, unchanged.
+- The shared `StatusBadge` and `formatInquiryStatus` (also used by
+  Website Management, Staff and Settings) are unchanged.
+
+### Dashboard
+
+- "Needs attention": new inquiries to start, received emails to review
+  (administrators, Resend only), and the reminders due (overdue and
+  today together, oldest first, at most 5, "and N more"); "Coming up ·
+  next 7 days" only when there is one; one quiet line when nothing needs
+  attention. Then four figures (Open inquiries with the total, Active
+  projects with Planning/Ongoing/On hold, Completed, Customers with the
+  archived ones), then the latest inquiries and the recently updated
+  projects. Who sees what, the failure and "Try again" behaviour and the
+  backend calls are as before.
+
+### The look
+
+- `src/styles/admin-dark.css` (new, after `admin.css`): a rule for an
+  existing admin class starts with `.adm-app.is-dark` (or
+  `.adm-login.is-dark`, `.adm-center.is-dark`); only the sidebar frame and
+  the classes that only the new pages render are written without it. `usesDarkLook(pathname)` in
+  `src/admin/dashboardNavigation.js` gives `is-dark` to `/admin`,
+  `/admin/inquiries…`, `/admin/projects…` and `/admin/customers…` only;
+  the colour tokens are switched on the content area of those pages only.
+  The public website's charcoal grounds, rose-clay, a touch of gold for
+  labels and lines, Marcellus headings, Manrope; hairlines instead of
+  cards and shadows, square corners, underlined tabs instead of tiles.
+- The sidebar (every admin page): flat charcoal, the light logo, a
+  rose-clay line on the open page, gold group labels; the "Admin
+  workspace" line and the drawn plan lines are gone. On a phone the top
+  bar keeps its size; a short page no longer stretches it.
+- Words taken away: the page descriptions, the footers, helper captions
+  ("Linked by staff …", "One project, two sides …"), the sign-in page's
+  two sub-sentences, the duplicate Status (Projects) and Show (Customers)
+  dropdowns (the tabs do the same), the search buttons (Enter searches;
+  a hidden button stays for screen readers), "Clear" shown only when
+  something is filtered.
+- The sign-in page and the loading screen: dark, as the public site.
+- Looked at in screenshots at 1440, about 1024 and 390 px, including
+  screens no check saves (a held received email, an inquiry's note, file
+  and history, the archive confirmation, the new-customer form; faked in
+  a scratch browser session only). Fixes from that: below 1280 px the
+  Dashboard's two recent lists stack (project names were cut short at
+  1024); a customer match's button drops under the name in a narrow side
+  column (an email address broke before its last letter); the envelope
+  of "Received emails to review" sits beside its heading like the other
+  headings; the new-customer page has the same page heading and filled
+  button as the new-project page (the form's own small heading stays on
+  the inquiry card and in "Edit customer").
+
+### Website Management and Settings
+
+- No file of either was changed (`git diff`: no Website, Settings, Staff,
+  `admin.css` or `site.css` file).
+- Checked in a headless browser on the fake API: none of the 372
+  selectors of `admin-dark.css` matches anything inside the content area
+  of the 11 Website Management tabs or the 3 Settings tabs, at 1440 and
+  390 px (28 views; run again after the last style change). Screenshots of the same 28 views before and after:
+  18 identical; the rest differ only where pictures and fonts are drawn
+  at different moments (a moving strip, a logo finishing loading, text
+  smoothing), and one phone view sits 29 px higher because the top bar no
+  longer stretches.
+
+### Tests (this PC)
+
+- Frontend, shared and tools (`node --test src shared tools/website-sql
+  tools/shared-db`): 474/474.
+- Backend: 515/515, run in a byte-identical copy of `backend/` outside
+  the repository (the owner's backend restarts on any file activity in
+  `backend/`).
+- Lint: no errors. Build: passed. `git diff --check`: clean.
+- Browser checks, one full run (`npm run check:browser`): Public 25/25,
+  Staff 21/21, Projects 66/66, Portfolio 147/147, Customers 70/70,
+  Inquiry Management 39/39 (new), Dashboard 44/44, Settings 30/30;
+  Website Management 237 passed, then its script stopped at a step of the
+  public service page added on 2026-12-26 (it reopens the full-screen
+  view right after Escape closed it, and the view had not opened within
+  6 s). Run alone straight after: Website Management 337/337. The same
+  stop happened in one earlier full run that night and not in another;
+  no admin file is involved (a timing weakness of that check, to make
+  sturdier later).
+- After the full run, following the last small fixes (build again,
+  lint clean): Customer Management 70/70 and Inquiry Management 39/39
+  run alone; the selector check above again with no match.
+- Looked at: screenshots of the four pages and the sign-in page at 1440,
+  about 1024 and 390 px (see "The look").
+
+### Not done, not verified
+
+- Not pushed. The new pages were not used on the live system yet. The owner's
+  running backend restarted with the backend changes; one sign-in the
+  owner did that night in a separate window showed no error.
+- A real inbox test of the confirmation timing and of a staff reply
+  (see the steps in the report of that night).
+- Not seen on a real phone, Safari or Firefox.
+
 ## Next steps
+
+- **2026-12-26 (afternoon):** the admin pages made calm and dark, the
+  sign-in error handling and the quicker confirmations are built and
+  tested on this PC; committed on `arvin`, not pushed (the backend part
+  already runs on the owner's development backend). Still open: a real-inbox test of the
+  confirmation timing and of a staff reply (the owner's complaint that
+  replies do not arrive is NOT solved: no code fault was found), and a
+  look at the real inquiry from the owner's screenshot to see that its
+  quoted email is now hidden.
 
 - **2026-12-26:** the full-screen view has one fixed frame at the
   owner's request (see "The full-screen view's fixed frame"); committed

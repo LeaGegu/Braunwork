@@ -25,6 +25,10 @@ import {
   updateInquiryAssignment,
   updateInquiryFollowUp,
   updateInquiryStatus,
+  inquiryStateLabel,
+  inquiryStateOf,
+  inquiryStatusForState,
+  inquiryStates,
 } from './inquiryList.js'
 
 function jsonResponse(status, payload) {
@@ -923,4 +927,31 @@ test('synchronizes only a confirmed inquiry status without changing other fields
   ])
   assert.notEqual(updated, inquiries)
   assert.equal(inquiry.status, 'new')
+})
+
+test('shows three states over the five stored statuses without changing them', () => {
+  assert.deepEqual(inquiryStates.map((state) => state.label), ['New', 'In progress', 'Closed'])
+  assert.equal(inquiryStateLabel('new'), 'New')
+  assert.equal(inquiryStateLabel('in_progress'), 'In progress')
+  assert.equal(inquiryStateLabel('waiting'), 'In progress')
+  assert.equal(inquiryStateLabel('resolved'), 'Closed')
+  assert.equal(inquiryStateLabel('archived'), 'Closed')
+  assert.equal(inquiryStateLabel('something'), 'Unknown')
+  assert.equal(inquiryStateOf(undefined), null)
+  // Every stored value belongs to exactly one state.
+  for (const status of ['new', 'in_progress', 'waiting', 'resolved', 'archived']) {
+    assert.equal(inquiryStates.filter((state) => state.statuses.includes(status)).length, 1)
+  }
+})
+
+test('writes a stored status only when the chosen state differs', () => {
+  assert.equal(inquiryStatusForState('new', 'in_progress'), 'in_progress')
+  assert.equal(inquiryStatusForState('new', 'closed'), 'resolved')
+  assert.equal(inquiryStatusForState('resolved', 'new'), 'new')
+  assert.equal(inquiryStatusForState('archived', 'in_progress'), 'in_progress')
+  // Same state: nothing to save, so waiting and archived stay as they are.
+  assert.equal(inquiryStatusForState('waiting', 'in_progress'), null)
+  assert.equal(inquiryStatusForState('archived', 'closed'), null)
+  assert.equal(inquiryStatusForState('new', 'new'), null)
+  assert.equal(inquiryStatusForState('new', 'nonsense'), null)
 })

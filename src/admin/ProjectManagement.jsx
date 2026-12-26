@@ -4,8 +4,6 @@ import Icon from '../components/Icon.jsx'
 import { useAuth } from '../auth/useAuth.js'
 import {
   projectLimits,
-  projectStatuses,
-  projectStatusLabel,
   projectTypeLabel,
   projectTypes,
 } from '../../shared/projectSpec.js'
@@ -24,8 +22,6 @@ import {
   projectSortOptions,
   projectSummaryTiles,
 } from './projects.js'
-
-const footer = <p className="adm-foot">Braunwork Builders Corporation · Project Management</p>
 
 // Internal project management: overview (counts, search, filters, list),
 // one project's details with its photos, and the create/edit form. What a
@@ -139,7 +135,6 @@ function ProjectManagement() {
           <span>{accessError}</span>
           <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={checkAccess} type="button">Try again</button>
         </div>
-        {footer}
       </AdminLayout>
     )
   }
@@ -161,7 +156,6 @@ function ProjectManagement() {
           <Icon name="info" />
           <span><b>Project management is not switched on yet.</b> It becomes available once the administrator has set it up.</span>
         </p>
-        {footer}
       </AdminLayout>
     )
   }
@@ -190,7 +184,6 @@ function ProjectManagement() {
             </button>
           </>
         )}
-        {access.canEdit ? null : footer}
       </AdminLayout>
     )
   }
@@ -213,6 +206,7 @@ function ProjectManagement() {
   const totalPages = pageCount(list.total, list.page_size)
   const empty = describeProjectListEmpty(filters)
   const countText = `${list.total} ${list.total === 1 ? 'project' : 'projects'}`
+  const filtersActive = Boolean(searchInput || filters.search || filters.status || filters.type || filters.sort !== initialProjectFilters.sort)
 
   return (
     <AdminLayout>
@@ -224,7 +218,6 @@ function ProjectManagement() {
           </button>
         )}
         crumb="Project Management"
-        description="Every Braunwork project in one place: status, dates, notes and photos. Internal only."
         title="Projects"
       />
 
@@ -253,31 +246,20 @@ function ProjectManagement() {
 
       <section aria-label="Project list and filters">
         <form className="adm-p-filters" onSubmit={handleSearch}>
-          <label>
-            <span className="adm-label">Search by name</span>
+          <label className="adm-search">
+            <span className="sr-only">Search by name</span>
+            <Icon name="search" />
             <input
               className="adm-input"
               maxLength={projectLimits.search}
               onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="Project name"
+              placeholder="Search projects by name"
+              type="search"
               value={searchInput}
             />
           </label>
           <label>
-            <span className="adm-label">Status</span>
-            <select
-              className="adm-select"
-              onChange={(event) => applyFilters({ ...filters, status: event.target.value })}
-              value={filters.status}
-            >
-              <option value="">All statuses</option>
-              {projectStatuses.map((status) => (
-                <option key={status} value={status}>{projectStatusLabel(status)}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className="adm-label">Type</span>
+            <span className="sr-only">Type</span>
             <select
               className="adm-select"
               onChange={(event) => applyFilters({ ...filters, type: event.target.value })}
@@ -290,7 +272,7 @@ function ProjectManagement() {
             </select>
           </label>
           <label>
-            <span className="adm-label">Sort</span>
+            <span className="sr-only">Sort</span>
             <select
               className="adm-select"
               onChange={(event) => applyFilters({ ...filters, sort: event.target.value })}
@@ -301,13 +283,12 @@ function ProjectManagement() {
               ))}
             </select>
           </label>
-          <button className="adm-btn adm-btn-dark" type="submit">
-            <Icon name="search" />
-            Search
-          </button>
-          <button className="adm-btn adm-btn-text" onClick={clearFilters} type="button">
-            Clear
-          </button>
+          <button className="sr-only" type="submit">Search</button>
+          {filtersActive && (
+            <button className="adm-btn adm-btn-text adm-btn-sm" onClick={clearFilters} type="button">
+              Clear
+            </button>
+          )}
         </form>
 
         <div aria-busy={isLoading} className="adm-card adm-list">
@@ -392,7 +373,6 @@ function ProjectManagement() {
           </div>
         </div>
       </section>
-      {footer}
     </AdminLayout>
   )
 }

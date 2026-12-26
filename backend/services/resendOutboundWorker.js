@@ -15,6 +15,10 @@
 // - The reply code is registered BEFORE the email that carries it is sent.
 // - If recording an outcome returns false (lease lost), nothing is retried.
 // - Names, addresses and email text are never logged; codes only.
+// - wake() (after a new inquiry was saved) only moves the next run forward:
+//   never two runs at once, never a second timer chain, the same claims and
+//   keys as a regular run. Without it a confirmation waited for the next
+//   regular run (up to a minute).
 import { classifyResendFailure, SEND_TIMEOUT_MS } from './resendClient.js';
 import {
   buildConfirmationEmail,
@@ -26,6 +30,7 @@ import { replyCodeFor, replyCodeHash } from './replyCodes.js';
 export const LEASE_SECONDS = 120;
 export const SAFETY_MARGIN_MS = 15_000;
 export const SUBMISSION_RETENTION_DAYS = 90;
+export const WAKE_DELAY_MS = 250;
 const PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_MAX_JOBS_PER_RUN = 10;
 const UUID_PATTERN =
@@ -82,6 +87,8 @@ export function createResendOutboundWorker({
   let lastPurgeAt = null;
   let timer = null;
   let stopped = true;
+  let intervalMs = 60_000;
+  let wakeRequested = false;
 
   function logProblem(stage, code) {
     logger.error('Resend email worker problem.', { stage, code });
@@ -257,25 +264,48 @@ export function createResendOutboundWorker({
     }
   }
 
-  function start({ intervalMs = 60_000 } = {}) {
-    if (!Number.isSafeInteger(intervalMs) || intervalMs < 5_000) {
+  async function tick() {
+    timer = null;
+    wakeRequested = false;
+    try {
+      const result = await runOnce();
+      if (result?.status === 'busy') {
+        // Another run (not from this timer) was going on: look again soon.
+        wakeRequested = true;
+      }
+    } catch (error) {
+      logProblem('run', safeCode(error, 'RUN_FAILED'));
+    }
+    if (!stopped && timer === null) {
+      timer = setTimeout(tick, wakeRequested ? WAKE_DELAY_MS : intervalMs);
+    }
+  }
+
+  function start({ intervalMs: requestedIntervalMs = 60_000 } = {}) {
+    if (!Number.isSafeInteger(requestedIntervalMs) || requestedIntervalMs < 5_000) {
       throw new TypeError('The worker interval must be at least 5 seconds.');
     }
     if (!stopped) {
       return;
     }
     stopped = false;
-    const tick = async () => {
-      try {
-        await runOnce();
-      } catch (error) {
-        logProblem('run', safeCode(error, 'RUN_FAILED'));
-      }
-      if (!stopped) {
-        timer = setTimeout(tick, intervalMs);
-      }
-    };
+    intervalMs = requestedIntervalMs;
     timer = setTimeout(tick, 0);
+  }
+
+  // Runs soon instead of at the next regular run. During a run it only asks
+  // for one more run right after it. Returns false while stopped.
+  function wake() {
+    if (stopped) {
+      return false;
+    }
+    if (running || timer === null) {
+      wakeRequested = true;
+      return true;
+    }
+    clearTimeout(timer);
+    timer = setTimeout(tick, WAKE_DELAY_MS);
+    return true;
   }
 
   function stop() {
@@ -286,5 +316,5 @@ export function createResendOutboundWorker({
     }
   }
 
-  return Object.freeze({ runOnce, start, stop });
+  return Object.freeze({ runOnce, start, stop, wake });
 }

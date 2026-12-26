@@ -152,7 +152,7 @@ try {
   check('search: Clear brings the list back', (await pager()).includes('3 projects'))
   await clickTile('Completed')
   await waitFor(`document.querySelectorAll('.adm-p-row').length === 1`)
-  check('filter: a status tile filters the list', JSON.stringify(await rowNames()) === q(['Sample closet build']) && (await js(`document.querySelector('.adm-p-filters select').value`)) === 'completed')
+  check('filter: a status tab filters the list and shows as chosen', JSON.stringify(await rowNames()) === q(['Sample closet build']) && (await js(`[...document.querySelectorAll('.adm-p-stat[aria-pressed=true] .k')].map((k) => k.textContent).join()`)) === 'Completed')
   await clickTile('On Hold')
   await waitText('No projects match')
   check('filter: a status with no projects', await has('No projects match'))

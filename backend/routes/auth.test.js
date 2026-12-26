@@ -20,6 +20,7 @@ const staffProfile = {
 
 function createProfileClient(
   profileResult = { data: staffProfile, error: null },
+  nextProfileResult = null,
 ) {
   const query = {
     select() {
@@ -29,7 +30,7 @@ function createProfileClient(
       return this;
     },
     async maybeSingle() {
-      return profileResult;
+      return nextProfileResult ? nextProfileResult() : profileResult;
     },
   };
   return { from: () => query };
@@ -46,12 +47,19 @@ async function withAuthServer({
   profileResult = { data: staffProfile, error: null },
   profileError,
   tokenResult = { data: { user }, error: null },
+  // Optional sequences: one result per call, the last one repeats.
+  loginResults,
+  tokenResults,
+  profileResults,
   supabaseAdmin,
   loginRateLimitWindowMs,
   loginRateLimitMax,
 } = {}, run) {
   let loginCalls = 0;
+  let tokenCalls = 0;
+  let profileCalls = 0;
   let signInArguments;
+  const pick = (list, count) => list[Math.min(count, list.length) - 1];
   const authCalls = {
     refresh: [],
     setSession: [],
@@ -66,7 +74,7 @@ async function withAuthServer({
         if (loginError) {
           throw loginError;
         }
-        return loginResult;
+        return loginResults ? pick(loginResults, loginCalls) : loginResult;
       },
       async refreshSession(credentials) {
         authCalls.refresh.push(credentials);
@@ -91,7 +99,9 @@ async function withAuthServer({
   app.locals.supabase = {
     auth: {
       async getUser() {
-        return tokenResult;
+        tokenCalls += 1;
+        authCalls.tokenCalls = tokenCalls;
+        return tokenResults ? pick(tokenResults, tokenCalls) : tokenResult;
       },
     },
   };
@@ -99,7 +109,16 @@ async function withAuthServer({
     if (profileError) {
       throw profileError;
     }
-    return createProfileClient(profileResult);
+    return createProfileClient(
+      profileResult,
+      profileResults
+        ? () => {
+          profileCalls += 1;
+          authCalls.profileCalls = profileCalls;
+          return pick(profileResults, profileCalls);
+        }
+        : null,
+    );
   };
   app.use(
     '/api/auth',
@@ -654,5 +673,125 @@ test('logout does not claim success when Supabase fails', async (t) => {
         );
       },
     );
+  });
+});
+
+// A failure to REACH Supabase (status 0: no answer; 5xx; Cloudflare 52x) is
+// not a wrong password or an expired session (supabase-js returns these as
+// AuthRetryableFetchError results, not exceptions).
+const unreachable = {
+  data: { user: null, session: null },
+  error: { name: 'AuthRetryableFetchError', status: 0, message: 'fetch failed' },
+};
+const credentialsLogin = { email: 'staff@example.com', password: 'secret' };
+
+test('login tries once more when Supabase could not be reached, and then signs in', async () => {
+  await withAuthServer({
+    loginResults: [unreachable, { data: { user, session }, error: null }],
+  }, async (url, getLoginCalls) => {
+    const response = await postJson(url, credentialsLogin);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).access_token, 'access-token');
+    assert.equal(getLoginCalls(), 2);
+  });
+});
+
+test('login answers 503, not "invalid email or password", when Supabase stays unreachable', async () => {
+  await withAuthServer({ loginResults: [unreachable] }, async (url, getLoginCalls) => {
+    const response = await postJson(url, credentialsLogin);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      message: 'Authentication service is temporarily unavailable.',
+    });
+    assert.equal(getLoginCalls(), 2);
+  });
+});
+
+test('login answers 503 for a Supabase server or gateway error', async () => {
+  for (const status of [500, 502, 503, 522]) {
+    await withAuthServer({
+      loginResult: { data: { user: null, session: null }, error: { status, message: 'private' } },
+    }, async (url) => {
+      const response = await postJson(url, credentialsLogin);
+      assert.equal(response.status, 503, String(status));
+      assert.equal((await response.text()).includes('private'), false);
+    });
+  }
+});
+
+test('login does not retry a wrong password and still answers 401', async () => {
+  await withAuthServer({
+    loginResult: {
+      data: { user: null, session: null },
+      error: { name: 'AuthApiError', status: 400, code: 'invalid_credentials', message: 'Invalid login credentials' },
+    },
+  }, async (url, getLoginCalls) => {
+    const response = await postJson(url, credentialsLogin);
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).message, 'Invalid email or password.');
+    assert.equal(getLoginCalls(), 1);
+  });
+});
+
+test('login passes on Supabase\'s own rate limit as 429', async () => {
+  await withAuthServer({
+    loginResult: { data: { user: null, session: null }, error: { name: 'AuthApiError', status: 429, message: 'private' } },
+  }, async (url) => {
+    const response = await postJson(url, credentialsLogin);
+    assert.equal(response.status, 429);
+  });
+});
+
+test('login reads the staff profile once more after a network failure', async () => {
+  await withAuthServer({
+    profileResults: [
+      { data: null, error: { message: 'TypeError: fetch failed', code: '' }, status: 0 },
+      { data: staffProfile, error: null, status: 200 },
+    ],
+  }, async (url, _calls, _args, authCalls) => {
+    const response = await postJson(url, credentialsLogin);
+    assert.equal(response.status, 200);
+    assert.equal(authCalls.profileCalls, 2);
+  });
+});
+
+test('auth/me answers 503, not 401, when the token cannot be checked', async () => {
+  await withAuthServer({ tokenResults: [{ data: { user: null }, error: unreachable.error }] }, async (url, _c, _a, authCalls) => {
+    const response = await fetch(`${url}/me`, { headers: { Authorization: 'Bearer access-token' } });
+    assert.equal(response.status, 503);
+    assert.equal(authCalls.tokenCalls, 2);
+  });
+});
+
+test('auth/me succeeds when the second token check reaches Supabase', async () => {
+  await withAuthServer({
+    tokenResults: [{ data: { user: null }, error: unreachable.error }, { data: { user }, error: null }],
+  }, async (url) => {
+    const response = await fetch(`${url}/me`, { headers: { Authorization: 'Bearer access-token' } });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).user.id, user.id);
+  });
+});
+
+test('auth/me still answers 401 for a token Supabase refuses', async () => {
+  await withAuthServer({
+    tokenResult: { data: { user: null }, error: { name: 'AuthApiError', status: 403, message: 'bad_jwt' } },
+  }, async (url, _c, _a, authCalls) => {
+    const response = await fetch(`${url}/me`, { headers: { Authorization: 'Bearer access-token' } });
+    assert.equal(response.status, 401);
+    assert.equal(authCalls.tokenCalls, 1);
+  });
+});
+
+test('refresh and logout answer 503, not 401, when Supabase cannot be reached', async () => {
+  await withAuthServer({
+    refreshResult: unreachable,
+    setSessionResult: unreachable,
+  }, async (url) => {
+    const refresh = await postJson(url, { refresh_token: 'refresh-token' }, 'refresh');
+    assert.equal(refresh.status, 503);
+    const logout = await postJson(url, { refresh_token: 'refresh-token' }, 'logout', { Authorization: 'Bearer access-token' });
+    assert.equal(logout.status, 503);
   });
 });

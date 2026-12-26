@@ -6,7 +6,10 @@ const messages = {
     401: 'The email address or password is incorrect.',
     403: 'This account does not have active staff access.',
     429: 'Too many sign-in attempts. Please try again later.',
-    503: 'Sign-in is temporarily unavailable. Please try again later.',
+    500: 'Sign-in is temporarily unavailable. Please try again in a moment.',
+    502: 'Sign-in is temporarily unavailable. Please try again in a moment.',
+    503: 'Sign-in is temporarily unavailable. Please try again in a moment.',
+    504: 'Sign-in is temporarily unavailable. Please try again in a moment.',
   },
   currentUser: {
     401: 'Your session has expired. Please sign in again.',
@@ -54,6 +57,12 @@ async function readJson(response) {
   } catch {
     return null
   }
+}
+
+// No answer, or the service could not answer (the backend restarting, or
+// Supabase out of reach). Says nothing about the session itself.
+function isServiceFailure(error) {
+  return error instanceof AuthApiError && (error.status === 0 || error.status >= 500)
 }
 
 function hasSessionTokens(payload) {
@@ -165,10 +174,15 @@ export function createAuthClient(fetchImplementation = globalThis.fetch) {
 
     refreshPromise = rotateTokens()
       .catch((error) => {
-        clearSession()
-        throw error instanceof AuthApiError
+        const authError = error instanceof AuthApiError
           ? error
           : new AuthApiError(messageFor('refresh', 0))
+        // Only a refused refresh ends the session; a refresh that could not
+        // reach the service keeps it, so the next action can try again.
+        if (!isServiceFailure(authError)) {
+          clearSession()
+        }
+        throw authError
       })
       .finally(() => {
         refreshPromise = null
@@ -261,6 +275,14 @@ export function createAuthClient(fetchImplementation = globalThis.fetch) {
       try {
         return await fetchVerifiedUser(accessToken)
       } catch (error) {
+        // The sign-in itself was verified by the backend a moment ago (same
+        // checks as /me). If only this second check could not get an answer,
+        // keep that verified sign-in instead of reporting a false "session
+        // expired"; every later request is still checked by the backend.
+        if (isServiceFailure(error)) {
+          publish(payload.user, payload.staffProfile)
+          return snapshot
+        }
         clearSession()
         throw error
       }

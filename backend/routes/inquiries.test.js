@@ -296,6 +296,51 @@ test('filters and sorts inquiries using the validated query parameters', async (
   });
 });
 
+test('filters the list by the open and closed status groups', async () => {
+  for (const [group, values] of [
+    ['open', ['new', 'in_progress', 'waiting']],
+    ['closed', ['resolved', 'archived']],
+  ]) {
+    await withInquiryServer({
+      tableResults: {
+        inquiries: { data: [], error: null, count: 0 },
+      },
+      run: async (url, { calls }) => {
+        const response = await fetch(`${url}?status=${group}`, {
+          headers: authHeaders(),
+        });
+        assert.equal(response.status, 200);
+        assert.ok(calls.some((call) =>
+          call.method === 'in' &&
+          call.field === 'status' &&
+          JSON.stringify(call.values) === JSON.stringify(values)
+        ));
+        assert.ok(!calls.some((call) =>
+          call.method === 'eq' && call.field === 'status'
+        ));
+      },
+    });
+  }
+});
+
+test('refuses an unknown status or status group in the list query', async () => {
+  for (const status of ['opened', 'all', 'OPEN', '']) {
+    await withInquiryServer({
+      tableResults: {
+        inquiries: { data: [], error: null, count: 0 },
+      },
+      run: async (url, { calls }) => {
+        const response = await fetch(
+          `${url}?status=${encodeURIComponent(status)}`,
+          { headers: authHeaders() },
+        );
+        assert.equal(response.status, 400);
+        assert.ok(!calls.some((call) => call.table === 'inquiries'));
+      },
+    });
+  }
+});
+
 test('returns exact summary counts for available inquiry statuses', async () => {
   await withInquiryServer({
     tableResults: {

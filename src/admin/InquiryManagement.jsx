@@ -8,28 +8,37 @@ import Icon from '../components/Icon.jsx'
 import { useAuth } from '../auth/useAuth.js'
 import { inquiryCategories } from '../data/inquiryCategories.js'
 import AdminLayout from './AdminLayout.jsx'
-import { Avatar, PageHeader, StatusBadge } from './AdminUi.jsx'
+import { PageHeader } from './AdminUi.jsx'
 import InquiryDetails from './InquiryDetails.jsx'
+import InquiryStateBadge from './InquiryStateBadge.jsx'
 import ReceivedEmailsPanel from './ReceivedEmailsPanel.jsx'
 import {
   formatInquiryDate,
-  formatInquiryStatus,
   getInquiryAssigneeLabel,
-  inquiryStatuses,
+  inquiryListViews,
   loadInquiryAssignees,
   loadInquiryDetails,
   loadInquiryPage,
+  loadInquirySummary,
   syncInquiryAssignment,
   syncInquiryStatus,
 } from './inquiryList.js'
 
 const pageSize = 20
+// Open (new and in progress) first: the inquiries someone still has to act
+// on. Newest first always (the backend's default order).
 const initialFilters = {
   search: '',
-  status: '',
+  status: 'open',
   category: '',
   assigned_to: '',
-  sort: 'newest',
+}
+
+function viewCount(summary, view) {
+  if (!summary) return null
+  if (view === 'open') return summary.new + summary.in_progress + summary.waiting
+  if (view === 'closed') return summary.resolved + summary.archived
+  return summary.total
 }
 
 function InquiryManagement() {
@@ -55,6 +64,7 @@ function InquiryManagement() {
   const [activities, setActivities] = useState([])
   const [confirmation, setConfirmation] = useState(null)
   const [emailProvider, setEmailProvider] = useState('gmail')
+  const [summary, setSummary] = useState(null)
   const [isLoadingDetails, setIsLoadingDetails] = useState(false)
   const [detailsError, setDetailsError] = useState('')
   const listRequestId = useRef(0)
@@ -71,10 +81,15 @@ function InquiryManagement() {
     setIsLoading(true)
     setListError('')
     try {
-      const result = await loadInquiryPage(request, page, pageSize, filters)
+      const [result, counts] = await Promise.all([
+        loadInquiryPage(request, page, pageSize, filters),
+        // The counts beside Open, Closed and All; the list works without them.
+        loadInquirySummary(request).catch(() => null),
+      ])
       if (requestId === listRequestId.current) {
         setInquiries(result.inquiries)
         setPagination(result.pagination)
+        setSummary(counts)
       }
     } catch (error) {
       if (requestId === listRequestId.current) setListError(error.message)
@@ -180,8 +195,8 @@ function InquiryManagement() {
     setSelectedInquiry((current) => current
       ? { ...current, status: updatedInquiry.status }
       : current)
+    // The list reloads (with its Open or Closed view) on the way back.
     loadDetails(updatedInquiry.id)
-    if (filters.status && filters.status !== updatedInquiry.status) loadList()
   }
 
   const handleAssignmentUpdated = async (updatedInquiry) => {
@@ -268,47 +283,44 @@ function InquiryManagement() {
         </section>
       ) : (
         <>
-          <PageHeader
-            crumb="Inquiry Management"
-            description={(
-              <span aria-live="polite">
-                {isLoading
-                  ? 'Loading…'
-                  : `${pagination.total} ${pagination.total === 1 ? 'inquiry' : 'inquiries'}`}
-              </span>
-            )}
-            title="Inquiries"
-          />
+          <PageHeader crumb="Inquiry Management" title="Inquiries" />
 
           {staffProfile.role === 'admin' && <ReceivedEmailsPanel request={request} />}
 
           <section aria-label="Inquiry list and filters">
+            <div aria-label="Which inquiries" className="adm-views" role="group">
+              {inquiryListViews.map((view) => {
+                const count = viewCount(summary, view.key)
+                return (
+                  <button
+                    aria-pressed={filters.status === view.key}
+                    className="adm-view"
+                    key={view.key || 'all'}
+                    onClick={() => handleFilterChange('status', view.key)}
+                    type="button"
+                  >
+                    {view.label}
+                    {count !== null && <small>{count}</small>}
+                  </button>
+                )
+              })}
+            </div>
+
             <form className="adm-filters" onSubmit={handleSearch}>
-              <label>
-                <span className="adm-label">Search</span>
+              <label className="adm-search">
+                <span className="sr-only">Search</span>
+                <Icon name="search" />
                 <input
                   className="adm-input"
                   maxLength={100}
                   onChange={(event) => setSearchInput(event.target.value)}
-                  placeholder="Name, email, subject, or ID"
+                  placeholder="Search name, email or subject"
+                  type="search"
                   value={searchInput}
                 />
               </label>
               <label>
-                <span className="adm-label">Status</span>
-                <select
-                  className="adm-select"
-                  onChange={(event) => handleFilterChange('status', event.target.value)}
-                  value={filters.status}
-                >
-                  <option value="">All statuses</option>
-                  {inquiryStatuses.map((status) => (
-                    <option key={status} value={status}>{formatInquiryStatus(status)}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span className="adm-label">Category</span>
+                <span className="sr-only">Category</span>
                 <select
                   className="adm-select"
                   onChange={(event) => handleFilterChange('category', event.target.value)}
@@ -321,39 +333,25 @@ function InquiryManagement() {
                 </select>
               </label>
               <label>
-                <span className="adm-label">Assignment</span>
+                <span className="sr-only">Assigned to</span>
                 <select
                   className="adm-select"
                   onChange={(event) => handleFilterChange('assigned_to', event.target.value)}
                   value={filters.assigned_to}
                 >
-                  <option value="">All assignees</option>
+                  <option value="">Anyone</option>
                   <option value="unassigned">Unassigned</option>
                   {assignees.map((assignee) => (
                     <option key={assignee.id} value={assignee.id}>{assignee.full_name}</option>
                   ))}
                 </select>
               </label>
-              <label>
-                <span className="adm-label">Sort</span>
-                <select
-                  className="adm-select"
-                  onChange={(event) => handleFilterChange('sort', event.target.value)}
-                  value={filters.sort}
-                >
-                  <option value="newest">Newest first</option>
-                  <option value="oldest">Oldest first</option>
-                  <option value="recently_updated">Recently updated</option>
-                  <option value="oldest_updated">Least recently updated</option>
-                </select>
-              </label>
-              <button className="adm-btn adm-btn-dark" type="submit">
-                <Icon name="search" />
-                Search
-              </button>
-              <button className="adm-btn adm-btn-text" onClick={clearFilters} type="button">
-                Clear
-              </button>
+              <button className="sr-only" type="submit">Search</button>
+              {(filters.search || filters.category || filters.assigned_to) && (
+                <button className="adm-btn adm-btn-text adm-btn-sm" onClick={clearFilters} type="button">
+                  Clear
+                </button>
+              )}
             </form>
 
             {assigneesError && (
@@ -365,18 +363,17 @@ function InquiryManagement() {
               </div>
             )}
 
-            <div className="adm-card adm-list">
+            <div className="adm-list">
               <div aria-hidden="true" className="adm-row-head">
-                <span>Customer</span>
-                <span>Subject · Category</span>
+                <span>Inquiry</span>
+                <span>Category</span>
                 <span>Status</span>
-                <span>Assigned to</span>
+                <span>Assigned</span>
                 <span>Received</span>
-                <span />
               </div>
               {listError ? (
                 <div className="adm-empty" role="alert">
-                  <p style={{ margin: 0, color: 'var(--brown)' }}>{listError}</p>
+                  <p style={{ margin: 0 }}>{listError}</p>
                   <button className="adm-btn adm-btn-soft adm-btn-sm" onClick={loadList} style={{ marginTop: '14px' }} type="button">
                     Try again
                   </button>
@@ -387,13 +384,13 @@ function InquiryManagement() {
                 </p>
               ) : inquiries.length === 0 ? (
                 <div className="adm-empty">
-                  <b>No inquiries found</b>
-                  <p style={{ margin: '6px 0 0' }}>
-                    {filters.search || filters.status || filters.category ||
-                    filters.assigned_to
-                      ? 'Try adjusting your search or filters.'
-                      : 'New customer inquiries will appear here.'}
-                  </p>
+                  <b>
+                    {filters.search || filters.category || filters.assigned_to
+                      ? 'No inquiries match.'
+                      : filters.status === 'open'
+                        ? 'Nothing open. All caught up.'
+                        : 'No inquiries here yet.'}
+                  </b>
                 </div>
               ) : (
                 <ul>
@@ -402,27 +399,22 @@ function InquiryManagement() {
                     return (
                       <li key={inquiry.id}>
                         <button
-                          className="adm-row"
+                          className={`adm-row ${inquiry.status === 'new' ? 'is-new' : ''}`}
                           onClick={() => openInquiry(inquiry.id)}
                           type="button"
                         >
                           <span className="who">
-                            <Avatar name={inquiry.name} />
                             <b>{inquiry.name}</b>
+                            <span className="sj">{inquiry.subject}</span>
                           </span>
-                          <span className="sj">
-                            <b>{inquiry.subject}</b>
-                            {inquiry.category && <span className="adm-cat">{inquiry.category}</span>}
-                          </span>
-                          <span className="st"><StatusBadge status={inquiry.status} /></span>
+                          <span className="cat">{inquiry.category}</span>
+                          <span className="st"><InquiryStateBadge status={inquiry.status} /></span>
                           <span className={`asg ${inquiry.assigned_to ? '' : 'is-none'}`}>
-                            {inquiry.assigned_to && <Avatar name={assigneeLabel} size="sm" tone="dark" />}
-                            <span>{assigneeLabel}</span>
+                            {assigneeLabel}
                           </span>
                           <time className="rc" dateTime={inquiry.created_at}>
                             {formatInquiryDate(inquiry.created_at)}
                           </time>
-                          <Icon className="chev" name="chevron" />
                         </button>
                       </li>
                     )
@@ -430,35 +422,33 @@ function InquiryManagement() {
                 </ul>
               )}
 
-              <div className="adm-pager">
-                <span>
-                  {pagination.total} {pagination.total === 1 ? 'inquiry' : 'inquiries'}
-                  {pagination.totalPages > 0 && (
-                    <> · Page {pagination.page} of {pagination.totalPages}</>
-                  )}
-                </span>
-                <div className="b">
-                  <button
-                    className="adm-btn adm-btn-soft adm-btn-sm"
-                    disabled={isLoading || page <= 1}
-                    onClick={() => setPage((current) => Math.max(1, current - 1))}
-                    type="button"
-                  >
-                    Previous
-                  </button>
-                  <button
-                    className="adm-btn adm-btn-soft adm-btn-sm"
-                    disabled={isLoading || page >= pagination.totalPages}
-                    onClick={() => setPage((current) => current + 1)}
-                    type="button"
-                  >
-                    Next
-                  </button>
+              {pagination.totalPages > 1 && (
+                <div className="adm-pager">
+                  <span>
+                    Page {pagination.page} of {pagination.totalPages}
+                  </span>
+                  <div className="b">
+                    <button
+                      className="adm-btn adm-btn-soft adm-btn-sm"
+                      disabled={isLoading || page <= 1}
+                      onClick={() => setPage((current) => Math.max(1, current - 1))}
+                      type="button"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      className="adm-btn adm-btn-soft adm-btn-sm"
+                      disabled={isLoading || page >= pagination.totalPages}
+                      onClick={() => setPage((current) => current + 1)}
+                      type="button"
+                    >
+                      Next
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </section>
-          <p className="adm-foot">Braunwork Builders Corporation · Inquiry Management</p>
         </>
       )}
     </AdminLayout>
