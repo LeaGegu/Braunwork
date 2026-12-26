@@ -2647,7 +2647,7 @@ pictures and words (W6)".
   asks; descriptions of further services are the owner's or the
   company's words, never invented claims.
 
-## Admin pages made calm and dark (2026-12-26) — built and tested on this PC; committed on `arvin`, not pushed
+## Admin pages made calm and dark (2026-12-26) — built and tested on this PC; committed and pushed (`435b0a7`); live email check passed that night
 
 Details: `PROJECT_STATUS.md`, "Admin pages made calm and dark …";
 decisions: `PROJECT_DECISIONS.md`, "Admin pages made calm and dark:
@@ -2697,6 +2697,15 @@ decisions of 2026-12-26".
   signing in" on this PC's unsteady connection).
 - **Confirmations (Resend):** the sender is woken right after a saved
   inquiry (`wake()`), besides its 60 s round.
+- **Live email check (2026-12-26, about 23:45–23:59 PHT):** a test
+  inquiry to Resend's test address `delivered@resend.dev` had its
+  confirmation handed to Resend 1.5 s after the submission; the owner's
+  own test reply of 2026-12-23 was in their Gmail Inbox, not Spam.
+  Resend's delivery reports are "Not set up" (they need a public
+  address, so with hosting): until then every staff reply shows "Sent –
+  No delivery report yet", which proves acceptance, not arrival. The test
+  inquiry "TEST inbox check 26 Dec – please ignore" is Closed; leave it.
+  Details: `PROJECT_STATUS.md`, "Live email check".
 - **Browser checks:** `drive-dashboard.mjs` (rewritten),
   `drive-inquiries.mjs` (new: views, three states, quoted replies; port
   9349); the fake API (`mock-customers.mjs`) filters the list by

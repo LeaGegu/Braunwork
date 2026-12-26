@@ -6296,7 +6296,7 @@ are Claude Code's choices (`PROJECT_DECISIONS.md`, same title).
 
 - Not seen on a real phone, Safari or Firefox.
 
-## Admin pages made calm and dark; sign-in errors and slow confirmations fixed; replies shown without the quoted emails (2026-12-26) — built and tested on this PC; committed on `arvin`, not pushed
+## Admin pages made calm and dark; sign-in errors and slow confirmations fixed; replies shown without the quoted emails (2026-12-26) — built and tested on this PC; committed and pushed (`435b0a7`); live email check passed that night
 
 The owner's brief of 2026-12-26 (night): errors before the admin sign-in
 works; confirmation emails that arrive late; staff replies that do not
@@ -6485,25 +6485,58 @@ of Website Management and Settings is not. Details of the choices:
 - Looked at: screenshots of the four pages and the sign-in page at 1440,
   about 1024 and 390 px (see "The look").
 
+### Live email check (2026-12-26, about 23:45–23:59 PHT)
+
+Done by Claude Code at the owner's request ("can u just do it yourself
+please") in a separate Edge window the owner signed in to; read only,
+except one test inquiry and one staff reply to Resend's test address.
+
+- Every staff reply on the live system shows "Sent – No delivery report
+  yet". Settings → System says why: delivery reports are "Not set up"
+  (Resend needs a public address to send them to; that comes with
+  hosting). So the inquiry page only knows that Resend accepted a reply,
+  never whether it arrived.
+- The owner's own test of 2026-12-23 ("How much"): staff reply at 18:36
+  PHT, the owner's answer from Gmail 48 s later, attached to the same
+  inquiry. Asked to look, the owner found that reply in the Gmail
+  **Inbox, not Spam** (search `in:anywhere
+  from:inquiries@mail.braunwork.com`).
+- That answer's quote box is empty (Gmail sent an empty `gmail_quote`;
+  the plain text an empty `>` line), so "Show full email" shows the same
+  words. Not a fault: the button appears when there is nothing more to
+  show (a small cosmetic point, not changed).
+- A new test inquiry through the public form, to Resend's test address
+  `delivered@resend.dev` (no real inbox): submitted 23:52:53 PHT, the
+  thank-you window after 0.4 s, the confirmation handed to Resend **1.5 s**
+  later (16–56 s before `wake()`). One staff reply at 23:57:44 PHT:
+  "Reply sent." after 2.2 s. The test inquiry "TEST inbox check 26 Dec –
+  please ignore" is set to Closed; the company Gmail got its notice. The
+  test window was signed out and closed, its profile deleted.
+- Conclusion: confirmations go out at once and a staff reply reaches a
+  Gmail inbox. The customer who said a reply never came is not explained
+  by the code; most likely their spam folder or a different address.
+  Delivery reports would show it once the site is hosted.
+
 ### Not done, not verified
 
-- Not pushed. The new pages were not used on the live system yet. The owner's
-  running backend restarted with the backend changes; one sign-in the
-  owner did that night in a separate window showed no error.
-- A real inbox test of the confirmation timing and of a staff reply
-  (see the steps in the report of that night).
+- Pushed to `origin/arvin` (`435b0a7`). On the live system only the
+  inquiry pages were used (the email check above). The owner's running
+  backend restarted with the backend changes; one sign-in the owner did
+  that night in a separate window showed no error.
+- Resend's delivery reports (need a public address, with hosting); an
+  answer from a real inbox to a new test inquiry; threading in other mail
+  programs (Outlook, Yahoo).
 - Not seen on a real phone, Safari or Firefox.
 
 ## Next steps
 
-- **2026-12-26 (afternoon):** the admin pages made calm and dark, the
-  sign-in error handling and the quicker confirmations are built and
-  tested on this PC; committed on `arvin`, not pushed (the backend part
-  already runs on the owner's development backend). Still open: a real-inbox test of the
-  confirmation timing and of a staff reply (the owner's complaint that
-  replies do not arrive is NOT solved: no code fault was found), and a
-  look at the real inquiry from the owner's screenshot to see that its
-  quoted email is now hidden.
+- **2026-12-26 (night):** the admin pages made calm and dark, the
+  sign-in error handling and the quicker confirmations are built, tested
+  on this PC, committed and pushed (`435b0a7`). The live email check
+  passed (see "Live email check"): a confirmation reaches Resend 1.5 s
+  after a submission, and the owner's test reply was in their Gmail Inbox.
+  Still open: Resend's delivery reports (with hosting); a customer who
+  says a reply never came should check their spam folder.
 
 - **2026-12-26:** the full-screen view has one fixed frame at the
   owner's request (see "The full-screen view's fixed frame"); committed
