@@ -12,7 +12,7 @@
 */
 
 /* ---------- 1. the frame, on every admin page ---------- */
-.adm-side { top: 0; height: 100vh; margin: 0; padding: 22px 18px 20px; border-radius: 0; background: #1b1a19; box-shadow: inset -1px 0 0 rgba(240, 232, 222, 0.07); }
+.adm-side { top: 0; height: 100vh; margin: 0; padding: 22px 18px 20px; border-radius: 0; background: #242322; box-shadow: inset -1px 0 0 rgba(240, 232, 222, 0.07); }
 .adm-brand { place-items: center start; padding: 10px 12px 18px; border-radius: 0; background: none; box-shadow: none; }
 .adm-brand img { width: 172px; }
 .adm-menu-btn { border-radius: 0; border-color: rgba(240, 232, 222, 0.2); color: #f4efe8; }
@@ -25,19 +25,20 @@
 .adm-nav-link.is-active .bw-icon { color: #d2a38d; }
 .adm-soon { border-radius: 0; }
 .adm-me { border-top-color: rgba(240, 232, 222, 0.08); }
-.adm-side .adm-av.is-gold { background: #262220; color: #d2a38d; }
+.adm-side .adm-av.is-gold { background: #2e2b29; color: #d2a38d; }
 .adm-logout { border-radius: 0; border-color: rgba(240, 232, 222, 0.12); color: #bdb5ab; }
 .adm-logout:hover { background: rgba(240, 232, 222, 0.04); color: #f4efe8; }
 
 /* ---------- 2. the dark pages: ground and colour tokens ---------- */
 /* The palette ("soft charcoal", chosen by the owner on 2026-12-27; it
-   replaced the near-black of 2026-12-26). Every colour below this block
+   replaced the near-black of 2026-12-26; lifted one step at the owner's
+   "a little lighter" the same night). Every colour below this block
    is one of these roles, so the look is changed here and nowhere else. */
 .adm-app.is-dark, .adm-login.is-dark, .adm-center.is-dark {
   /* Grounds */
-  --x-scheme: dark; --x-bg: #2a2928; --x-field: #31302e; --x-field-off: #2d2c2b; --x-raised: #333230; --x-raised-2: #353432; --x-raised-3: #383735; --x-chip: #3d3b39; --x-greige: #403e3c; --x-track: #5a5652; --x-thumb: #f6f2ec;
+  --x-scheme: dark; --x-bg: #343332; --x-field: #3b3a38; --x-field-off: #373635; --x-raised: #3d3c3a; --x-raised-2: #3f3e3c; --x-raised-3: #42413f; --x-chip: #474543; --x-greige: #4a4846; --x-track: #64605c; --x-thumb: #f6f2ec;
   /* Text (each at least 4.5:1 on the ground and on a field) */
-  --x-ink: #f6f2ec; --x-ink-2: #e7e1d9; --x-muted: #c5bdb3; --x-dim: #b4aca2; --x-faint: #aaa298;
+  --x-ink: #f6f2ec; --x-ink-2: #e7e1d9; --x-muted: #c5bdb3; --x-dim: #b9b1a7; --x-faint: #b0a89e;
   /* Hairlines and hover tints: rgba(var(--x-rgb), alpha) */
   --x-rgb: 240, 232, 222;
   /* Rose-clay: fills, text on it, its text colour, lines */
@@ -115,7 +116,7 @@
 .adm-app.is-dark .adm-tag { height: 22px; padding: 0 8px; border: 1px solid rgba(var(--x-gold-rgb), 0.35); border-radius: 0; background: none; color: var(--x-gold); font-size: 9px; }
 .adm-app.is-dark .adm-av { background: var(--x-chip); color: var(--x-clay-text); }
 /* The sidebar keeps its own avatar colours on every page. */
-.adm-app.is-dark .adm-side .adm-av { background: #262220; color: #d2a38d; }
+.adm-app.is-dark .adm-side .adm-av { background: #2e2b29; color: #d2a38d; }
 .adm-app.is-dark .adm-st, .adm-app.is-dark .adm-ist { height: auto; padding: 0; border-radius: 0; background: none; font: 500 13px/1.35 var(--bw-sans); }
 .adm-app.is-dark .adm-st::before { width: 6px; height: 6px; }
 .adm-ist { display: inline-flex; align-items: center; gap: 9px; color: var(--x-muted); white-space: nowrap; }

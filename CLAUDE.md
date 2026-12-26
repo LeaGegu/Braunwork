@@ -2647,7 +2647,7 @@ pictures and words (W6)".
   asks; descriptions of further services are the owner's or the
   company's words, never invented claims.
 
-## Admin pages made calm and dark (2026-12-26) — built and tested on this PC; committed and pushed (`435b0a7`); live email check passed that night; lightened to "soft charcoal" at the owner's choice (2026-12-27, not committed)
+## Admin pages made calm and dark (2026-12-26) — built and tested on this PC; committed and pushed (`435b0a7`); live email check passed that night; lightened to "soft charcoal" at the owner's choice (2026-12-27, `4a54a89`, pushed), one step lighter that night (pushed)
 
 Details: `PROJECT_STATUS.md`, "Admin pages made calm and dark …";
 decisions: `PROJECT_DECISIONS.md`, "Admin pages made calm and dark:
@@ -2670,8 +2670,9 @@ decisions of 2026-12-26".
   `.adm-app.is-dark > .adm-main` only. **Since 2026-12-27 every colour
   is a role** (`--x-bg`, `--x-ink`, `--x-muted`, `--x-clay`, `--x-gold`,
   …) set in ONE palette block at the start of part 2 of the file: the
-  owner's "soft charcoal" (ground `#2a2928`, sidebar `#1b1a19`; the
-  near-black of 2026-12-26 was "too dark"). Change the look there; keep
+  owner's "soft charcoal", one step lighter at the owner's "a little
+  lighter" (ground `#343332`, sidebar `#242322`; the near-black of
+  2026-12-26 was "too dark"). Change the look there; keep
   every text role at least 4.5:1 on `--x-bg` and `--x-field`. Literal
   colours stay only for the sidebar frame, text over photos (`.adm-hello`
   and the sign-in picture reset the roles to their own values) and the

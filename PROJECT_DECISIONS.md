@@ -1568,3 +1568,8 @@ Code's, except where the owner is quoted.
   text colours were lifted so each stays at least 4.5:1; text over photos
   and the viewers keep their colours. Grounds stay neutral grey, not
   brown (the owner's standing wish).
+- **One step lighter (owner, the same night):** after seeing it, the
+  owner asked "make it a little lighter". Claude Code lifted every ground
+  by the same small step (page ground `#343332`, sidebar `#242322`) and
+  the two faintest greys with them, so the look keeps its order and every
+  text colour stays at least 4.5:1.

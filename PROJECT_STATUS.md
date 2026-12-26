@@ -6528,7 +6528,7 @@ except one test inquiry and one staff reply to Resend's test address.
   programs (Outlook, Yahoo).
 - Not seen on a real phone, Safari or Firefox.
 
-## Admin look lightened to "soft charcoal" (2026-12-27) — built and tested on this PC; not committed
+## Admin look lightened to "soft charcoal" (2026-12-27) — built and tested on this PC; committed and pushed (`4a54a89`); one step lighter the same night (committed and pushed too)
 
 The owner found the dark admin "too dark". Two lighter looks were shown
 side by side on ten screens (fake data only, nothing changed): A, the
@@ -6555,15 +6555,27 @@ soft charcoal".
   373 rules of the file reaches their content (28 views). Frontend,
   shared and tools 474/474; lint clean; build ok; browser checks
   779/779 (all nine suites; Website 337).
-- **Not done:** not committed; not looked at on a real phone, Safari or
-  Firefox. The comparison page stays outside the repository (Claude
-  Code's scratch folder).
+- **One step lighter (2026-12-27, about 00:40 PHT):** after the commit
+  the owner asked "make it a little lighter". Every ground was lifted by
+  the same small step (page ground `#343332`, fields `#3b3a38`, sidebar
+  `#242322`, its picture circle `#2e2b29`); the two faintest greys were
+  lifted with them (`#b9b1a7`, `#b0a89e`) so every text colour stays at
+  least 4.5:1 on the ground and on a field (the faintest: 5.37 and 4.84).
+  Nothing else changed. Checked: screenshots of the ten screens on the
+  fake API looked at; lint clean; build ok; browser checks 779/779 in the end
+  (the full run: eight suites passed, the Website suite stopped after
+  237/237 on its known flaky reopen-after-Escape step on the public
+  side; run alone right after: 337/337).
+- **Not done:** not looked at on a real phone, Safari or Firefox. The
+  comparison page stays outside the repository (Claude Code's scratch
+  folder).
 
 ## Next steps
 
 - **2026-12-27:** the admin look is lightened to "soft charcoal" at the
-  owner's choice (see that section); built and tested on this PC, not
-  committed.
+  owner's choice (see that section; committed and pushed, `4a54a89`),
+  then one step lighter at the owner's request (committed and pushed
+  the same night).
 
 - **2026-12-26 (night):** the admin pages made calm and dark, the
   sign-in error handling and the quicker confirmations are built, tested
