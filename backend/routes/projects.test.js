@@ -57,6 +57,9 @@ function createStore(results = {}) {
     saveWebsiteDraft: { data: { content: {}, updated_at: updatedAt }, error: null },
     publishWebsite: { data: { slug: 'sample-house', content: {}, published_at: updatedAt }, error: null },
     unpublishWebsite: { data: true, error: null },
+    publishedCopies: { data: [], error: null },
+    websiteOrder: { data: { slugs: [], updated_at: updatedAt }, error: null },
+    saveWebsiteOrder: { data: { slugs: [], updated_at: updatedAt }, error: null },
     filmCount: { data: 0, error: null },
     film: { data: { id: filmId, width: 1080, height: 608, seconds: 64, bytes: 60, created_at: updatedAt }, error: null },
     addFilm: { data: { id: filmId, width: 1080, height: 608, seconds: 64, bytes: 60, created_at: updatedAt }, error: null },
@@ -1053,4 +1056,195 @@ test('draft save with a film: only a film of this project, with its stored lengt
       assert.equal(calls.some((call) => call.method === 'film'), false);
     },
   });
+});
+
+// --- The order of the projects on the website (p6_project_order.sql) ----
+
+const coverId = '20000000-0000-4000-8000-0000000000aa';
+function copy(slug, publishedAt, overrides = {}) {
+  return {
+    slug,
+    content: {
+      title: `Project ${slug}`,
+      description: 'Public words.',
+      category: 'renovation',
+      location: 'Pasig City',
+      year: null,
+      cover_photo_id: coverId,
+      photo_ids: [coverId],
+      ...overrides,
+    },
+    published_at: publishedAt,
+  };
+}
+const copies = [
+  copy('early', '2026-01-01T00:00:00+00:00'),
+  copy('late', '2026-12-01T00:00:00+00:00'),
+  copy('middle', '2026-06-01T00:00:00+00:00'),
+];
+const laterAt = '2026-12-27T01:00:00.654321+00:00';
+
+test('website order: switched off with the website side, and for administrators only', async () => {
+  await withServer({
+    run: async (url, { calls }) => {
+      assert.equal((await fetch(`${url}/website-order`, { headers: auth })).status, 503);
+      assert.equal((await send(`${url}/website-order`, 'PUT', { expected_updated_at: updatedAt, slugs: [] })).status, 503);
+      assert.deepEqual(methodsCalled(calls), []);
+    },
+  });
+  for (const canManageProjects of [false, true]) {
+    await withServer({
+      portfolio: true,
+      role: 'staff',
+      canManageProjects,
+      run: async (url, { calls, published }) => {
+        assert.equal((await fetch(`${url}/website-order`, { headers: auth })).status, 403);
+        assert.equal((await send(`${url}/website-order`, 'PUT', { expected_updated_at: updatedAt, slugs: [] })).status, 403);
+        assert.deepEqual(methodsCalled(calls), []);
+        assert.deepEqual(published, []);
+      },
+    });
+  }
+  await withServer({
+    portfolio: true,
+    run: async (url) => {
+      assert.equal((await fetch(`${url}/website-order`)).status, 401);
+      assert.equal((await fetch(`${url}/website-order`, { method: 'PUT' })).status, 401);
+    },
+  });
+});
+
+test('website order read: the published projects newest first, and the stored order beside them', async () => {
+  await withServer({
+    portfolio: true,
+    storeResults: {
+      publishedCopies: { data: copies, error: null },
+      websiteOrder: { data: { slugs: ['early', 'gone'], updated_at: laterAt }, error: null },
+    },
+    run: async (url, { calls }) => {
+      const response = await fetch(`${url}/website-order`, { headers: auth });
+      assert.equal(response.status, 200);
+      const { data } = await response.json();
+      assert.equal(data.ready, true);
+      assert.equal(data.updated_at, laterAt);
+      assert.deepEqual(data.slugs, ['early'], 'a slug that is no longer published is left out');
+      assert.deepEqual(data.projects.map((project) => project.slug), ['late', 'middle', 'early']);
+      assert.deepEqual(data.projects[2], {
+        slug: 'early',
+        title: 'Project early',
+        category_label: 'Renovation',
+        location: 'Pasig City',
+        cover_photo_id: coverId,
+      });
+      assert.equal(JSON.stringify(data).includes('Public words.'), false, 'only what the list needs');
+      assert.deepEqual(methodsCalled(calls).sort(), ['publishedCopies', 'websiteOrder']);
+    },
+  });
+});
+
+test('website order read: a database without the order table has no order and says so', async () => {
+  for (const code of ['PGRST205', '42P01']) {
+    await withServer({
+      portfolio: true,
+      storeResults: {
+        publishedCopies: { data: copies, error: null },
+        websiteOrder: { data: null, error: { code } },
+      },
+      run: async (url) => {
+        const { data } = await (await fetch(`${url}/website-order`, { headers: auth })).json();
+        assert.equal(data.ready, false);
+        assert.equal(data.updated_at, null);
+        assert.deepEqual(data.slugs, []);
+        assert.deepEqual(data.projects.map((project) => project.slug), ['late', 'middle', 'early']);
+      },
+    });
+  }
+});
+
+test('website order read: a failure is a safe 503 with a code-only log line', async () => {
+  for (const storeResults of [
+    { publishedCopies: { data: null, error: { code: 'XX000' } } },
+    { websiteOrder: { data: null, error: { code: '57014' } } },
+  ]) {
+    await withServer({
+      portfolio: true,
+      storeResults,
+      run: async (url, { logs }) => {
+        const response = await fetch(`${url}/website-order`, { headers: auth });
+        assert.equal(response.status, 503);
+        assert.equal(logs.length, 1);
+        assert.deepEqual(Object.keys(logs[0][1]), ['code']);
+      },
+    });
+  }
+});
+
+test('website order save: checked, saved with the version the person saw, and the public list is refreshed', async () => {
+  await withServer({
+    portfolio: true,
+    storeResults: { saveWebsiteOrder: { data: { slugs: ['middle', 'early'], updated_at: laterAt }, error: null } },
+    run: async (url, { calls, published }) => {
+      const response = await send(`${url}/website-order`, 'PUT', { expected_updated_at: updatedAt, slugs: ['middle', 'early'] });
+      assert.equal(response.status, 200);
+      assert.deepEqual((await response.json()).data, { slugs: ['middle', 'early'], updated_at: laterAt });
+      assert.deepEqual(methodsCalled(calls), ['saveWebsiteOrder']);
+      assert.deepEqual(calls.at(-1).args, [updatedAt, ['middle', 'early']]);
+      assert.deepEqual(published, ['changed']);
+    },
+  });
+});
+
+test('website order save: refused bodies never reach the database', async () => {
+  await withServer({
+    portfolio: true,
+    run: async (url, { calls, published }) => {
+      const tooMany = Array.from({ length: 201 }, (_, index) => `p-${index}`);
+      for (const body of [
+        null,
+        [],
+        {},
+        { slugs: [] },
+        { expected_updated_at: updatedAt },
+        { expected_updated_at: 'yesterday', slugs: [] },
+        { expected_updated_at: null, slugs: [] },
+        { expected_updated_at: updatedAt, slugs: [], updated_by: adminId },
+        { expected_updated_at: updatedAt, slugs: 'early' },
+        { expected_updated_at: updatedAt, slugs: ['early', 'early'] },
+        { expected_updated_at: updatedAt, slugs: ['Early'] },
+        { expected_updated_at: updatedAt, slugs: [7] },
+        { expected_updated_at: updatedAt, slugs: tooMany },
+      ]) {
+        const response = await send(`${url}/website-order`, 'PUT', body);
+        assert.equal(response.status, 400, JSON.stringify(body)?.slice(0, 80));
+      }
+      assert.deepEqual(methodsCalled(calls), []);
+      assert.deepEqual(published, []);
+    },
+  });
+});
+
+test('website order save: what the database answers', async () => {
+  for (const [result, status, code] of [
+    [{ data: null, error: null }, 409, 'ORDER_CHANGED'],
+    [{ data: null, error: { code: 'BWORD' } }, 409, 'ORDER_CHANGED'],
+    [{ data: null, error: { code: 'PGRST205' } }, 400, 'ORDER_NOT_READY'],
+    [{ data: null, error: { code: '42P01' } }, 400, 'ORDER_NOT_READY'],
+    [{ data: null, error: { code: '23514' } }, 400, undefined],
+    [{ data: null, error: { code: '42501' } }, 403, undefined],
+    [{ data: null, error: { code: 'XX000' } }, 503, undefined],
+  ]) {
+    await withServer({
+      portfolio: true,
+      storeResults: { saveWebsiteOrder: result },
+      run: async (url, { published, logs }) => {
+        const response = await send(`${url}/website-order`, 'PUT', { expected_updated_at: updatedAt, slugs: ['early'] });
+        assert.equal(response.status, status);
+        const body = await response.json();
+        assert.equal(body.success, false);
+        assert.equal(body.code, code);
+        assert.deepEqual(published, [], 'nothing public changed');
+        assert.equal(logs.length, status === 503 ? 1 : 0);
+      },
+    });
+  }
 });

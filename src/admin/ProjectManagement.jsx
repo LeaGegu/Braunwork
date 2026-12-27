@@ -12,6 +12,7 @@ import { PageHeader } from './AdminUi.jsx'
 import ProjectDetails from './ProjectDetails.jsx'
 import ProjectForm from './ProjectForm.jsx'
 import ProjectStatusBadge from './ProjectStatusBadge.jsx'
+import ProjectWebsiteOrder from './ProjectWebsiteOrder.jsx'
 import { loadProjects, loadProjectsAccess, loadProjectSummary } from './projectsApi.js'
 import {
   describeProjectDates,
@@ -24,7 +25,8 @@ import {
 } from './projects.js'
 
 // Internal project management: overview (counts, search, filters, list),
-// one project's details with its photos, and the create/edit form. What a
+// one project's details with its photos, the create/edit form, and for
+// administrators the order of the projects on the website. What a
 // person may do comes from the server (`access`); the server and the
 // database check every request again.
 function ProjectManagement() {
@@ -188,6 +190,14 @@ function ProjectManagement() {
     )
   }
 
+  if (projectId === 'website-order') {
+    return (
+      <AdminLayout>
+        <ProjectWebsiteOrder access={access} onBack={backToList} request={request} />
+      </AdminLayout>
+    )
+  }
+
   if (projectId) {
     return (
       <AdminLayout>
@@ -211,11 +221,20 @@ function ProjectManagement() {
   return (
     <AdminLayout>
       <PageHeader
-        actions={access.canEdit && (
-          <button className="adm-btn adm-btn-bronze" onClick={() => navigate('/admin/projects/new')} type="button">
-            <Icon name="plus" />
-            New project
-          </button>
+        actions={(access.canEdit || (access.isAdmin && access.website)) && (
+          <div className="adm-po-actions">
+            {access.isAdmin && access.website && (
+              <button className="adm-btn adm-btn-soft" id="projects-website-order" onClick={() => navigate('/admin/projects/website-order')} type="button">
+                Website order
+              </button>
+            )}
+            {access.canEdit && (
+              <button className="adm-btn adm-btn-bronze" onClick={() => navigate('/admin/projects/new')} type="button">
+                <Icon name="plus" />
+                New project
+              </button>
+            )}
+          </div>
         )}
         crumb="Project Management"
         title="Projects"

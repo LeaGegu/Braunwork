@@ -15,6 +15,7 @@ import ProtectedRoute from './admin/ProtectedRoute.jsx'
 import AboutPage from './pages/AboutPage.jsx'
 import MaterialPage from './pages/MaterialPage.jsx'
 import NotFound from './pages/NotFound.jsx'
+import PortfolioIndex from './pages/PortfolioIndex.jsx'
 import PortfolioProject from './pages/PortfolioProject.jsx'
 import ServicePage from './pages/ServicePage.jsx'
 import TeamPage from './pages/TeamPage.jsx'
@@ -30,6 +31,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/about/team" element={<TeamPage />} />
           <Route path="/services/:slug" element={<ServicePage />} />
           <Route path="/materials/:slug" element={<MaterialPage />} />
+          <Route path="/portfolio" element={<PortfolioIndex />} />
           <Route path="/portfolio/:slug" element={<PortfolioProject />} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin/invite" element={<CompleteInvitation />} />

@@ -326,6 +326,35 @@
 .adm-app.is-dark .adm-p-sides b { color: var(--x-ink); }
 .adm-app.is-dark .adm-cu-h { font: 400 26px/1.2 var(--bw-serif); letter-spacing: 0; text-transform: none; }
 .adm-app.is-dark .adm-cu-add, .adm-app.is-dark .adm-cu-contact, .adm-app.is-dark .adm-cu-links li, .adm-app.is-dark .adm-cu-history li, .adm-app.is-dark .adm-cu-pick { border-top-color: var(--line); }
+/* The order of the projects on the website (Project Management,
+   administrators): two plain lists on hairlines. */
+.adm-po-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.adm-po-wait { margin: 0 0 26px; }
+.adm-po-sect { margin: 0 0 8px; }
+.adm-po-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 20px; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
+.adm-po-h h2 { margin: 0; font: 400 26px/1.2 var(--bw-serif); color: var(--x-ink); }
+.adm-po-h small { font-size: 13.5px; color: var(--x-dim); }
+.adm-po-none { margin: 0; padding: 22px 0 26px; font-size: 14.5px; color: var(--x-dim); }
+.adm-po-list { margin: 0; padding: 0; list-style: none; }
+.adm-po-list li { display: grid; grid-template-columns: 34px 84px minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.adm-po-list.is-rest li { grid-template-columns: 84px minmax(0, 1fr) auto; }
+.adm-po-list .n { font: 400 15px/1 var(--bw-serif); color: var(--x-gold); font-variant-numeric: tabular-nums; }
+.adm-po-list .th { display: block; width: 84px; aspect-ratio: 4 / 3; overflow: hidden; background: var(--x-raised); }
+.adm-po-list .th img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.adm-po-list .nm { min-width: 0; }
+.adm-po-list .nm b { display: block; overflow: hidden; font-weight: 500; font-size: 15px; color: var(--x-ink); text-overflow: ellipsis; white-space: nowrap; }
+.adm-po-list .nm small { display: block; margin-top: 4px; overflow: hidden; font-size: 12.5px; color: var(--x-dim); text-overflow: ellipsis; white-space: nowrap; }
+.adm-po-list .act { display: flex; align-items: center; gap: 8px; }
+.adm-po-btn { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid rgba(var(--x-rgb), 0.18); background: transparent; color: var(--x-ink-2); cursor: pointer; transition: border-color 0.25s, color 0.25s; }
+.adm-po-btn .bw-icon { width: 16px; height: 16px; }
+.adm-po-btn.is-down .bw-icon { transform: rotate(180deg); }
+.adm-po-btn:hover:not(:disabled) { border-color: rgba(var(--x-rgb), 0.42); color: var(--x-ink); }
+.adm-po-btn:disabled { opacity: 0.35; cursor: default; }
+.adm-po-save { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 22px 0 0; }
+.adm-po-save .st { font-size: 13.5px; color: var(--x-muted); }
+.adm-po-save + .adm-alert { margin-top: 16px; }
+.adm-po-save ~ .adm-po-sect { margin-top: 44px; }
+.adm-po-search { position: relative; display: block; max-width: 420px; margin: 18px 0 6px; }
 /* A match's button drops under its name when the side column is too narrow,
    so an email address is never broken before its last letters. */
 .adm-app.is-dark .adm-cu-pick { flex-wrap: wrap; }
@@ -437,6 +466,11 @@
   .adm-app.is-dark .adm-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who rc" "st st"; gap: 8px 14px; padding: 16px 4px; }
   .adm-app.is-dark .adm-row .asg { display: none; }
   .adm-app.is-dark .adm-p-row, .adm-app.is-dark .adm-cu-row { padding: 16px 4px; }
+  .adm-po-actions { width: 100%; }
+  .adm-po-list li { grid-template-columns: 26px 60px minmax(0, 1fr); gap: 10px 12px; }
+  .adm-po-list.is-rest li { grid-template-columns: 60px minmax(0, 1fr); }
+  .adm-po-list .th { width: 60px; }
+  .adm-po-list .act { grid-column: 1 / -1; justify-content: flex-end; }
   .adm-app.is-dark .adm-ihead h1, .adm-app.is-dark .adm-p-head h1 { font-size: 28px; }
   .adm-app.is-dark .adm-conv-h { font-size: 22px; }
   .adm-app.is-dark .adm-msg.is-out { padding-left: 14px; }

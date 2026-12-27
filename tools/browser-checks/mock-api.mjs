@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto'
 import { validateWebsitePageContent, websiteOptionalFields, websitePageFields, websitePageKeys } from '../../shared/websiteContentSpec.js'
 import { projectLimits, projectSorts, projectStatuses, projectTypeKeys, validateProject } from '../../shared/projectSpec.js'
 import { projectGalleryPhotoIds, projectSlug, projectWebsitePublishProblems, publicProject, validateProjectWebsite } from '../../shared/projectWebsiteSpec.js'
+import { applyProjectOrder, currentProjectOrder, newestProjectFirst, validateProjectOrder } from '../../shared/projectOrderSpec.js'
 import { LOCAL_HOST, PORTS, REPO_ROOT } from './config.mjs'
 import { createCustomersMock } from './mock-customers.mjs'
 
@@ -168,7 +169,7 @@ async function api(req, res, url) {
   if (p === '/__test/portfolio-fail-next') { globalThis.failNextPortfolio = true; return send(res, 200, { ok: true }) }
   if (p.startsWith('/api/website/projects') || p.startsWith('/api/website/project-photos/') || p.startsWith('/api/website/project-videos/')) {
     if (globalThis.failNextPortfolio) { globalThis.failNextPortfolio = false; return fail(res, 503, 'The portfolio is unavailable right now.') }
-    const shown = portfolioOn ? publishedProjects() : []
+    const shown = portfolioOn ? orderedProjects() : []
     if (p === '/api/website/projects') {
       if (!portfolioOn) return send(res, 200, { success: true, data: null })
       return send(res, 200, { success: true, data: shown.map((item) => { const { description, photo_ids, published_at, video, ...rest } = item; void photo_ids; void published_at; void video; return { ...rest, summary: description.replace(/\s+/g, ' ').slice(0, 220), photo_count: projectGalleryPhotoIds(item).length } }) })
@@ -221,6 +222,34 @@ async function api(req, res, url) {
   if (p === '/__test/projects-touch') { const row = projects.find((item) => item.name === url.searchParams.get('name')); if (row) row.updated_at = projectTime(); return send(res, 200, { ok: Boolean(row) }) }
   // What the fake data holds for one project (for the checks only).
   if (p === '/__test/project-state') { const row = projects.find((item) => item.name === url.searchParams.get('name')); return send(res, 200, row ? { id: row.id, photo_ids: projectView(row).photos.map((ph) => ph.id), website: websiteOf(row.id) } : {}) }
+  // --- The order of the projects on the website ---
+  // Publishes ?count= more fake projects (one photo each, types in turn).
+  if (p === '/__test/seed-portfolio') {
+    const count = Math.min(60, Number(url.searchParams.get('count')) || 0)
+    const kinds = ['modular_cabinetry', 'renovation', 'interior_fit_out', 'commercial_installation']
+    const slugs = []
+    for (let n = 1; n <= count; n += 1) {
+      const number = String(n).padStart(2, '0')
+      const row = addProject({ name: `Seeded project ${number}`, project_type: kinds[n % kinds.length], location: 'Sample City', status: 'completed', start_date: null, expected_completion_date: null, actual_completion_date: null, description: '', internal_notes: 'Seeded internal note: staff only.' })
+      const photoId = randomUUID()
+      projectPhotos.set(photoId, { project_id: row.id, type: 'image/jpeg', bytes: fixture('sample-video-poster.jpg'), row: { id: photoId, width: 640, height: 360, bytes: 1, created_at: projectTime() } })
+      const content = { title: `Seeded Place ${number}`, description: `Public words of seeded project ${number}.`, category: kinds[n % kinds.length], location: n % 3 === 0 ? 'Other Town' : 'Sample City', year: null, cover_photo_id: photoId, photo_ids: [photoId] }
+      const slug = `seeded-place-${number}`
+      projectWebsites.set(row.id, { draft: { content, updated_at: projectTime() }, published: { slug, content, published_at: projectTime() } })
+      slugs.push(slug)
+    }
+    return send(res, 200, { ok: true, slugs })
+  }
+  // ?on=0: a database without the order table (before p6_project_order.sql).
+  if (p === '/__test/order-table') { orderTable = url.searchParams.get('on') !== '0'; return send(res, 200, { ok: true, table: orderTable }) }
+  // Someone else saves the order meanwhile.
+  if (p === '/__test/order-bump') { projectOrder = { ...projectOrder, updated_at: projectTime() }; return send(res, 200, { ok: true }) }
+  if (p === '/__test/order-state') return send(res, 200, { table: orderTable, slugs: projectOrder.slugs, updated_at: projectOrder.updated_at })
+  // A project leaves the website meanwhile.
+  if (p === '/__test/unpublish-slug') {
+    for (const [id, site] of projectWebsites) if (site.published?.slug === url.searchParams.get('slug')) projectWebsites.set(id, { draft: site.draft, published: null })
+    return send(res, 200, { ok: true })
+  }
   // The next draft save that has a Build Journey is refused the way a
   // database without the Build Journey script refuses it.
   if (p === '/__test/journey-not-ready') { globalThis.journeyNotReady = true; return send(res, 200, { ok: true }) }
@@ -444,8 +473,15 @@ function publishedProjects() {
     .filter((site) => site.published)
     .map((site) => publicProject(site.published.slug, site.published.content, site.published.published_at))
     .filter(Boolean)
-    .sort((a, b) => (b.year ?? -Infinity) - (a.year ?? -Infinity) || String(b.published_at).localeCompare(String(a.published_at)))
+    .sort(newestProjectFirst)
 }
+// The order of the projects on the website, following
+// backend/sql/p6_project_order.sql in simplified form: the slugs to show
+// first; every other project follows newest first. orderTable false: a
+// database without that table.
+let orderTable = true
+let projectOrder = { slugs: [], updated_at: null }
+const orderedProjects = () => applyProjectOrder(publishedProjects(), orderTable ? projectOrder.slugs : [])
 const canEditProjects = (pr) => pr.role === 'admin' || (pr.role === 'staff' && pr.can_manage_projects === true)
 const projectView = (row) => ({ ...row, photos: [...projectPhotos.values()].filter((ph) => ph.project_id === row.id).map((ph) => ph.row) })
 const projectOrders = {
@@ -461,6 +497,31 @@ async function projectsApi(req, res, url, me) {
   if (globalThis.failNextProjects) { globalThis.failNextProjects = false; return fail(res, 503, 'Unable to load projects right now. Please try again.') }
   const editor = canEditProjects(me)
   if (p === '/api/admin/projects/access') return send(res, 200, { success: true, data: { is_admin: me.role === 'admin', can_edit: editor, website: portfolioOn } })
+  if (p === '/api/admin/projects/website-order') {
+    if (!portfolioOn) return fail(res, 503, 'The website side of projects is not enabled.', 'PORTFOLIO_DISABLED')
+    if (me.role !== 'admin') return fail(res, 403, 'Only an administrator can change the order of the projects on the website.')
+    projectOrder.updated_at ??= projectTime()
+    const list = publishedProjects()
+    if (m === 'GET') {
+      return send(res, 200, { success: true, data: {
+        ready: orderTable,
+        updated_at: orderTable ? projectOrder.updated_at : null,
+        slugs: orderTable ? currentProjectOrder(list, projectOrder.slugs) : [],
+        projects: list.map((item) => ({ slug: item.slug, title: item.title, category_label: item.category_label, location: item.location, cover_photo_id: item.cover_photo_id })),
+      } })
+    }
+    if (m === 'PUT') {
+      const body = await readBody(req)
+      const checked = validateProjectOrder(body.slugs)
+      if (typeof body.expected_updated_at !== 'string' || Object.keys(body).length !== 2 || !checked.ok) return fail(res, 400, checked.ok ? 'The order is invalid.' : checked.message)
+      if (!orderTable) return fail(res, 400, 'The order cannot be saved yet: the database needs a small addition first (p6_project_order.sql). Until then the website shows the newest project first.', 'ORDER_NOT_READY')
+      if (Date.parse(body.expected_updated_at) !== Date.parse(projectOrder.updated_at)) return fail(res, 409, 'Someone else changed the order in the meantime. Reload it and try again.', 'ORDER_CHANGED')
+      if (checked.slugs.some((slug) => !list.some((item) => item.slug === slug))) return fail(res, 409, 'A project in the order is no longer on the website. Reload the order and try again.', 'ORDER_CHANGED')
+      projectOrder = { slugs: checked.slugs, updated_at: projectTime() }
+      return send(res, 200, { success: true, data: projectOrder })
+    }
+    return fail(res, 404, 'Not found.')
+  }
   if (p === '/api/admin/projects/summary') {
     const data = { total: projects.length }
     for (const status of projectStatuses) data[status] = projects.filter((row) => row.status === status).length

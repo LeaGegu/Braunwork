@@ -261,6 +261,32 @@
 // puts the W5 state back while no stored version uses a new field, the more
 // room or the larger limit, and needs the owner's own approval).
 //
+// The order of the projects on the public website, P6 (added 2026-12-27;
+// PREPARED ONLY: rehearsed on a throwaway container, not approved, never
+// run on the shared database; a run there needs the owner's approval):
+// phases P34 and P35 apply backend/sql/p6_project_order.sql. It adds ONE
+// table, public.project_website_order, with exactly one row (the public
+// addresses of the projects to show first, empty at the start: today's
+// order), row-level security enabled and forced, three policies (active
+// staff see it, the public website's own login reads it, administrators
+// change it) and narrow rights (signed-in people read the row and change
+// only the list; the service role reads only the list); and ONE trigger
+// function, braunwork_private.project_order_stamp(), which stamps a save
+// and refuses a list that is malformed or names a project that is not
+// published. No existing table, row, function, policy, grant or role
+// changes. P34: readiness (sql/order_snapshot.sql: nothing of P6 is there;
+// every published project has an address the order can hold), the
+// existing checks (rolled back) and a dry run (the file tests its new
+// function inside its own transaction). P35: readiness again, COMMIT, a
+// look from outside (the new table and function exactly as designed, one
+// row with an empty list, nothing else changed), the existing checks and
+// the order checks (sql/verify_order.sql), all rolled back. Start there
+// with --from=P34. If a check after the COMMIT fails, P35 stops and says
+// so; nothing is undone automatically (the rollback
+// backend/sql/p6_project_order_rollback.sql removes the table and the
+// function while the stored list is empty, and needs the owner's own
+// approval).
+//
 // psql, pg_dump and pg_dumpall run in the pinned local image
 // (docker run --rm, no published ports, --pull never). One phase at a time;
 // after each phase the runner writes its results to
@@ -368,6 +394,10 @@ export const CHANGES = Object.freeze({
   // and rehearsed on throwaway containers). PROPOSED: not approved; never
   // run on the shared database.
   w6: Object.freeze({ file: W6_FILE, sha256: '917af934e0b35ae006331943c367ed3616968cd28ae2cb02667ccf01a65924c4', commitLine: 1040, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
+  // The order of the projects on the public website, P6 (written by hand,
+  // 2026-12-27, and rehearsed on a throwaway container). PROPOSED: not
+  // approved; never run on the shared database.
+  order: Object.freeze({ file: 'backend/sql/p6_project_order.sql', sha256: 'ce8f4b82ed17d0716f17ab0cb90d3a756a06fd6b43f84b995f3532b9cbca03e9', commitLine: 556, commitText: 'COMMIT;   -- ROLLBACK; for a dry run' }),
 });
 
 // Activity history (A1): what the change adds, and nothing else. Expected
@@ -881,6 +911,10 @@ export const LOCAL_EXPECTED = Object.freeze({
   // the runner rehearsals of 2026-12-25 (a throwaway container at the
   // project films state above with website history, from P32).
   afterW6: '1bb1d88dcb5e37a95ad431f123c547133ba5ab751c848bc17013f923bea61706',
+  // After the order of the projects (P6) on top of that: the runner
+  // rehearsal of 2026-12-27 (a throwaway container at the W6 state above
+  // with website history, from P34).
+  afterOrder: 'b20fdc0833ebf0805ba57a2776f5a71c4afae6a3f550e70173af51517b5671af',
 });
 // M2 changes three existing tables, so the schema export after it is not
 // "the one before plus new lines": a few existing lines are rewritten (a
@@ -3082,6 +3116,188 @@ export function judgeW6Verify(v, before, after) {
   return problems;
 }
 
+// ---- The order of the projects on the public website (P6): P34/P35 ----
+
+// The one function P6 adds, with the hash of its text as the SQL file holds
+// it (a test recomputes it), and what must hold for it.
+export const ORDER_FUNCTION_MD5 = '746e059766c48f78d6c9e10be4f982f5';
+export const ORDER_FUNCTION = Object.freeze({ count: 1, owner: 'postgres', acl_others: false, acl_set: true, security_definer: false, search_path_empty: true,
+  volatility: 'v', returns: 'trigger', arguments: 0, api_roles_may_call: false,
+  // BEFORE (2), each ROW (1), INSERT (4) and UPDATE (16): 23.
+  triggers: Object.freeze(['public.project_website_order:project_website_order_stamp:O:23']), md5: ORDER_FUNCTION_MD5 });
+// How many lines of the schema export the change removes and adds (the new
+// function and the new table with its rules, policies and rights; from the
+// runner rehearsal of 2026-12-27).
+export const ORDER_SCHEMA_DIFF = Object.freeze({ removed: 0, added: 132 });
+// The new table exactly as designed (sql/order_snapshot.sql, o_order_table;
+// the deparsed texts from the rehearsal of 2026-12-27).
+export const ORDER_TABLE = Object.freeze({
+  owner: 'postgres', published_owner: 'postgres', rls: true, forced: true,
+  columns: Object.freeze(['id boolean t true', "slugs text[] t '{}'::text[]", 'updated_by uuid f -', 'updated_at timestamp with time zone t now()']),
+  constraints: Object.freeze(['project_website_order_one_row CHECK (id)', 'project_website_order_pkey PRIMARY KEY (id)']),
+  links: 0,
+  indexes: Object.freeze(['CREATE UNIQUE INDEX project_website_order_pkey ON public.project_website_order USING btree (id)']),
+  triggers: Object.freeze(['project_website_order_stamp:braunwork_private.project_order_stamp():O:23']),
+  comment: true, realtime: 0,
+});
+// Its three policies, each with the very rule (and roles) of its
+// counterpart on the published copies.
+export const ORDER_POLICIES = Object.freeze([
+  Object.freeze({ name: 'Active staff can view the project order', cmd: 'r', permissive: true, roles: Object.freeze(['authenticated']), has_using: true, has_check: false, same_as_published: true }),
+  Object.freeze({ name: 'Administrators can change the project order', cmd: 'w', permissive: true, roles: Object.freeze(['authenticated']), has_using: true, has_check: true, same_as_published: true }),
+  Object.freeze({ name: 'The public website reads the project order', cmd: 'r', permissive: true, roles: Object.freeze(['service_role']), has_using: true, has_check: false, same_as_published: true }),
+]);
+// What each API role may do with it: signed-in people read the row and
+// change only the list; the service role reads only the list; nobody adds
+// or removes a row through the API.
+const NO_ORDER_RIGHTS = Object.freeze({ table: Object.freeze([]), select_columns: Object.freeze([]), insert_columns: Object.freeze([]), update_columns: Object.freeze([]) });
+export const ORDER_GRANTS = Object.freeze({
+  anon: NO_ORDER_RIGHTS,
+  authenticated: Object.freeze({ table: Object.freeze(['SELECT']), select_columns: Object.freeze(['id', 'slugs', 'updated_by', 'updated_at']),
+    insert_columns: Object.freeze([]), update_columns: Object.freeze(['slugs']) }),
+  braunwork_function_owner: NO_ORDER_RIGHTS,
+  service_role: Object.freeze({ table: Object.freeze([]), select_columns: Object.freeze(['slugs']), insert_columns: Object.freeze([]), update_columns: Object.freeze([]) }),
+});
+// What the service role may do with the published copies, before and after
+// (P2): read three columns, nothing else.
+export const ORDER_PUBLISHED_SERVICE_COLUMNS = Object.freeze(['content', 'published_at', 'slug']);
+// What a snapshot after the change must show exactly as before it.
+const ORDER_UNCHANGED = Object.freeze(['o_other_functions', 'o_other_tables', 'o_roles', 'o_memberships', 'o_schema_rights', 'o_leftovers', 'o_published_service']);
+const ORDER_TABLE_NAME = 'public.project_website_order';
+
+const orderPublishedServiceProblems = (p) => (isRecord(p) && isDeepStrictEqual(p.table, []) && isDeepStrictEqual(p.change_columns, [])
+  && Array.isArray(p.select_columns) && isDeepStrictEqual([...p.select_columns].sort(), [...ORDER_PUBLISHED_SERVICE_COLUMNS]) ? []
+  : [`the service role's rights on the published copies are not the ones of the project website side: ${JSON.stringify(p ?? null)}`.slice(0, 400)]);
+
+// Before the change is even tried as a dry run: s is the result of
+// sql/order_snapshot.sql. The project website side must be there with its
+// rights, nothing of P6 may exist yet, and every published project must
+// have an address the order can hold. The state after the change is "not
+// ready" (a second run stops here).
+export function orderReadiness(s) {
+  if (!isRecord(s) || !isRecord(s.o_function) || !isRecord(s.o_function_names) || !isRecord(s.o_rows)) return ['the project order snapshot could not be read'];
+  const problems = [];
+  if (s.o_function.count !== 0 || s.o_function_names.count !== 0) problems.push('the project order is already applied (a function project_order_stamp exists)');
+  if (s.o_order_table !== null) problems.push('the order table public.project_website_order exists already');
+  if (s.o_rows.order_rows !== null || s.o_rows.order_entries !== null) problems.push(`the order table can already be counted: ${JSON.stringify({ rows: s.o_rows.order_rows, entries: s.o_rows.order_entries })}`);
+  if (!Number.isInteger(s.o_rows.published) || s.o_rows.published_placeable !== s.o_rows.published) {
+    problems.push(`the published projects could not be counted, or one has an address the order cannot hold: ${JSON.stringify(s.o_rows)}`);
+  }
+  problems.push(...orderPublishedServiceProblems(s.o_published_service));
+  if (s.o_leftovers?.count !== 0) problems.push('a table named p6_selftest exists');
+  for (const k of ORDER_UNCHANGED) if (s[k] === undefined) problems.push(`${k} could not be read`);
+  if (!isRecord(s.o_data) || Object.keys(s.o_data).length === 0) problems.push('the stored rows could not be read');
+  return problems;
+}
+
+// Evidence: the tables whose stored rows differ between two snapshots
+// (counts and hashes only). The change writes one row, the one of the new
+// table; that table appearing with its one row is the change, not a
+// difference.
+export function orderDataChanges(pre, post) {
+  const a = pre?.o_data;
+  const b = post?.o_data;
+  if (!isRecord(a) || !isRecord(b)) return ['the stored rows could not be read'];
+  const changes = [];
+  for (const t of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    if (t === ORDER_TABLE_NAME && a[t] === undefined && b[t]?.rows === 1) continue;
+    if (!isDeepStrictEqual(a[t], b[t])) changes.push(`${t}: ${JSON.stringify(a[t] ?? null)} → ${JSON.stringify(b[t] ?? null)}`);
+  }
+  return changes;
+}
+
+// Is the change on the database? The function and the table agree.
+export function orderCommitted(s) {
+  const f = s?.o_function;
+  const table = s?.o_order_table;
+  if (f?.count === 1 && f.md5 === ORDER_FUNCTION_MD5 && isRecord(table)) return 'yes';
+  if (f?.count === 0 && table === null) return 'no';
+  return 'unknown';
+}
+
+// What the read-only snapshots around the change must show (pre, post: the
+// results of sql/order_snapshot.sql right before and right after it). A
+// second look from outside: the new function has the text of the file, the
+// designed settings and its one trigger; the new table is exactly as
+// designed and holds its one row with an empty list; every other function,
+// every other table, the roles, the schema rights and the service role's
+// rights on the published copies are as they were; as many projects are
+// published as before. (The stored rows themselves are compared as
+// evidence, orderDataChanges.)
+export function judgeOrder(pre, post) {
+  const problems = orderReadiness(pre).map((p) => `before the change: ${p}`);
+  if (!isRecord(post) || !isRecord(post.o_function) || !isRecord(post.o_rows)) return [...problems, 'the project order snapshot after the change could not be read'];
+  const plain = (x) => JSON.parse(JSON.stringify(x));
+  if (!isDeepStrictEqual(post.o_function, plain(ORDER_FUNCTION))) problems.push(`the new function is not as designed: ${JSON.stringify(post.o_function)}`.slice(0, 900));
+  if (post.o_function_names?.count !== 1) problems.push('there is not exactly one function named project_order_stamp');
+  for (const k of ORDER_UNCHANGED) if (post[k] === undefined || !isDeepStrictEqual(pre?.[k], post[k])) problems.push(`${k} differs from the state before the change (or could not be read)`);
+  if (!isDeepStrictEqual(post.o_order_table, plain(ORDER_TABLE))) problems.push(`the order table is not as designed: ${JSON.stringify(post.o_order_table ?? null)}`.slice(0, 900));
+  if (!isDeepStrictEqual(post.o_order_policies, plain(ORDER_POLICIES))) problems.push(`the policies of the order table are not as designed: ${JSON.stringify(post.o_order_policies ?? null)}`.slice(0, 900));
+  if (!isDeepStrictEqual(post.o_order_grants, plain(ORDER_GRANTS))) problems.push(`the rights on the order table are not as designed: ${JSON.stringify(post.o_order_grants ?? null)}`.slice(0, 900));
+  if (!isDeepStrictEqual(post.o_order_acl, { public: 0, others: 0 })) problems.push(`the order table has rights for PUBLIC or another role: ${JSON.stringify(post.o_order_acl ?? null)}`);
+  if (post.o_rows.order_rows !== 1 || post.o_rows.order_entries !== 0) problems.push(`the order table does not hold exactly its one row with an empty list: ${JSON.stringify({ rows: post.o_rows.order_rows ?? null, entries: post.o_rows.order_entries ?? null })}`);
+  if (!Number.isInteger(post.o_rows.published) || post.o_rows.published !== pre?.o_rows?.published || post.o_rows.published_placeable !== post.o_rows.published) {
+    problems.push(`the published projects are not counted as before the change: ${JSON.stringify(pre?.o_rows ?? null)} → ${JSON.stringify(post.o_rows)}`);
+  }
+  return problems;
+}
+
+// What the functional checks of the order (sql/verify_order.sql) must show.
+// v: the result of that run; before, after: o_data of the snapshots taken
+// right before and right after it (nothing may be kept: the project tables
+// hold as many rows as before, and the order is exactly as it was).
+export const ORDER_VERIFY_ERRORS = Object.freeze({
+  shape: 'The order of the projects is invalid.',
+  gone: 'A project in the order is not on the website.',
+  denied: 'permission denied for table project_website_order',
+});
+export const ORDER_VERIFY_REFUSED_SHAPES = 7;
+export const ORDER_VERIFY_TABLES = Object.freeze([...JOURNEY_VERIFY_TABLES]);
+export function judgeOrderVerify(v, before, after) {
+  const problems = [];
+  const val = v?.values ?? {};
+  const is = (key, want) => { if (!isDeepStrictEqual(val[key], want)) problems.push(`${key}: ${JSON.stringify(val[key] ?? null)}, expected ${JSON.stringify(want)}`); };
+  if (v?.status !== 0) problems.push(`psql exit ${v?.status}`);
+  const people = val.vo_people;
+  if (!isRecord(people) || people.admin !== true || typeof people.staff !== 'boolean') return [...problems, `no active administrator to check with: ${JSON.stringify(people ?? null)}`];
+  const staff = people.staff;
+  is('vo_admin_read', { rows: 1, as_stored: true, key: true });
+  is('vo_photos', { rows: 2 });
+  is('vo_drafts', { rows: 2 });
+  is('vo_published', { rows: 2 });
+  is('vo_saved', { rows: 1, as_sent: true, saver_is_caller: true, dated: true, key: true });
+  is('vo_kept', { rows: 1, as_saved: true });
+  is('vo_service_read', { rows: 1, as_saved: true });
+  if (staff) {
+    is('vo_staff_read', { rows: 1 });
+    is('vo_staff_change', { rows: 0 });
+  } else if ('vo_staff_read' in val || 'vo_staff_change' in val) problems.push('a staff check is present although no staff member was found');
+  is('vo_stranger_read', { rows: 0 });
+  is('vo_stranger_change', { rows: 0 });
+  is('vo_unpublished', { rows: 1 });
+  is('vo_stale', { rows: 1, still_named: true });
+  is('vo_saved_without', { rows: 1, as_sent: true });
+  is('vo_put_back', { rows: 1, as_stored: true });
+  is('vo_rows_inside', { order_rows: 1, own_projects: 2, own_drafts: 2, own_published: 1 });
+  for (const k of ['vo_service_who', 'vo_anon_read']) if (k in val) problems.push(`${k}: the role was allowed to read what is closed to it`);
+  // Exactly the expected refusals, nothing else: seven malformed lists, a
+  // project that is not published, no change of anything but the list and
+  // no row added or removed (five), the service key reading who saved it
+  // and changing the list (two), a visitor without a sign-in, and the list
+  // that names a project taken off the website.
+  const E = ORDER_VERIFY_ERRORS;
+  const want = [...Array.from({ length: ORDER_VERIFY_REFUSED_SHAPES }, () => E.shape), E.gone, E.denied, E.denied, E.denied, E.denied, E.denied,
+    E.denied, E.denied, E.denied, E.gone];
+  if (!isDeepStrictEqual(v?.errors ?? [], want)) problems.push(`refusals: ${JSON.stringify(v?.errors ?? [])}, expected ${JSON.stringify(want)}`.slice(0, 900));
+  for (const t of ORDER_VERIFY_TABLES) {
+    if (!Number.isInteger(before?.[t]?.rows) || before[t].rows !== after?.[t]?.rows) problems.push(`${t} does not hold as many rows as before the checks: ${JSON.stringify(before?.[t]?.rows ?? null)} → ${JSON.stringify(after?.[t]?.rows ?? null)}`);
+  }
+  if (!isRecord(before?.[ORDER_TABLE_NAME]) || !isDeepStrictEqual(before[ORDER_TABLE_NAME], after?.[ORDER_TABLE_NAME])) {
+    problems.push(`the order is not as it was before the checks: ${JSON.stringify(before?.[ORDER_TABLE_NAME] ?? null)} → ${JSON.stringify(after?.[ORDER_TABLE_NAME] ?? null)}`);
+  }
+  return problems;
+}
+
 // ---- Process plumbing ----
 
 export function makeRunner({ conn, out, spawn = spawnSync, log = console.log }) {
@@ -3377,6 +3593,8 @@ export const PHASES = Object.freeze([
   { id: 'P31', title: 'Project films (COMMIT), then the checks from outside: inquiries, staff, website, project films (rolled back)' },
   { id: 'P32', title: 'W6 (descriptions of further services, pictures of material groups and further services, more room, larger Photos limit): readiness check, the existing checks (rolled back), and dry run (ends in ROLLBACK; nothing kept)' },
   { id: 'P33', title: 'W6 (COMMIT), then the checks from outside: inquiries, staff, website (rolled back), and the new rules (read only)' },
+  { id: 'P34', title: 'The order of the projects on the public website (P6): readiness check, the existing checks (rolled back), and dry run (ends in ROLLBACK; nothing kept)' },
+  { id: 'P35', title: 'The order of the projects (COMMIT), then the checks from outside: inquiries, staff, website, the project order (rolled back)' },
 ]);
 
 // The record of a stopped phase: its data, then ok: false and the problems
@@ -4406,6 +4624,77 @@ async function main() {
         say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (… + project films + W6)`);
         stopIf('P33', [...data.steps.apply.problems, ...(data.w6Problems ?? []), ...(data.verifyProblems ?? []), ...(data.w6VerifyProblems ?? []),
           ...(data.steps.apply.problems.length === 0 && !diffAsExpected ? ['the schema export after W6 does not differ from the export before it in the expected number of lines'] : [])], data);
+        exportLabels.beforeOrder = 'E16_after_w6';
+      } else if (ph.id === 'P34') {
+        // The export to compare with: the one after W6 from this run, or,
+        // when the run starts here, the one P0 has just taken.
+        const base = exports.E16 ?? (from === 'P34' ? exports.E0 : null);
+        const ready = run.readOnly('P34_order_snapshot', sql('order_snapshot.sql'));
+        data.order = ready.values;
+        data.orderErrors = ready.errors;
+        data.readinessProblems = orderReadiness(ready.values);
+        say(`  readiness: ${data.readinessProblems.length ? `PROBLEM: ${data.readinessProblems.join('; ')}` : 'as expected (no order table and no order function yet; every published project has an address the order can hold; the service role reads three columns of the published copies)'}`);
+        stopIf('P34', data.readinessProblems, data);
+        // The existing checks first (inquiries, staff, website; everything
+        // rolled back): a fault that has nothing to do with this change
+        // stops here, before anything is tried.
+        verify('P34', 5, data);
+        stopIf('P34', data.verifyProblems, data);
+        data.steps.dry = change('P34', 'order', 'dry');
+        stopIf('P34', data.steps.dry.problems, data);
+        data.state = state('P34_state').values;
+        data.orderAfter = run.readOnly('P34_order_snapshot_after', sql('order_snapshot.sql')).values;
+        data.export = exports.E16b = run.exportE('E16_after_order_dry_run');
+        // The dry run must leave everything as it was: no order table, no
+        // order function, every fingerprint and every stored row (per table).
+        data.dataChanges = orderDataChanges(data.order, data.orderAfter);
+        say(`  stored rows after the dry run: ${data.dataChanges.length ? `PROBLEM: ${data.dataChanges.join('; ')}` : 'every table as before'}`);
+        stopIf('P34', isDeepStrictEqual(data.orderAfter, data.order) ? [] : ['the project order snapshot after the dry run differs from the one before it (if people were working at that moment, start again later)'], data);
+        if (base) stopIf('P34', sameAs(exports.E16b, base) ? [] : ['the export after the dry run of the project order differs from the export before it'], data);
+        else data.exportNotCompared = 'no export from before the dry run in this run';
+      } else if (ph.id === 'P35') {
+        data.before = run.readOnly('P35_before_order', sql('order_snapshot.sql')).values;
+        // Readiness again, right before the COMMIT: nothing is applied a
+        // second time or onto a database in an unexpected state.
+        data.readinessProblems = orderReadiness(data.before);
+        say(`  readiness right before the change: ${data.readinessProblems.length ? `PROBLEM: ${data.readinessProblems.join('; ')}` : 'as expected'}`);
+        stopIf('P35', data.readinessProblems, data);
+        data.steps.apply = change('P35', 'order', 'apply');
+        data.after = run.readOnly('P35_after_order', sql('order_snapshot.sql')).values;
+        data.committed = orderCommitted(data.after);
+        say(`  committed: ${data.committed}`);
+        if (data.steps.apply.problems.length === 0) {
+          data.orderProblems = judgeOrder(data.before, data.after);
+          say(`  the change seen from outside: ${data.orderProblems.length ? `PROBLEM: ${data.orderProblems.join('; ')}` : 'as expected (the order table and its function are new and exactly as designed; one row with an empty list; nothing else changed)'}`);
+          // Evidence (people may be working while this runs): the stored
+          // rows of every table, per table, before and after.
+          data.dataChanges = orderDataChanges(data.before, data.after);
+          say(`  stored rows: ${data.dataChanges.length ? `CHANGED, compare by hand (people may have been working): ${data.dataChanges.join('; ')}` : 'every table as before'}`);
+          // The existing checks (inquiries, staff, website read paths).
+          verify('P35', 5, data);
+          say('  project order checks: running…');
+          const v = run.readOnly('P35_verify_order', sql('verify_order.sql'));
+          data.verifyOrder = v.values;
+          data.verifyOrderErrors = v.errors;
+          data.afterChecks = run.readOnly('P35_after_checks_order', sql('order_snapshot.sql')).values;
+          data.orderVerifyProblems = judgeOrderVerify(v, data.after?.o_data, data.afterChecks?.o_data);
+          say(`  project order checks: ${data.orderVerifyProblems.length ? `PROBLEM: ${data.orderVerifyProblems.join('; ')}` : 'as expected, nothing kept'}`);
+        } else data.state = state('P35_state').values;
+        data.export = exports.E17 = run.exportE('E17_after_order');
+        // Line by line: the change only adds lines to the export (the new
+        // function and the new table with its rules, policies and rights);
+        // how many is known from the rehearsal.
+        const beforeText = run.savedSchema(exportLabels.beforeOrder ?? (from === 'P34' || from === 'P35' ? 'E0' : ''));
+        const afterText = run.savedSchema('E17_after_order');
+        data.schemaDiff = beforeText && afterText ? lineDiff(beforeText, afterText) : null;
+        const diffAsExpected = isDeepStrictEqual(data.schemaDiff, { ...ORDER_SCHEMA_DIFF });
+        if (data.steps.apply.problems.length === 0) {
+          say(`  schema export: ${data.schemaDiff ? `${data.schemaDiff.removed} line(s) replaced by ${data.schemaDiff.added}${diffAsExpected ? ', as in the rehearsal' : ` — PROBLEM: the rehearsal had ${ORDER_SCHEMA_DIFF.removed} and ${ORDER_SCHEMA_DIFF.added}`}` : 'could not be compared line by line'}`);
+        }
+        data.localComparison = { expectedSchema: LOCAL_EXPECTED.afterOrder, matches: exports.E17.schema === LOCAL_EXPECTED.afterOrder };
+        say(`  schema export ${data.localComparison.matches ? 'EQUALS' : 'DIFFERS FROM'} the locally tested state (… + W6 + the project order)`);
+        stopIf('P35', [...data.steps.apply.problems, ...(data.orderProblems ?? []), ...(data.verifyProblems ?? []), ...(data.orderVerifyProblems ?? []),
+          ...(data.steps.apply.problems.length === 0 && !diffAsExpected ? ['the schema export after the project order does not differ from the export before it in the expected number of lines'] : [])], data);
       }
       phaseResult(ph.id, data);
       say(`  ${ph.id} done.`);

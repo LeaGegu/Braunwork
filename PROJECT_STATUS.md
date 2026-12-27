@@ -6570,7 +6570,223 @@ soft charcoal".
   comparison page stays outside the repository (Claude Code's scratch
   folder).
 
+## All projects page and the order of the projects on the website (P6) — built and tested on this PC (2026-12-27, evening); database script P6 applied on the shared database (2026-12-27, about 20:12 PHT); committed and pushed that night (about 22:00 PHT); no order saved yet
+
+After a look at the public website (the owner asked for Claude Code's
+thoughts; nine points, of which no page showed all 54 projects and
+nobody could choose their order), the owner answered "yes, build the all
+projects page and the project order" and asked "but is this 3 an admin
+feature". Answer given: the all-projects page is public, the order is an
+administrator's tool. The approval asked for was "on this PC only,
+nothing published or pushed". The commit and the push came with the
+owner's "yes, commit to arvin and push it" that night (about 22:00
+PHT). The run on the shared database came with the owner's separate approval the
+same evening (see "Shared stage for the project order" below).
+
+- **All projects page (public, no database change):** `/portfolio`
+  (`src/pages/PortfolioIndex.jsx`, route in `src/main.jsx`): every
+  published project as a picture card in the order the public list has,
+  with the category choices of the home page's Projects section and a
+  count; the first 18 cards at once, then "Show N more" a group of 18 at
+  a time (`projectsStep`, `projectsShown` in `src/site/siteLogic.js`).
+  The home section has "See all projects →" once more than two projects
+  are published (`src/pages/Projects.jsx`). It reads the same public
+  list as the home page, so it needs nothing from the database. Styles:
+  the `pf-` rules in `src/styles/site.css`. Because the owner's
+  development site serves the working folder, this page is already
+  visible on this PC (`http://localhost:5173/portfolio`); nothing is
+  deployed.
+- **The order (administrators only):** Project Management has a
+  "Website order" button (only for an administrator while the website
+  side is on); it opens `/admin/projects/website-order`
+  (`src/admin/ProjectWebsiteOrder.jsx`, logic in
+  `src/admin/projectOrder.js`): "Shown first" (the placed projects with
+  Earlier, Later and Remove) and "Everything else" (the other published
+  projects, newest first, with a search and "Show first"). Nothing
+  reaches the website before "Save order"; "Undo changes" puts the page
+  back. The placed projects lead the home Projects section and the
+  all-projects page in that order (the first one is the "Featured
+  project"); every other published project follows newest first, as
+  today. An empty order is today's order. The highlights of the first
+  screen (Website Management → Home) are separate and unchanged.
+- **Rules** (`shared/projectOrderSpec.js`, one file for the page, the
+  backend and the database script): a list of public addresses, at most
+  200, each shaped like a public address (at most 80 characters), none
+  twice; only projects that are on the website can be placed. A stored
+  address that no longer names a published project is skipped (nothing
+  breaks when a placed project is unpublished).
+- **Backend:** `GET` and `PUT /api/admin/projects/website-order`
+  (`backend/routes/projects.js`; administrators only: 403 otherwise, 401
+  without a login, 503 `PORTFOLIO_DISABLED` while the website side is
+  off; the body is exactly `{ expected_updated_at, slugs }`); the store
+  calls use the signed-in person's own token (`projectStore.js`:
+  `websiteOrder`, `saveWebsiteOrder`), like every Projects call. A save
+  made from an older state answers 409 `ORDER_CHANGED` (two people at
+  once: the second one reloads); a project that is no longer on the
+  website also answers 409 `ORDER_CHANGED`; a malformed list 400. The
+  public list (`backend/services/portfolioStore.js`) reads the order
+  with the service role (the list column only) and applies it; a read
+  of the order that fails never fails the list (the order last read is
+  used); a save clears the 15 s memory, so visitors see the new order at
+  once. **No new switch:** it needs `PROJECTS_ENABLED` and
+  `PORTFOLIO_ENABLED`, like the Website tab.
+- **On a database without P6 (the shared database until the stage
+  below, and the local baseline):** the public list stays newest first, the "Website order"
+  view loads and says "Not ready yet.", and a save answers 400
+  `ORDER_NOT_READY` with a plain message. Nothing breaks. Checked
+  against the owner's running backend after the code change: the public
+  projects route answers 200 with the 54 projects in today's order; the
+  order route answers 401 without a login.
+- **Database script (approved by the owner and applied on the shared
+  database on 2026-12-27, so both files are final now: never edit
+  them; the rollback has never run there and needs its own approval;
+  the header inside still reads "PROPOSED / NOT APPROVED": they were
+  applied exactly as pinned, so that text stays):** `backend/sql/p6_project_order.sql` (SHA-256
+  `ce8f4b82ed17d0716f17ab0cb90d3a756a06fd6b43f84b995f3532b9cbca03e9`,
+  556 lines, final `COMMIT` on line 556) and
+  `backend/sql/p6_project_order_rollback.sql` (SHA-256
+  `ee0675f66b9b5eb7241423826eb32e28260d5c82fe5b90db976db9c3ef6aa044`,
+  112 lines). It only adds:
+  - one table `public.project_website_order` with exactly ONE row (key
+    `id boolean`, always true; `slugs text[]`; `updated_by`;
+    `updated_at`), seeded with an empty list; row-level security enabled
+    and forced; three policies that copy the rules of the published
+    copies (active staff read; the public website's service role reads;
+    administrators change); rights: signed-in people read the row and
+    change only the list column, the service role reads only the list
+    column; nothing for `anon` or `braunwork_function_owner`; nobody can
+    add or remove a row;
+  - one trigger function `braunwork_private.project_order_stamp()`
+    (SECURITY INVOKER, empty search path, no EXECUTE right for anyone;
+    text md5 `746e059766c48f78d6c9e10be4f982f5`): it stamps who saved
+    and when from the database (never from the request), refuses a
+    malformed list (23514) and a list naming a project that is not on
+    the website (its own signal `BWORD`).
+  No existing table, row, function, policy, grant or role is changed. It
+  refuses to start unless the project website side is there and nothing
+  of P6 exists, tests its own function on a temporary table inside its
+  transaction, and compares everything around the new objects before
+  and after. The rollback removes the table and the function, and
+  refuses while an order is stored (save an empty order first); a P2
+  rollback would need it first. The Activity history (A1) does not
+  record order changes (the row itself says who saved last; proven by a
+  rehearsal check).
+- **Runner:** phases P34 (readiness,
+  the existing checks, dry run) and P35 (`COMMIT`, a look from outside,
+  the existing checks and the order checks, rolled back), `--from=P34`;
+  `tools/shared-db/sql/order_snapshot.sql`, `verify_order.sql` (17
+  expected refusals); pins `CHANGES.order` and
+  `LOCAL_EXPECTED.afterOrder`
+  (`b20fdc0833ebf0805ba57a2776f5a71c4afae6a3f550e70173af51517b5671af`;
+  0 export lines replaced by 132).
+- **Rehearsals (throwaway containers with fake data, 2026-12-27, about
+  19:00–19:55 PHT; container and network removed afterwards):**
+  - the chain to today's state (`setup-rehearsal.sh`, `auth-uid.sql`,
+    `prior-use.mjs`, the runner `--from=P8` through P33): every phase
+    as expected;
+  - `node tools/projects-sql/rehearse-p6.mjs`: **first run 18 of 46**
+    (mistakes in the new checks themselves, see "Lessons"; the script
+    was not at fault), then **47 of 47**, and 47 of 47 again at the end
+    (afterwards one unused assignment was removed from the tool for
+    lint; no behaviour changed, not run again);
+  - `node tools/projects-sql/stack-check-p6.mjs` (the real backend
+    routes and stores through PostgREST, first without and then with
+    the script): **34 of 34**;
+  - the runner `--rehearsal --auto-go --from=P34`: every phase as
+    expected; a second run stops at P34's readiness check, as designed;
+    again with `--backup` after the pins were set: "EQUALS the locally
+    tested state"; and `--from=P32` (W6 and the order in one run, so
+    P34 compares with the export P33 took): every phase as expected.
+- **Tests (2026-12-27):** frontend, shared and tools 500/500 (with
+  `shared/projectOrderSpec.test.js`, `shared/projectOrderSql.test.js`,
+  `src/admin/projectOrder.test.js`; runner unit tests 88/88); backend
+  527/527; lint clean; build ok; browser checks 831/831 (all ten suites in one run; Website 337, the new order suite 52);
+  `git diff --check` clean.
+- **Lessons:**
+  - Through the API roles Supabase's safe-update rule refuses an
+    `UPDATE` or `DELETE` without a `WHERE` part before anything else
+    (SQLSTATE 21000). The backend's save names its row, so it is not
+    affected; test SQL for a one-row table must say `WHERE id`, or
+    every refusal it expects turns into that one. This, and two wrong
+    expected strings in the new checks (`t` not `true`; `1/true` not
+    `1/t`), were the 18 of 46.
+  - In the order view the search icon sat outside its field at first
+    (the wrapper lacked `position: relative`); a browser check that
+    clicks by script does not notice, so the driver measures where the
+    icon is.
+- **Not done / open:** no order is saved, so
+  the website keeps today's order; the order view and a save were not
+  used through the real signed-in page; not looked at on a real phone,
+  Safari or Firefox. The other points of the
+  website review (first-screen picture, reviews, numbers, contact
+  details, wording, questions and answers, link previews) are not
+  started.
+
+### Shared stage for the project order — 2026-12-27, 20:09–20:13 PHT: PASS
+
+Asked with the script explained and the test results shown, the owner
+answered "yes, open the window and run the database change". Claude Code
+opened the console window (20:08 PHT) with
+`node tools/shared-db/apply.mjs --from=P34`; the owner pasted the
+connection string themselves; Claude Code never read that window, only
+the result files the runner writes, and released each phase after
+reading the one before.
+
+- **P0 (done 20:10 PHT), read only:** the same database as after the W6
+  stage (structure `5c4b2a017cb2e42f…2ee84c58`, roles
+  `2616c78e…31c558`, both identical to that run's exports); no waiting
+  locks, no long transactions; backup copy saved (32 tables, 641 KB;
+  never read, never shared).
+- **P34 (done 20:11 PHT):** readiness as expected (no order table, no
+  order function, 54 published projects, each with an address the order
+  can hold; the service role reads three columns of the published
+  copies); the existing checks (inquiries, staff, BW001, website)
+  passed and were rolled back; dry run 0 errors, ended in `ROLLBACK`
+  (2.6 s); the snapshot, every stored row and both exports identical to
+  before.
+- **P35 (done 20:12:25 PHT):** readiness again, then `COMMIT` at about
+  20:11:49 PHT (0 errors, 2.4 s; `committed: yes`). Seen from outside:
+  the function has the text of the file (md5 `746e0597…`), owner
+  `postgres`, SECURITY INVOKER, empty search path, no right for an API
+  role, used by the one trigger; the table exactly as designed (owner,
+  row-level security enabled and forced, four columns, two rules, one
+  index, the trigger, three policies equal to their counterparts on the
+  published copies, the narrow rights, nothing for PUBLIC or another
+  role); exactly one row with an empty list; every other function (89),
+  every other table (32), roles, memberships and schema rights
+  unchanged; 54 published projects as before; all 32 existing tables'
+  rows identical before and after. The existing checks passed and were
+  rolled back. The order checks with the real administrator and staff
+  member passed with exactly the 17 expected refusals and were rolled
+  back (the order row and every table as before them). Schema export:
+  0 lines replaced by 132, as in the rehearsal; roles export unchanged.
+  Shared structure after P6:
+  `d9072cf3e97cd935e3696e9d3aaa57b3db19186fc4396ff2abf3028f14f6c997`;
+  it differs from the rehearsed `b20fdc08…5671af` in the same two
+  known lines (how two older CHECK rules are printed), compared line by
+  line. No recovery was needed; nothing was undone.
+- **Through the owner's running backend right after (20:13 PHT, public
+  routes only):** the projects list answers 200 with the 54 projects in
+  the same order as before (first "Three Salcedo Place Residence", the
+  last six as before); a project page and the website content answer
+  200; the order routes answer 401 without a login. (The very first
+  request of that check was cut off once and worked on the retry; this
+  PC's connection, not the change.)
+- **Not checked:** the "Website order" view and a save through the real
+  signed-in page (they need a login). No order was saved by anyone, so
+  visitors see exactly what they saw before.
+- A second run is refused by the readiness check and needs the owner's
+  new approval anyway. The rollback has never run there.
+
 ## Next steps
+
+- **2026-12-27 (night):** the all-projects page (`/portfolio`) and the
+  order of the projects on the website are built, tested on this PC,
+  committed and pushed; the order's script P6 is on the shared database
+  since about 20:12 PHT (see "All projects page and the order of the
+  projects on the website (P6)"). No order is saved. Next, only when the
+  owner asks: a look at the "Website order" view through the signed-in
+  page, and saving an order (it changes the live website).
 
 - **2026-12-27:** the admin look is lightened to "soft charcoal" at the
   owner's choice (see that section; committed and pushed, `4a54a89`),

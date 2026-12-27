@@ -253,3 +253,55 @@ export async function unpublishProjectWebsite(request, projectId) {
   }
   return { published: null }
 }
+
+// --- The order of the projects on the website (administrators) -----------
+
+function websiteOrderFrom(data) {
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.slugs) ||
+    !Array.isArray(data.projects) ||
+    data.slugs.some((slug) => typeof slug !== 'string') ||
+    data.projects.some((project) => !isRecord(project) || typeof project.slug !== 'string' || typeof project.title !== 'string')
+  ) {
+    throw invalidResponse()
+  }
+  return {
+    // false: the database cannot store an order yet.
+    ready: data.ready === true,
+    updatedAt: typeof data.updated_at === 'string' ? data.updated_at : null,
+    slugs: data.slugs,
+    // Every published project, newest first.
+    projects: data.projects.map((project) => ({
+      slug: project.slug,
+      title: project.title,
+      categoryLabel: typeof project.category_label === 'string' ? project.category_label : '',
+      location: typeof project.location === 'string' ? project.location : '',
+      coverPhotoId: typeof project.cover_photo_id === 'string' ? project.cover_photo_id : null,
+    })),
+  }
+}
+
+export async function loadWebsiteOrder(request) {
+  return websiteOrderFrom(await readResponse(
+    await request(`${projectsPath}/website-order`),
+    'Unable to load the order of the projects.',
+  ))
+}
+
+// Saves which projects the website shows first. expectedUpdatedAt is the
+// time of the order that was edited (the server answers 409 when someone
+// else saved in between, or when a project left the website meanwhile).
+export async function saveWebsiteOrder(request, expectedUpdatedAt, slugs) {
+  const data = await readResponse(
+    await request(`${projectsPath}/website-order`, jsonRequest('PUT', {
+      expected_updated_at: expectedUpdatedAt,
+      slugs,
+    })),
+    'The order could not be saved.',
+  )
+  if (!isRecord(data) || !Array.isArray(data.slugs) || typeof data.updated_at !== 'string') {
+    throw invalidResponse()
+  }
+  return { slugs: data.slugs, updatedAt: data.updated_at }
+}

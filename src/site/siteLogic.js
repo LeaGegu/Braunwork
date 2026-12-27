@@ -201,3 +201,13 @@ export function valuePanelPhotos(spots, projects, photosBySlug = {}, count = 4) 
     return spare ? { src: spare.photo.src, position: spare.position, sample: Boolean(spare.photo.sample) } : null
   })
 }
+
+// The all-projects page shows its first cards at once and the rest a group
+// at a time: how many cards are on the page after `more` further groups.
+export const projectsStep = 18
+
+export function projectsShown(total, more = 0) {
+  const count = Number.isInteger(total) && total > 0 ? total : 0
+  const groups = Number.isInteger(more) && more > 0 ? more : 0
+  return Math.min(count, projectsStep * (groups + 1))
+}

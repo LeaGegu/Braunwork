@@ -39,6 +39,7 @@ export function isPortfolioEnabled(value) {
 const websiteColumns = 'content, updated_at';
 const publishedColumns = 'slug, content, published_at';
 const filmColumns = 'id, width, height, seconds, bytes, created_at';
+const orderColumns = 'slugs, updated_at';
 
 // The error of a call to a table the database does not have (yet): the
 // films of projects before backend/sql/p5_project_films.sql is applied.
@@ -405,6 +406,61 @@ export function createProjectStore({ pageSize = PROJECTS_PAGE_SIZE } = {}) {
           .update({ content })
           .eq('project_id', projectId)
           .select(publishedColumns);
+        if (error) {
+          return failure(error);
+        }
+        if (!Array.isArray(data)) {
+          return failure({ code: 'invalid_result' });
+        }
+        return { data: data.length === 1 ? data[0] : null, error: null };
+      });
+    },
+
+    // --- The order of the projects on the website -------------------------
+    // One row of public.project_website_order (p6_project_order.sql). On a
+    // database without it both calls answer its error code (isMissingTable).
+
+    // Every published copy, as the public website gets them (active staff
+    // may read them).
+    publishedCopies(client) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('project_published')
+          .select(publishedColumns);
+        if (error || !Array.isArray(data)) {
+          return failure(error ?? { code: 'invalid_result' });
+        }
+        return { data, error: null };
+      });
+    },
+
+    // { slugs, updated_at }: the projects shown first, in that order.
+    websiteOrder(client) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('project_website_order')
+          .select(orderColumns);
+        if (error) {
+          return failure(error);
+        }
+        if (!Array.isArray(data) || data.length !== 1 || !Array.isArray(data[0]?.slugs)) {
+          return failure({ code: 'invalid_result' });
+        }
+        return { data: data[0], error: null };
+      });
+    },
+
+    // Saves the order only if nobody saved it since `expectedUpdatedAt`.
+    // data: null means someone did. Administrators only (the database
+    // repeats it, and checks every slug).
+    saveWebsiteOrder(client, expectedUpdatedAt, slugs) {
+      return attempt(async () => {
+        const { data, error } = await client
+          .from('project_website_order')
+          .update({ slugs })
+          .eq('id', true)
+          .eq('updated_at', expectedUpdatedAt)
+          .select(orderColumns);
         if (error) {
           return failure(error);
         }

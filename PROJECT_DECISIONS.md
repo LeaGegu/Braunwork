@@ -1573,3 +1573,48 @@ Code's, except where the owner is quoted.
   by the same small step (page ground `#343332`, sidebar `#242322`) and
   the two faintest greys with them, so the look keeps its order and every
   text colour stays at least 4.5:1.
+
+## All projects page and project order (P6): decisions of 2026-12-27
+
+- **What to build (owner):** "yes, build the all projects page and the
+  project order", on this PC only ("nothing published or pushed" was
+  the wording of the approval question). The shared-database run, a
+  commit and a push each needed the owner's own word (both given that
+  evening, see below).
+- **Where the order lives (Claude Code):** in Project Management
+  ("Website order"), not in Website Management: the owner's brief of
+  2026-12-26 says not to change Website Management, and the order is
+  about projects (one project record). Administrators only, like
+  publishing.
+- **What the order means (Claude Code):** the placed projects come
+  first, in the order given; every other published project follows
+  newest first, as today; an empty order is today's order. So a newly
+  published project never needs placing, and nothing has to be kept up
+  to date by hand. The first-screen highlights stay a separate choice.
+- **How it is stored (Claude Code):** ONE row in a small table of its
+  own (a list of public addresses), not a number on every project: one
+  save is one row, two people saving at once are caught by the row's
+  date (the second gets "reload"), and no project row is touched. Who
+  saved and when is stamped by the database. A project that is not on
+  the website cannot be placed; one that is unpublished later is simply
+  skipped.
+- **No new switch (Claude Code):** it belongs to the website side
+  (`PORTFOLIO_ENABLED`). A database without the script keeps today's
+  order and the view says "Not ready yet.".
+- **Not in the Activity history (Claude Code):** an order change is not
+  recorded there (A1's script is final and lists its tables); the row
+  itself says who saved last. A record of every change would need a new
+  approved migration.
+- **The all-projects page (Claude Code):** address `/portfolio` (the
+  project pages already live under it); 18 cards at once and "Show N
+  more", so 54 projects never arrive as one wall of pictures; the same
+  category choices as the home section; real projects only, never a
+  sample. The crumb leads back to the home page's Projects section.
+- **Shared database run (owner, 2026-12-27, about 20:05 PHT):** shown
+  the script, what it adds, who may do what and the test results (with
+  the 18 of 46 of the first rehearsal explained), the owner answered
+  "yes, open the window and run the database change". That covered the
+  one run of P34 and P35; it passed (`COMMIT` about 20:12 PHT). The
+  two SQL files are final from then on. A commit and a push were asked
+  separately; the owner answered "yes, commit to arvin and push it"
+  (about 21:55 PHT), and both were done.

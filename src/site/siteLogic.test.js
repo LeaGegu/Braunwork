@@ -8,6 +8,8 @@ import {
   matchSwatches,
   materialPickFor,
   placeNames,
+  projectsShown,
+  projectsStep,
   splitDescription,
   stripNames,
 } from './siteLogic.js'
@@ -163,4 +165,15 @@ test('the value panels keep uploaded About photos and fill up with project photo
   assert.equal(full[0].project, project)
 
   assert.deepEqual(valuePanelPhotos([null, null, null], [], {}), [null, null, null, null])
+})
+
+test('the all-projects page shows a first group and one more group per step', () => {
+  assert.equal(projectsStep, 18)
+  assert.equal(projectsShown(54), 18)
+  assert.equal(projectsShown(54, 1), 36)
+  assert.equal(projectsShown(54, 2), 54)
+  assert.equal(projectsShown(54, 9), 54)
+  assert.equal(projectsShown(7), 7)
+  assert.equal(projectsShown(0), 0)
+  assert.equal(projectsShown(undefined, -3), 0)
 })

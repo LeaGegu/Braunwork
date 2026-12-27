@@ -123,7 +123,10 @@ one project record.
   (`ProjectManagement.jsx` with `ProjectDetails.jsx`, `ProjectForm.jsx`,
   `ProjectStatusBadge.jsx`; see "Projects (P1)"; the project's Website
   tab is `ProjectWebsite.jsx` + `projectWebsite.js`, see "Project Website
-  tab and Portfolio (P2)"), the public project page `/portfolio/:slug`
+  tab and Portfolio (P2)"; since 2026-12-27 `/admin/projects/website-order`
+  is `ProjectWebsiteOrder.jsx` + `projectOrder.js`, and `/portfolio`
+  is the all-projects page `src/pages/PortfolioIndex.jsx`, see "All
+  projects page and project order (P6)"), the public project page `/portfolio/:slug`
   (`src/pages/PortfolioProject.jsx` with
   `src/components/PortfolioProjectView.jsx`, `usePortfolio.js` and
   `src/data/portfolio.js`), `/admin/customers/:customerId?`
@@ -197,7 +200,8 @@ one project record.
   further pictures (W4) on 2026-12-24 and for the highlights,
   Process video and team pictures (W5) that evening, and for the
   project films (P5) on 2026-12-25 and for W6, more places for the
-  website's own pictures and words, that evening; a
+  website's own pictures and words, that evening, and for the order
+  of the projects (P6) on 2026-12-27; a
   further run needs the owner's new approval, see "Commands"),
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generators, rehearsals and stack checks for the W2,
@@ -286,7 +290,9 @@ one project record.
   `COMMIT` 17:56 PHT); P30/P31 are the project films P5
   (`--from=P30`; done 2026-12-25, `COMMIT` about 01:23 PHT); P32/P33
   are W6, more places for the website's own pictures and words
-  (`--from=P32`; done 2026-12-25, `COMMIT` about 20:39 PHT). On a real
+  (`--from=P32`; done 2026-12-25, `COMMIT` about 20:39 PHT); P34/P35
+  are the order of the projects on the website P6 (`--from=P34`; done
+  2026-12-27, `COMMIT` about 20:12 PHT). On a real
   run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
@@ -492,7 +498,8 @@ Known state (verified from a structure-only export of the shared DB,
   Migration 2 (M2), since 2026-12-23 the Build Journey text of one
   function (P3, and P4 that night), and since 2026-12-24 the W4 and
   W5 rule changes, and since 2026-12-25 the project films table and
-  function text (P5) and the W6 rule change, none of which this
+  function text (P5) and the W6 rule change, and since 2026-12-27 the
+  project order table and its function (P6), none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -2723,6 +2730,122 @@ decisions of 2026-12-26".
   form, a staff reply, a trimmed plain-text and a trimmed Gmail reply,
   and two replies with answers between quotes that stay whole).
 
+## All projects page and project order (P6) — built and tested on this PC (2026-12-27, evening); SQL applied on the shared database (2026-12-27, about 20:12 PHT); committed and pushed that night (about 22:00 PHT); no order saved yet
+
+Details: `PROJECT_STATUS.md`, "All projects page and the order of the
+projects on the website (P6)"; decisions: `PROJECT_DECISIONS.md`, "All
+projects page and project order (P6): decisions of 2026-12-27".
+
+- **Why:** the owner's "yes, build the all projects page and the project
+  order" (2026-12-27), asked as "on this PC only, nothing published or
+  pushed". The run on the shared database came with the owner's
+  separate "yes, open the window and run the database change" that
+  evening, and the commit and push with the owner's "yes, commit to
+  arvin and push it" that night.
+- **All projects page (public, no database change):** `/portfolio`
+  (`src/pages/PortfolioIndex.jsx`): every published project as a card in
+  the public list's order, the home section's category choices, 18 cards
+  at once and "Show N more" (`projectsStep`, `projectsShown` in
+  `src/site/siteLogic.js`); the home Projects section links to it ("See
+  all projects →") once more than two projects are published. Real
+  projects only, never a sample.
+- **The order (administrators only):** Project Management → "Website
+  order" → `/admin/projects/website-order`
+  (`src/admin/ProjectWebsiteOrder.jsx`, `src/admin/projectOrder.js`):
+  the projects placed there come first on the home Projects section and
+  on `/portfolio`, in that order; every other published project follows
+  newest first; an empty order is today's order. The first-screen
+  highlights (W5) are separate. Nothing reaches the website before "Save
+  order". **Saving an order changes the live website: only when the
+  owner asks.**
+- **Rules** (`shared/projectOrderSpec.js`): at most 200 public
+  addresses, each shaped like one (at most 80 characters), none twice;
+  only projects on the website can be placed; a stored address that no
+  longer names a published project is skipped.
+- **Backend:** `GET`/`PUT /api/admin/projects/website-order`
+  (administrators; the person's own token; body exactly
+  `{ expected_updated_at, slugs }`; 409 `ORDER_CHANGED` for a save from
+  an older state or a project no longer on the website; 400
+  `ORDER_NOT_READY` on a database without P6). `portfolioStore` reads
+  the order with the service role (the list column only) and applies it;
+  a failed read of the order never fails the public list; a save clears
+  the 15 s memory. No switch of its own (`PROJECTS_ENABLED` and
+  `PORTFOLIO_ENABLED`).
+- **On a database without P6 (the local baseline):** the public list
+  stays newest first, the view says "Not ready yet.", a save is refused
+  with a plain message. Nothing breaks. **The shared database has P6
+  since 2026-12-27 (about 20:12 PHT)**, so an order can be saved on the
+  live system; none has been saved, so the website shows the newest
+  first as before.
+- **SQL (approved by the owner and applied on the shared database on
+  2026-12-27, so both files are final now, like the P5 files: never
+  edit them; the rollback has never run there and needs its own
+  approval; the header inside still reads "PROPOSED / NOT APPROVED":
+  they were applied exactly as pinned, so that text stays; a later
+  change of the rules needs a new, separately reviewed and approved
+  migration):**
+  `backend/sql/p6_project_order.sql` (SHA-256
+  `ce8f4b82ed17d0716f17ab0cb90d3a756a06fd6b43f84b995f3532b9cbca03e9`,
+  final `COMMIT` on line 556) and `p6_project_order_rollback.sql`
+  (`ee0675f6…6aa044`). It only adds: the one-row table
+  `public.project_website_order` (RLS enabled and forced; three policies
+  copying the rules of `project_published`; `authenticated` reads the
+  row and updates only `slugs`; `service_role` reads only `slugs`;
+  nothing for `anon` or `braunwork_function_owner`; no INSERT or DELETE
+  for anyone) and the trigger function
+  `braunwork_private.project_order_stamp()` (SECURITY INVOKER; md5
+  `746e0597…`; it stamps who and when, refuses a malformed list with
+  23514 and a project that is not on the website with `BWORD`). No
+  existing object or row is changed. The rollback refuses while an order
+  is stored and must run before a P2 rollback. The Activity history does
+  not record order changes. `shared/projectOrderSql.test.js` compares
+  the SQL with the rules file.
+- **Runner:** P34 (readiness, the existing checks, dry run) and P35
+  (`COMMIT`, a look from outside, the existing checks and the order
+  checks, rolled back), `--from=P34`;
+  `tools/shared-db/sql/order_snapshot.sql`, `verify_order.sql` (17
+  expected refusals); `LOCAL_EXPECTED.afterOrder` `b20fdc08…5671af` (0
+  export lines replaced by 132).
+- **Shared stage, 2026-12-27, 20:09–20:13 PHT: PASS**
+  (`--from=P34` in a console window the owner typed into; asked with
+  the script explained, the owner answered "yes, open the window and run
+  the database change" and pasted the connection string). P0: same
+  database as after W6 (`5c4b2a01…2ee84c58`), backup saved (32
+  tables); P34: readiness and the existing checks as expected, dry run 0
+  errors, `ROLLBACK` (2.6 s), everything unchanged; P35: `COMMIT`
+  about 20:11:49 PHT (2.4 s); the new function and table exactly as
+  designed, one row with an empty list; every other function, table,
+  role, membership and right and all 32 tables' rows unchanged (54
+  published projects as before); the existing checks and the order
+  checks (exactly the 17 expected refusals) passed and were rolled
+  back; 0 export lines replaced by 132; roles export unchanged. Shared
+  structure after P6: `d9072cf3…f6c997` (differs from the rehearsed
+  `b20fdc08…` in the same two known lines, compared line by line).
+  Through the owner's running backend right after: the public list
+  answers with the 54 projects in the same order as before, the order
+  routes 401 without a login. A second run is refused by the readiness
+  check and needs the owner's new approval anyway. Details:
+  `PROJECT_STATUS.md`, "Shared stage for the project order".
+- **Rehearsals (throwaway containers, fake data; need Docker Desktop):**
+  bring `bw-rehearsal-db` to the W6 state (the runner through P33), then
+  `node tools/projects-sql/rehearse-p6.mjs` (47 checks; leaves P6 rolled
+  back and three fake published projects),
+  `node tools/projects-sql/stack-check-p6.mjs` (34 checks; needs P6 not
+  applied; empties the project tables) and the runner with
+  `--rehearsal --auto-go --from=P34 [--backup]`. Remove the container
+  and network after.
+- **Tests (2026-12-27):** frontend, shared and tools 500/500; backend
+  527/527; browser checks 831/831 (all ten suites in one run; Website 337, the new order suite 52) (`drive-order.mjs` is the tenth
+  suite); rehearsal 47/47 (its first run: 18 of 46, mistakes in the new
+  checks); stack check 34/34; runner rehearsals every phase as expected.
+- **Lesson:** through the API roles Supabase refuses an `UPDATE` or
+  `DELETE` without a `WHERE` part before anything else (SQLSTATE 21000,
+  "UPDATE requires a WHERE clause"). The backend's save names its row;
+  test SQL for a one-row table must say `WHERE id`.
+- **Not verified:** the order view and a save through the real
+  signed-in page (the routes answer 401 without a login); a real
+  phone, Safari, Firefox.
+
 ## Security requirements
 
 Always validate input on the backend, enforce auth and permissions, keep
@@ -3152,6 +3275,14 @@ only for work that is implemented and verified.
     agreement not confirmed; no further service has a description);
     uploads are re-encoded, not malware-scanned; replaced photo files
     are never deleted. See "Website more places (W6)".
+23. **All projects page and project order (P6), 2026-12-27:** built
+    and tested on this PC, committed and pushed. The all-projects page needs
+    no database change. The order's script is **on the shared database
+    since 2026-12-27 (about 20:12 PHT)** (every phase as expected); no
+    order is saved, so the website keeps today's order. The order view
+    and a save have not been used through the real signed-in page; an
+    order change is not recorded in the Activity history.
+    See "All projects page and project order (P6)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

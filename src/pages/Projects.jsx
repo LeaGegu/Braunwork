@@ -85,6 +85,9 @@ function PublishedProjects({ projects, category }) {
             <button aria-label="Next projects" disabled={end} onClick={() => step(1)} type="button">→</button>
           </>
         )}
+        {projects.length > 2 && (
+          <Link className="lk2 all26" to="/portfolio">See all projects <span aria-hidden="true">→</span></Link>
+        )}
       </div>
     </Fx>
   )

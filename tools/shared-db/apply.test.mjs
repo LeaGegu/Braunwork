@@ -35,6 +35,8 @@ import {
   judgeW6, judgeW6Verify, w6Committed, w6DataChanges, w6Readiness,
   FILM_GRANTS, FILM_POLICIES, FILM_TABLE, FILMS_FUNCTION_MD5, FILMS_SCHEMA_DIFF, FILMS_VERIFY_ERRORS, FILMS_VERIFY_REFUSED_SHAPES, FILMS_VERIFY_TABLES,
   filmsCommitted, filmsDataChanges, filmsReadiness, judgeFilms, judgeFilmsVerify,
+  ORDER_FUNCTION, ORDER_FUNCTION_MD5, ORDER_GRANTS, ORDER_POLICIES, ORDER_PUBLISHED_SERVICE_COLUMNS, ORDER_SCHEMA_DIFF, ORDER_TABLE, ORDER_VERIFY_ERRORS,
+  ORDER_VERIFY_REFUSED_SHAPES, ORDER_VERIFY_TABLES, judgeOrder, judgeOrderVerify, orderCommitted, orderDataChanges, orderReadiness,
   stoppedRecord, lookupAddress, toolErrorLine,
 } from './apply.mjs';
 
@@ -61,9 +63,14 @@ const builtInPageContent = W2_INPUTS.seed;
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
 
-test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, M2, the Build Journey, its switch and descriptions, W4, W5, the project films, then W6)', () => {
+test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, M2, the Build Journey, its switch and descriptions, W4, W5, the project films, W6, then the project order)', () => {
   assert.deepEqual(pinProblems(), []);
-  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2', 'journey', 'journeyNotes', 'w4', 'w5', 'films', 'w6']);
+  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2', 'journey', 'journeyNotes', 'w4', 'w5', 'films', 'w6', 'order']);
+  // The order of the projects on the public website (P6, written by hand; proposed, not approved for the shared database).
+  assert.equal(CHANGES.order.file, 'backend/sql/p6_project_order.sql');
+  assert.equal(CHANGES.order.sha256, 'ce8f4b82ed17d0716f17ab0cb90d3a756a06fd6b43f84b995f3532b9cbca03e9');
+  assert.equal(CHANGES.order.commitLine, 556);
+  assert.equal(LOCAL_EXPECTED.afterOrder, 'b20fdc0833ebf0805ba57a2776f5a71c4afae6a3f550e70173af51517b5671af');
   // W6 (descriptions of further services, pictures of material groups and further services, more room, a larger Photos limit):
   // the pinned file is exactly what its generator produces (proposed; not approved for the shared database).
   assert.equal(CHANGES.w6.file, 'backend/sql/w6_website_more_places.sql');
@@ -179,9 +186,10 @@ test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, P
     afterW5: '51ed2302f9e4dc5bdc235a3da268142e06e82917bed834292ada5a23c1a80931',
     afterFilms: '7bd54f97a24df6513a148e5f6d426c0ef64ab02d9376e32ad1be869574cdda7a',
     afterW6: '1bb1d88dcb5e37a95ad431f123c547133ba5ab751c848bc17013f923bea61706',
+    afterOrder: 'b20fdc0833ebf0805ba57a2776f5a71c4afae6a3f550e70173af51517b5671af',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
-  assert.equal(pinProblems(REPO, changed).length, 16);
+  assert.equal(pinProblems(REPO, changed).length, 17);
 });
 
 test('dry runs: exact copies with only the final COMMIT line changed to ROLLBACK (line endings kept), no COMMIT left', () => {
@@ -401,7 +409,7 @@ test('verify.sql: the staff check runs as service_role inside a savepoint that i
 });
 
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
-  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P28', 'P29', 'P30', 'P31', 'P32', 'P33']);
+  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P28', 'P29', 'P30', 'P31', 'P32', 'P33', 'P34', 'P35']);
   // Customers: P16 runs the existing checks (rolled back) after its readiness
   // check and before its dry run, so a fault unrelated to Customers stops
   // there, before any change; P17 marks the change as started (for the
@@ -531,7 +539,7 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(!p32.includes("'apply'"));
   assert.equal(p32.split("sql('w6_snapshot.sql')").length, 3);
   assert.ok(p32.includes("const base = exports.E15 ?? (from === 'P32' ? exports.E0 : null);"));
-  const p33 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P33') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const p33 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P33') {"), runnerSource.indexOf("} else if (ph.id === 'P34') {"));
   const order33 = ['data.readinessProblems = w6Readiness(data.before);', "stopIf('P33', data.readinessProblems, data);", "change('P33', 'w6', 'apply')",
     'judgeW6(data.before, data.after)', "verify('P33', 5, data);", "sql('verify_w6.sql')", 'judgeW6Verify(v, data.after?.w6_data, data.afterChecks?.w6_data)',
     "stopIf('P33', [...data.steps.apply.problems, ...(data.w6Problems ?? []), ...(data.verifyProblems ?? []), ...(data.w6VerifyProblems ?? [])"].map((x) => p33.indexOf(x));
@@ -544,8 +552,27 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(p31.includes("exportLabels.beforeW6 = 'E15_after_films';") && p33.includes("exportLabels.beforeW6 ?? (from === 'P32' || from === 'P33' ? 'E0' : '')"));
   assert.ok(!p31.includes("'w6'") && !p31.includes('w6_snapshot') && !p31.includes('verify_w6') && !p31.includes('judgeW6'));
   assert.ok(!p33.includes("'w5'") && !p33.includes('w5_snapshot') && !p33.includes('verify_w5') && !p33.includes("'films'") && !p33.includes('films_snapshot'));
+  // The project order the same way: P34 runs the readiness check, then the existing checks, then its dry run, and never applies;
+  // P35 checks readiness again right before the one change, judges it from outside and runs the order checks (rolled back).
+  const p34 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P34') {"), runnerSource.indexOf("} else if (ph.id === 'P35') {"));
+  const order34 = ['orderReadiness(ready.values)', "stopIf('P34', data.readinessProblems, data);", "verify('P34', 5, data);", "stopIf('P34', data.verifyProblems, data);", "change('P34', 'order', 'dry')",
+    "stopIf('P34', data.steps.dry.problems, data);", "stopIf('P34', isDeepStrictEqual(data.orderAfter, data.order)", "stopIf('P34', sameAs(exports.E16b, base)"].map((x) => p34.indexOf(x));
+  assert.ok(order34.every((i, k) => i > 0 && (k === 0 || i > order34[k - 1])), JSON.stringify(order34));
+  assert.ok(!p34.includes("'apply'"));
+  assert.equal(p34.split("sql('order_snapshot.sql')").length, 3);
+  assert.ok(p34.includes("const base = exports.E16 ?? (from === 'P34' ? exports.E0 : null);"));
+  const p35 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P35') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const order35 = ['data.readinessProblems = orderReadiness(data.before);', "stopIf('P35', data.readinessProblems, data);", "change('P35', 'order', 'apply')",
+    'judgeOrder(data.before, data.after)', "verify('P35', 5, data);", "sql('verify_order.sql')", 'judgeOrderVerify(v, data.after?.o_data, data.afterChecks?.o_data)',
+    "stopIf('P35', [...data.steps.apply.problems, ...(data.orderProblems ?? []), ...(data.verifyProblems ?? []), ...(data.orderVerifyProblems ?? [])"].map((x) => p35.indexOf(x));
+  assert.ok(order35.every((i, k) => i > 0 && (k === 0 || i > order35[k - 1])), JSON.stringify(order35));
+  assert.equal(p35.split("change('P35'").length, 2);
+  assert.ok(!p35.includes("'dry'"));
+  assert.ok(p33.includes("exportLabels.beforeOrder = 'E16_after_w6';") && p35.includes("exportLabels.beforeOrder ?? (from === 'P34' || from === 'P35' ? 'E0' : '')"));
+  assert.ok(!p33.includes("'order'") && !p33.includes('order_snapshot') && !p33.includes('verify_order') && !p33.includes('judgeOrder'));
+  assert.ok(!p35.includes("'w6'") && !p35.includes('w6_snapshot') && !p35.includes('verify_w6') && !p35.includes("'films'") && !p35.includes('films_snapshot'));
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
-  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql', 'journey_snapshot.sql', 'journey_notes_snapshot.sql', 'w4_snapshot.sql', 'verify_w4.sql', 'w5_snapshot.sql', 'verify_w5.sql', 'films_snapshot.sql', 'w6_snapshot.sql', 'verify_w6.sql']) {
+  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql', 'journey_snapshot.sql', 'journey_notes_snapshot.sql', 'w4_snapshot.sql', 'verify_w4.sql', 'w5_snapshot.sql', 'verify_w5.sql', 'films_snapshot.sql', 'w6_snapshot.sql', 'verify_w6.sql', 'order_snapshot.sql']) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
     assert.match(code, /^BEGIN READ ONLY;$/m, f);
@@ -560,7 +587,7 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(!/\b(TRUNCATE|DROP|ALTER|GRANT|REVOKE|DELETE)\b/i.test(vcode.replace(/'[^']*'/g, "''")));
   // The checks of Projects and of its website side: one transaction that
   // is always rolled back; they work only on rows they make themselves.
-  for (const f of ['verify_projects.sql', 'verify_portfolio.sql', 'verify_customers.sql', 'verify_activity.sql', 'verify_journey.sql', 'verify_journey_notes.sql', 'verify_films.sql']) {
+  for (const f of ['verify_projects.sql', 'verify_portfolio.sql', 'verify_customers.sql', 'verify_activity.sql', 'verify_journey.sql', 'verify_journey_notes.sql', 'verify_films.sql', 'verify_order.sql']) {
     const text = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = text.split('\n').filter((l) => !/^\s*--/.test(l)).map((l) => l.replace(/\s+-- EXPECTED error.*$/, '')).join('\n');
     assert.match(code, /^BEGIN;$/m, f);
@@ -3668,6 +3695,307 @@ test('project films, SQL: the pinned hashes are the texts in the files; the scri
   // The checks name nobody: no column that identifies a person is reported.
   const verify = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', 'verify_films.sql'), 'utf8');
   assert.ok(!/\b(full_name|email|phone)\b/.test(verify.split('\n').filter((l) => /jsonb_build_object|SELECT 'vf_/.test(l)).join('\n')));
+});
+
+// ---- The order of the projects on the public website (P6): P34/P35 ----
+
+const orderHash = (n) => ({ count: n, md5: String(n).repeat(32).slice(0, 32) });
+// sql/order_snapshot.sql before the change: the project website side, the films and W6, nothing of P6.
+const orderBefore = () => ({
+  o_function: { md5: null, count: 0, owner: null, acl_set: false, returns: null, triggers: [], arguments: null, acl_others: false, volatility: null, security_definer: null,
+    search_path_empty: null, api_roles_may_call: null },
+  o_function_names: { count: 0 },
+  o_other_functions: orderHash(89), o_other_tables: orderHash(32),
+  o_order_table: null, o_order_policies: [], o_order_grants: {}, o_order_acl: { others: 0, public: 0 },
+  o_published_service: { table: [], change_columns: [], select_columns: ['slug', 'content', 'published_at'] },
+  o_roles: orderHash(34), o_memberships: orderHash(26),
+  o_schema_rights: { public: '{a=U/o}', braunwork_private: '{b=U/o}' },
+  o_rows: { published: 3, order_rows: null, order_entries: null, published_placeable: 3 },
+  o_leftovers: { count: 0 },
+  o_data: { 'public.projects': { rows: 4, md5: 'a' }, 'public.project_photos': { rows: 4, md5: 'b' }, 'public.project_website': { rows: 4, md5: 'c' },
+    'public.project_published': { rows: 3, md5: 'd' }, 'public.inquiries': { rows: 4, md5: 'e' } },
+});
+const orderAfter = () => {
+  const s = orderBefore();
+  s.o_function = JSON.parse(JSON.stringify(ORDER_FUNCTION));
+  s.o_function_names = { count: 1 };
+  s.o_order_table = JSON.parse(JSON.stringify(ORDER_TABLE));
+  s.o_order_policies = JSON.parse(JSON.stringify(ORDER_POLICIES));
+  s.o_order_grants = JSON.parse(JSON.stringify(ORDER_GRANTS));
+  s.o_rows = { published: 3, order_rows: 1, order_entries: 0, published_placeable: 3 };
+  s.o_data['public.project_website_order'] = { rows: 1, md5: 'o' };
+  return s;
+};
+
+test('project order, readiness: the project website side is there with its rights, no order table and no order function yet, every published address can be held; a second run stops here', () => {
+  assert.deepEqual(orderReadiness(orderBefore()), []);
+  // No published project at all is a fine start too.
+  const none = orderBefore();
+  none.o_rows = { published: 0, order_rows: null, order_entries: null, published_placeable: 0 };
+  assert.deepEqual(orderReadiness(none), []);
+  const bad = (change, match) => {
+    const s = orderBefore();
+    change(s);
+    const problems = orderReadiness(s);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((s) => { s.o_function.count = 1; }, /already applied \(a function project_order_stamp exists\)/);
+  // A function of that name with other arguments, or in another shape: the change never starts.
+  bad((s) => { s.o_function_names.count = 1; }, /already applied \(a function project_order_stamp exists\)/);
+  // An order table of any shape already there (made by hand, or half of an earlier attempt).
+  bad((s) => { s.o_order_table = { owner: 'postgres' }; }, /the order table public\.project_website_order exists already/);
+  bad((s) => { s.o_rows.order_rows = 0; }, /the order table can already be counted/);
+  bad((s) => { s.o_rows.order_entries = 0; }, /the order table can already be counted/);
+  bad((s) => { s.o_rows.published = null; }, /could not be counted, or one has an address the order cannot hold/);
+  bad((s) => { s.o_rows.published_placeable = 2; }, /could not be counted, or one has an address the order cannot hold/);
+  // The service role's rights on the published copies: exactly the three columns of the project website side.
+  bad((s) => { s.o_published_service.select_columns.push('project_id'); }, /rights on the published copies are not the ones of the project website side/);
+  bad((s) => { s.o_published_service.select_columns.pop(); }, /rights on the published copies are not the ones of the project website side/);
+  bad((s) => { s.o_published_service.table = ['SELECT']; }, /rights on the published copies are not the ones of the project website side/);
+  bad((s) => { s.o_published_service.change_columns = ['slug']; }, /rights on the published copies are not the ones of the project website side/);
+  bad((s) => { s.o_published_service = null; }, /rights on the published copies are not the ones of the project website side: null/);
+  bad((s) => { s.o_leftovers.count = 1; }, /a table named p6_selftest exists/);
+  for (const k of ['o_other_functions', 'o_other_tables', 'o_roles', 'o_memberships', 'o_schema_rights']) bad((s) => { delete s[k]; }, new RegExp(`${k} could not be read`));
+  bad((s) => { s.o_data = {}; }, /the stored rows could not be read/);
+  assert.deepEqual(orderReadiness(undefined), ['the project order snapshot could not be read']);
+  assert.deepEqual(orderReadiness({}), ['the project order snapshot could not be read']);
+  // The order the columns come in does not matter.
+  const turned = orderBefore();
+  turned.o_published_service.select_columns.reverse();
+  assert.deepEqual(orderReadiness(turned), []);
+  // After the change: a second run stops at the readiness check, with the reasons said in so many words.
+  assert.deepEqual(orderReadiness(orderAfter()), ['the project order is already applied (a function project_order_stamp exists)',
+    'the order table public.project_website_order exists already', 'the order table can already be counted: {"rows":1,"entries":0}']);
+});
+
+test('project order: whether the change is there is told by the function text and the table together; stored rows compared table by table', () => {
+  assert.equal(orderCommitted(orderBefore()), 'no');
+  assert.equal(orderCommitted(orderAfter()), 'yes');
+  const half = orderAfter();
+  half.o_order_table = null;
+  assert.equal(orderCommitted(half), 'unknown');
+  const other = orderBefore();
+  other.o_order_table = { owner: 'postgres' };
+  assert.equal(orderCommitted(other), 'unknown');
+  const text = orderAfter();
+  text.o_function.md5 = 'other';
+  assert.equal(orderCommitted(text), 'unknown');
+  assert.equal(orderCommitted(undefined), 'unknown');
+  // The new table with its one row is the change itself, not a difference; a second row, or any other change, is.
+  assert.deepEqual(orderDataChanges(orderBefore(), orderAfter()), []);
+  const two = orderAfter();
+  two.o_data['public.project_website_order'] = { rows: 2, md5: 'x' };
+  assert.deepEqual(orderDataChanges(orderBefore(), two), ['public.project_website_order: null → {"rows":2,"md5":"x"}']);
+  const busy = orderAfter();
+  busy.o_data['public.inquiries'] = { rows: 5, md5: 'e2' };
+  assert.deepEqual(orderDataChanges(orderBefore(), busy), ['public.inquiries: {"rows":4,"md5":"e"} → {"rows":5,"md5":"e2"}']);
+  // After the change the order row is compared like any other: a saved order is a difference.
+  const saved = orderAfter();
+  saved.o_data['public.project_website_order'] = { rows: 1, md5: 'o2' };
+  assert.deepEqual(orderDataChanges(orderAfter(), saved), ['public.project_website_order: {"rows":1,"md5":"o"} → {"rows":1,"md5":"o2"}']);
+  assert.deepEqual(orderDataChanges(orderBefore(), orderBefore()), []);
+  assert.deepEqual(orderDataChanges(undefined, orderAfter()), ['the stored rows could not be read']);
+});
+
+test('judging the project order from outside: the new function and the new table exactly as designed, one row with an empty list; everything else as before', () => {
+  assert.deepEqual(judgeOrder(orderBefore(), orderAfter()), []);
+  assert.deepEqual({ ...ORDER_SCHEMA_DIFF }, { removed: 0, added: 132 });
+  assert.equal(ORDER_FUNCTION.md5, ORDER_FUNCTION_MD5);
+  assert.deepEqual([...ORDER_PUBLISHED_SERVICE_COLUMNS], ['content', 'published_at', 'slug']);
+  // People working while it runs: a draft saved right after the change is not a problem of the change.
+  const busy = orderAfter();
+  busy.o_data['public.project_website'] = { rows: 5, md5: 'n' };
+  assert.deepEqual(judgeOrder(orderBefore(), busy), []);
+  const bad = (change, match) => {
+    const a = orderBefore();
+    const b = orderAfter();
+    change(b, a);
+    const problems = judgeOrder(a, b);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  // The function: its text, owner, settings, rights and the one trigger that uses it.
+  bad((b) => { b.o_function.md5 = 'other'; }, /the new function is not as designed/);
+  bad((b) => { b.o_function.owner = 'supabase_admin'; }, /the new function is not as designed/);
+  bad((b) => { b.o_function.security_definer = true; }, /the new function is not as designed/);
+  bad((b) => { b.o_function.search_path_empty = false; }, /the new function is not as designed/);
+  bad((b) => { b.o_function.api_roles_may_call = true; }, /the new function is not as designed/);
+  bad((b) => { b.o_function.acl_others = true; }, /the new function is not as designed/);
+  bad((b) => { b.o_function.acl_set = false; }, /the new function is not as designed/);
+  bad((b) => { b.o_function.triggers.push('public.projects:other:O:23'); }, /the new function is not as designed/);
+  bad((b) => { b.o_function.triggers = ['public.project_website_order:project_website_order_stamp:D:23']; }, /the new function is not as designed/);
+  bad((b) => { b.o_function_names.count = 2; }, /not exactly one function named project_order_stamp/);
+  for (const k of ['o_other_functions', 'o_other_tables', 'o_roles', 'o_memberships', 'o_schema_rights', 'o_leftovers', 'o_published_service']) {
+    bad((b) => { b[k] = { changed: true }; }, new RegExp(`${k} differs`));
+    bad((b) => { delete b[k]; }, new RegExp(`${k} differs`));
+  }
+  // The order table, its rules, policies and rights: exactly as designed, each part on its own.
+  bad((b) => { b.o_order_table = null; }, /the order table is not as designed: null/);
+  bad((b) => { b.o_order_table.forced = false; }, /the order table is not as designed/);
+  bad((b) => { b.o_order_table.rls = false; }, /the order table is not as designed/);
+  bad((b) => { b.o_order_table.owner = 'supabase_admin'; }, /the order table is not as designed/);
+  bad((b) => { b.o_order_table.published_owner = 'supabase_admin'; }, /the order table is not as designed/);
+  bad((b) => { b.o_order_table.columns.pop(); }, /the order table is not as designed/);
+  bad((b) => { b.o_order_table.columns[2] = 'updated_by uuid t auth.uid()'; }, /the order table is not as designed/);
+  bad((b) => { b.o_order_table.constraints.shift(); }, /the order table is not as designed/);
+  bad((b) => { b.o_order_table.links = 1; }, /the order table is not as designed/);
+  bad((b) => { b.o_order_table.indexes.push('CREATE INDEX x ON public.project_website_order USING btree (updated_at)'); }, /the order table is not as designed/);
+  bad((b) => { b.o_order_table.triggers = []; }, /the order table is not as designed/);
+  bad((b) => { b.o_order_table.realtime = 1; }, /the order table is not as designed/);
+  bad((b) => { b.o_order_policies.pop(); }, /the policies of the order table are not as designed/);
+  bad((b) => { b.o_order_policies[1].same_as_published = false; }, /the policies of the order table are not as designed/);
+  bad((b) => { b.o_order_policies[0].roles = ['authenticated', 'anon']; }, /the policies of the order table are not as designed/);
+  bad((b) => { b.o_order_policies[2].cmd = '*'; }, /the policies of the order table are not as designed/);
+  bad((b) => { b.o_order_grants.anon.table = ['SELECT']; }, /the rights on the order table are not as designed/);
+  bad((b) => { b.o_order_grants.service_role.select_columns = ['slugs', 'updated_by']; }, /the rights on the order table are not as designed/);
+  bad((b) => { b.o_order_grants.service_role.update_columns = ['slugs']; }, /the rights on the order table are not as designed/);
+  bad((b) => { b.o_order_grants.authenticated.update_columns = ['slugs', 'updated_by']; }, /the rights on the order table are not as designed/);
+  bad((b) => { b.o_order_grants.authenticated.insert_columns = ['slugs']; }, /the rights on the order table are not as designed/);
+  bad((b) => { b.o_order_grants.authenticated.table = ['SELECT', 'DELETE']; }, /the rights on the order table are not as designed/);
+  bad((b) => { b.o_order_grants.braunwork_function_owner.select_columns = ['slugs']; }, /the rights on the order table are not as designed/);
+  bad((b) => { b.o_order_acl.public = 1; }, /rights for PUBLIC or another role/);
+  bad((b) => { b.o_order_acl.others = 1; }, /rights for PUBLIC or another role/);
+  // Its one row, with an empty list.
+  bad((b) => { b.o_rows.order_rows = 0; }, /does not hold exactly its one row with an empty list/);
+  bad((b) => { b.o_rows.order_rows = 2; }, /does not hold exactly its one row with an empty list/);
+  bad((b) => { b.o_rows.order_entries = 1; }, /does not hold exactly its one row with an empty list/);
+  bad((b) => { b.o_rows.published = 2; b.o_rows.published_placeable = 2; }, /the published projects are not counted as before the change/);
+  bad((b) => { b.o_rows.published_placeable = 2; }, /the published projects are not counted as before the change/);
+  bad((b, a) => { a.o_function.count = 1; }, /before the change: the project order is already applied/);
+  bad((b, a) => { a.o_order_table = { owner: 'postgres' }; }, /before the change: the order table public\.project_website_order exists already/);
+  assert.ok(judgeOrder(orderBefore(), undefined).some((p) => /after the change could not be read/.test(p)));
+  assert.ok(judgeOrder(undefined, undefined).length >= 2);
+});
+
+test('judging the project order checks: exact answers and exactly the expected refusals, with or without a staff member; nothing kept, the order as it was', () => {
+  const E = ORDER_VERIFY_ERRORS;
+  assert.equal(ORDER_VERIFY_REFUSED_SHAPES, 7);
+  assert.deepEqual([...ORDER_VERIFY_TABLES], [...JOURNEY_VERIFY_TABLES]);
+  const rows = () => ({ ...Object.fromEntries(ORDER_VERIFY_TABLES.map((t, i) => [t, { rows: i, md5: 'x' }])), 'public.project_website_order': { rows: 1, md5: 'o' } });
+  const good = (staff = true) => ({ status: 0, values: {
+    vo_people: { admin: true, staff }, vo_admin_read: { key: true, rows: 1, as_stored: true }, vo_photos: { rows: 2 }, vo_drafts: { rows: 2 }, vo_published: { rows: 2 },
+    vo_saved: { key: true, rows: 1, dated: true, as_sent: true, saver_is_caller: true }, vo_kept: { rows: 1, as_saved: true }, vo_service_read: { rows: 1, as_saved: true },
+    ...(staff ? { vo_staff_read: { rows: 1 }, vo_staff_change: { rows: 0 } } : {}), vo_stranger_read: { rows: 0 }, vo_stranger_change: { rows: 0 },
+    vo_unpublished: { rows: 1 }, vo_stale: { rows: 1, still_named: true }, vo_saved_without: { rows: 1, as_sent: true }, vo_put_back: { rows: 1, as_stored: true },
+    vo_rows_inside: { order_rows: 1, own_drafts: 2, own_projects: 2, own_published: 1 } },
+  errors: [...Array.from({ length: ORDER_VERIFY_REFUSED_SHAPES }, () => E.shape), E.gone, ...Array.from({ length: 8 }, () => E.denied), E.gone] });
+  // The answer as the runner rehearsal of 2026-12-27 gave it: 17 refusals, with a staff member or without one
+  // (row-level security gives a staff member's change no row; it is not an error).
+  assert.equal(good(true).errors.length, 17);
+  assert.equal(good(false).errors.length, 17);
+  assert.deepEqual(judgeOrderVerify(good(true), rows(), rows()), []);
+  assert.deepEqual(judgeOrderVerify(good(false), rows(), rows()), []);
+  const bad = (change, match, before = rows(), after = rows(), staff = true) => {
+    const v = good(staff);
+    change(v);
+    const problems = judgeOrderVerify(v, before, after);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((v) => { v.status = 3; }, /psql exit 3/);
+  bad((v) => { v.values.vo_people.admin = false; }, /no active administrator/);
+  bad((v) => { delete v.values.vo_people.staff; }, /no active administrator/);
+  bad((v) => { v.values.vo_admin_read.as_stored = false; }, /vo_admin_read/);
+  bad((v) => { v.values.vo_photos.rows = 1; }, /vo_photos/);
+  bad((v) => { v.values.vo_drafts.rows = 1; }, /vo_drafts/);
+  bad((v) => { v.values.vo_published.rows = 1; }, /vo_published/);
+  bad((v) => { v.values.vo_saved.saver_is_caller = false; }, /vo_saved/);
+  bad((v) => { v.values.vo_saved.dated = false; }, /vo_saved/);
+  bad((v) => { v.values.vo_saved.key = false; }, /vo_saved/);
+  bad((v) => { delete v.values.vo_saved; }, /vo_saved: null/);
+  bad((v) => { v.values.vo_kept.as_saved = false; }, /vo_kept/);
+  bad((v) => { v.values.vo_service_read.as_saved = false; }, /vo_service_read/);
+  bad((v) => { v.values.vo_staff_read.rows = 0; }, /vo_staff_read/);
+  // A staff member changed the order: the one thing only an administrator may do.
+  bad((v) => { v.values.vo_staff_change.rows = 1; }, /vo_staff_change/);
+  bad((v) => { v.values.vo_staff_read = { rows: 1 }; }, /a staff check is present although no staff member was found/, rows(), rows(), false);
+  bad((v) => { v.values.vo_stranger_read.rows = 1; }, /vo_stranger_read/);
+  bad((v) => { v.values.vo_stranger_change.rows = 1; }, /vo_stranger_change/);
+  bad((v) => { v.values.vo_unpublished.rows = 0; }, /vo_unpublished/);
+  bad((v) => { v.values.vo_stale.still_named = false; }, /vo_stale/);
+  bad((v) => { v.values.vo_saved_without.as_sent = false; }, /vo_saved_without/);
+  bad((v) => { v.values.vo_put_back.as_stored = false; }, /vo_put_back/);
+  bad((v) => { v.values.vo_rows_inside.order_rows = 2; }, /vo_rows_inside/);
+  bad((v) => { v.values.vo_service_who = { rows: 1 }; }, /vo_service_who: the role was allowed to read what is closed to it/);
+  bad((v) => { v.values.vo_anon_read = { rows: 1 }; }, /vo_anon_read: the role was allowed to read what is closed to it/);
+  // A wrong list that was accepted, or a closed change that went through, is one refusal fewer; any other error text is one too many.
+  bad((v) => { v.errors.shift(); }, /refusals: /);
+  bad((v) => { v.errors.splice(9, 1); }, /refusals: /);
+  bad((v) => { v.errors.pop(); }, /refusals: /);
+  bad((v) => { v.errors.push('syntax error at or near "x"'); }, /refusals: /);
+  bad((v) => { v.errors[7] = E.shape; }, /refusals: /);
+  bad((v) => { v.errors[16] = 'UPDATE requires a WHERE clause'; }, /refusals: /);
+  // Nothing kept: the project tables hold as many rows as before, and the order is exactly as it was.
+  bad(() => {}, /public\.projects does not hold as many rows as before the checks: 3 → 5/, rows(), { ...rows(), 'public.projects': { rows: 5, md5: 'y' } });
+  bad(() => {}, /the order is not as it was before the checks: \{"rows":1,"md5":"o"\} → \{"rows":1,"md5":"changed"\}/, rows(), { ...rows(), 'public.project_website_order': { rows: 1, md5: 'changed' } });
+  bad(() => {}, /does not hold as many rows as before the checks: null/, null, null);
+  bad(() => {}, /the order is not as it was before the checks: null/, null, null);
+  assert.ok(judgeOrderVerify(undefined, undefined, undefined).length >= 2);
+});
+
+test('project order, SQL: the pinned hash is the text in the file; the script is one transaction that adds the one function and the one table; the runner files read only or roll back', () => {
+  const md5 = (t) => createHash('md5').update(t).digest('hex');
+  const body = (text) => {
+    const at = text.indexOf('CREATE FUNCTION braunwork_private.project_order_stamp()\n');
+    assert.ok(at > 0);
+    assert.equal(text.indexOf('CREATE FUNCTION braunwork_private.project_order_stamp()\n', at + 1), -1);
+    const open = text.indexOf('AS $$', at);
+    const close = text.indexOf('\n$$;', open);
+    assert.ok(open > at && close > open);
+    return text.slice(open + 'AS $$'.length, close + 1);
+  };
+  const sqlText = bytes('order').toString('utf8');
+  const rollback = fs.readFileSync(path.join(REPO, 'backend', 'sql', 'p6_project_order_rollback.sql'), 'utf8');
+  for (const t of [sqlText, rollback]) {
+    assert.ok(!t.includes('\r'));
+    assert.ok([...t].every((ch) => ch.codePointAt(0) < 128), 'plain ASCII');
+    assert.equal(t.split('\n').filter((l) => l === 'BEGIN;').length, 1);
+    assert.equal(t.split('\n').filter((l) => /^(COMMIT|ROLLBACK)\b/.test(l)).length, 1);
+    assert.match(t, /^-- .*PROPOSED \/ NOT APPROVED/m);
+  }
+  const lines = sqlText.split('\n');
+  assert.equal(CHANGES.order.file, 'backend/sql/p6_project_order.sql');
+  assert.equal(lines[CHANGES.order.commitLine - 1], CHANGES.order.commitText);
+  assert.equal(md5(body(sqlText)), ORDER_FUNCTION_MD5);
+  // The script checks its own function for the same text afterwards; the rollback refuses any other text and defines no function.
+  const uses = (text, hash) => text.split(`'${hash}'`).length - 1;
+  assert.deepEqual([uses(sqlText, ORDER_FUNCTION_MD5), uses(rollback, ORDER_FUNCTION_MD5)], [1, 1]);
+  assert.ok(!/\bCREATE\b/.test(rollback.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n').replace(/'[^']*'/g, "''")));
+  // It never replaces a function: an existing one of that name stops it.
+  assert.ok(!/CREATE OR REPLACE/.test(sqlText));
+  // Outside the function text it creates the one table with its trigger and three policies (and its self-test's temporary table), and drops nothing that existed before.
+  const code = sqlText.replace(body(sqlText), '').split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  const made = [...new Set((code.replace(/'[^']*'/g, "''").match(/\bCREATE (TABLE|TEMPORARY TABLE|TRIGGER|INDEX|POLICY|UNIQUE INDEX)\b[^\n(]*/g) ?? []).map((l) => l.replace(/\s+/g, ' ').trim()))];
+  assert.deepEqual(made, ['CREATE TEMPORARY TABLE p6_selftest', 'CREATE TRIGGER p6_selftest_stamp BEFORE INSERT OR UPDATE ON pg_temp.p6_selftest', 'CREATE TABLE public.project_website_order',
+    'CREATE TRIGGER project_website_order_stamp BEFORE INSERT OR UPDATE ON public.project_website_order',
+    'CREATE POLICY "Active staff can view the project order" ON public.project_website_order', 'CREATE POLICY "The public website reads the project order" ON public.project_website_order',
+    'CREATE POLICY "Administrators can change the project order" ON public.project_website_order']);
+  assert.equal(code.replace(/'[^']*'/g, "''").match(/\b(TRUNCATE|DELETE FROM)\b[^;]*/g), null);
+  assert.deepEqual(code.replace(/'[^']*'/g, "''").match(/\bDROP (TABLE|FUNCTION|POLICY|INDEX|TRIGGER)\b[^;]*/g), ['DROP TABLE pg_temp.p6_selftest']);
+  // Its only ALTER switches row-level security on for its own table; its only stored row is the one of its own table.
+  assert.deepEqual(code.match(/^ALTER [^;]*;/gm), ['ALTER TABLE public.project_website_order ENABLE ROW LEVEL SECURITY;', 'ALTER TABLE public.project_website_order FORCE ROW LEVEL SECURITY;']);
+  assert.deepEqual(code.match(/^INSERT INTO [^;]*;/gm), ["INSERT INTO public.project_website_order (id, slugs) VALUES (true, '{}');"]);
+  // The rollback removes the table and the function only (refusing while an order is stored), never a row.
+  assert.ok(rollback.includes('DROP TABLE public.project_website_order;') && rollback.includes('DROP FUNCTION braunwork_private.project_order_stamp();'));
+  assert.ok(!/\b(TRUNCATE|DELETE FROM|UPDATE)\b/.test(rollback.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n').replace(/'[^']*'/g, "''")));
+  // The runner's own files are used by P34/P35 only.
+  const runnerSource = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'apply.mjs'), 'utf8');
+  assert.equal(runnerSource.split("sql('order_snapshot.sql')").length - 1, 5);
+  assert.equal(runnerSource.split("sql('verify_order.sql')").length - 1, 1);
+  // The checks name nobody and no project: what they report (the lines that start an answer) holds no column that
+  // identifies a person or a project's words; the only titles in the file are the ones of its own made-up drafts.
+  const verify = fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', 'verify_order.sql'), 'utf8');
+  const answers = verify.split('\n').filter((l) => /^\s*SELECT 'vo_/.test(l));
+  assert.ok(answers.length >= 15);
+  assert.ok(!/\b(full_name|email|phone|title|name|slug)\b/.test(answers.map((l) => l.replace(/'[^']*'/g, "''").replace(/\bo\.slugs\b|\bslugs\b/g, 'list')).join('\n')));
+  assert.deepEqual(verify.match(/'title', '[^']*'/g), ["'title', 'Shared verification O (rolled back)'", "'title', 'Shared verification O2 (rolled back)'"]);
+  // Through the API roles Supabase refuses a change without a WHERE part before anything else (21000): every
+  // change of the order in the checks names its row, so each refusal is the one that is meant.
+  const statements = verify.split('\n').filter((l) => !/^\s*--/.test(l)).map((l) => l.replace(/\s+-- EXPECTED error.*$/, '')).join('\n').split(';');
+  const changes = statements.filter((s) => /\b(UPDATE|DELETE FROM) public\.project_website_order\b/.test(s));
+  assert.ok(changes.length >= 15, String(changes.length));
+  for (const s of changes) assert.match(s, /\bWHERE id\b/, s.trim().slice(0, 100));
+  // The refusals it expects are numbered 1 to 17 without a gap.
+  const expected = verify.split('\n').filter((l) => /-- EXPECTED error/.test(l));
+  assert.equal(expected.length, ORDER_VERIFY_REFUSED_SHAPES + 10);
 });
 
 // ---- W6, more places for the website's own pictures and words: P32/P33 ----
