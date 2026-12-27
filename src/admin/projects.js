@@ -4,12 +4,13 @@
 
 import {
   projectFields,
-  projectStatuses,
+  projectActiveFilter,
+  projectActiveStatuses,
   projectStatusLabel,
   validateProject,
 } from '../../shared/projectSpec.js'
 
-export const initialProjectFilters = Object.freeze({ search: '', status: '', type: '', sort: 'recently_updated' })
+export const initialProjectFilters = Object.freeze({ search: '', status: '', type: '', sort: 'recently_updated', featured: false })
 
 export const projectSortOptions = Object.freeze([
   { value: 'recently_updated', label: 'Recently updated' },
@@ -123,13 +124,110 @@ export function localToday(now = new Date()) {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
-// The tiles above the list: total first, then one per status.
-export function projectSummaryTiles(summary) {
+// The row above the list: every project, the active ones (Planning,
+// Ongoing and On Hold together) and the completed ones. Cancelled is shown
+// only while there is a cancelled project, or while the list is filtered by
+// it; the same goes for a single active status the list is filtered by.
+// Featured (the projects with a star, shown first on the website) is shown
+// while there is one, or while the list is filtered by it.
+export function projectSummaryTiles(summary, filters = {}) {
+  const chosen = filters.featured ? '' : (filters.status ?? '')
   const count = (key) => (Number.isInteger(summary?.[key]) ? summary[key] : null)
+  const parts = projectActiveStatuses.map(count)
+  const tile = (status) => ({ key: status, label: projectStatusLabel(status), count: count(status), total: false })
   return [
     { key: '', label: 'All projects', count: count('total'), total: true },
-    ...projectStatuses.map((status) => ({ key: status, label: projectStatusLabel(status), count: count(status), total: false })),
+    { key: projectActiveFilter, label: 'Active', count: parts.includes(null) ? null : parts.reduce((sum, part) => sum + part, 0), total: false },
+    ...(projectActiveStatuses.includes(chosen) ? [tile(chosen)] : []),
+    tile('completed'),
+    ...(count('cancelled') > 0 || chosen === 'cancelled' ? [tile('cancelled')] : []),
+    ...(count('featured') > 0 || (filters.featured && count('featured') !== null)
+      ? [{ key: 'featured', label: 'Featured', count: count('featured'), total: false, featured: true }]
+      : []),
   ]
+}
+
+// The filters after a click in that row, and whether a button of the row
+// shows as chosen. Featured and a status are not combined by the row.
+export function tileFilters(filters, tile) {
+  return { ...filters, status: tile.featured ? '' : tile.key, featured: Boolean(tile.featured) }
+}
+
+export function tileChosen(filters, tile) {
+  return tile.featured ? Boolean(filters.featured) : !filters.featured && (filters.status ?? '') === tile.key
+}
+
+// --- Featured projects: the star beside a project ------------------------
+// A project that is on the website can be featured: the featured projects
+// are shown first on the website, in the order they were starred; every
+// other project follows newest first. Administrators switch the star; the
+// server and the database decide again.
+
+// What stands beside a project in the list. null: nothing (the project is
+// not on the website, or nothing can be featured on this system).
+// info: the list's `featured` ({ count, limit }) or null.
+export function projectStar(project, info, isAdmin) {
+  if (!info || project?.on_website !== true) return null
+  const place = Number.isInteger(project.featured_place) ? project.featured_place : null
+  if (!isAdmin) {
+    return place ? { featured: true, place, canToggle: false, label: `Featured on the website, place ${place} of ${info.count}` } : null
+  }
+  return place
+    ? {
+      featured: true,
+      place,
+      canToggle: true,
+      label: `Take the star off ${project.name}`,
+      title: `Featured on the website, place ${place} of ${info.count}. Click to take the star off.`,
+    }
+    : {
+      featured: false,
+      place: null,
+      canToggle: true,
+      label: `Feature ${project.name} on the website`,
+      title: 'Feature on the website: shown before the other projects.',
+    }
+}
+
+// Whether the list shows a column of stars.
+export function listHasStars(list, isAdmin) {
+  return Boolean(list?.featured) && list.items.some((project) => projectStar(project, list.featured, isAdmin))
+}
+
+// Why a project cannot get a star right now, or ''.
+export function starProblem(project, info) {
+  if (!Number.isInteger(project?.featured_place) && info && info.count >= info.limit) {
+    return `${info.limit} projects are featured already. Take the star off one of them first.`
+  }
+  return ''
+}
+
+// The list after the server saved a star. saved: { featured, place, count }.
+// A project that lost its star hands its place to the ones after it, and
+// leaves a list that shows only the featured projects.
+export function listAfterStar(list, projectId, saved, { onlyFeatured = false } = {}) {
+  const before = list.items.find((project) => project.id === projectId)
+  if (!before || !list.featured) return list
+  const left = Number.isInteger(before.featured_place) && !saved.featured ? before.featured_place : null
+  let items = list.items.map((project) => {
+    if (project.id === projectId) return { ...project, featured_place: saved.featured ? saved.place : null }
+    return left && Number.isInteger(project.featured_place) && project.featured_place > left
+      ? { ...project, featured_place: project.featured_place - 1 }
+      : project
+  })
+  let total = list.total
+  if (onlyFeatured && !saved.featured) {
+    items = items.filter((project) => project.id !== projectId)
+    total = Math.max(0, total - 1)
+  }
+  return { ...list, items, total, featured: { ...list.featured, count: saved.count } }
+}
+
+// What the page says after a star was saved.
+export function starSavedText(project, saved) {
+  return saved.featured
+    ? `“${project.name}” is featured on the website now (${saved.place} of ${saved.count}).`
+    : `“${project.name}” is no longer featured.`
 }
 
 // What a status change sends, and what the page asks first. Marking a
@@ -190,7 +288,10 @@ export function filmFileProblem(file) {
 }
 
 export function describeProjectListEmpty(filters) {
-  return filters.search || filters.status || filters.type
+  if (filters.featured && !filters.search && !filters.type) {
+    return { title: 'No featured projects', text: 'Click the star beside a project that is on the website to show it first there.' }
+  }
+  return filters.search || filters.status || filters.type || filters.featured
     ? { title: 'No projects match', text: 'Try another search, or clear the filters.' }
     : { title: 'No projects yet', text: 'Projects you create will appear here.' }
 }

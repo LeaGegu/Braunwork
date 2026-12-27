@@ -60,7 +60,7 @@ test('the rules of the script are the shared rules: at most 200 addresses, each 
   assert.ok(!/SECURITY DEFINER/.test(p6.replace(/--.*$/gm, '')))
   // The backend maps exactly these two signals.
   const routes = read('backend/routes/projects.js')
-  assert.ok(routes.includes("'BWORD'") && routes.includes("'ORDER_CHANGED'") && routes.includes("'ORDER_NOT_READY'"))
+  assert.ok(routes.includes("'BWORD'") && routes.includes("'FEATURED_CHANGED'") && routes.includes("'ORDER_NOT_READY'"))
 })
 
 // The lists with a wrong shape the script tries on its own function before

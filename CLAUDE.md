@@ -123,8 +123,10 @@ one project record.
   (`ProjectManagement.jsx` with `ProjectDetails.jsx`, `ProjectForm.jsx`,
   `ProjectStatusBadge.jsx`; see "Projects (P1)"; the project's Website
   tab is `ProjectWebsite.jsx` + `projectWebsite.js`, see "Project Website
-  tab and Portfolio (P2)"; since 2026-12-27 `/admin/projects/website-order`
-  is `ProjectWebsiteOrder.jsx` + `projectOrder.js`, and `/portfolio`
+  tab and Portfolio (P2)"; since 2026-12-27 a star before each project
+  of the list features it on the website (`ProjectStar` in
+  `ProjectManagement.jsx`, rules in `projects.js`; the "Website order"
+  page of that evening was removed the same night), and `/portfolio`
   is the all-projects page `src/pages/PortfolioIndex.jsx`, see "All
   projects page and project order (P6)"), the public project page `/portfolio/:slug`
   (`src/pages/PortfolioProject.jsx` with
@@ -1571,7 +1573,9 @@ behind Process, more team pictures (W5)"; decisions:
 Details: `PROJECT_STATUS.md`, "Projects (internal project management)";
 decisions: `PROJECT_DECISIONS.md`, "Projects: decisions of 2026-12-14".
 
-- **What exists:** `/admin/projects` (overview with status counts, list
+- **What exists:** `/admin/projects` (overview with status counts,
+  since 2026-12-27 as All projects · Active · Completed, see "All
+  projects page and project order (P6)"; list
   with search, status and type filters, sorting and paging done by the
   server; create/edit form; details; status change; internal notes;
   private photos) for every active staff member. Administrators do
@@ -2730,11 +2734,13 @@ decisions of 2026-12-26".
   form, a staff reply, a trimmed plain-text and a trimmed Gmail reply,
   and two replies with answers between quotes that stay whole).
 
-## All projects page and project order (P6) — built and tested on this PC (2026-12-27, evening); SQL applied on the shared database (2026-12-27, about 20:12 PHT); committed and pushed that night (about 22:00 PHT); no order saved yet
+## All projects page and project order (P6) — built and tested on this PC (2026-12-27, evening); SQL applied on the shared database (2026-12-27, about 20:12 PHT); committed and pushed that night (about 22:00 PHT); the "Website order" page REPLACED by a star beside each project the same night at the owner's request (built and tested on this PC; committed and pushed about 23:20 PHT); six projects FEATURED through the page at the owner's request (2026-12-27, 23:15 PHT)
 
 Details: `PROJECT_STATUS.md`, "All projects page and the order of the
-projects on the website (P6)"; decisions: `PROJECT_DECISIONS.md`, "All
-projects page and project order (P6): decisions of 2026-12-27".
+projects on the website (P6)" and "Featured projects: a star beside each
+project …"; decisions: `PROJECT_DECISIONS.md`, "All projects page and
+project order (P6): decisions of 2026-12-27" and "Featured projects (the
+star) and the shorter status row".
 
 - **Why:** the owner's "yes, build the all projects page and the project
   order" (2026-12-27), asked as "on this PC only, nothing published or
@@ -2749,34 +2755,81 @@ projects page and project order (P6): decisions of 2026-12-27".
   `src/site/siteLogic.js`); the home Projects section links to it ("See
   all projects →") once more than two projects are published. Real
   projects only, never a sample.
-- **The order (administrators only):** Project Management → "Website
-  order" → `/admin/projects/website-order`
-  (`src/admin/ProjectWebsiteOrder.jsx`, `src/admin/projectOrder.js`):
-  the projects placed there come first on the home Projects section and
-  on `/portfolio`, in that order; every other published project follows
-  newest first; an empty order is today's order. The first-screen
-  highlights (W5) are separate. Nothing reaches the website before "Save
-  order". **Saving an order changes the live website: only when the
-  owner asks.**
+- **Featured projects, the star (administrators only; since
+  2026-12-27, night):** the owner asked for it in place of the "Website
+  order" page of that evening ("remove the website order … we only want
+  it a star beside each project"; that page, its address
+  `/admin/projects/website-order`, `ProjectWebsiteOrder.jsx`,
+  `projectOrder.js` and the two `website-order` routes are gone). In
+  Project Management every project that is on the website has a star
+  before its row (`ProjectStar` in `src/admin/ProjectManagement.jsx`;
+  rules in `src/admin/projects.js`: `projectStar`, `listHasStars`,
+  `starProblem`, `listAfterStar`, `starSavedText`): one click features
+  it or takes the star off, saved at once, with one line that says what
+  happened. The featured projects come first on the home Projects
+  section and on `/portfolio`, in the order they were starred; every
+  other published project follows newest first. At most 6
+  (`projectFeaturedLimit`; the table itself allows 200). To move one,
+  take its star off and give it again. Other staff see a featured
+  project's star as a mark; a project that is not on the website has
+  none. "Featured N" in the row above the list (only while something
+  is featured) lists the featured ones in their order. The star is a
+  button of its own before the row, never inside the row's button. The
+  first-screen highlights (W5) are separate. **A star changes the live
+  website at once: only when the owner asks.**
+- **Featured on the live system (2026-12-27, 23:14–23:16 PHT, the
+  owner's "yes, build the feature star and feature those six"; in a
+  separate Edge window the owner signed in to):** Alabang Residence,
+  Valle Verde Residence, The Grove Residence, Shangri-La Place
+  Residence, Tivoli Royale Residence, Central Azucarera de Bais Office
+  Pantry, in that order (the order, Alabang leading and Tivoli Royale in
+  place of the first proposed Silang Residence were Claude Code's
+  choices, told to the owner before the sign-in). Before each click the
+  project's public title was read on its Website tab; after each the
+  public list was read without a login. Visitors get the six first
+  ("Alabang Residence" is the "Featured project"), the other 48 in the
+  same order as before; every project's public details and the
+  first-screen highlights are unchanged. **Never give or take a star
+  without the owner asking.** Lesson: the list's search looks at the
+  internal name only, and that need not hold the public title's words
+  (one project was found by its location instead).
+- **Status row above the list (same night; the owner: "just keep the
+  most relevant one"):** All projects · Active (Planning + Ongoing + On
+  Hold) · Completed; Cancelled only while a cancelled project exists;
+  Featured only while one is featured (`projectSummaryTiles`;
+  `projectActiveStatuses`, `isProjectStatusFilter` in
+  `shared/projectSpec.js`; list filter `status=active`). Display and
+  filter only: a project still stores one of the five statuses, and the
+  form, badge and status change are as before. Changing stored status
+  values is a database change: owner's approval.
 - **Rules** (`shared/projectOrderSpec.js`): at most 200 public
   addresses, each shaped like one (at most 80 characters), none twice;
   only projects on the website can be placed; a stored address that no
-  longer names a published project is skipped.
-- **Backend:** `GET`/`PUT /api/admin/projects/website-order`
+  longer names a published project is skipped. `featureProject` adds or
+  removes one project (a new one last) and refuses a seventh.
+- **Backend:** `PUT /api/admin/projects/:projectId/featured`
   (administrators; the person's own token; body exactly
-  `{ expected_updated_at, slugs }`; 409 `ORDER_CHANGED` for a save from
-  an older state or a project no longer on the website; 400
-  `ORDER_NOT_READY` on a database without P6). `portfolioStore` reads
+  `{ featured: true | false }`; answers `{ featured, place, count,
+  limit }`; 409 `NOT_ON_WEBSITE`, 409 `FEATURED_FULL`, 409
+  `FEATURED_CHANGED` when someone else saved in between or the project
+  left the website, after which the page shows the list again; 400
+  `ORDER_NOT_READY` on a database without P6; a star that changes
+  nothing writes nothing). `GET /api/admin/projects` carries
+  `on_website`, `featured_place` and `featured: { count, limit }`
+  (`featured: null` and no stars where nothing can be featured or the
+  website state could not be read; `?featured=1` lists only the
+  featured), the summary a `featured` count. The stars are stored in
+  P6's one-row table as its list: **no new database change**, and the
+  P6 files are untouched. `portfolioStore` reads
   the order with the service role (the list column only) and applies it;
   a failed read of the order never fails the public list; a save clears
   the 15 s memory. No switch of its own (`PROJECTS_ENABLED` and
   `PORTFOLIO_ENABLED`).
 - **On a database without P6 (the local baseline):** the public list
-  stays newest first, the view says "Not ready yet.", a save is refused
-  with a plain message. Nothing breaks. **The shared database has P6
-  since 2026-12-27 (about 20:12 PHT)**, so an order can be saved on the
-  live system; none has been saved, so the website shows the newest
-  first as before.
+  stays newest first, the Projects list has no stars, a star sent anyway
+  is refused with a plain message. Nothing breaks. **The shared database
+  has P6 since 2026-12-27 (about 20:12 PHT)**, so projects can be
+  featured on the live system; six are since 23:15 PHT that night.
 - **SQL (approved by the owner and applied on the shared database on
   2026-12-27, so both files are final now, like the P5 files: never
   edit them; the rollback has never run there and needs its own
@@ -2830,8 +2883,10 @@ projects page and project order (P6): decisions of 2026-12-27".
   bring `bw-rehearsal-db` to the W6 state (the runner through P33), then
   `node tools/projects-sql/rehearse-p6.mjs` (47 checks; leaves P6 rolled
   back and three fake published projects),
-  `node tools/projects-sql/stack-check-p6.mjs` (34 checks; needs P6 not
-  applied; empties the project tables) and the runner with
+  `node tools/projects-sql/stack-check-p6.mjs` (rewritten for the star
+  that night, 41 checks; needs P6 not applied: after a runner
+  rehearsal run the P6 rollback in the container first; empties the
+  project tables) and the runner with
   `--rehearsal --auto-go --from=P34 [--backup]`. Remove the container
   and network after.
 - **Tests (2026-12-27):** frontend, shared and tools 500/500; backend
@@ -2842,9 +2897,13 @@ projects page and project order (P6): decisions of 2026-12-27".
   `DELETE` without a `WHERE` part before anything else (SQLSTATE 21000,
   "UPDATE requires a WHERE clause"). The backend's save names its row;
   test SQL for a one-row table must say `WHERE id`.
-- **Not verified:** the order view and a save through the real
-  signed-in page (the routes answer 401 without a login); a real
-  phone, Safari, Firefox.
+- **Tests for the star (2026-12-27, night):** frontend, shared and
+  tools 504/504; backend 530/530; browser checks 834/834 (all ten suites in one run; Website 337, the star suite 54)
+  (`drive-featured.mjs` replaced `drive-order.mjs` as the tenth
+  suite); stack check 41/41.
+- **Not verified:** taking a star off on the live system (a seventh
+  star was refused there as designed); a staff member who is not an
+  administrator; a real phone, Safari, Firefox.
 
 ## Security requirements
 
@@ -3278,10 +3337,11 @@ only for work that is implemented and verified.
 23. **All projects page and project order (P6), 2026-12-27:** built
     and tested on this PC, committed and pushed. The all-projects page needs
     no database change. The order's script is **on the shared database
-    since 2026-12-27 (about 20:12 PHT)** (every phase as expected); no
-    order is saved, so the website keeps today's order. The order view
-    and a save have not been used through the real signed-in page; an
-    order change is not recorded in the Activity history.
+    since 2026-12-27 (about 20:12 PHT)** (every phase as expected).
+    That night the "Website order" page was replaced by a star beside
+    each project (at most six featured, shown first; committed and
+    pushed); six projects are featured since 23:15 PHT at the owner's
+    request. A star is not recorded in the Activity history.
     See "All projects page and project order (P6)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database

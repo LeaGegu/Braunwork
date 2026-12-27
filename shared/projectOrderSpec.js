@@ -6,6 +6,10 @@
 // are shown first, in that order; every other published project follows
 // newest first, as before. An empty list is today's order. The highlights
 // of the first screen (Website Management, Home) are separate.
+//
+// The list is filled from the Projects page: a star beside a project that
+// is on the website features it (adds it at the end of the list), up to
+// projectFeaturedLimit projects. The database itself allows a longer list.
 
 import { isProjectSlug, projectWebsiteLimits } from './projectWebsiteSpec.js'
 
@@ -14,6 +18,9 @@ export const projectOrderLimits = Object.freeze({
   slugs: 200,
   slug: projectWebsiteLimits.slug,
 })
+
+// How many projects can be featured (starred) at once.
+export const projectFeaturedLimit = 6
 
 // Newest work first: by year, then by when it was published. The order
 // every project has while nobody placed it by hand.
@@ -64,6 +71,25 @@ export function projectOrderParts(projects, slugs) {
     }
   }
   return { first, rest: list.filter((project) => !used.has(project.slug)) }
+}
+
+// The list after a star is switched on or off. `current` is the stored
+// list without what is no longer on the website. A newly featured project
+// goes to the end. { ok: true, slugs, changed } or { ok: false } when the
+// featured places are full.
+export function featureProject(current, slug, featured) {
+  const list = [...new Set(listed(current))]
+  const has = list.includes(slug)
+  if (Boolean(featured) === has) {
+    return { ok: true, slugs: list, changed: false }
+  }
+  if (!featured) {
+    return { ok: true, slugs: list.filter((item) => item !== slug), changed: true }
+  }
+  if (list.length >= projectFeaturedLimit) {
+    return { ok: false }
+  }
+  return { ok: true, slugs: [...list, slug], changed: true }
 }
 
 // The public order: the placed projects first, then the others.

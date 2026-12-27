@@ -1618,3 +1618,52 @@ Code's, except where the owner is quoted.
   two SQL files are final from then on. A commit and a push were asked
   separately; the owner answered "yes, commit to arvin and push it"
   (about 21:55 PHT), and both were done.
+
+## Featured projects (the star) and the shorter status row: decisions of 2026-12-27 (night)
+
+- **A star instead of the order page (owner):** after seeing the
+  "Website order" page the owner asked for something easier ("what if
+  theres a thousand publish project? we have to manually click those one
+  by one … just add a feature project on the side of each project …
+  that will show up in first and others just follow"), asked for Claude
+  Code's view first, and then decided: "yes, build the feature star and
+  feature those six and remove the website order, we only want it a star
+  beside each project".
+- **How many (Claude Code, agreed by the owner's answer):** at most six
+  featured projects. The owner had said "3 projects or 4"; six fills the
+  first three screens of the home Projects row (two pictures at a time)
+  and one row of the all-projects page. The limit is one number in
+  `shared/projectOrderSpec.js`.
+- **Their order (Claude Code):** the order in which they were starred.
+  No arrows and no numbers to type, as the owner wants only a star; to
+  move one, take its star off and give it again.
+- **No new database change (Claude Code):** the stars are kept in the
+  one-row table the P6 script added that evening, as the list it already
+  holds. So nothing was run on the shared database for the star, the P6
+  files stay as applied, and the public list needed no change.
+- **Saved at once (Claude Code):** a click on a star is the save, with
+  one line that says what happened; a save that someone else got in the
+  way of is refused and the list shown again, never retried by itself.
+- **"Featured" in the row above the list (Claude Code's addition):**
+  with a thousand projects the featured ones must be findable in one
+  click; the button shows only while something is featured.
+- **Shorter status row (owner: "we do not need a lot of status for this
+  just keep the most relevant one"):** All projects, Active, Completed;
+  Cancelled only while a cancelled project exists. Claude Code kept the
+  five stored statuses (changing stored values is a database change and
+  was not asked): only the row above the list and its filter changed.
+- **Which six and in which order (owner: "u decide the project order";
+  Claude Code's choices):** Alabang Residence, Valle Verde Residence, The Grove Residence,
+  Shangri-La Place Residence, Tivoli Royale Residence and Central
+  Azucarera de Bais Office Pantry, in that order: two kitchens, a dining
+  room with a library wall, a living room, a walk-in closet and an
+  office pantry, each a project with several photos. Proposed first
+  with Shangri-La Place leading and Silang Residence fifth; after a
+  look at the covers Claude Code led with Alabang (its cover fills the
+  row's 4:3 frame whole, Shangri-La's is upright and gets trimmed
+  there) and put Tivoli Royale in place of Silang (Silang's cover is a
+  plain utility corner), and told the owner so. A star is one click to
+  take off again.
+- **Commit and push (owner):** asked after the six were featured, the
+  owner answered "yes, commit to arvin and push it" (about 23:20 PHT);
+  both were done.

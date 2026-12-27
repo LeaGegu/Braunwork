@@ -87,13 +87,15 @@ export async function loadProjectSummary(request) {
   return data
 }
 
-// filters: { search, status, type, sort, page }. Empty values are left out.
-export function projectListAddress({ search = '', status = '', type = '', sort = '', page = 1 } = {}) {
+// filters: { search, status, type, sort, page, featured }. Empty values
+// are left out. featured: only the projects featured on the website.
+export function projectListAddress({ search = '', status = '', type = '', sort = '', page = 1, featured = false } = {}) {
   const query = new URLSearchParams()
   if (search.trim()) query.set('q', search.trim())
   if (status) query.set('status', status)
   if (type) query.set('type', type)
   if (sort) query.set('sort', sort)
+  if (featured) query.set('featured', '1')
   if (page > 1) query.set('page', String(page))
   const text = query.toString()
   return text ? `${projectsPath}?${text}` : projectsPath
@@ -254,54 +256,24 @@ export async function unpublishProjectWebsite(request, projectId) {
   return { published: null }
 }
 
-// --- The order of the projects on the website (administrators) -----------
+// --- Featured projects (administrators) ----------------------------------
 
-function websiteOrderFrom(data) {
-  if (
-    !isRecord(data) ||
-    !Array.isArray(data.slugs) ||
-    !Array.isArray(data.projects) ||
-    data.slugs.some((slug) => typeof slug !== 'string') ||
-    data.projects.some((project) => !isRecord(project) || typeof project.slug !== 'string' || typeof project.title !== 'string')
-  ) {
+// Features a project on the website (the star beside it) or takes the star
+// off. The server answers 409 with a code when the featured places are full
+// (FEATURED_FULL), when the project is not on the website (NOT_ON_WEBSITE)
+// or when someone else changed the featured projects in between
+// (FEATURED_CHANGED). Returns where the project stands now.
+export async function setProjectFeatured(request, projectId, featured) {
+  const data = await readResponse(
+    await request(projectPath(projectId, '/featured'), jsonRequest('PUT', { featured })),
+    'The star could not be saved.',
+  )
+  if (!isRecord(data) || typeof data.featured !== 'boolean' || !Number.isInteger(data.count)) {
     throw invalidResponse()
   }
   return {
-    // false: the database cannot store an order yet.
-    ready: data.ready === true,
-    updatedAt: typeof data.updated_at === 'string' ? data.updated_at : null,
-    slugs: data.slugs,
-    // Every published project, newest first.
-    projects: data.projects.map((project) => ({
-      slug: project.slug,
-      title: project.title,
-      categoryLabel: typeof project.category_label === 'string' ? project.category_label : '',
-      location: typeof project.location === 'string' ? project.location : '',
-      coverPhotoId: typeof project.cover_photo_id === 'string' ? project.cover_photo_id : null,
-    })),
+    featured: data.featured,
+    place: data.featured && Number.isInteger(data.place) ? data.place : null,
+    count: data.count,
   }
-}
-
-export async function loadWebsiteOrder(request) {
-  return websiteOrderFrom(await readResponse(
-    await request(`${projectsPath}/website-order`),
-    'Unable to load the order of the projects.',
-  ))
-}
-
-// Saves which projects the website shows first. expectedUpdatedAt is the
-// time of the order that was edited (the server answers 409 when someone
-// else saved in between, or when a project left the website meanwhile).
-export async function saveWebsiteOrder(request, expectedUpdatedAt, slugs) {
-  const data = await readResponse(
-    await request(`${projectsPath}/website-order`, jsonRequest('PUT', {
-      expected_updated_at: expectedUpdatedAt,
-      slugs,
-    })),
-    'The order could not be saved.',
-  )
-  if (!isRecord(data) || !Array.isArray(data.slugs) || typeof data.updated_at !== 'string') {
-    throw invalidResponse()
-  }
-  return { slugs: data.slugs, updatedAt: data.updated_at }
 }

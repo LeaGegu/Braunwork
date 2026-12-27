@@ -127,7 +127,7 @@ try {
   check('menu: item is highlighted on the page', await js(`document.querySelector('a.adm-nav-link.is-active')?.textContent.includes('Project Management')`))
 
   // ---- Overview ----
-  check('overview: counts per status', JSON.stringify(await tiles()) === JSON.stringify({ 'All projects': '3', Planning: '1', Ongoing: '1', 'On Hold': '0', Completed: '1', Cancelled: '0' }), await tiles())
+  check('overview: counts per status', JSON.stringify(await tiles()) === JSON.stringify({ 'All projects': '3', Active: '2', Completed: '1' }), await tiles())
   check('overview: first page of the list', (await pager()).includes('3 projects') && (await pager()).includes('Page 1 of 2'), await pager())
   const firstRow = await text('.adm-p-row')
   check('overview: a row shows name, type, status and dates', /Sample/.test(firstRow) && /(Planning|Ongoing|Completed)/.test(firstRow), firstRow)
@@ -153,9 +153,10 @@ try {
   await clickTile('Completed')
   await waitFor(`document.querySelectorAll('.adm-p-row').length === 1`)
   check('filter: a status tab filters the list and shows as chosen', JSON.stringify(await rowNames()) === q(['Sample closet build']) && (await js(`[...document.querySelectorAll('.adm-p-stat[aria-pressed=true] .k')].map((k) => k.textContent).join()`)) === 'Completed')
-  await clickTile('On Hold')
-  await waitText('No projects match')
-  check('filter: a status with no projects', await has('No projects match'))
+  await clickTile('Active')
+  await waitFor(`document.querySelectorAll('.adm-p-row').length === 2 && !document.querySelector('.adm-p-list, .adm-list')?.textContent.includes('Sample closet build')`)
+  check('filter: Active shows Planning, Ongoing and On Hold together', (await rowNames()).length === 2 && !(await rowNames()).includes('Sample closet build') && (await js(`performance.getEntriesByType('resource').some((e) => e.name.includes('/api/admin/projects?') && e.name.includes('status=active'))`)), await rowNames())
+  check('filter: no Cancelled button while nothing is cancelled', !(await js(`[...document.querySelectorAll('.adm-p-stat .k')].some((k) => k.textContent === 'Cancelled')`)))
   await clickTile('All projects')
   await waitFor(`document.querySelectorAll('.adm-p-row').length === 2`)
   await setField('Type', 'interior_fit_out')

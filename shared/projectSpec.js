@@ -17,6 +17,18 @@ export const projectStatusLabels = Object.freeze({
   cancelled: 'Cancelled',
 })
 
+// Work that is neither finished nor cancelled. The Projects overview shows
+// these three as one group, "Active" (the Dashboard counts them the same
+// way); the list filter `status=active` asks for them together. A display
+// group only: a project still stores one of the five statuses above.
+export const projectActiveStatuses = Object.freeze(['planning', 'ongoing', 'on_hold'])
+export const projectActiveFilter = 'active'
+
+// What the list filter accepts for the status: a status or the group.
+export function isProjectStatusFilter(value) {
+  return value === projectActiveFilter || projectStatuses.includes(value)
+}
+
 // The kinds of work Braunwork lists on its website, plus "Other".
 export const projectTypes = Object.freeze([
   Object.freeze({ key: 'residential_construction', label: 'Residential Construction' }),

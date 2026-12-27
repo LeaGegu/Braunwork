@@ -12,23 +12,57 @@ import { PageHeader } from './AdminUi.jsx'
 import ProjectDetails from './ProjectDetails.jsx'
 import ProjectForm from './ProjectForm.jsx'
 import ProjectStatusBadge from './ProjectStatusBadge.jsx'
-import ProjectWebsiteOrder from './ProjectWebsiteOrder.jsx'
-import { loadProjects, loadProjectsAccess, loadProjectSummary } from './projectsApi.js'
+import { loadProjects, loadProjectsAccess, loadProjectSummary, setProjectFeatured } from './projectsApi.js'
 import {
   describeProjectDates,
   describeProjectError,
   describeProjectListEmpty,
   initialProjectFilters,
+  listAfterStar,
+  listHasStars,
   pageCount,
   projectSortOptions,
+  projectStar,
   projectSummaryTiles,
+  starProblem,
+  starSavedText,
+  tileChosen,
+  tileFilters,
 } from './projects.js'
 
 // Internal project management: overview (counts, search, filters, list),
 // one project's details with its photos, the create/edit form, and for
-// administrators the order of the projects on the website. What a
-// person may do comes from the server (`access`); the server and the
-// database check every request again.
+// administrators the star beside a project that features it on the
+// website. What a person may do comes from the server (`access`); the
+// server and the database check every request again.
+// The star beside a project: a button for administrators, a mark for
+// everyone else, an empty place for a project that is not on the website.
+function ProjectStar({ star, busy, onToggle }) {
+  if (!star) {
+    return <span aria-hidden="true" className="adm-p-star is-none" />
+  }
+  if (!star.canToggle) {
+    return (
+      <span aria-label={star.label} className="adm-p-star is-on" role="img" title={star.label}>
+        <Icon name="star" />
+      </span>
+    )
+  }
+  return (
+    <button
+      aria-label={star.label}
+      aria-pressed={star.featured}
+      className={`adm-p-star ${star.featured ? 'is-on' : ''}`}
+      disabled={busy}
+      onClick={onToggle}
+      title={star.title}
+      type="button"
+    >
+      <Icon name="star" />
+    </button>
+  )
+}
+
 function ProjectManagement() {
   const { request } = useAuth()
   const navigate = useNavigate()
@@ -43,6 +77,8 @@ function ProjectManagement() {
   const [listError, setListError] = useState('')
   const [summary, setSummary] = useState(null)
   const [createdNotice, setCreatedNotice] = useState(null) // { id, text }
+  const [starBusy, setStarBusy] = useState('') // the project whose star is being saved
+  const [starNote, setStarNote] = useState(null) // { problem, text }
   const listRequest = useRef(0)
 
   const checkAccess = useCallback(async () => {
@@ -68,6 +104,9 @@ function ProjectManagement() {
       const data = await loadProjects(request, { ...filters, page })
       if (listRequest.current !== mine) return
       setList(data)
+      // The row above the list counts the featured projects as this list does.
+      const featuredCount = data.featured ? data.featured.count : null
+      setSummary((current) => (current && current.featured !== featuredCount ? { ...current, featured: featuredCount } : current))
     } catch (error) {
       if (listRequest.current !== mine) return
       setListError(describeProjectError(error, 'Unable to load projects. Please try again.'))
@@ -101,9 +140,40 @@ function ProjectManagement() {
     return () => clearTimeout(timer)
   }, [showingList, loadSummary])
 
+  // The star beside a project (administrators): features it on the website
+  // or takes the star off. The server saves it at once; the list shows what
+  // it answered, without loading again.
+  const toggleStar = async (project) => {
+    if (starBusy) return
+    const problem = starProblem(project, list.featured)
+    if (problem) {
+      setStarNote({ problem: true, text: problem })
+      return
+    }
+    const featured = !Number.isInteger(project.featured_place)
+    setStarBusy(project.id)
+    setStarNote(null)
+    try {
+      const saved = await setProjectFeatured(request, project.id, featured)
+      setList((current) => listAfterStar(current, project.id, saved, { onlyFeatured: filters.featured }))
+      setSummary((current) => (current ? { ...current, featured: saved.count } : current))
+      setStarNote({ problem: false, text: starSavedText(project, saved) })
+    } catch (error) {
+      setStarNote({ problem: true, text: describeProjectError(error, 'The star could not be saved. Please try again.') })
+      // The list may be out of date (someone else changed it): show it again.
+      if (error?.status === 409) {
+        loadList()
+        loadSummary()
+      }
+    } finally {
+      setStarBusy('')
+    }
+  }
+
   // The list is marked as loading at once, so the old rows are never shown
   // next to a new filter or page number.
   const applyFilters = (next) => {
+    setStarNote(null)
     setIsLoading(true)
     setPage(1)
     setFilters(next)
@@ -190,14 +260,6 @@ function ProjectManagement() {
     )
   }
 
-  if (projectId === 'website-order') {
-    return (
-      <AdminLayout>
-        <ProjectWebsiteOrder access={access} onBack={backToList} request={request} />
-      </AdminLayout>
-    )
-  }
-
   if (projectId) {
     return (
       <AdminLayout>
@@ -216,25 +278,17 @@ function ProjectManagement() {
   const totalPages = pageCount(list.total, list.page_size)
   const empty = describeProjectListEmpty(filters)
   const countText = `${list.total} ${list.total === 1 ? 'project' : 'projects'}`
-  const filtersActive = Boolean(searchInput || filters.search || filters.status || filters.type || filters.sort !== initialProjectFilters.sort)
+  const filtersActive = Boolean(searchInput || filters.search || filters.status || filters.type || filters.featured || filters.sort !== initialProjectFilters.sort)
+  const stars = listHasStars(list, access.isAdmin)
 
   return (
     <AdminLayout>
       <PageHeader
-        actions={(access.canEdit || (access.isAdmin && access.website)) && (
-          <div className="adm-po-actions">
-            {access.isAdmin && access.website && (
-              <button className="adm-btn adm-btn-soft" id="projects-website-order" onClick={() => navigate('/admin/projects/website-order')} type="button">
-                Website order
-              </button>
-            )}
-            {access.canEdit && (
-              <button className="adm-btn adm-btn-bronze" onClick={() => navigate('/admin/projects/new')} type="button">
-                <Icon name="plus" />
-                New project
-              </button>
-            )}
-          </div>
+        actions={access.canEdit && (
+          <button className="adm-btn adm-btn-bronze" onClick={() => navigate('/admin/projects/new')} type="button">
+            <Icon name="plus" />
+            New project
+          </button>
         )}
         crumb="Project Management"
         title="Projects"
@@ -248,13 +302,13 @@ function ProjectManagement() {
       )}
 
       <section aria-label="Projects by status" className="adm-stats">
-        {projectSummaryTiles(summary).map((tile) => (
+        {projectSummaryTiles(summary, filters).map((tile) => (
           <button
-            aria-pressed={filters.status === tile.key}
+            aria-pressed={tileChosen(filters, tile)}
             className={`adm-card adm-stat adm-p-stat ${tile.total ? 'is-total' : ''}`}
             key={tile.key || 'all'}
-            onClick={() => applyFilters({ ...filters, status: tile.key })}
-            title={tile.total ? 'Show all projects' : `Show ${tile.label} projects`}
+            onClick={() => applyFilters(tileFilters(filters, tile))}
+            title={tile.total ? 'Show all projects' : tile.featured ? 'Show the projects featured on the website, in their order there' : `Show ${tile.label} projects`}
             type="button"
           >
             <span className="k">{tile.label}</span>
@@ -310,8 +364,15 @@ function ProjectManagement() {
           )}
         </form>
 
+        {starNote && (
+          <p className={`adm-p-starnote ${starNote.problem ? 'is-problem' : ''}`} id="projects-star-note" role={starNote.problem ? 'alert' : 'status'}>
+            <Icon name="star" />
+            <span>{starNote.text}</span>
+          </p>
+        )}
+
         <div aria-busy={isLoading} className="adm-card adm-list">
-          <div aria-hidden="true" className="adm-p-row-head">
+          <div aria-hidden="true" className={stars ? 'adm-p-row-head has-star' : 'adm-p-row-head'}>
             <span>Project</span>
             <span>Type</span>
             <span>Status</span>
@@ -332,7 +393,7 @@ function ProjectManagement() {
             <div className="adm-empty">
               <b>{empty.title}</b>
               <p style={{ margin: '6px 0 0' }}>{empty.text}</p>
-              {access.canEdit && !filters.search && !filters.status && !filters.type && (
+              {access.canEdit && !filters.search && !filters.status && !filters.type && !filters.featured && (
                 <button className="adm-btn adm-btn-dark adm-btn-sm" onClick={() => navigate('/admin/projects/new')} style={{ marginTop: '14px' }} type="button">
                   <Icon name="plus" />
                   Create the first project
@@ -342,7 +403,8 @@ function ProjectManagement() {
           ) : (
             <ul>
               {list.items.map((project) => (
-                <li key={project.id}>
+                <li className={stars ? 'adm-p-item has-star' : 'adm-p-item'} key={project.id}>
+                  {stars && <ProjectStar busy={starBusy === project.id} onToggle={() => toggleStar(project)} star={projectStar(project, list.featured, access.isAdmin)} />}
                   <button
                     className="adm-p-row"
                     onClick={() => navigate(`/admin/projects/${encodeURIComponent(project.id)}`)}

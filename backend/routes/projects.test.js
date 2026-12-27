@@ -58,6 +58,7 @@ function createStore(results = {}) {
     publishWebsite: { data: { slug: 'sample-house', content: {}, published_at: updatedAt }, error: null },
     unpublishWebsite: { data: true, error: null },
     publishedCopies: { data: [], error: null },
+    publishedOf: { data: [], error: null },
     websiteOrder: { data: { slugs: [], updated_at: updatedAt }, error: null },
     saveWebsiteOrder: { data: { slugs: [], updated_at: updatedAt }, error: null },
     filmCount: { data: 0, error: null },
@@ -69,7 +70,9 @@ function createStore(results = {}) {
     store[method] = async (client, ...args) => {
       assert.equal(client.token, token, 'every database call uses the caller\'s own client');
       calls.push({ method, args });
-      const result = results[method] ?? defaults[method];
+      const given = results[method] ?? defaults[method];
+      // A function answers from what is asked.
+      const result = typeof given === 'function' ? given(client, ...args) : given;
       // A list of results: one per call, the last one repeats.
       return Array.isArray(result)
         ? result[Math.min(calls.filter((call) => call.method === method).length, result.length) - 1]
@@ -262,9 +265,11 @@ test('list: filters are checked and passed on', async () => {
       assert.equal(response.headers.get('cache-control'), 'no-store');
       assert.deepEqual(calls.at(-1), {
         method: 'list',
-        args: [{ search: 'house', status: 'ongoing', type: 'renovation', sort: 'name', page: 2 }],
+        args: [{ search: 'house', status: 'ongoing', type: 'renovation', sort: 'name', page: 2, ids: null }],
       });
-      for (const bad of ['status=done', 'type=castle', 'sort=random', 'page=0', 'page=abc', `q=${'x'.repeat(101)}`, 'extra=1', 'status=a&status=b']) {
+      assert.equal((await fetch(`${url}?status=active`, { headers: auth })).status, 200);
+      assert.equal(calls.at(-1).args[0].status, 'active');
+      for (const bad of ['status=done', 'status=Active', 'type=castle', 'sort=random', 'page=0', 'page=abc', `q=${'x'.repeat(101)}`, 'extra=1', 'status=a&status=b']) {
         assert.equal((await fetch(`${url}?${bad}`, { headers: auth })).status, 400, bad);
       }
     },
@@ -1058,193 +1063,227 @@ test('draft save with a film: only a film of this project, with its stored lengt
   });
 });
 
-// --- The order of the projects on the website (p6_project_order.sql) ----
+// --- Featured projects: the star beside a project ----------------------
+// (the list public.project_website_order of p6_project_order.sql)
 
-const coverId = '20000000-0000-4000-8000-0000000000aa';
-function copy(slug, publishedAt, overrides = {}) {
-  return {
-    slug,
-    content: {
-      title: `Project ${slug}`,
-      description: 'Public words.',
-      category: 'renovation',
-      location: 'Pasig City',
-      year: null,
-      cover_photo_id: coverId,
-      photo_ids: [coverId],
-      ...overrides,
-    },
-    published_at: publishedAt,
-  };
-}
-const copies = [
-  copy('early', '2026-01-01T00:00:00+00:00'),
-  copy('late', '2026-12-01T00:00:00+00:00'),
-  copy('middle', '2026-06-01T00:00:00+00:00'),
-];
+const otherId = '10000000-0000-4000-8000-000000000002';
+const thirdId = '10000000-0000-4000-8000-000000000003';
 const laterAt = '2026-12-27T01:00:00.654321+00:00';
+const row = (id, slug) => ({ project_id: id, slug });
+const item = (id, name) => ({ id, name, status: 'completed', photo_count: 1 });
+// publishedOf is asked by addresses (the featured ones) and by project ids.
+function publishedOfBy(rows) {
+  return (client, { projectIds = null, slugs = null } = {}) => ({
+    data: rows.filter((entry) => (projectIds ? projectIds.includes(entry.project_id) : slugs.includes(entry.slug))),
+    error: null,
+  });
+}
+// withServer hands out fixed results; these tests need answers that depend
+// on what is asked, so the store method is replaced after it is built.
+async function withFeatured({ rows = [], order = { slugs: [], updated_at: laterAt }, storeResults = {}, ...options }, run) {
+  await withServer({
+    portfolio: true,
+    storeResults: { websiteOrder: { data: order, error: null }, publishedOf: publishedOfBy(rows), ...storeResults },
+    ...options,
+    run,
+  });
+}
 
-test('website order: switched off with the website side, and for administrators only', async () => {
+test('featured: the list says who is on the website and who is featured, in the stored order', async () => {
+  await withFeatured({
+    rows: [row(projectId, 'house'), row(otherId, 'shop')],
+    order: { slugs: ['shop', 'gone', 'house', 'shop'], updated_at: laterAt },
+    storeResults: {
+      list: { data: { items: [item(projectId, 'House'), item(otherId, 'Shop'), item(thirdId, 'Draft only')], total: 3, page: 1, page_size: 20 }, error: null },
+    },
+  }, async (url, { calls }) => {
+    const { data } = await (await fetch(url, { headers: auth })).json();
+    assert.deepEqual(data.items.map((entry) => [entry.name, entry.on_website, entry.featured_place]), [
+      ['House', true, 2],
+      ['Shop', true, 1],
+      ['Draft only', false, null],
+    ]);
+    // "gone" is no longer on the website and "shop" counts once.
+    assert.deepEqual(data.featured, { count: 2, limit: 6 });
+    assert.equal(calls.find((call) => call.method === 'list').args[0].ids, null);
+
+    const summary = await (await fetch(url + '/summary', { headers: auth })).json();
+    assert.equal(summary.data.featured, 2);
+    assert.equal(summary.data.total, 0);
+  });
+});
+
+test('featured: ?featured=1 lists only the featured projects, in their order on the website', async () => {
+  await withFeatured({
+    rows: [row(projectId, 'house'), row(otherId, 'shop')],
+    order: { slugs: ['shop', 'house'], updated_at: laterAt },
+    storeResults: {
+      list: { data: { items: [item(projectId, 'House'), item(otherId, 'Shop')], total: 2, page: 1, page_size: 20 }, error: null },
+    },
+  }, async (url, { calls }) => {
+    const { data } = await (await fetch(url + '?featured=1&status=completed', { headers: auth })).json();
+    assert.deepEqual(data.items.map((entry) => entry.name), ['Shop', 'House']);
+    const asked = calls.find((call) => call.method === 'list').args[0];
+    assert.deepEqual(asked.ids, [otherId, projectId]);
+    assert.equal(asked.status, 'completed');
+    assert.equal(Object.hasOwn(asked, 'featured'), false);
+    for (const bad of ['featured=0', 'featured=true', 'featured=', 'featured=1&featured=1']) {
+      assert.equal((await fetch(url + '?' + bad, { headers: auth })).status, 400, bad);
+    }
+  });
+});
+
+test('featured: where nothing can be featured the list has no stars and still works', async () => {
+  // The website side is off: the order is never asked.
   await withServer({
     run: async (url, { calls }) => {
-      assert.equal((await fetch(`${url}/website-order`, { headers: auth })).status, 503);
-      assert.equal((await send(`${url}/website-order`, 'PUT', { expected_updated_at: updatedAt, slugs: [] })).status, 503);
+      const { data } = await (await fetch(url, { headers: auth })).json();
+      assert.equal(data.featured, null);
+      assert.equal((await (await fetch(url + '/summary', { headers: auth })).json()).data.featured, null);
+      assert.equal((await (await fetch(url + '?featured=1', { headers: auth })).json()).data.total, 0);
+      assert.equal(calls.some((call) => ['websiteOrder', 'publishedOf'].includes(call.method)), false);
+    },
+  });
+  // A database without the order table.
+  for (const code of ['42P01', 'PGRST205']) {
+    await withFeatured({
+      storeResults: {
+        websiteOrder: { data: null, error: { code } },
+        list: { data: { items: [item(projectId, 'House')], total: 1, page: 1, page_size: 20 }, error: null },
+      },
+    }, async (url, { logs }) => {
+      const { data } = await (await fetch(url, { headers: auth })).json();
+      assert.equal(data.featured, null);
+      assert.equal(Object.hasOwn(data.items[0], 'on_website'), false);
+      assert.equal(logs.length, 0);
+    });
+  }
+  // The order cannot be read right now: the list is shown without stars,
+  // the featured filter says so, and the log line holds a code only.
+  await withFeatured({ storeResults: { websiteOrder: { data: null, error: { code: '57014' } } } }, async (url, { logs }) => {
+    const response = await fetch(url, { headers: auth });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).data.featured, null);
+    assert.equal((await fetch(url + '?featured=1', { headers: auth })).status, 503);
+    assert.equal((await (await fetch(url + '/summary', { headers: auth })).json()).data.featured, null);
+    assert.equal(logs.length, 3);
+    assert.deepEqual(Object.keys(logs[0][1]), ['code']);
+  });
+});
+
+test('featured: switched off with the website side, for administrators only, never without a login', async () => {
+  const target = (url) => url + '/' + projectId + '/featured';
+  await withServer({
+    run: async (url, { calls }) => {
+      assert.equal((await send(target(url), 'PUT', { featured: true })).status, 503);
       assert.deepEqual(methodsCalled(calls), []);
     },
   });
   for (const canManageProjects of [false, true]) {
-    await withServer({
-      portfolio: true,
-      role: 'staff',
-      canManageProjects,
-      run: async (url, { calls, published }) => {
-        assert.equal((await fetch(`${url}/website-order`, { headers: auth })).status, 403);
-        assert.equal((await send(`${url}/website-order`, 'PUT', { expected_updated_at: updatedAt, slugs: [] })).status, 403);
-        assert.deepEqual(methodsCalled(calls), []);
-        assert.deepEqual(published, []);
-      },
-    });
-  }
-  await withServer({
-    portfolio: true,
-    run: async (url) => {
-      assert.equal((await fetch(`${url}/website-order`)).status, 401);
-      assert.equal((await fetch(`${url}/website-order`, { method: 'PUT' })).status, 401);
-    },
-  });
-});
-
-test('website order read: the published projects newest first, and the stored order beside them', async () => {
-  await withServer({
-    portfolio: true,
-    storeResults: {
-      publishedCopies: { data: copies, error: null },
-      websiteOrder: { data: { slugs: ['early', 'gone'], updated_at: laterAt }, error: null },
-    },
-    run: async (url, { calls }) => {
-      const response = await fetch(`${url}/website-order`, { headers: auth });
-      assert.equal(response.status, 200);
-      const { data } = await response.json();
-      assert.equal(data.ready, true);
-      assert.equal(data.updated_at, laterAt);
-      assert.deepEqual(data.slugs, ['early'], 'a slug that is no longer published is left out');
-      assert.deepEqual(data.projects.map((project) => project.slug), ['late', 'middle', 'early']);
-      assert.deepEqual(data.projects[2], {
-        slug: 'early',
-        title: 'Project early',
-        category_label: 'Renovation',
-        location: 'Pasig City',
-        cover_photo_id: coverId,
-      });
-      assert.equal(JSON.stringify(data).includes('Public words.'), false, 'only what the list needs');
-      assert.deepEqual(methodsCalled(calls).sort(), ['publishedCopies', 'websiteOrder']);
-    },
-  });
-});
-
-test('website order read: a database without the order table has no order and says so', async () => {
-  for (const code of ['PGRST205', '42P01']) {
-    await withServer({
-      portfolio: true,
-      storeResults: {
-        publishedCopies: { data: copies, error: null },
-        websiteOrder: { data: null, error: { code } },
-      },
-      run: async (url) => {
-        const { data } = await (await fetch(`${url}/website-order`, { headers: auth })).json();
-        assert.equal(data.ready, false);
-        assert.equal(data.updated_at, null);
-        assert.deepEqual(data.slugs, []);
-        assert.deepEqual(data.projects.map((project) => project.slug), ['late', 'middle', 'early']);
-      },
-    });
-  }
-});
-
-test('website order read: a failure is a safe 503 with a code-only log line', async () => {
-  for (const storeResults of [
-    { publishedCopies: { data: null, error: { code: 'XX000' } } },
-    { websiteOrder: { data: null, error: { code: '57014' } } },
-  ]) {
-    await withServer({
-      portfolio: true,
-      storeResults,
-      run: async (url, { logs }) => {
-        const response = await fetch(`${url}/website-order`, { headers: auth });
-        assert.equal(response.status, 503);
-        assert.equal(logs.length, 1);
-        assert.deepEqual(Object.keys(logs[0][1]), ['code']);
-      },
-    });
-  }
-});
-
-test('website order save: checked, saved with the version the person saw, and the public list is refreshed', async () => {
-  await withServer({
-    portfolio: true,
-    storeResults: { saveWebsiteOrder: { data: { slugs: ['middle', 'early'], updated_at: laterAt }, error: null } },
-    run: async (url, { calls, published }) => {
-      const response = await send(`${url}/website-order`, 'PUT', { expected_updated_at: updatedAt, slugs: ['middle', 'early'] });
-      assert.equal(response.status, 200);
-      assert.deepEqual((await response.json()).data, { slugs: ['middle', 'early'], updated_at: laterAt });
-      assert.deepEqual(methodsCalled(calls), ['saveWebsiteOrder']);
-      assert.deepEqual(calls.at(-1).args, [updatedAt, ['middle', 'early']]);
-      assert.deepEqual(published, ['changed']);
-    },
-  });
-});
-
-test('website order save: refused bodies never reach the database', async () => {
-  await withServer({
-    portfolio: true,
-    run: async (url, { calls, published }) => {
-      const tooMany = Array.from({ length: 201 }, (_, index) => `p-${index}`);
-      for (const body of [
-        null,
-        [],
-        {},
-        { slugs: [] },
-        { expected_updated_at: updatedAt },
-        { expected_updated_at: 'yesterday', slugs: [] },
-        { expected_updated_at: null, slugs: [] },
-        { expected_updated_at: updatedAt, slugs: [], updated_by: adminId },
-        { expected_updated_at: updatedAt, slugs: 'early' },
-        { expected_updated_at: updatedAt, slugs: ['early', 'early'] },
-        { expected_updated_at: updatedAt, slugs: ['Early'] },
-        { expected_updated_at: updatedAt, slugs: [7] },
-        { expected_updated_at: updatedAt, slugs: tooMany },
-      ]) {
-        const response = await send(`${url}/website-order`, 'PUT', body);
-        assert.equal(response.status, 400, JSON.stringify(body)?.slice(0, 80));
-      }
+    await withFeatured({ rows: [row(projectId, 'house')], role: 'staff', canManageProjects }, async (url, { calls, published }) => {
+      assert.equal((await send(target(url), 'PUT', { featured: true })).status, 403);
       assert.deepEqual(methodsCalled(calls), []);
       assert.deepEqual(published, []);
-    },
+    });
+  }
+  await withFeatured({}, async (url, { calls }) => {
+    assert.equal((await fetch(target(url), { method: 'PUT' })).status, 401);
+    assert.equal((await send(url + '/not-a-project/featured', 'PUT', { featured: true })).status, 404);
+    for (const body of [{}, { featured: 'yes' }, { featured: 1 }, { featured: true, place: 1 }, [true], { slug: 'house' }]) {
+      assert.equal((await send(target(url), 'PUT', body)).status, 400, JSON.stringify(body));
+    }
+    assert.deepEqual(methodsCalled(calls), []);
   });
 });
 
-test('website order save: what the database answers', async () => {
-  for (const [result, status, code] of [
-    [{ data: null, error: null }, 409, 'ORDER_CHANGED'],
-    [{ data: null, error: { code: 'BWORD' } }, 409, 'ORDER_CHANGED'],
-    [{ data: null, error: { code: 'PGRST205' } }, 400, 'ORDER_NOT_READY'],
-    [{ data: null, error: { code: '42P01' } }, 400, 'ORDER_NOT_READY'],
-    [{ data: null, error: { code: '23514' } }, 400, undefined],
-    [{ data: null, error: { code: '42501' } }, 403, undefined],
-    [{ data: null, error: { code: 'XX000' } }, 503, undefined],
+test('featured: a star puts the project after the featured ones and refreshes the public list', async () => {
+  await withFeatured({
+    rows: [row(projectId, 'house'), row(otherId, 'shop')],
+    order: { slugs: ['shop', 'gone'], updated_at: laterAt },
+  }, async (url, { calls, published }) => {
+    const response = await send(url + '/' + projectId + '/featured', 'PUT', { featured: true });
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).data, { featured: true, place: 2, count: 2, limit: 6 });
+    // Saved against the version that was read, without the address that left the website.
+    assert.deepEqual(calls.find((call) => call.method === 'saveWebsiteOrder').args, [laterAt, ['shop', 'house']]);
+    assert.deepEqual(published, ['changed']);
+  });
+});
+
+test('featured: taking the star off removes only that project', async () => {
+  await withFeatured({
+    rows: [row(projectId, 'house'), row(otherId, 'shop'), row(thirdId, 'cafe')],
+    order: { slugs: ['shop', 'house', 'cafe'], updated_at: laterAt },
+  }, async (url, { calls, published }) => {
+    const response = await send(url + '/' + projectId + '/featured', 'PUT', { featured: false });
+    assert.deepEqual((await response.json()).data, { featured: false, place: null, count: 2, limit: 6 });
+    assert.deepEqual(calls.find((call) => call.method === 'saveWebsiteOrder').args, [laterAt, ['shop', 'cafe']]);
+    assert.deepEqual(published, ['changed']);
+  });
+});
+
+test('featured: asking for what already is saves nothing', async () => {
+  await withFeatured({
+    rows: [row(projectId, 'house'), row(otherId, 'shop')],
+    order: { slugs: ['house'], updated_at: laterAt },
+  }, async (url, { calls, published }) => {
+    const on = await send(url + '/' + projectId + '/featured', 'PUT', { featured: true });
+    assert.deepEqual((await on.json()).data, { featured: true, place: 1, count: 1, limit: 6 });
+    const off = await send(url + '/' + otherId + '/featured', 'PUT', { featured: false });
+    assert.deepEqual((await off.json()).data, { featured: false, place: null, count: 1, limit: 6 });
+    assert.equal(calls.some((call) => call.method === 'saveWebsiteOrder'), false);
+    assert.deepEqual(published, []);
+  });
+});
+
+test('featured: a project that is not on the website, and a full set of featured projects, are refused', async () => {
+  const six = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const rows = [row(projectId, 'house'), ...six.map((slug, index) => row('30000000-0000-4000-8000-00000000000' + index, slug))];
+  await withFeatured({ rows, order: { slugs: six, updated_at: laterAt } }, async (url, { calls, published }) => {
+    const full = await send(url + '/' + projectId + '/featured', 'PUT', { featured: true });
+    assert.equal(full.status, 409);
+    const body = await full.json();
+    assert.equal(body.code, 'FEATURED_FULL');
+    assert.match(body.message, /^6 projects are featured already/);
+    const missing = await send(url + '/' + thirdId + '/featured', 'PUT', { featured: true });
+    assert.equal(missing.status, 409);
+    assert.equal((await missing.json()).code, 'NOT_ON_WEBSITE');
+    // A star can still be taken off while the set is full.
+    assert.equal((await send(url + '/' + rows[1].project_id + '/featured', 'PUT', { featured: false })).status, 200);
+    assert.equal(calls.filter((call) => call.method === 'saveWebsiteOrder').length, 1);
+    assert.deepEqual(published, ['changed']);
+  });
+});
+
+test('featured: what the database answers', async () => {
+  for (const [storeResults, status, code, logged] of [
+    [{ saveWebsiteOrder: { data: null, error: null } }, 409, 'FEATURED_CHANGED', 0],
+    [{ saveWebsiteOrder: { data: null, error: { code: 'BWORD' } } }, 409, 'FEATURED_CHANGED', 0],
+    [{ saveWebsiteOrder: { data: null, error: { code: 'PGRST205' } } }, 400, 'ORDER_NOT_READY', 0],
+    [{ saveWebsiteOrder: { data: null, error: { code: '42501' } } }, 403, undefined, 0],
+    [{ saveWebsiteOrder: { data: null, error: { code: 'XX000' } } }, 503, undefined, 1],
+    [{ websiteOrder: { data: null, error: { code: '42P01' } } }, 400, 'ORDER_NOT_READY', 0],
+    [{ websiteOrder: { data: null, error: { code: '57014' } } }, 503, undefined, 1],
+    [{ publishedOf: { data: null, error: { code: 'XX000' } } }, 503, undefined, 1],
   ]) {
-    await withServer({
-      portfolio: true,
-      storeResults: { saveWebsiteOrder: result },
-      run: async (url, { published, logs }) => {
-        const response = await send(`${url}/website-order`, 'PUT', { expected_updated_at: updatedAt, slugs: ['early'] });
-        assert.equal(response.status, status);
-        const body = await response.json();
-        assert.equal(body.success, false);
-        assert.equal(body.code, code);
-        assert.deepEqual(published, [], 'nothing public changed');
-        assert.equal(logs.length, status === 503 ? 1 : 0);
-      },
+    await withFeatured({ rows: [row(projectId, 'house')], storeResults }, async (url, { published, logs }) => {
+      const response = await send(url + '/' + projectId + '/featured', 'PUT', { featured: true });
+      assert.equal(response.status, status, JSON.stringify(storeResults));
+      const body = await response.json();
+      assert.equal(body.success, false);
+      assert.equal(body.code, code);
+      assert.deepEqual(published, [], 'nothing public changed');
+      assert.equal(logs.length, logged);
+      for (const line of logs) assert.deepEqual(Object.keys(line[1]), ['code']);
     });
   }
+});
+
+test('the Website order page is gone: its address is no longer a route of its own', async () => {
+  await withFeatured({}, async (url, { calls }) => {
+    // "website-order" is read as a project id, which it is not.
+    assert.equal((await fetch(url + '/website-order', { headers: auth })).status, 404);
+    assert.equal((await send(url + '/website-order', 'PUT', { expected_updated_at: updatedAt, slugs: [] })).status, 404);
+    assert.deepEqual(methodsCalled(calls), []);
+  });
 });

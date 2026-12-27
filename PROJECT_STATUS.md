@@ -6570,7 +6570,7 @@ soft charcoal".
   comparison page stays outside the repository (Claude Code's scratch
   folder).
 
-## All projects page and the order of the projects on the website (P6) — built and tested on this PC (2026-12-27, evening); database script P6 applied on the shared database (2026-12-27, about 20:12 PHT); committed and pushed that night (about 22:00 PHT); no order saved yet
+## All projects page and the order of the projects on the website (P6) — built and tested on this PC (2026-12-27, evening); database script P6 applied on the shared database (2026-12-27, about 20:12 PHT); committed and pushed that night (about 22:00 PHT); the "Website order" page replaced by a star beside each project the same night (see the next section)
 
 After a look at the public website (the owner asked for Claude Code's
 thoughts; nine points, of which no page showed all 54 projects and
@@ -6596,7 +6596,10 @@ same evening (see "Shared stage for the project order" below).
   development site serves the working folder, this page is already
   visible on this PC (`http://localhost:5173/portfolio`); nothing is
   deployed.
-- **The order (administrators only):** Project Management has a
+- **The order (administrators only; REPLACED the same night by the star
+  beside each project, see "Featured projects: a star beside each
+  project …" below; this entry is the record of what was built first):**
+  Project Management had a
   "Website order" button (only for an administrator while the website
   side is on); it opens `/admin/projects/website-order`
   (`src/admin/ProjectWebsiteOrder.jsx`, logic in
@@ -6615,7 +6618,9 @@ same evening (see "Shared stage for the project order" below).
   twice; only projects that are on the website can be placed. A stored
   address that no longer names a published project is skipped (nothing
   breaks when a placed project is unpublished).
-- **Backend:** `GET` and `PUT /api/admin/projects/website-order`
+- **Backend (the two `website-order` routes were replaced the same
+  night by `PUT /api/admin/projects/:projectId/featured`, see below;
+  the public list's part is unchanged):** `GET` and `PUT /api/admin/projects/website-order`
   (`backend/routes/projects.js`; administrators only: 403 otherwise, 401
   without a login, 503 `PORTFOLIO_DISABLED` while the website side is
   off; the body is exactly `{ expected_updated_at, slugs }`); the store
@@ -6778,7 +6783,170 @@ reading the one before.
 - A second run is refused by the readiness check and needs the owner's
   new approval anyway. The rollback has never run there.
 
+## Featured projects: a star beside each project replaces the "Website order" page; a shorter status row (2026-12-27, night) — built and tested on this PC; six projects FEATURED through the page at the owner's request (23:15 PHT); committed and pushed (about 23:20 PHT)
+
+After a look at the "Website order" page of that evening the owner wrote:
+"it loads, i can see the website order, u decide the project order. also
+check the picture in the project management, we do not need a lot of
+status for this just keep the most relevant one, there is a lot here.
+also regarding the website order is there an easier way we can do this?
+because what if theres a thousand publish project? we have to manually
+click those one by one. maybe instead of using website order maybe just
+remove the website order and just add a feature project on the side of
+each project lets say you can feature 3 projects or 4 and that will show
+up in first and others just follow u know what i mean but tell me what u
+think first". Claude Code agreed (a star is found by searching, so it
+works the same with 54 or a thousand projects), proposed at most six
+featured projects and six to feature, and the owner answered "yes, build
+the feature star and feature those six and remove the website order, we
+only want it a star beside each project".
+
+- **The star (administrators):** in Project Management every project
+  that is on the website has a star before its row
+  (`ProjectStar` in `src/admin/ProjectManagement.jsx`; the rules in
+  `src/admin/projects.js`: `projectStar`, `listHasStars`, `starProblem`,
+  `listAfterStar`, `starSavedText`; the `star` drawing in
+  `src/components/Icon.jsx`; styles `.adm-p-star`, `.adm-p-item.has-star`,
+  `.adm-p-starnote` in `src/styles/admin-dark.css`). One click features
+  the project, another takes the star off; it is saved at once (no Save
+  button) and one line under the filters says what happened ("“…” is
+  featured on the website (2 of 6)."). The star is a button of its own
+  before the row, never a button inside the row's button. A project that
+  is not on the website has no star; a list without any such project has
+  no star column. Staff who are not administrators see a featured
+  project's star as a mark they cannot click.
+- **What visitors get:** the featured projects first on the home
+  Projects section and on `/portfolio`, in the order they were starred
+  (the first one is the "Featured project"); every other published
+  project follows newest first, as before. To move a project to another
+  place, take its star off and give it again (it then comes last of the
+  featured). At most 6 are featured (`projectFeaturedLimit` in
+  `shared/projectOrderSpec.js`; a seventh star is refused with "6
+  projects are featured already. Take the star off one of them first.").
+  The first-screen highlights (Website Management → Home) stay separate.
+- **"Featured" above the list (Claude Code's addition):** while at least
+  one project is featured, the row above the list has "Featured N"; it
+  lists only the featured projects, in their order on the website. The
+  count follows the list each time the list is loaded.
+- **The "Website order" page is gone:** its button, the address
+  `/admin/projects/website-order` (now read as an unknown project), the
+  files `src/admin/ProjectWebsiteOrder.jsx`, `src/admin/projectOrder.js`
+  and its test, the `.adm-po-*` styles, the two `website-order` routes
+  and the browser suite `drive-order.mjs` were removed.
+- **No new database change.** The stars are stored in the one-row table
+  the P6 script added that evening (`public.project_website_order`: the
+  list of the featured projects' public addresses, in the order they
+  were starred). The P6 files, the runner and the database are
+  untouched; the database's own rules (who may change the row, only
+  projects that are on the website, who saved and when) are the same.
+  The limit of six is the application's (the table allows 200).
+- **Backend** (`backend/routes/projects.js`, `backend/services/projectStore.js`;
+  every call with the signed-in person's own token):
+  `PUT /api/admin/projects/:projectId/featured`, body exactly
+  `{ "featured": true | false }`, answers `{ featured, place, count,
+  limit }`. Administrators only (403), 401 without a login, 503
+  `PORTFOLIO_DISABLED` while the website side is off, 400
+  `ORDER_NOT_READY` on a database without P6, 409 `NOT_ON_WEBSITE`, 409
+  `FEATURED_FULL`, 409 `FEATURED_CHANGED` when someone else saved in
+  between (the page then shows the list again), 400 for any other body.
+  It reads the stored list, drops addresses that no longer name a
+  published project, adds or removes the one project and saves with the
+  date it read; a star that changes nothing writes nothing. The Projects
+  list carries `on_website`, `featured_place` and `featured: { count,
+  limit }` (`featured: null` and no stars where nothing can be featured:
+  website side off, a database without P6, or a failed read of the
+  website state, which never fails the list); `?featured=1` lists only
+  the featured projects. The summary carries a `featured` count. The
+  public list (`portfolioStore`) is unchanged: it already put the stored
+  addresses first.
+- **Shorter status row (the owner: "just keep the most relevant one"):**
+  the row above the list is now All projects · Active · Completed
+  (Active = Planning + Ongoing + On Hold); Cancelled appears only while a
+  cancelled project exists, and Featured only while a project is
+  featured. Display and filter only (`projectSummaryTiles`,
+  `projectActiveStatuses`, `projectActiveFilter`, `isProjectStatusFilter`
+  in `shared/projectSpec.js` and `src/admin/projects.js`; the list filter
+  `status=active`): a project still has one of the five statuses, and
+  the form, the status badge and the status change are as before. No
+  stored value changed.
+- **Tests (2026-12-27, night):** frontend, shared and tools 504/504;
+  backend 530/530; lint clean; build ok; `git diff --check` clean.
+  Browser checks, three full runs: after the status row nine suites
+  passed and the Website suite stopped at 237 checks on a driver error
+  (the full-screen photo view of a service page was not found once; it
+  did not happen again); with the new star suite
+  (`tools/browser-checks/drive-featured.mjs`, in place of
+  `drive-order.mjs`) nine suites passed (Website 337/337) and the star
+  suite 49 of 53: two mistaken checks, and two that showed the
+  "Featured" count could fall behind the list (fixed: the count follows
+  the list); then 834/834 in one run of all ten suites (Website 337, the star suite 54). The real backend routes against a throwaway
+  PostgreSQL (`node tools/projects-sql/stack-check-p6.mjs`, rewritten
+  for the star: first without and then with P6): **41 of 41** on its first run (container and network removed afterwards).
+- **Lessons:** the fake list shows two rows a page, so a check that
+  needs a project with a star beside one without first makes both the
+  last changed (`/__test/projects-touch`). A sidebar click on the page
+  one is already on loads nothing again: a check that changes the fake
+  database behind the page must click a filter to see it.
+- **Committed and pushed** at the owner's "yes, commit to arvin and push
+  it" (about 23:20 PHT), after the six were featured.
+- **Not done / open:** taking a star off was not done on the live
+  system; a staff member
+  who is not an administrator was not signed in on the live system; not
+  looked at on a real phone, Safari or Firefox; a star is not recorded
+  in the Activity history (the row itself says who saved last).
+
+### Six projects featured — 2026-12-27, 23:14–23:16 PHT: PASS
+
+Done by Claude Code at the owner's request ("feature those six"), in a
+separate Edge window the owner signed in to (Claude Code never saw the
+password or the session; the tab was never reloaded; no file in
+`backend/` was touched meanwhile). The owner's backend and development
+site were already running the new code (the Projects page showed All
+projects 55 · Active 1 · Completed 54 and a star beside each project on
+the website, none on).
+
+- **Which, in this order:** Alabang Residence, Valle Verde Residence,
+  The Grove Residence, Shangri-La Place Residence, Tivoli Royale
+  Residence, Central Azucarera de Bais Office Pantry. The order and two
+  changes to the first proposal were Claude Code's (Alabang leads
+  because its cover fills the row's 4:3 frame whole; Tivoli Royale
+  stands in place of Silang Residence, whose cover is a plain utility
+  corner); the owner was told before signing in and did not object.
+- **How:** for each project the list was searched, the project opened
+  and its public title read on the Website tab, then its star clicked
+  (23:14:32 to 23:15:42 PHT); the page answered "… is featured on the
+  website now (n of n)" each time, and the public list, read without a
+  login after every star, had the project at its place. One project's
+  internal name does not hold the words of its public title, so the
+  search found nothing; it was found in the whole list by its location
+  and confirmed by its public title.
+- **Checked afterwards without a login:** 54 projects as before; the six
+  first in that order; the other 48 in exactly their earlier order
+  ("Three Salcedo Place Residence" is seventh now); every project's
+  public details identical to before; the six project pages answer 200;
+  the first-screen highlights are still Matcha Mama, Azure Form Pilates
+  Studio and Joie; a star sent without a login answers 401.
+- **On the page:** "Featured 6" appeared above the list and lists the
+  six with places 1 to 6; a seventh star was refused with "6 projects
+  are featured already. Take the star off one of them first." and
+  nothing changed. The home Projects section and `/portfolio` were
+  looked at (1440 px): "Alabang Residence" is the "Featured project".
+- **A slip on the way:** the first run of the helper stopped before any
+  star because it looked for a "Back to projects" button; the project
+  page's way back is "All projects". Nothing had been clicked.
+- Afterwards: signed out through the page, the window closed, its
+  temporary profile deleted. "Public" means this PC's development site
+  (nothing is deployed). Never give or take a star without the owner
+  asking.
+
 ## Next steps
+
+- **2026-12-27 (late night):** the "Website order" page is replaced by a
+  star beside each project (at most six featured, shown first on the
+  website) and the status row above the Projects list is shorter (see
+  "Featured projects: a star beside each project …"). Built and tested
+  on this PC; the six approved projects are featured since 23:15 PHT;
+  committed and pushed at the owner's word (about 23:20 PHT).
 
 - **2026-12-27 (night):** the all-projects page (`/portfolio`) and the
   order of the projects on the website are built, tested on this PC,

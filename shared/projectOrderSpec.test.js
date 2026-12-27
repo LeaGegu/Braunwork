@@ -3,6 +3,8 @@ import test from 'node:test'
 import {
   applyProjectOrder,
   currentProjectOrder,
+  featureProject,
+  projectFeaturedLimit,
   projectOrderLimits,
   projectOrderParts,
   validateProjectOrder,
@@ -65,4 +67,30 @@ test('validation hands back a copy', () => {
   const input = ['joie']
   const result = validateProjectOrder(input)
   assert.notEqual(result.slugs, input)
+})
+
+test('a star adds the project after the featured ones; taking it off removes only that project', () => {
+  assert.deepEqual(featureProject([], 'joie', true), { ok: true, slugs: ['joie'], changed: true })
+  assert.deepEqual(featureProject(['joie'], 'cafe', true), { ok: true, slugs: ['joie', 'cafe'], changed: true })
+  assert.deepEqual(featureProject(['joie', 'cafe', 'home'], 'cafe', false), { ok: true, slugs: ['joie', 'home'], changed: true })
+})
+
+test('asking for what already is changes nothing', () => {
+  assert.deepEqual(featureProject(['joie'], 'joie', true), { ok: true, slugs: ['joie'], changed: false })
+  assert.deepEqual(featureProject(['joie'], 'cafe', false), { ok: true, slugs: ['joie'], changed: false })
+  // The list handed in is never changed itself.
+  const current = ['joie']
+  assert.notEqual(featureProject(current, 'joie', true).slugs, current)
+})
+
+test('at most six projects are featured; a star can still be taken off a full set', () => {
+  assert.equal(projectFeaturedLimit, 6)
+  assert.ok(projectFeaturedLimit <= projectOrderLimits.slugs)
+  const full = ['a', 'b', 'c', 'd', 'e', 'f']
+  assert.deepEqual(featureProject(full, 'g', true), { ok: false })
+  assert.deepEqual(featureProject(full.slice(0, 5), 'g', true).slugs, ['a', 'b', 'c', 'd', 'e', 'g'])
+  assert.deepEqual(featureProject(full, 'c', false).slugs, ['a', 'b', 'd', 'e', 'f'])
+  assert.deepEqual(featureProject(full, 'c', true), { ok: true, slugs: full, changed: false })
+  // Every list a star can produce is one the rules accept.
+  assert.equal(validateProjectOrder(featureProject(full.slice(0, 5), 'g', true).slugs).ok, true)
 })

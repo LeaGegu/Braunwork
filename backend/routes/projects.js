@@ -2,21 +2,16 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { requireAuth } from '../middleware/requireAuth.js';
 import {
+  isProjectStatusFilter,
   projectLimits,
   projectSorts,
-  projectStatuses,
   projectTypeKeys,
   validateProject,
 } from '../../shared/projectSpec.js';
-import {
-  currentProjectOrder,
-  newestProjectFirst,
-  validateProjectOrder,
-} from '../../shared/projectOrderSpec.js';
+import { featureProject, projectFeaturedLimit } from '../../shared/projectOrderSpec.js';
 import {
   projectSlug,
   projectWebsitePublishProblems,
-  publicProject,
   validateProjectWebsite,
 } from '../../shared/projectWebsiteSpec.js';
 import { createProjectStore, isMissingTable } from '../services/projectStore.js';
@@ -94,12 +89,12 @@ const filmMessages = {
 const PUBLISH_FORBIDDEN = 'Only an administrator can publish or unpublish a project.';
 // The order of the projects on the website came with
 // backend/sql/p6_project_order.sql; a database without it has no order.
-const ORDER_FORBIDDEN = 'Only an administrator can change the order of the projects on the website.';
-const ORDER_UNAVAILABLE = 'The order of the projects could not be loaded right now. Please try again.';
-const ORDER_SAVE_UNAVAILABLE = 'The order could not be saved right now. Nothing on the website changed. Please try again.';
-const ORDER_NOT_READY = 'The order cannot be saved yet: the database needs a small addition first (p6_project_order.sql). Until then the website shows the newest project first.';
-const ORDER_CHANGED = 'Someone else changed the order in the meantime. Reload it and try again.';
-const ORDER_PROJECT_GONE = 'A project in the order is no longer on the website. Reload the order and try again.';
+const FEATURED_FORBIDDEN = 'Only an administrator can choose the featured projects.';
+const FEATURED_SAVE_UNAVAILABLE = 'The star could not be saved right now. Nothing on the website changed. Please try again.';
+const FEATURED_NOT_READY = 'Projects cannot be featured on this system yet: the database needs a small addition first (p6_project_order.sql). Until then the website shows the newest project first.';
+const FEATURED_CHANGED = 'Someone else changed the featured projects in the meantime. Nothing was saved. Please try again.';
+const FEATURED_NOT_ON_WEBSITE = 'This project is not on the website. Publish it on its Website tab first.';
+const FEATURED_FULL = `${projectFeaturedLimit} projects are featured already. Take the star off one of them first.`;
 const PUBLISH_UNAVAILABLE = 'The project could not be published right now. Nothing on the website changed. Please try again.';
 const photoMessages = {
   PHOTO_INVALID: 'This file could not be read as a photo. Use a JPEG, PNG or WebP photo.',
@@ -131,7 +126,7 @@ function single(value) {
 
 // Reads the list filters from the address. Returns null when one is invalid.
 function readListQuery(query) {
-  const allowed = ['q', 'status', 'type', 'sort', 'page'];
+  const allowed = ['q', 'status', 'type', 'sort', 'page', 'featured'];
   if (Object.keys(query).some((key) => !allowed.includes(key) || typeof query[key] !== 'string')) {
     return null;
   }
@@ -143,14 +138,15 @@ function readListQuery(query) {
   if (
     [...search].length > projectLimits.search ||
     /\p{Cc}/u.test(search) ||
-    (status && !projectStatuses.includes(status)) ||
+    (status && !isProjectStatusFilter(status)) ||
+    (Object.hasOwn(query, 'featured') && query.featured !== '1') ||
     (type && !projectTypeKeys.includes(type)) ||
     !projectSorts.includes(sort) ||
     !/^[1-9]\d{0,3}$/.test(pageText)
   ) {
     return null;
   }
-  return { search, status, type, sort, page: Number(pageText) };
+  return { search, status, type, sort, page: Number(pageText), featured: query.featured === '1' };
 }
 
 export function createProjectsRouter({
@@ -246,94 +242,40 @@ export function createProjectsRouter({
   });
   router.use(requireAuth, loadProjectAccess);
 
-  // --- The order of the projects on the website (administrators) --------
-  // Declared before the /:projectId routes. The projects named in the
-  // order are shown first; every other published project follows newest
-  // first. Nothing here changes a project, its draft or its published copy.
+  // --- Featured projects (the star beside a project) --------------------
+  // The projects named in public.project_website_order are shown first on
+  // the website, in that order; every other published project follows
+  // newest first. A star adds a project at the end of that list or takes
+  // it off. Nothing here changes a project, its draft or its published copy.
 
-  const requireOrderSide = (req, res, next) => (portfolioEnabled
+  const requireFeaturedSide = (req, res, next) => (portfolioEnabled
     ? next()
     : res.status(503).json(websiteDisabledResponse));
 
-  const requireOrderAdmin = (req, res, next) => (req.projectAccess?.isAdmin
+  const requireFeaturedAdmin = (req, res, next) => (req.projectAccess?.isAdmin
     ? next()
-    : res.status(403).json({ success: false, message: ORDER_FORBIDDEN }));
+    : res.status(403).json({ success: false, message: FEATURED_FORBIDDEN }));
 
-  // The published projects newest first (the order they have while nobody
-  // placed them) and the stored order: the page puts the two together, as
-  // the public list does. ready: false on a database without the order
-  // table.
-  router.get('/website-order', requireOrderSide, requireOrderAdmin, async (req, res) => {
-    const client = clientOf(req);
-    const [copies, stored] = await Promise.all([store.publishedCopies(client), store.websiteOrder(client)]);
-    if (copies.error || (stored.error && !isMissingTable(stored.error))) {
-      logFailure('website order read', copies.error ?? stored.error);
-      return res.status(503).json({ success: false, message: ORDER_UNAVAILABLE });
+  // The featured projects as they count now: the stored list without what
+  // is no longer on the website. { state: { slugs, ids, updatedAt } },
+  // { state: null } where nothing can be featured (the website side is off,
+  // or a database without the order table), or { error }.
+  async function featuredState(client) {
+    if (!portfolioEnabled) {
+      return { state: null };
     }
-    const slugs = stored.error ? [] : stored.data.slugs;
-    const projects = copies.data
-      .map((row) => publicProject(row.slug, row.content, row.published_at))
-      .filter(Boolean)
-      .sort(newestProjectFirst);
-    return res.status(200).json({
-      success: true,
-      data: {
-        ready: !stored.error,
-        updated_at: stored.error ? null : stored.data.updated_at,
-        // Without what is no longer published.
-        slugs: currentProjectOrder(projects, slugs),
-        projects: projects.map((project) => ({
-          slug: project.slug,
-          title: project.title,
-          category_label: project.category_label,
-          location: project.location,
-          cover_photo_id: project.cover_photo_id,
-        })),
-      },
-    });
-  });
-
-  router.put('/website-order', requireOrderSide, requireOrderAdmin, jsonBody, async (req, res) => {
-    const body = req.body;
-    if (
-      !isRecord(body) ||
-      Object.keys(body).length !== 2 ||
-      typeof body.expected_updated_at !== 'string' ||
-      !timestampPattern.test(body.expected_updated_at) ||
-      !Object.hasOwn(body, 'slugs')
-    ) {
-      return res.status(400).json({ success: false, message: 'The order is invalid.' });
+    const stored = await store.websiteOrder(client);
+    if (stored.error) {
+      return isMissingTable(stored.error) ? { state: null } : { error: stored.error };
     }
-    const checked = validateProjectOrder(body.slugs);
-    if (!checked.ok) {
-      return res.status(400).json({ success: false, message: checked.message });
+    const live = await store.publishedOf(client, { slugs: stored.data.slugs });
+    if (live.error) {
+      return { error: live.error };
     }
-    const saved = await store.saveWebsiteOrder(clientOf(req), body.expected_updated_at, checked.slugs);
-    if (saved.error) {
-      if (isMissingTable(saved.error)) {
-        return res.status(400).json({ success: false, code: 'ORDER_NOT_READY', message: ORDER_NOT_READY });
-      }
-      if (saved.error.code === '42501') {
-        return res.status(403).json({ success: false, message: ORDER_FORBIDDEN });
-      }
-      if (saved.error.code === 'BWORD') {
-        return res.status(409).json({ success: false, code: 'ORDER_CHANGED', message: ORDER_PROJECT_GONE });
-      }
-      if (saved.error.code === '23514') {
-        return res.status(400).json({ success: false, message: 'The order is invalid.' });
-      }
-      logFailure('website order save', saved.error);
-      return res.status(503).json({ success: false, message: ORDER_SAVE_UNAVAILABLE });
-    }
-    if (!saved.data) {
-      return res.status(409).json({ success: false, code: 'ORDER_CHANGED', message: ORDER_CHANGED });
-    }
-    onPublishedChange();
-    return res.status(200).json({
-      success: true,
-      data: { slugs: saved.data.slugs, updated_at: saved.data.updated_at },
-    });
-  });
+    const idOf = new Map(live.data.map((row) => [row.slug, row.project_id]));
+    const slugs = [...new Set(stored.data.slugs)].filter((slug) => idOf.has(slug));
+    return { state: { slugs, ids: slugs.map((slug) => idOf.get(slug)), updatedAt: stored.data.updated_at } };
+  }
 
   // What the signed-in person may do on the Projects page.
   router.get('/access', (req, res) => res.status(200).json({
@@ -345,26 +287,136 @@ export function createProjectsRouter({
     },
   }));
 
+  // featured: how many projects are featured; null where none can be.
   router.get('/summary', async (req, res) => {
-    const { data, error } = await store.summary(clientOf(req));
+    const client = clientOf(req);
+    const [{ data, error }, featured] = await Promise.all([store.summary(client), featuredState(client)]);
     if (error) {
       logFailure('summary', error);
       return res.status(503).json({ success: false, message: UNAVAILABLE });
     }
-    return res.status(200).json({ success: true, data });
+    if (featured.error) {
+      logFailure('featured read', featured.error);
+    }
+    return res.status(200).json({
+      success: true,
+      data: { ...data, featured: featured.state ? featured.state.slugs.length : null },
+    });
   });
 
+  // Each project says whether it is on the website (on_website) and, when
+  // it is featured, its place among the featured ones (featured_place,
+  // from 1). featured: { count, limit }, or null where nothing can be
+  // featured; the two fields are left out then. ?featured=1: only the
+  // featured projects, in their order on the website.
   router.get('/', async (req, res) => {
     const filters = readListQuery(req.query);
     if (!filters) {
       return res.status(400).json({ success: false, message: 'The search or filter is invalid.' });
     }
-    const { data, error } = await store.list(clientOf(req), filters);
+    const client = clientOf(req);
+    const { featured: onlyFeatured, ...listFilters } = filters;
+    let { state, error: featuredError } = await featuredState(client);
+    if (featuredError) {
+      logFailure('featured read', featuredError);
+      if (onlyFeatured) {
+        return res.status(503).json({ success: false, message: UNAVAILABLE });
+      }
+      state = null;
+    }
+    const { data, error } = await store.list(client, {
+      ...listFilters,
+      ids: onlyFeatured ? (state?.ids ?? []) : null,
+    });
     if (error) {
       logFailure('list', error);
       return res.status(503).json({ success: false, message: UNAVAILABLE });
     }
-    return res.status(200).json({ success: true, data });
+    if (!state) {
+      return res.status(200).json({ success: true, data: { ...data, featured: null } });
+    }
+    const published = await store.publishedOf(client, { projectIds: data.items.map((item) => item.id) });
+    if (published.error) {
+      // The list itself is fine: it is shown without the stars.
+      logFailure('website state read', published.error);
+      return res.status(200).json({ success: true, data: { ...data, featured: null } });
+    }
+    const onWebsite = new Set(published.data.map((row) => row.project_id));
+    const placeOf = (id) => state.ids.indexOf(id) + 1 || null;
+    const items = data.items.map((item) => ({
+      ...item,
+      on_website: onWebsite.has(item.id),
+      featured_place: placeOf(item.id),
+    }));
+    if (onlyFeatured) {
+      items.sort((a, b) => a.featured_place - b.featured_place);
+    }
+    return res.status(200).json({
+      success: true,
+      data: { ...data, items, featured: { count: state.slugs.length, limit: projectFeaturedLimit } },
+    });
+  });
+
+  // Features a project on the website or takes its star off. Administrators
+  // only (the database repeats it). A newly featured project comes after
+  // the ones featured before it.
+  router.put('/:projectId/featured', requireProjectId, requireFeaturedSide, requireFeaturedAdmin, jsonBody, async (req, res) => {
+    const body = req.body;
+    if (!isRecord(body) || Object.keys(body).length !== 1 || typeof body.featured !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'The request is invalid.' });
+    }
+    const client = clientOf(req);
+    const [published, featured] = await Promise.all([
+      store.publishedOf(client, { projectIds: [req.params.projectId] }),
+      featuredState(client),
+    ]);
+    if (published.error || featured.error) {
+      logFailure('featured read', published.error ?? featured.error);
+      return res.status(503).json({ success: false, message: FEATURED_SAVE_UNAVAILABLE });
+    }
+    if (!featured.state) {
+      return res.status(400).json({ success: false, code: 'ORDER_NOT_READY', message: FEATURED_NOT_READY });
+    }
+    const slug = published.data[0]?.slug;
+    if (!slug) {
+      return res.status(409).json({ success: false, code: 'NOT_ON_WEBSITE', message: FEATURED_NOT_ON_WEBSITE });
+    }
+    const next = featureProject(featured.state.slugs, slug, body.featured);
+    if (!next.ok) {
+      return res.status(409).json({ success: false, code: 'FEATURED_FULL', message: FEATURED_FULL });
+    }
+    const answer = (slugs) => res.status(200).json({
+      success: true,
+      data: {
+        featured: slugs.includes(slug),
+        place: slugs.indexOf(slug) + 1 || null,
+        count: slugs.length,
+        limit: projectFeaturedLimit,
+      },
+    });
+    if (!next.changed) {
+      return answer(next.slugs);
+    }
+    const saved = await store.saveWebsiteOrder(client, featured.state.updatedAt, next.slugs);
+    if (saved.error) {
+      if (isMissingTable(saved.error)) {
+        return res.status(400).json({ success: false, code: 'ORDER_NOT_READY', message: FEATURED_NOT_READY });
+      }
+      if (saved.error.code === '42501') {
+        return res.status(403).json({ success: false, message: FEATURED_FORBIDDEN });
+      }
+      // BWORD: a project of the list left the website in this very moment.
+      if (saved.error.code === 'BWORD') {
+        return res.status(409).json({ success: false, code: 'FEATURED_CHANGED', message: FEATURED_CHANGED });
+      }
+      logFailure('featured save', saved.error);
+      return res.status(503).json({ success: false, message: FEATURED_SAVE_UNAVAILABLE });
+    }
+    if (!saved.data) {
+      return res.status(409).json({ success: false, code: 'FEATURED_CHANGED', message: FEATURED_CHANGED });
+    }
+    onPublishedChange();
+    return answer(next.slugs);
   });
 
   router.post('/', requireProjectEditor, jsonBody, async (req, res) => {

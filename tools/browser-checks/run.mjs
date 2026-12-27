@@ -1,8 +1,8 @@
 // Runs every browser check against the FAKE API: public Contact/Footer,
 // the admin Website page, the Staff Management website-access switch, the
 // admin Projects page, a project's Website tab with the public
-// Portfolio, the public page of all projects with the website order of
-// projects, Customer Management with the customer cards on an inquiry
+// Portfolio, the public page of all projects with the featured projects (the star
+// beside a project), Customer Management with the customer cards on an inquiry
 // and a project, Inquiry Management, the admin Dashboard and Settings (Team, Activity, System).
 // Usage: npm run check:browser   (builds dist first, then runs this file)
 // Local only: servers bind to 127.0.0.1; no real backend, database or .env.
@@ -78,8 +78,8 @@ outcomes.push(['projects', await withMocks((on, offUrl) => runScript('drive-proj
 console.log('\n=== Project Website tab and public Portfolio ===')
 outcomes.push(['portfolio', await withMocks((on, offUrl, w1Only) => runScript('drive-portfolio.mjs', [on, offUrl, w1Only]))])
 
-console.log('\n=== All projects page and the website order of projects ===')
-outcomes.push(['order', await withMocks((on, offUrl, w1Only) => runScript('drive-order.mjs', [on, w1Only]))])
+console.log('\n=== All projects page and the featured projects (the star) ===')
+outcomes.push(['featured', await withMocks((on, offUrl, w1Only) => runScript('drive-featured.mjs', [on, w1Only]))])
 
 console.log('\n=== Customer Management and the customer cards ===')
 outcomes.push(['customers', await withMocks((on, offUrl) => runScript('drive-customers.mjs', [on, offUrl]))])

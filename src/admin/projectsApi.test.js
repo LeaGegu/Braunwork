@@ -8,13 +8,12 @@ import {
   loadProjectsAccess,
   loadProjectSummary,
   loadProjectWebsite,
-  loadWebsiteOrder,
   projectListAddress,
   ProjectsApiError,
   publishProjectWebsite,
   removeProjectPhoto,
   saveProjectWebsite,
-  saveWebsiteOrder,
+  setProjectFeatured,
   unpublishProjectWebsite,
   updateProject,
   uploadProjectPhoto,
@@ -57,6 +56,8 @@ test('list address: only what is set is sent', () => {
     projectListAddress({ search: ' a&b ', status: 'on_hold', type: 'renovation', sort: 'name', page: 3 }),
     '/api/admin/projects?q=a%26b&status=on_hold&type=renovation&sort=name&page=3',
   )
+  assert.equal(projectListAddress({ sort: 'name', featured: true }), '/api/admin/projects?sort=name&featured=1')
+  assert.equal(projectListAddress({ featured: false }), '/api/admin/projects')
 })
 
 test('list, summary and one project: invalid answers are refused', async () => {
@@ -162,51 +163,25 @@ test('website side: refusals carry the code and the field messages; odd answers 
 
 // --- The order of the projects on the website ------------------------------
 
-test('website order: read as the published projects newest first with the stored order', async () => {
-  const { request, calls } = fakeRequest(200, {
-    success: true,
-    data: {
-      ready: true,
-      updated_at: '2026-12-27T01:00:00.654321+00:00',
-      slugs: ['joie'],
-      projects: [
-        { slug: 'cafe', title: 'Cafe', category_label: 'Commercial Fit-out', location: 'Makati City', cover_photo_id: photoId },
-        { slug: 'joie', title: 'Joie', category_label: 7, cover_photo_id: null, internal: 'never kept' },
-      ],
-    },
-  })
-  assert.deepEqual(await loadWebsiteOrder(request), {
-    ready: true,
-    updatedAt: '2026-12-27T01:00:00.654321+00:00',
-    slugs: ['joie'],
-    projects: [
-      { slug: 'cafe', title: 'Cafe', categoryLabel: 'Commercial Fit-out', location: 'Makati City', coverPhotoId: photoId },
-      { slug: 'joie', title: 'Joie', categoryLabel: '', location: '', coverPhotoId: null },
-    ],
-  })
-  assert.deepEqual(calls, [['/api/admin/projects/website-order', undefined]])
-  const notReady = fakeRequest(200, { success: true, data: { ready: false, updated_at: null, slugs: [], projects: [] } })
-  assert.deepEqual(await loadWebsiteOrder(notReady.request), { ready: false, updatedAt: null, slugs: [], projects: [] })
-  for (const data of [null, [], { slugs: [] }, { slugs: [7], projects: [] }, { slugs: [], projects: [{ slug: 'x' }] }, { slugs: [], projects: ['x'] }]) {
-    await assert.rejects(loadWebsiteOrder(fakeRequest(200, { success: true, data }).request), ProjectsApiError)
-  }
-  await assert.rejects(loadWebsiteOrder(fakeRequest(503, { success: false, message: 'down' }).request), /down/)
+test('featured: the star is sent for one project, and the answer says where it stands', async () => {
+  const { request, calls } = fakeRequest(200, { success: true, data: { featured: true, place: 2, count: 2, limit: 6 } })
+  assert.deepEqual(await setProjectFeatured(request, id, true), { featured: true, place: 2, count: 2 })
+  assert.equal(calls[0][0], `/api/admin/projects/${id}/featured`)
+  assert.equal(calls[0][1].method, 'PUT')
+  assert.deepEqual(JSON.parse(calls[0][1].body), { featured: true })
+  const off = fakeRequest(200, { success: true, data: { featured: false, place: null, count: 1, limit: 6 } })
+  assert.deepEqual(await setProjectFeatured(off.request, id, false), { featured: false, place: null, count: 1 })
+  assert.deepEqual(JSON.parse(off.calls[0][1].body), { featured: false })
 })
 
-test('website order: saved with the version the person saw; refusals keep their code', async () => {
-  const { request, calls } = fakeRequest(200, { success: true, data: { slugs: ['joie', 'cafe'], updated_at: '2026-12-27T02:00:00+00:00' } })
-  assert.deepEqual(
-    await saveWebsiteOrder(request, '2026-12-27T01:00:00.654321+00:00', ['joie', 'cafe']),
-    { slugs: ['joie', 'cafe'], updatedAt: '2026-12-27T02:00:00+00:00' },
-  )
-  assert.equal(calls[0][0], '/api/admin/projects/website-order')
-  assert.equal(calls[0][1].method, 'PUT')
-  assert.deepEqual(JSON.parse(calls[0][1].body), { expected_updated_at: '2026-12-27T01:00:00.654321+00:00', slugs: ['joie', 'cafe'] })
-  for (const [status, code] of [[409, 'ORDER_CHANGED'], [400, 'ORDER_NOT_READY']]) {
+test('featured: refusals keep their code; an odd answer is not trusted', async () => {
+  for (const [status, code] of [[409, 'FEATURED_FULL'], [409, 'NOT_ON_WEBSITE'], [409, 'FEATURED_CHANGED'], [400, 'ORDER_NOT_READY']]) {
     await assert.rejects(
-      saveWebsiteOrder(fakeRequest(status, { success: false, code, message: 'no' }).request, 'x', []),
-      (error) => error instanceof ProjectsApiError && error.status === status && error.code === code,
+      setProjectFeatured(fakeRequest(status, { success: false, code, message: 'no' }).request, id, true),
+      (error) => error instanceof ProjectsApiError && error.status === status && error.code === code && error.message === 'no',
     )
   }
-  await assert.rejects(saveWebsiteOrder(fakeRequest(200, { success: true, data: { slugs: [] } }).request, 'x', []), ProjectsApiError)
+  for (const data of [null, [], {}, { featured: 'yes', count: 1 }, { featured: true }, { featured: true, count: '1' }]) {
+    await assert.rejects(setProjectFeatured(fakeRequest(200, { success: true, data }).request, id, true), ProjectsApiError)
+  }
 })

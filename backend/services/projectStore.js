@@ -1,4 +1,4 @@
-import { projectStatuses } from '../../shared/projectSpec.js';
+import { projectActiveFilter, projectActiveStatuses, projectStatuses } from '../../shared/projectSpec.js';
 
 // Projects: every database call of the Projects page. Each call uses the
 // signed-in person's OWN Supabase client (their token), so the database
@@ -135,13 +135,23 @@ export function createProjectStore({ pageSize = PROJECTS_PAGE_SIZE } = {}) {
       });
     },
 
-    list(client, { search = '', status = '', type = '', sort = 'recently_updated', page = 1 } = {}) {
+    // ids: only these projects (the featured ones); null: every project.
+    list(client, { search = '', status = '', type = '', sort = 'recently_updated', page = 1, ids = null } = {}) {
       return attempt(async () => {
+        if (ids && ids.length === 0) {
+          return { data: { items: [], total: 0, page, page_size: pageSize }, error: null };
+        }
         let query = client.from('projects').select(listColumns, { count: 'exact' });
+        if (ids) {
+          query = query.in('id', ids);
+        }
         if (search) {
           query = query.ilike('name', `%${likeText(search)}%`);
         }
-        if (status) {
+        if (status === projectActiveFilter) {
+          // Planning, Ongoing and On Hold together.
+          query = query.in('status', projectActiveStatuses);
+        } else if (status) {
           query = query.eq('status', status);
         }
         if (type) {
@@ -419,6 +429,26 @@ export function createProjectStore({ pageSize = PROJECTS_PAGE_SIZE } = {}) {
     // --- The order of the projects on the website -------------------------
     // One row of public.project_website_order (p6_project_order.sql). On a
     // database without it both calls answer its error code (isMissingTable).
+
+    // Which projects are on the website, and under which address: rows
+    // { project_id, slug }, asked by project ids or by addresses (active
+    // staff may read the published copies).
+    publishedOf(client, { projectIds = null, slugs = null } = {}) {
+      return attempt(async () => {
+        const wanted = projectIds ?? slugs ?? [];
+        if (wanted.length === 0) {
+          return { data: [], error: null };
+        }
+        const { data, error } = await client
+          .from('project_published')
+          .select('project_id, slug')
+          .in(projectIds ? 'project_id' : 'slug', wanted);
+        if (error || !Array.isArray(data)) {
+          return failure(error ?? { code: 'invalid_result' });
+        }
+        return { data, error: null };
+      });
+    },
 
     // Every published copy, as the public website gets them (active staff
     // may read them).

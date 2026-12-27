@@ -12,9 +12,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { validateWebsitePageContent, websiteOptionalFields, websitePageFields, websitePageKeys } from '../../shared/websiteContentSpec.js'
-import { projectLimits, projectSorts, projectStatuses, projectTypeKeys, validateProject } from '../../shared/projectSpec.js'
+import { isProjectStatusFilter, projectActiveFilter, projectActiveStatuses, projectLimits, projectSorts, projectStatuses, projectTypeKeys, validateProject } from '../../shared/projectSpec.js'
 import { projectGalleryPhotoIds, projectSlug, projectWebsitePublishProblems, publicProject, validateProjectWebsite } from '../../shared/projectWebsiteSpec.js'
-import { applyProjectOrder, currentProjectOrder, newestProjectFirst, validateProjectOrder } from '../../shared/projectOrderSpec.js'
+import { applyProjectOrder, featureProject, newestProjectFirst, projectFeaturedLimit } from '../../shared/projectOrderSpec.js'
 import { LOCAL_HOST, PORTS, REPO_ROOT } from './config.mjs'
 import { createCustomersMock } from './mock-customers.mjs'
 
@@ -242,8 +242,10 @@ async function api(req, res, url) {
   }
   // ?on=0: a database without the order table (before p6_project_order.sql).
   if (p === '/__test/order-table') { orderTable = url.searchParams.get('on') !== '0'; return send(res, 200, { ok: true, table: orderTable }) }
-  // Someone else saves the order meanwhile.
-  if (p === '/__test/order-bump') { projectOrder = { ...projectOrder, updated_at: projectTime() }; return send(res, 200, { ok: true }) }
+  // The next star is refused once: someone else changed the featured projects meanwhile.
+  if (p === '/__test/featured-changed-once') { globalThis.featuredChangedOnce = true; return send(res, 200, { ok: true }) }
+  // Someone else features or unfeatures a project meanwhile (?slugs=a,b).
+  if (p === '/__test/order-set') { projectOrder = { slugs: (url.searchParams.get('slugs') ?? '').split(',').filter(Boolean), updated_at: projectTime() }; return send(res, 200, { ok: true }) }
   if (p === '/__test/order-state') return send(res, 200, { table: orderTable, slugs: projectOrder.slugs, updated_at: projectOrder.updated_at })
   // A project leaves the website meanwhile.
   if (p === '/__test/unpublish-slug') {
@@ -475,13 +477,21 @@ function publishedProjects() {
     .filter(Boolean)
     .sort(newestProjectFirst)
 }
-// The order of the projects on the website, following
+// The featured projects (the star beside a project), following
 // backend/sql/p6_project_order.sql in simplified form: the slugs to show
 // first; every other project follows newest first. orderTable false: a
 // database without that table.
 let orderTable = true
 let projectOrder = { slugs: [], updated_at: null }
 const orderedProjects = () => applyProjectOrder(publishedProjects(), orderTable ? projectOrder.slugs : [])
+// As backend/routes/projects.js reads it: the stored list without what is
+// no longer on the website; null where nothing can be featured.
+function featuredNow() {
+  if (!portfolioOn || !orderTable) return null
+  const idOf = new Map([...projectWebsites].filter(([, site]) => site.published).map(([id, site]) => [site.published.slug, id]))
+  const slugs = [...new Set(projectOrder.slugs)].filter((slug) => idOf.has(slug))
+  return { slugs, ids: slugs.map((slug) => idOf.get(slug)) }
+}
 const canEditProjects = (pr) => pr.role === 'admin' || (pr.role === 'staff' && pr.can_manage_projects === true)
 const projectView = (row) => ({ ...row, photos: [...projectPhotos.values()].filter((ph) => ph.project_id === row.id).map((ph) => ph.row) })
 const projectOrders = {
@@ -497,55 +507,54 @@ async function projectsApi(req, res, url, me) {
   if (globalThis.failNextProjects) { globalThis.failNextProjects = false; return fail(res, 503, 'Unable to load projects right now. Please try again.') }
   const editor = canEditProjects(me)
   if (p === '/api/admin/projects/access') return send(res, 200, { success: true, data: { is_admin: me.role === 'admin', can_edit: editor, website: portfolioOn } })
-  if (p === '/api/admin/projects/website-order') {
-    if (!portfolioOn) return fail(res, 503, 'The website side of projects is not enabled.', 'PORTFOLIO_DISABLED')
-    if (me.role !== 'admin') return fail(res, 403, 'Only an administrator can change the order of the projects on the website.')
-    projectOrder.updated_at ??= projectTime()
-    const list = publishedProjects()
-    if (m === 'GET') {
-      return send(res, 200, { success: true, data: {
-        ready: orderTable,
-        updated_at: orderTable ? projectOrder.updated_at : null,
-        slugs: orderTable ? currentProjectOrder(list, projectOrder.slugs) : [],
-        projects: list.map((item) => ({ slug: item.slug, title: item.title, category_label: item.category_label, location: item.location, cover_photo_id: item.cover_photo_id })),
-      } })
-    }
-    if (m === 'PUT') {
-      const body = await readBody(req)
-      const checked = validateProjectOrder(body.slugs)
-      if (typeof body.expected_updated_at !== 'string' || Object.keys(body).length !== 2 || !checked.ok) return fail(res, 400, checked.ok ? 'The order is invalid.' : checked.message)
-      if (!orderTable) return fail(res, 400, 'The order cannot be saved yet: the database needs a small addition first (p6_project_order.sql). Until then the website shows the newest project first.', 'ORDER_NOT_READY')
-      if (Date.parse(body.expected_updated_at) !== Date.parse(projectOrder.updated_at)) return fail(res, 409, 'Someone else changed the order in the meantime. Reload it and try again.', 'ORDER_CHANGED')
-      if (checked.slugs.some((slug) => !list.some((item) => item.slug === slug))) return fail(res, 409, 'A project in the order is no longer on the website. Reload the order and try again.', 'ORDER_CHANGED')
-      projectOrder = { slugs: checked.slugs, updated_at: projectTime() }
-      return send(res, 200, { success: true, data: projectOrder })
-    }
-    return fail(res, 404, 'Not found.')
-  }
   if (p === '/api/admin/projects/summary') {
     const data = { total: projects.length }
     for (const status of projectStatuses) data[status] = projects.filter((row) => row.status === status).length
-    return send(res, 200, { success: true, data })
+    return send(res, 200, { success: true, data: { ...data, featured: featuredNow()?.slugs.length ?? null } })
   }
   if (p === '/api/admin/projects' && m === 'GET') {
     const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
     const status = url.searchParams.get('status') ?? '', type = url.searchParams.get('type') ?? ''
     const sort = url.searchParams.get('sort') ?? 'recently_updated', page = Number(url.searchParams.get('page') ?? '1')
-    if ((status && !projectStatuses.includes(status)) || (type && !projectTypeKeys.includes(type)) || !projectSorts.includes(sort) || !(page >= 1) || q.length > projectLimits.search) return fail(res, 400, 'The search or filter is invalid.')
-    const found = projects.filter((row) => (!q || row.name.toLowerCase().includes(q)) && (!status || row.status === status) && (!type || row.project_type === type)).sort(projectOrders[sort])
+    const onlyFeatured = url.searchParams.get('featured') === '1'
+    if (url.searchParams.has('featured') && !onlyFeatured) return fail(res, 400, 'The search or filter is invalid.')
+    const state = featuredNow()
+    if ((status && !isProjectStatusFilter(status)) || (type && !projectTypeKeys.includes(type)) || !projectSorts.includes(sort) || !(page >= 1) || q.length > projectLimits.search) return fail(res, 400, 'The search or filter is invalid.')
+    const found = projects.filter((row) => (!onlyFeatured || state?.ids.includes(row.id)) && (!q || row.name.toLowerCase().includes(q)) && (!status || (status === projectActiveFilter ? projectActiveStatuses.includes(row.status) : row.status === status)) && (!type || row.project_type === type)).sort(projectOrders[sort])
     const pageSize = 2 // small, so the checks can turn pages
     const items = found.slice((page - 1) * pageSize, page * pageSize).map((row) => {
       const { description, internal_notes, ...rest } = row
       void description; void internal_notes
-      return { ...rest, photo_count: projectView(row).photos.length }
+      const item = { ...rest, photo_count: projectView(row).photos.length }
+      return state ? { ...item, on_website: Boolean(websiteOf(row.id).published), featured_place: state.ids.indexOf(row.id) + 1 || null } : item
     })
-    return send(res, 200, { success: true, data: { items, total: found.length, page, page_size: pageSize } })
+    if (onlyFeatured) items.sort((a, b) => a.featured_place - b.featured_place)
+    return send(res, 200, { success: true, data: { items, total: found.length, page, page_size: pageSize, featured: state ? { count: state.slugs.length, limit: projectFeaturedLimit } : null } })
   }
   if (p === '/api/admin/projects' && m === 'POST') {
     if (!editor) return fail(res, 403, 'You do not have permission to change projects.')
     const { value, errors } = validateProject(await readBody(req))
     if (Object.keys(errors).length) return send(res, 400, { success: false, message: 'Check the project details.', errors })
     return send(res, 201, { success: true, data: projectView(addProject(value)) })
+  }
+  // The star beside a project, following backend/routes/projects.js.
+  const starMatch = /^\/api\/admin\/projects\/([0-9a-f-]{36})\/featured$/.exec(p)
+  if (starMatch && m === 'PUT') {
+    if (!portfolioOn) return fail(res, 503, 'The website side of projects is not enabled.', 'PORTFOLIO_DISABLED')
+    if (me.role !== 'admin') return fail(res, 403, 'Only an administrator can choose the featured projects.')
+    const body = await readBody(req)
+    if (Object.keys(body).length !== 1 || typeof body.featured !== 'boolean') return fail(res, 400, 'The request is invalid.')
+    const state = featuredNow()
+    if (!state) return fail(res, 400, 'Projects cannot be featured on this system yet: the database needs a small addition first (p6_project_order.sql). Until then the website shows the newest project first.', 'ORDER_NOT_READY')
+    const slug = websiteOf(starMatch[1]).published?.slug
+    if (!slug) return fail(res, 409, 'This project is not on the website. Publish it on its Website tab first.', 'NOT_ON_WEBSITE')
+    const next = featureProject(state.slugs, slug, body.featured)
+    if (!next.ok) return fail(res, 409, `${projectFeaturedLimit} projects are featured already. Take the star off one of them first.`, 'FEATURED_FULL')
+    if (next.changed) {
+      if (globalThis.featuredChangedOnce) { globalThis.featuredChangedOnce = false; return fail(res, 409, 'Someone else changed the featured projects in the meantime. Nothing was saved. Please try again.', 'FEATURED_CHANGED') }
+      projectOrder = { slugs: next.slugs, updated_at: projectTime() }
+    }
+    return send(res, 200, { success: true, data: { featured: next.slugs.includes(slug), place: next.slugs.indexOf(slug) + 1 || null, count: next.slugs.length, limit: projectFeaturedLimit } })
   }
   // The Website tab, following backend/routes/projects.js.
   const wm = /^\/api\/admin\/projects\/([0-9a-f-]{36})\/website(\/publish|\/unpublish)?$/.exec(p)
