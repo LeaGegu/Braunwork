@@ -15,7 +15,9 @@ import { useRow } from '../site/useRow.js'
 // mentions follow in the same row, marked as such.
 //
 // Video reviews (W7, 2026-12-28) come first in the row: a still picture
-// of the video with a play mark, the person's name and one line under it.
+// of the video with a play mark, the person's name and one line under it
+// (the line from Website Management, or "Video review" when there is none:
+// both together were cut on a phone).
 // Nothing plays in the row; a click opens the video full screen, whole
 // (upright or wide), with its sound. They come from Website Management
 // (Reviews → Video reviews); with none, the row is the written reviews.
@@ -110,7 +112,7 @@ function Testimonials() {
                 </button>
                 <figcaption>
                   <b>{video.name}</b>
-                  <span>{video.detail ? `${video.detail} · Video review` : 'Video review'}</span>
+                  <span>{video.detail || 'Video review'}</span>
                 </figcaption>
               </figure>
             )

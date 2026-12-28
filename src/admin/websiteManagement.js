@@ -357,7 +357,7 @@ const pageDefinitions = {
         fields: [
           { key: 'video', label: 'Video', media: 'video' },
           { key: 'name', label: 'Name', help: 'Who speaks in the video, as the name should read on the website.' },
-          { key: 'detail', label: 'Line under the name', help: 'For example what they do, or the project. May be left empty.' },
+          { key: 'detail', label: 'Line under the name', help: 'For example what they do, or the project. Left empty, the card says “Video review”.' },
           { key: 'quote', label: 'One line said in the video', help: 'Word for word as it is said in the video, without quotation marks. May be left empty.' },
         ],
       },

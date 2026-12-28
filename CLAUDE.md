@@ -2920,8 +2920,10 @@ Details: `PROJECT_STATUS.md`, "Video reviews (W7)"; decisions:
 - **What exists (public, `src/pages/Testimonials.jsx`):** the video
   reviews are the first cards of the Reviews row, level with the
   written ones: a still picture of the video with a play mark, an
-  optional line said in the video over it, the person's name and
-  "Video review" under it (`reviewVideosOf` in
+  optional line said in the video over it, the person's name and one
+  line under it: the line from Website Management, or "Video review"
+  when there is none (both together were cut on a phone)
+  (`reviewVideosOf` in
   `src/site/siteLogic.js`). Nothing plays in the row and no video is
   loaded there; a click opens `src/site/FilmViewer.jsx` (`sound`,
   `kind`, `what`) full screen, whole (upright or wide), WITH its
@@ -3024,18 +3026,36 @@ Details: `PROJECT_STATUS.md`, "Video reviews (W7)"; decisions:
   kept parts intact); Alex's video is whole. **Never remove, replace,
   reorder or reword them without the owner asking.** "Public" means
   this PC's development site.
+- **Changed at the owner's request, 2026-12-28 (22:25–22:27 PHT;**
+  "yes, hide the mention and add the studio name"; in a separate Edge
+  window the owner signed in to): the written "Notable mention" by
+  Alex Gonzaga is hidden (Reviews text published 22:26:54 PHT; kept
+  in storage, word for word) and Sam Pinto Semerad's card has the
+  line "Azure Form Pilates Studio" (she names the studio in her own
+  video; Photos published 22:27:04 PHT, "Goes live: Reviews.").
+  Compared without a login: only the second mention's `hidden` and
+  the first video review's `detail` changed. The row has 6 cards (2
+  video, 4 written). **Never show the mention again or change the
+  line without the owner asking.**
 - **Content rules:** a video review goes up only when the owner asks
   and only with the agreement of the person in it; the quote over the
   picture is word for word from the video; a line under the name that
   names a client's business is the owner's call. The written "Notable
-  mention" by Alex Gonzaga (the same words) is still shown: hiding it
-  is the owner's decision.
+  mention" by Alex Gonzaga (the same words) is hidden since 2026-12-28
+  at the owner's request.
 - **Not verified:** a real phone, Safari (sound after a tap), Firefox;
   replacing, reordering or removing a video review on the live
   system; a non-admin staff member; a production host (`ffmpeg`).
-- **Pictures of Alex Gonzaga's home:** none in the company folders
-  could be tied to it; only the four new stills (two carry overlay
-  text, one shows the speaker). Nothing was used.
+- **Alex Gonzaga's home (owner, 2026-12-28: "Alabang, Muntinlupa
+  City"):** the published "Alabang Residence" shows the same
+  cane-panel doors in wood frames and the same herringbone floor as
+  her video, so it is very likely her home; the company profile lists
+  it under another name and no folder photo shows the room of her
+  video, so it is NOT confirmed (the owner or the company can). The
+  Reviews background is a different room (Two Roxas Triangle, Makati).
+  The four new stills (two carry overlay text, one shows the speaker)
+  are unused. Never tie her name to a project page publicly without
+  the owner asking.
 
 ## Security requirements
 

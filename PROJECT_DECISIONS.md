@@ -1714,9 +1714,19 @@ Code's, except where the owner is quoted.
   publish the 2 videos", with the words Claude Code proposed: the
   names, no line under them, and the quotes "It came out perfect."
   and "Sobrang good din sila, sobrang bait ng owner".
-- **Left to the owner:** hiding the written notable mention by Alex
-  Gonzaga (same words as her video); a line naming Sam's studio; the
-  four unused stills.
+- **Hidden mention and studio line (owner, later that night):** "yes,
+  hide the mention and add the studio name"; done through the page.
+  The line is "Azure Form Pilates Studio" (Claude Code: the name she
+  says in her own video, as the published project is titled).
+- **The line under a video review's name (Claude Code):** the line
+  alone, or "Video review" when there is none; "<line> · Video
+  review" was cut on a phone.
+- **Alex Gonzaga's home (owner: "Alabang, Muntinlupa City"):** Claude
+  Code's reading of the pictures: very likely the published "Alabang
+  Residence", not confirmed; the Reviews background is another home.
+  Nothing was renamed or relinked.
+- **Left to the owner:** the four unused stills; whether a photo of
+  her home should become the Reviews background.
 - **Commit and push (owner):** asked after the two videos were
   published, the owner answered "yes, commit to arvin and push it";
   both were done.

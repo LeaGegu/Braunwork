@@ -7030,8 +7030,10 @@ important ones", and to look for pictures of Alex Gonzaga's home.
   `src/site/siteLogic.js`, `src/styles/site.css`):** the video reviews
   are the first cards of the Reviews row, level with the written
   ones: the video's still picture, a play mark, an optional line said
-  in the video, the name and "Video review". Nothing plays or loads in
-  the row. A click opens the full-screen player the project films
+  in the video, the name and one line under it (the line from Website
+  Management, or "Video review" when there is none; both together were
+  cut on a phone, so since the same night the line stands alone).
+  Nothing plays or loads in the row. A click opens the full-screen player the project films
   use, here with the sound on; the video is shown whole, upright or
   wide; closing stops it.
 - **Website Management (`src/admin/WebsiteVisual.jsx`,
@@ -7148,6 +7150,56 @@ in a separate Edge window the owner signed in to.
   then the script went on from there.
 - The window was signed out and closed.
 
+### Mention hidden and the studio's name added — 2026-12-28, 22:25–22:27 PHT: PASS
+
+The owner: "yes, hide the mention and add the studio name". In a
+separate Edge window the owner signed in to.
+
+- Before: nothing was waiting to be published.
+- Reviews → Mentions → the mention by Alex Gonzaga: "Hide this mention
+  on the website" ticked (her words stay in storage; her video review
+  says the same). Reviews → Video reviews → Sam Pinto Semerad: line
+  under the name "Azure Form Pilates Studio" (she names the studio in
+  her own video; the published project carries that title). Saved as
+  drafts at 22:25:14 PHT; the website was unchanged by the drafts.
+- Both previewed, then published, each on its expected question:
+  Reviews text at 22:26:54 PHT, Photos at 22:27:04 PHT ("Goes live:
+  Reviews.").
+- Afterwards, without a login: only the second mention's `hidden`
+  (false → true) and the first video review's `detail` ("" → "Azure
+  Form Pilates Studio") changed; every other document, field, review
+  and video is as before. The public row has 6 cards ("1–3 of 6"): the
+  two video reviews and the four written reviews, no mention.
+- Found on the way: "Azure Form Pilates Studio · Video review" was cut
+  with "…" wherever a card is narrower than 335 px (a phone, a window
+  of about 1000 to 1100 px). Fixed in `src/pages/Testimonials.jsx`:
+  the line under the name is the line from Website Management alone,
+  or "Video review" when there is none. Checked on the real page at
+  1440, 1100, 1024, 390 and 360 px: whole everywhere, the two video
+  pictures level. Checks: frontend and shared 381/381, lint, build,
+  Website browser suite 363/363.
+- The window was signed out and closed.
+
+### Alex Gonzaga's home and the Reviews background — looked at 2026-12-28
+
+The owner: her project is in "Alabang, Muntinlupa City"; is it on the
+Projects page, and is the Reviews background the same cabinet as in
+her review?
+
+- The Reviews background is a different room: the living room of Two
+  Roxas Triangle Residence (Makati), a dark grey wall with a dark
+  cabinet lit from below. Her video shows cream walls and cabinets
+  with cane fronts in wood frames with brass handles.
+- The published "Alabang Residence" (Muntinlupa City, 10 photos, the
+  first featured project) shows the same cane-panel doors in wood
+  frames, floating units and the same herringbone floor as her video:
+  very likely her home. Not confirmed: the company profile lists that
+  home under another name, and none of its photos (nor any folder
+  photo) shows the room of her video.
+- Nothing was renamed, relinked or republished. A side-by-side
+  picture for the owner is outside the repository
+  (`Documents\Braunwork asset review\reviews-section\alex-gonzaga-compare.jpg`).
+
 ### Not verified
 
 A real phone, Safari (sound after a tap) and Firefox; replacing,
@@ -7156,13 +7208,14 @@ staff member; a production host (does it have `ffmpeg`?).
 
 ### Open
 
-- The written "Notable mention" by Alex Gonzaga has the same words as
-  her video and is still shown; hiding it is the owner's decision.
-- Whether Sam's card names her studio under her name (left empty).
+- Whether "Alabang Residence" is Alex Gonzaga's home (the owner or
+  the company can say), and whether a photo of it should then be the
+  Reviews background.
 - The four new stills of the home tour are unused.
 
 Committed on `arvin` and pushed at the owner's request ("yes, commit
-to arvin and push it") the same night.
+to arvin and push it") the same night (`1b613d0`). The hidden
+mention, the studio line and the one-line fix came after that push.
 
 ## Next steps
 
