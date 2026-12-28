@@ -3046,16 +3046,14 @@ Details: `PROJECT_STATUS.md`, "Video reviews (W7)"; decisions:
 - **Not verified:** a real phone, Safari (sound after a tap), Firefox;
   replacing, reordering or removing a video review on the live
   system; a non-admin staff member; a production host (`ffmpeg`).
-- **Alex Gonzaga's home (owner, 2026-12-28: "Alabang, Muntinlupa
-  City"):** the published "Alabang Residence" shows the same
-  cane-panel doors in wood frames and the same herringbone floor as
-  her video, so it is very likely her home; the company profile lists
-  it under another name and no folder photo shows the room of her
-  video, so it is NOT confirmed (the owner or the company can). The
-  Reviews background is a different room (Two Roxas Triangle, Makati).
-  The four new stills (two carry overlay text, one shows the speaker)
-  are unused. Never tie her name to a project page publicly without
-  the owner asking.
+- **A video reviewer's home (owner, 2026-12-28):** the owner said
+  which published project is the home of one of the video reviewers.
+  Which one is NOT written in this public repository (it is in Claude
+  Code's private memory on this PC): never tie a reviewer's name to a
+  project, a place or a project page in public text, in the code, in a
+  commit or in these notes, unless the owner asks for that. The four
+  new stills (two carry overlay text, one shows the speaker) are
+  unused.
 
 ## Security requirements
 
@@ -3173,13 +3171,18 @@ concepts in `docs/design-concepts/`).
   page's ground (`--bg`) so nothing steps where they meet. The owner first
   liked the sunlit wood floor from the kickoff video behind the reviews,
   then decided (2026-12-23, 18:01 PHT) to keep the photo the spot shows
-  now, the sample living room: nothing was uploaded. **Since 2026-12-28
-  (18:45 PHT) the spot shows the living room of Two Roxas Triangle
-  Residence**, chosen by the owner from four proposals and published
+  now, the sample living room: nothing was uploaded. On 2026-12-28
+  (18:45 PHT) the spot got the living room of Two Roxas Triangle
+  Residence, chosen by the owner from four proposals and published
   through Website Management together with a new order of the four
   reviews (the three longer ones first, "Sooo good!✨" last; no review
-  reworded); upload copy in `Documents\Braunwork website
-  uploads\2026-12-28 reviews`. **Never remove or replace it, and never
+  reworded). **Since 23:26 PHT that night the spot shows the
+  living-room wall unit with open shelves of Alabang Residence**, the
+  owner's choice from three proposals ("yes, use the living-room
+  shelves and publish it"; the photo is 1024 px, a little softer
+  behind the veil than the 1500 px one before it); upload copies in
+  `Documents\Braunwork website uploads\2026-12-28 reviews`. **Never
+  remove or replace it, and never
   reorder, hide, add or reword a review, without the owner asking.** Any
   other picture goes in through the Reviews photo spot, never into the
   code. Details: `PROJECT_STATUS.md`, "Reviews section: a real project

@@ -1721,12 +1721,17 @@ Code's, except where the owner is quoted.
 - **The line under a video review's name (Claude Code):** the line
   alone, or "Video review" when there is none; "<line> · Video
   review" was cut on a phone.
-- **Alex Gonzaga's home (owner: "Alabang, Muntinlupa City"):** Claude
-  Code's reading of the pictures: very likely the published "Alabang
-  Residence", not confirmed; the Reviews background is another home.
-  Nothing was renamed or relinked.
-- **Left to the owner:** the four unused stills; whether a photo of
-  her home should become the Reviews background.
+- **A video reviewer's home (owner):** the owner said which published
+  project is the home of one of the video reviewers. Not written in
+  this public repository (Claude Code); nothing was renamed or
+  relinked.
+- **Reviews background (owner, 23:26 PHT):** from three proposals of
+  the Alabang Residence photos (kitchen, living-room wall unit,
+  vanity) the owner chose "the living-room shelves", Claude Code's
+  recommendation (calm, reads as a home, the text stays readable);
+  published through the page. Smaller than the photo before it (1024
+  px against 1500), said before the choice.
+- **Left to the owner:** the four unused stills.
 - **Commit and push (owner):** asked after the two videos were
   published, the owner answered "yes, commit to arvin and push it";
   both were done.

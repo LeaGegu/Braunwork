@@ -7180,25 +7180,56 @@ separate Edge window the owner signed in to.
   Website browser suite 363/363.
 - The window was signed out and closed.
 
-### Alex Gonzaga's home and the Reviews background — looked at 2026-12-28
+### A video reviewer's home and the Reviews background — looked at 2026-12-28
 
-The owner: her project is in "Alabang, Muntinlupa City"; is it on the
-Projects page, and is the Reviews background the same cabinet as in
-her review?
+The owner asked whether the home of one of the video reviewers is on
+the Projects page, and whether the Reviews background shows the same
+cabinet as that review.
 
-- The Reviews background is a different room: the living room of Two
-  Roxas Triangle Residence (Makati), a dark grey wall with a dark
-  cabinet lit from below. Her video shows cream walls and cabinets
-  with cane fronts in wood frames with brass handles.
-- The published "Alabang Residence" (Muntinlupa City, 10 photos, the
-  first featured project) shows the same cane-panel doors in wood
-  frames, floating units and the same herringbone floor as her video:
-  very likely her home. Not confirmed: the company profile lists that
-  home under another name, and none of its photos (nor any folder
-  photo) shows the room of her video.
+- The Reviews background of that evening was a different room: the
+  living room of Two Roxas Triangle Residence, a dark grey wall with
+  a dark cabinet lit from below. The video shows cream walls and
+  cabinets with cane fronts in wood frames with brass handles.
+- One published project shows the same door style, floating units and
+  floor as the video; the owner then confirmed it is that home. No
+  photo of the project (nor any folder photo) shows the room of the
+  video. Which project it is, is not written in this public
+  repository.
 - Nothing was renamed, relinked or republished. A side-by-side
-  picture for the owner is outside the repository
-  (`Documents\Braunwork asset review\reviews-section\alex-gonzaga-compare.jpg`).
+  picture for the owner is outside the repository (the
+  `reviews-section` folder of `Documents\Braunwork asset review`).
+
+### Reviews background replaced — 2026-12-28, 23:26 PHT: PASS
+
+The owner asked for a proposal, got three (the kitchen, the
+living-room wall unit with open shelves, the vanity of Alabang
+Residence, each shown behind the real section on a laptop and a phone
+in a private preview page outside the repository, with the wall unit
+recommended) and answered "yes, use the living-room shelves and
+publish it". In a separate Edge window the owner signed in to.
+
+- The photo is the project's fourth photo (the company's file,
+  unchanged, 1024 × 1024 px; copy `reviews-A155.jpg` in
+  `Documents\Braunwork website uploads\2026-12-28 reviews`). Told
+  to the owner before the choice: it is smaller than the 1500 px
+  photo before it, so a little softer behind the dark veil.
+- Before: nothing was waiting to be published. Reviews → Reviews →
+  Section photo: uploaded (23:26:06), description "A living room wall
+  unit with open shelves, plants and books", part to keep in view
+  centre; saved as a draft at 23:26:12 PHT; the website unchanged by
+  the draft. Previewed, then published at 23:26:54 PHT on the
+  expected question ("Goes live: Reviews.").
+- Afterwards, without a login: only `photos.reviews` changed; every
+  other document and photo field is as before; the new photo answers
+  200 (WebP); the earlier one answers 404 on the website photo route
+  (its file stays in the private bucket; the same picture is still
+  that project's own photo on its page).
+- The public section looked at 1440, 1100, 1024, 390 and 360 px: six
+  cards, the new photo behind them, nothing cut, no sideways overflow.
+- The first run of the publish step stopped before anything was
+  published (the preview was already open, so there was no "Preview"
+  button to press); the second run published.
+- The window was signed out and closed.
 
 ### Not verified
 
@@ -7208,14 +7239,12 @@ staff member; a production host (does it have `ffmpeg`?).
 
 ### Open
 
-- Whether "Alabang Residence" is Alex Gonzaga's home (the owner or
-  the company can say), and whether a photo of it should then be the
-  Reviews background.
 - The four new stills of the home tour are unused.
 
 Committed on `arvin` and pushed at the owner's request ("yes, commit
 to arvin and push it") the same night (`1b613d0`). The hidden
-mention, the studio line and the one-line fix came after that push.
+mention, the studio line and the one-line fix came after that push
+(`3eea6a0`, pushed), the new Reviews background after that.
 
 ## Next steps
 
