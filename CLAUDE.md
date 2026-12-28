@@ -3055,7 +3055,7 @@ Details: `PROJECT_STATUS.md`, "Video reviews (W7)"; decisions:
   new stills (two carry overlay text, one shows the speaker) are
   unused.
 
-## Before and After folder (2026-12-29): Build Journeys from the company's videos — two SAVED AS DRAFTS on published projects (01:41 and 01:45 PHT) and four NEW projects SAVED AS DRAFTS (02:04–02:09 PHT), all through the page at the owner's request; NOTHING published; no code or database change
+## Before and After folder (2026-12-29): Build Journeys from the company's videos — two drafts on published projects and four NEW projects saved through the page (01:41–02:09 PHT), then all six PUBLISHED at the owner's request (02:53–02:55 PHT); no code or database change
 
 Details: `PROJECT_STATUS.md`, "Before and After folder: six Build
 Journey drafts"; decisions: `PROJECT_DECISIONS.md`, "Before and After
@@ -3093,11 +3093,31 @@ folder: decisions of 2026-12-29".
   names are Claude Code's placeholders** (place names and the videos'
   own words; the owner gave none): the owner may rename them, and a
   public address comes from the title at the first publish.
-- **Publishing any of the six drafts is the owner's separate word.**
-  It would also change the home page: the home Build Journey shows
-  the newest published project that has one (today Matcha Mama).
-  Never publish, discard, rename or change these drafts without the
-  owner asking.
+- **All six PUBLISHED (the owner's "yes, open the window and publish
+  all six drafts"; 2026-12-29, in a separate Edge window the owner
+  signed in to):** "Quezon City Media Cabinet and Vanity" 02:53:55,
+  "Antipolo Residence" 02:54:10, "Mandaluyong Main Kitchen" 02:54:22,
+  "White Coat Manila, Makati" 02:54:36 (Publish changes), "Suit It
+  Up, Makati" 02:54:49 and "Mandaluyong Residence" 02:55:03 PHT
+  (Publish changes), in that order on purpose (Claude Code's choice,
+  told to the owner first): the last one published leads. **58
+  projects are published now.** The public list: the six starred
+  projects, then Mandaluyong Residence, Suit It Up, Makati, White
+  Coat Manila, Makati, Mandaluyong Main Kitchen, Antipolo Residence,
+  Quezon City Media Cabinet and Vanity, then the others as before.
+  **The home page's Build Journey shows Mandaluyong Residence** (the
+  newest published project with a journey; its journey is made of
+  photos, not video frames); Matcha Mama's journey stays on its own
+  page. Seven published projects have a Build Journey. The four new
+  public addresses: `/portfolio/suit-it-up-makati`,
+  `/portfolio/mandaluyong-main-kitchen`,
+  `/portfolio/antipolo-residence`,
+  `/portfolio/quezon-city-media-cabinet-and-vanity`. The four new
+  titles were Claude Code's placeholders and went live as they were
+  (the owner was told before signing in). Open: the clients'
+  agreement. **Never unpublish, rename, edit or remove these projects
+  or their journeys without the owner asking**; publishing another
+  project with a Build Journey changes the home page's section.
 - **Where things are (outside the repository):** the upload copies in
   `Documents\Braunwork website uploads\2026-12-29 before-after`; the
   review page with the first proposals in

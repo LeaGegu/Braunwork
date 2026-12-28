@@ -1764,5 +1764,14 @@ Code's, except where the owner is quoted.
   Mandaluyong kitchen instead of video frames; leaving out every
   frame with workers, personal things or a safe; replacing two weak
   frames before uploading.
-- **Left to the owner:** publishing any of the six drafts; the four
-  names; the clients' agreement.
+- **Owner, after the drafts were committed:** "yes, open the window
+  and publish all six drafts".
+- **Claude Code's choice, told to the owner before the sign-in:** the
+  publishing order, so that Mandaluyong Residence (photos, the
+  sharpest journey) is the newest and becomes the home page's Build
+  Journey in place of Matcha Mama, and the six sit behind the starred
+  projects in a chosen order. The four placeholder names went live as
+  they were.
+- **Left to the owner:** the four names (a rename changes nothing of
+  the address unless the project is unpublished and published
+  again); the clients' agreement.

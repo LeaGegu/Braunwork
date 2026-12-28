@@ -7246,7 +7246,7 @@ to arvin and push it") the same night (`1b613d0`). The hidden
 mention, the studio line and the one-line fix came after that push
 (`3eea6a0`, pushed), the new Reviews background after that.
 
-## Before and After folder: six Build Journey drafts (2026-12-29) — two on published projects and four new projects, all SAVED AS DRAFTS through the page at the owner's request; nothing published; no code or database change
+## Before and After folder: six Build Journey drafts (2026-12-29) — two on published projects and four new projects, saved through the page and then all six PUBLISHED at the owner's request (02:53–02:55 PHT); no code or database change
 
 **The request.** The owner added a folder "Before and After" to the
 company folder on this PC (five numbered folders: six promotional
@@ -7367,11 +7367,50 @@ standard Turnover sentence is kept.
   picture shows its middle band there (whole in the gallery and full
   screen); most pictures are video frames, softer than photos.
 
-**Open for the owner.** (1) Publish any of the six drafts or not; the
-newest published one would replace Matcha Mama in the home page's
-Build Journey section. (2) The four new names are placeholders ("Suit
-It Up, Makati" names a client's business). (3) As for every published
-picture: the clients' agreement.
+**All six published (2026-12-29, 02:53–02:55 PHT; the owner's "yes,
+open the window and publish all six drafts"; a separate Edge window
+the owner signed in to after one refused sign-in attempt, signed out
+and closed afterwards).** With the page's own Publish or Publish
+changes button and its question, one project at a time, each a
+cleanly saved draft with the Build Journey on:
+
+| Order | Project | Published (PHT) | Button |
+| --- | --- | --- | --- |
+| 1 | Quezon City Media Cabinet and Vanity | 02:53:55 | Publish |
+| 2 | Antipolo Residence | 02:54:10 | Publish |
+| 3 | Mandaluyong Main Kitchen | 02:54:22 | Publish |
+| 4 | White Coat Manila, Makati | 02:54:36 | Publish changes |
+| 5 | Suit It Up, Makati | 02:54:49 | Publish |
+| 6 | Mandaluyong Residence | 02:55:03 | Publish changes |
+
+- **The order was chosen** (Claude Code, told to the owner first): the
+  newest published project with a journey is the one the home page
+  shows, so Mandaluyong Residence (photos, not video frames) went
+  last; behind the six starred projects the list now reads
+  Mandaluyong Residence, Suit It Up, Makati, White Coat Manila,
+  Makati, Mandaluyong Main Kitchen, Antipolo Residence, Quezon City
+  Media Cabinet and Vanity, then every other project in the same
+  order as before (compared without a login).
+- **What visitors get (checked without a login):** 58 published
+  projects (54 before); each of the six pages answers with its
+  journey switched on and every picture it names answers 200; seven
+  projects have a Build Journey (the six and Matcha Mama).
+- **Looked at in a headless browser without a login, 1440 × 900 and a
+  390 × 844 phone:** the home page's Build Journey section shows
+  Mandaluyong Residence with "View project" (no sample pictures); the
+  six project pages each load with four journey entries, the Before /
+  After line and no broken picture or sideways overflow; the
+  all-projects page says "58 projects" and starts with the six
+  starred ones. Screenshots looked at.
+- **Not done:** no rename, no star given or taken, no highlight
+  changed, no video uploaded, no code, SQL or setting. No tests were
+  run (no code changed).
+
+**Open for the owner.** (1) The four new names were placeholders and
+are live now ("Suit It Up, Makati" names a client's business). (2) As
+for every published picture: the clients' agreement. (3) Two soft
+pictures: the Mandaluyong Main Kitchen's "before" (it also shows the
+household's dishes) and Antipolo's installation frame.
 
 **Files outside the repository.** Upload copies:
 `Documents\Braunwork website uploads\2026-12-29 before-after`.
