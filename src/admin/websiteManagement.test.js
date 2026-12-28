@@ -14,6 +14,7 @@ import {
   fieldLabel,
   followerMap,
   formToContent,
+  isClipList,
   isDecorativeSpot,
   isPhotoList,
   isVideoList,
@@ -252,7 +253,9 @@ test('photos form: 26 named spots and 8 for the further services; an uploaded ph
   const photoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
   const definition = websiteDocuments.photos
   assert.equal(websiteTabOrder.at(-1), 'photos')
-  assert.equal(definition.fields.every((field) => isPhotoList(field) !== isVideoList(field)), true)
+  // Every list is exactly one of: photo spots, a video spot, the video reviews.
+  assert.equal(definition.fields.every((field) => [isPhotoList(field), isVideoList(field), isClipList(field)].filter(Boolean).length === 1), true)
+  assert.deepEqual(definition.fields.filter(isClipList).map((field) => field.key), ['reviews_videos'])
   assert.deepEqual(definition.fields.filter(isVideoList).map((field) => field.key), ['home_video', 'process_video'])
   const named = definition.fields.filter((field) => isPhotoList(field) && !field.more)
   assert.equal(named.filter((field) => field.key !== 'services_other').reduce((sum, field) => sum + field.names.length, 0), 26)
@@ -499,6 +502,11 @@ test('a content that is too large altogether gets a plain message before anythin
     const photos = structuredClone(builtInSiteContent.photos)
     for (const [key, value] of Object.entries(photos)) {
       if (key === 'home_video' || key === 'process_video') continue
+      if (key === 'reviews_videos') {
+        // Six video reviews with every text at its full length.
+        photos[key] = Array.from({ length: 6 }, () => ({ video: photoId, name: alt.slice(0, 80), detail: alt.slice(0, 80), quote: alt + alt.slice(0, 80) }))
+        continue
+      }
       const rule = websitePageSpecs.photos.fields[key]
       const count = rule[1] === rule[2] ? value.length : rule[2]
       photos[key] = Array.from({ length: count }, () => ({ image: photoId, alt, focus: 'center' }))
@@ -670,4 +678,55 @@ test('W6: what belongs to a further service or a material group moves with it', 
   assert.equal(edited.photos, groups.photos)
   // Other fields change only themselves.
   assert.equal(withFormValue(groups, 'materials', 'heading', 'X').photos, groups.photos)
+})
+
+test('W7: the video reviews in the Reviews tab: uploaded videos only, a name each, at most six, saved only once one exists', () => {
+  const idA = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  const idB = '5e0f3c1a-7b2d-4e6f-8a9b-0c1d2e3f4a5b'
+  const field = websiteDocuments.photos.fields.find((entry) => entry.key === 'reviews_videos')
+  assert.equal(isClipList(field) && !isVideoList(field) && !isPhotoList(field), true)
+  assert.deepEqual([field.minItems, field.maxItems, field.fixed], [0, 6, false])
+  assert.deepEqual(field.fields.map((sub) => [sub.key, sub.input, Boolean(sub.optional)]), [['video', 'video', false], ['name', 'text', false], ['detail', 'text', true], ['quote', 'paragraph', true]])
+  assert.match(field.help, /Up to 6\.$/)
+  assert.deepEqual(websiteSectionPhotoFields.reviews, ['reviews', 'reviews_videos'])
+  assert.deepEqual(shownWebsiteFields('photos', 'reviews').map((entry) => entry.key), ['reviews', 'reviews_videos'])
+  // Still "Photos" (no background video in this section).
+  assert.equal(photosPartLabel('reviews'), 'Photos')
+  assert.deepEqual(itemToForm(field), { video: '', name: '', detail: '', quote: '' })
+
+  // Content stored before the field existed.
+  const stored = structuredClone(builtInSiteContent.photos)
+  delete stored.reviews_videos
+  const form = contentToForm('photos', stored)
+  assert.deepEqual(form.reviews_videos, [])
+  assert.deepEqual(validateWebsiteForm('photos', form), {})
+  assert.deepEqual(changedWebsiteFields('photos', form, completePageContent('photos', stored)), [])
+  // Nothing added: the field is not sent, so a database without the update still saves.
+  assert.equal(Object.hasOwn(contentToSave('photos', form, stored), 'reviews_videos'), false)
+
+  // One added, with its words trimmed; a pasted line break in the quote becomes a space.
+  form.reviews_videos = [{ video: idA, name: '  Sample Client ', detail: '', quote: 'It came out\nperfect. ' }]
+  assert.deepEqual(validateWebsiteForm('photos', form), {})
+  const saved = contentToSave('photos', form, stored)
+  assert.deepEqual(saved.reviews_videos, [{ video: idA, name: 'Sample Client', detail: '', quote: 'It came out perfect.' }])
+  assert.notEqual(validateWebsitePageContent('photos', saved), null)
+  assert.deepEqual(changedWebsiteFields('photos', form, completePageContent('photos', stored)), ['reviews_videos'])
+  assert.deepEqual(changedPhotoSections(saved, completePageContent('photos', stored)), ['reviews'])
+  assert.equal(laterFieldsRefusal('photos', saved, stored), 'Not saved. You changed the video reviews: the database may not have that update yet. Everything else can be saved; the change stays in the form.')
+  // Once stored, an emptied list is sent as an empty list.
+  assert.deepEqual(contentToSave('photos', { ...form, reviews_videos: [] }, saved).reviews_videos, [])
+
+  // An entry without a video is not stored; a video needs a name.
+  form.reviews_videos = [{ video: '', name: 'Nobody', detail: '', quote: '' }, { video: idB, name: '', detail: 'x'.repeat(81), quote: '' }]
+  assert.deepEqual(formToContent('photos', form).reviews_videos, [{ video: idB, name: '', detail: 'x'.repeat(81), quote: '' }])
+  assert.deepEqual(validateWebsiteForm('photos', form), { 'reviews_videos.0.name': 'Required.', 'reviews_videos.0.detail': 'Use at most 80 characters.' })
+  form.reviews_videos = [{ video: 'clip.mp4', name: 'Sample Client', detail: '', quote: '' }]
+  assert.deepEqual(validateWebsiteForm('photos', form), { 'reviews_videos.0.video': 'Upload the video again.' })
+  form.reviews_videos = Array.from({ length: 7 }, () => ({ video: idA, name: 'Sample Client', detail: '', quote: '' }))
+  assert.deepEqual(validateWebsiteForm('photos', form), { reviews_videos: 'At most 6 video reviews fit here. Remove one.' })
+
+  // The history names who speaks.
+  assert.equal(summarizeWebsiteValue(field, []), 'None')
+  assert.equal(summarizeWebsiteValue(field, [{ video: idA, name: 'Sample Client', detail: '', quote: '' }, { video: idB, name: 'Second Client', detail: '', quote: '' }]), 'Sample Client · Second Client')
+  assert.equal(listItemName(field, 1), 'Video review 2')
 })

@@ -316,5 +316,8 @@ export const builtInPageContent = deepFreeze({
     // service (W6, 2026-12-25).
     ...Object.fromEntries(Array.from({ length: websiteGroupPhotos.groups }, (_, index) => [websiteGroupPhotosField(index), []])),
     ...Object.fromEntries(Array.from({ length: websiteOtherServiceSpots }, (_, index) => [websiteOtherServiceMoreField(index), []])),
+    // No video reviews (W7, 2026-12-28): the Reviews row shows the written
+    // reviews only.
+    reviews_videos: [],
   },
 })

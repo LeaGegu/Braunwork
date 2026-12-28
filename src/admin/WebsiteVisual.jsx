@@ -279,25 +279,28 @@ export function FieldEditor({ field, id, value, error, note, onChange }) {
   )
 }
 
+// kind: 'photo', 'video' (a background video, stored without sound) or
+// 'review' (a video review, stored with its sound).
 function useUpload(kind) {
   const media = useContext(AdminPhotosContext)
   const [state, setState] = useState({ busy: false, error: '' })
+  const isVideo = kind === 'video' || kind === 'review'
   const run = async (file, onDone) => {
-    const problem = kind === 'video' ? videoFileProblem(file) : photoFileProblem(file)
+    const problem = isVideo ? videoFileProblem(file) : photoFileProblem(file)
     if (problem) {
       setState({ busy: false, error: problem })
       return false
     }
     setState({ busy: true, error: '' })
     try {
-      const stored = kind === 'video' ? await media.uploadVideo(file) : await media.upload(file)
+      const stored = isVideo ? await media.uploadVideo(file, kind === 'review' ? 'review' : undefined) : await media.upload(file)
       onDone(stored.id)
       setState({ busy: false, error: '' })
       return true
     } catch (error) {
       setState({
         busy: false,
-        error: error.message || (kind === 'video' ? 'The video could not be uploaded. Please try again.' : 'The photo could not be uploaded. Please try again.'),
+        error: error.message || (isVideo ? 'The video could not be uploaded. Please try again.' : 'The photo could not be uploaded. Please try again.'),
       })
       return false
     }
@@ -474,6 +477,116 @@ export function MorePhotosEditor({ field, items, errors, path, idPrefix, onAdd, 
       </div>
       <p className="adm-wv-note">Only photos Braunwork may use · JPEG, PNG or WebP · up to 15 MB each · several files can be chosen at once</p>
       {!upload.busy && progress && <p className="adm-wv-note" role="status">{progress}</p>}
+      {upload.error && <p className="adm-w-err" role="alert">{upload.error}</p>}
+      {listError && <p className="adm-w-err">{listError}</p>}
+    </div>
+  )
+}
+
+// The still picture of one video review on its card in the section map.
+export function ClipPicture({ video }) {
+  const media = useContext(AdminPhotosContext)
+  const { ensureVideo } = media
+  useEffect(() => { ensureVideo(video) }, [ensureVideo, video])
+  const poster = video ? media.videoUrlsOf(video)?.poster ?? '' : ''
+  return (
+    <span className="adm-wv-pic">
+      {poster ? <img alt="" src={poster} /> : <span className="adm-wv-none"><Icon name="play" /></span>}
+      {poster && <span aria-hidden="true" className="adm-wv-play" />}
+    </span>
+  )
+}
+
+// The video reviews of the Reviews section (W7): add one (a video file,
+// stored with its sound), say who speaks, add a line under the name and a
+// line said in the video, put them in order, remove. Each can be played
+// here, with its sound. onAdd(entry) appends one; onChange(items)
+// replaces the list.
+export function ReviewVideosEditor({ field, items, errors, path, idPrefix, onAdd, onChange, renderField }) {
+  const media = useContext(AdminPhotosContext)
+  const { ensureVideo } = media
+  const input = useRef(null)
+  const [upload, runUpload] = useUpload('review')
+  const ids = items.map((item) => item.video).join('|')
+  useEffect(() => {
+    for (const id of ids.split('|')) ensureVideo(id)
+  }, [ensureVideo, ids])
+  const room = field.maxItems - items.length
+  const choose = (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (file && room > 0) runUpload(file, (id) => onAdd({ ...itemToForm(field), video: id }))
+  }
+  const setItem = (index, next) => onChange(items.map((current, position) => (position === index ? next : current)))
+  const move = (index, by) => {
+    const next = [...items]
+    const [moved] = next.splice(index, 1)
+    next.splice(index + by, 0, moved)
+    onChange(next)
+  }
+  const listError = errors[path]
+  return (
+    <div className="adm-wv-more adm-wv-clips" id={`${idPrefix}-clips`}>
+      <div className="adm-wv-more-h">
+        <h4>Video reviews</h4>
+        <span className="adm-wv-count">{items.length} / {field.maxItems}</span>
+      </div>
+      {field.help && <p className="adm-wv-note">{field.help}</p>}
+      {items.length > 0 && (
+        <ol className="adm-wv-more-list">
+          {items.map((item, index) => {
+            const urls = media.videoUrlsOf(item.video)
+            const unreadable = media.videos[item.video] === null
+            const label = `video review ${index + 1}`
+            return (
+              <li className="adm-wv-more-item is-clip" key={`${index}:${item.video}`}>
+                <span className="adm-wv-more-pic is-clip">
+                  {urls
+                    ? <video aria-label={item.name ? `Video review by ${item.name}` : `Uploaded ${label}`} controls playsInline poster={urls.poster} preload="metadata" src={urls.src} />
+                    : <span className="adm-wv-none">{unreadable ? 'This video could not be loaded.' : 'Loading…'}</span>}
+                  <span aria-hidden="true" className="n">{index + 1}</span>
+                </span>
+                <div className="adm-wv-more-b">
+                  {field.fields.filter((sub) => sub.input !== 'video').map((sub) => renderField(
+                    sub,
+                    `${path}.${index}.${sub.key}`,
+                    item[sub.key],
+                    (value) => setItem(index, { ...item, [sub.key]: value }),
+                  ))}
+                  <div className="adm-wv-row">
+                    <button aria-label={`Move ${label} earlier`} className="adm-btn adm-btn-soft adm-btn-sm" disabled={index === 0} onClick={() => move(index, -1)} type="button">
+                      <Icon name="arrowUp" />Earlier
+                    </button>
+                    <button aria-label={`Move ${label} later`} className="adm-btn adm-btn-soft adm-btn-sm" disabled={index === items.length - 1} onClick={() => move(index, 1)} type="button">
+                      Later
+                    </button>
+                    <button aria-label={`Remove ${label}`} className="adm-btn adm-btn-soft adm-btn-sm" onClick={() => onChange(items.filter((_, position) => position !== index))} type="button">
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      <div className="adm-wv-media-bar">
+        <input
+          accept={websiteVideoTypes.join(',')}
+          aria-label="Video file for a video review"
+          className="adm-w-photo-file"
+          onChange={choose}
+          ref={input}
+          type="file"
+        />
+        <button className="adm-btn adm-btn-dark adm-btn-sm" disabled={upload.busy || room <= 0} onClick={() => input.current?.click()} type="button">
+          <Icon name="plus" />
+          {upload.busy ? 'Uploading and preparing…' : 'Add video review'}
+        </button>
+        {room <= 0 && <span className="adm-wv-size">That is the most that fit here.</span>}
+      </div>
+      <p className="adm-wv-note">MP4 or MOV · up to 90 s · up to 60 MB · kept with its sound · only with the agreement of the person in it</p>
+      {upload.busy && <p className="adm-wv-note" role="status">This can take a minute. Please keep this page open.</p>}
       {upload.error && <p className="adm-w-err" role="alert">{upload.error}</p>}
       {listError && <p className="adm-w-err">{listError}</p>}
     </div>

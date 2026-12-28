@@ -37,6 +37,8 @@ import {
   filmsCommitted, filmsDataChanges, filmsReadiness, judgeFilms, judgeFilmsVerify,
   ORDER_FUNCTION, ORDER_FUNCTION_MD5, ORDER_GRANTS, ORDER_POLICIES, ORDER_PUBLISHED_SERVICE_COLUMNS, ORDER_SCHEMA_DIFF, ORDER_TABLE, ORDER_VERIFY_ERRORS,
   ORDER_VERIFY_REFUSED_SHAPES, ORDER_VERIFY_TABLES, judgeOrder, judgeOrderVerify, orderCommitted, orderDataChanges, orderReadiness,
+  W7_FIELD_NAMES, W7_FUNCTION_MD5, W7_SCHEMA_DIFF, W7_VERIFY_ACCEPTED, W7_VERIFY_ERROR, W7_VERIFY_REFUSED, W7_WEBSITE_TABLES,
+  judgeW7, judgeW7Verify, w7Committed, w7DataChanges, w7Readiness,
   stoppedRecord, lookupAddress, toolErrorLine,
 } from './apply.mjs';
 
@@ -57,15 +59,34 @@ import { build as buildW3 } from '../website-sql/build-w3.mjs';
 import { W4_INPUTS, build as buildW4 } from '../website-sql/build-w4.mjs';
 import { W5_INPUTS, build as buildW5 } from '../website-sql/build-w5.mjs';
 import { W6_INPUTS, build as buildW6 } from '../website-sql/build-w6.mjs';
+import { W7_INPUTS, build as buildW7 } from '../website-sql/build-w7.mjs';
 
 // What a database holds right after W2: the page text W2 seeded.
 const builtInPageContent = W2_INPUTS.seed;
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
 
-test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, M2, the Build Journey, its switch and descriptions, W4, W5, the project films, W6, then the project order)', () => {
+test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, M2, the Build Journey, its switch and descriptions, W4, W5, the project films, W6, the project order, then W7)', () => {
   assert.deepEqual(pinProblems(), []);
-  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2', 'journey', 'journeyNotes', 'w4', 'w5', 'films', 'w6', 'order']);
+  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2', 'journey', 'journeyNotes', 'w4', 'w5', 'films', 'w6', 'order', 'w7']);
+  // W7 (the video reviews of the Reviews section): the pinned file is exactly what its generator produces (proposed; not approved for the shared database).
+  assert.equal(CHANGES.w7.file, 'backend/sql/w7_website_review_videos.sql');
+  assert.equal(CHANGES.w7.sha256, '80dfa8f2f305757934c446ca2a1582bd7905ae77eeb172881b464bd40718e3f4');
+  assert.equal(CHANGES.w7.commitLine, 979);
+  assert.equal(bytes('w7').toString('utf8'), buildW7().files[CHANGES.w7.file]);
+  assert.deepEqual([...W7_FIELD_NAMES], ['reviews_videos']);
+  assert.deepEqual([...W7_WEBSITE_TABLES], [...W6_WEBSITE_TABLES]);
+  // The two functions W7 replaces are the two W6 replaced; it starts from the text W6 gave them.
+  assert.deepEqual(JSON.parse(JSON.stringify(W7_FUNCTION_MD5)), {
+    'braunwork_private.website_validate_content(text, jsonb)': { w6: 'd5e39a4b549fdbed3f9781c30223edfd', w7: '060d62ee313d2b923725257a2feef32d' },
+    'public.website_save_draft(uuid, text, integer, jsonb, text[], uuid)': { w6: 'd5c1306b7249a9dab101099264873e70', w7: '09e9b7c92e3343c9c0c19b8d3dac191b' },
+  });
+  for (const [sig, md5] of Object.entries(W7_FUNCTION_MD5)) assert.equal(md5.w6, W6_FUNCTION_MD5[sig].w6, sig);
+  // Measured in the rehearsals of 2026-12-28: the rules line of the content
+  // check, the Photos list of website_save_draft and the rule about field
+  // names (printed three times, one changed line each).
+  assert.deepEqual({ ...W7_SCHEMA_DIFF }, { removed: 5, added: 5 });
+  assert.equal(LOCAL_EXPECTED.afterW7, 'f3dab4897b0a3c1062d58d9524246abb8159658990adbc40951e2d6b2e58dde0');
   // The order of the projects on the public website (P6, written by hand; proposed, not approved for the shared database).
   assert.equal(CHANGES.order.file, 'backend/sql/p6_project_order.sql');
   assert.equal(CHANGES.order.sha256, 'ce8f4b82ed17d0716f17ab0cb90d3a756a06fd6b43f84b995f3532b9cbca03e9');
@@ -187,9 +208,10 @@ test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, P
     afterFilms: '7bd54f97a24df6513a148e5f6d426c0ef64ab02d9376e32ad1be869574cdda7a',
     afterW6: '1bb1d88dcb5e37a95ad431f123c547133ba5ab751c848bc17013f923bea61706',
     afterOrder: 'b20fdc0833ebf0805ba57a2776f5a71c4afae6a3f550e70173af51517b5671af',
+    afterW7: 'f3dab4897b0a3c1062d58d9524246abb8159658990adbc40951e2d6b2e58dde0',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
-  assert.equal(pinProblems(REPO, changed).length, 17);
+  assert.equal(pinProblems(REPO, changed).length, 18);
 });
 
 test('dry runs: exact copies with only the final COMMIT line changed to ROLLBACK (line endings kept), no COMMIT left', () => {
@@ -409,7 +431,7 @@ test('verify.sql: the staff check runs as service_role inside a savepoint that i
 });
 
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
-  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P28', 'P29', 'P30', 'P31', 'P32', 'P33', 'P34', 'P35']);
+  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P28', 'P29', 'P30', 'P31', 'P32', 'P33', 'P34', 'P35', 'P36', 'P37']);
   // Customers: P16 runs the existing checks (rolled back) after its readiness
   // check and before its dry run, so a fault unrelated to Customers stops
   // there, before any change; P17 marks the change as started (for the
@@ -561,7 +583,7 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(!p34.includes("'apply'"));
   assert.equal(p34.split("sql('order_snapshot.sql')").length, 3);
   assert.ok(p34.includes("const base = exports.E16 ?? (from === 'P34' ? exports.E0 : null);"));
-  const p35 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P35') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const p35 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P35') {"), runnerSource.indexOf("} else if (ph.id === 'P36') {"));
   const order35 = ['data.readinessProblems = orderReadiness(data.before);', "stopIf('P35', data.readinessProblems, data);", "change('P35', 'order', 'apply')",
     'judgeOrder(data.before, data.after)', "verify('P35', 5, data);", "sql('verify_order.sql')", 'judgeOrderVerify(v, data.after?.o_data, data.afterChecks?.o_data)',
     "stopIf('P35', [...data.steps.apply.problems, ...(data.orderProblems ?? []), ...(data.verifyProblems ?? []), ...(data.orderVerifyProblems ?? [])"].map((x) => p35.indexOf(x));
@@ -571,8 +593,30 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(p33.includes("exportLabels.beforeOrder = 'E16_after_w6';") && p35.includes("exportLabels.beforeOrder ?? (from === 'P34' || from === 'P35' ? 'E0' : '')"));
   assert.ok(!p33.includes("'order'") && !p33.includes('order_snapshot') && !p33.includes('verify_order') && !p33.includes('judgeOrder'));
   assert.ok(!p35.includes("'w6'") && !p35.includes('w6_snapshot') && !p35.includes('verify_w6') && !p35.includes("'films'") && !p35.includes('films_snapshot'));
+  // W7 the same way: P36 runs the readiness check, then the existing checks, then its dry run, and never applies;
+  // P37 checks readiness again right before the one change, judges it from outside and asks the rules (read only).
+  const p36 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P36') {"), runnerSource.indexOf("} else if (ph.id === 'P37') {"));
+  const order36 = ['w7Readiness(ready.values)', "stopIf('P36', data.readinessProblems, data);", "verify('P36', 5, data);", "stopIf('P36', data.verifyProblems, data);", "change('P36', 'w7', 'dry')",
+    "stopIf('P36', data.steps.dry.problems, data);", "stopIf('P36', isDeepStrictEqual(data.w7After, data.w7)", "stopIf('P36', sameAs(exports.E17b, base)"].map((x) => p36.indexOf(x));
+  assert.ok(order36.every((i, k) => i > 0 && (k === 0 || i > order36[k - 1])), JSON.stringify(order36));
+  assert.ok(!p36.includes("'apply'"));
+  assert.equal(p36.split("sql('w7_snapshot.sql')").length, 3);
+  assert.ok(p36.includes("const base = exports.E17 ?? (from === 'P36' ? exports.E0 : null);"));
+  const p37 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P37') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const order37 = ['data.readinessProblems = w7Readiness(data.before);', "stopIf('P37', data.readinessProblems, data);", "change('P37', 'w7', 'apply')",
+    'judgeW7(data.before, data.after)', "verify('P37', 5, data);", "sql('verify_w7.sql')", 'judgeW7Verify(v, data.after?.w7_data, data.afterChecks?.w7_data)',
+    "stopIf('P37', [...data.steps.apply.problems, ...(data.w7Problems ?? []), ...(data.verifyProblems ?? []), ...(data.w7VerifyProblems ?? [])"].map((x) => p37.indexOf(x));
+  assert.ok(order37.every((i, k) => i > 0 && (k === 0 || i > order37[k - 1])), JSON.stringify(order37));
+  assert.equal(p37.split("change('P37'").length, 2);
+  assert.ok(!p37.includes("'dry'"));
+  // The W7 files are used by P36/P37 only; the export P37 compares with is the one P35 took (or P0's when the run starts at W7).
+  assert.equal(runnerSource.split("sql('w7_snapshot.sql')").length - 1, 5);
+  assert.equal(runnerSource.split("sql('verify_w7.sql')").length - 1, 1);
+  assert.ok(p35.includes("exportLabels.beforeW7 = 'E17_after_order';") && p37.includes("exportLabels.beforeW7 ?? (from === 'P36' || from === 'P37' ? 'E0' : '')"));
+  assert.ok(!p35.includes("'w7'") && !p35.includes('w7_snapshot') && !p35.includes('verify_w7') && !p35.includes('judgeW7'));
+  assert.ok(!p37.includes("'order'") && !p37.includes('order_snapshot') && !p37.includes('verify_order') && !p37.includes("'w6'") && !p37.includes('w6_snapshot') && !p37.includes('verify_w6'));
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
-  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql', 'journey_snapshot.sql', 'journey_notes_snapshot.sql', 'w4_snapshot.sql', 'verify_w4.sql', 'w5_snapshot.sql', 'verify_w5.sql', 'films_snapshot.sql', 'w6_snapshot.sql', 'verify_w6.sql', 'order_snapshot.sql']) {
+  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql', 'journey_snapshot.sql', 'journey_notes_snapshot.sql', 'w4_snapshot.sql', 'verify_w4.sql', 'w5_snapshot.sql', 'verify_w5.sql', 'films_snapshot.sql', 'w6_snapshot.sql', 'verify_w6.sql', 'order_snapshot.sql', 'w7_snapshot.sql', 'verify_w7.sql']) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
     assert.match(code, /^BEGIN READ ONLY;$/m, f);
@@ -4261,6 +4305,252 @@ test('W6 SQL files of the runner: read only; the field names, limits and questio
   assert.equal(vcode.split('braunwork_private.website_validate_content(').length - 1, 7); // the two prepared questions, the published documents, the Materials document; three times as a name in the rights
   assert.ok(!/\bSET (LOCAL )?ROLE\b/.test(vcode));
   // No address, and one made-up ID only (the one the earlier checks use; it belongs to no photo).
+  assert.ok(!/@(?!>)/.test(vcode));
+  assert.deepEqual([...new Set(vcode.match(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}\b/g))], ['0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b']);
+});
+
+// ---- W7, the video reviews of the Reviews section: P36/P37 ----
+
+const w7Sigs = Object.keys(W7_FUNCTION_MD5);
+const w7Hash = (n) => ({ count: n, md5: String(n).repeat(32).slice(0, 32) });
+// sql/w7_snapshot.sql before the change: W6, the project order and every earlier stage, nothing of W7.
+const w7Before = () => ({
+  w7_fields_rule: { count: 1, validated: true, earlier: true, ...Object.fromEntries(W7_FIELD_NAMES.map((n) => [n, false])) },
+  w7_two_functions: Object.fromEntries(w7Sigs.map((s) => [s, { owner: s.startsWith('public.') ? 'braunwork_website_editor' : 'postgres', acl: '{x=X/x}',
+    security_definer: s.startsWith('public.'), config: '{"search_path=\\"\\""}', volatility: s.startsWith('public.') ? 'v' : 's', md5: W7_FUNCTION_MD5[s].w6 }])),
+  w7_other_functions: w7Hash(89), w7_tables: w7Hash(33), w7_roles: w7Hash(34), w7_memberships: w7Hash(26),
+  w7_schema_rights: { public: '{a=U/o}', braunwork_private: '{b=U/o}' },
+  w7_schema_create: { braunwork_website_access_admin: false, braunwork_website_editor: false, braunwork_website_publisher: false },
+  w7_published: Object.fromEntries(W2_ALL_KEYS.map((k) => [k, `h-${k}`])),
+  w7_uses: { versions: 0, photos_largest_bytes: 30210 },
+  w7_accepts_stored: { versions: 40, ok: true },
+  w7_data: { ...Object.fromEntries(W7_WEBSITE_TABLES.map((t, i) => [t, { rows: 9 + i, md5: `m${i}` }])), 'public.inquiries': { rows: 4, md5: 'q' } },
+});
+const w7After = () => {
+  const s = w7Before();
+  for (const n of W7_FIELD_NAMES) s.w7_fields_rule[n] = true;
+  for (const sig of w7Sigs) s.w7_two_functions[sig].md5 = W7_FUNCTION_MD5[sig].w7;
+  return s;
+};
+
+test('W7 readiness: W6 there exactly, nothing of W7 yet; no stored version uses the new field; a second run stops here', () => {
+  assert.deepEqual([...w7Sigs].sort(), ['braunwork_private.website_validate_content(text, jsonb)', 'public.website_save_draft(uuid, text, integer, jsonb, text[], uuid)']);
+  assert.deepEqual([...w7Sigs].sort(), Object.keys(W6_FUNCTION_MD5).sort());
+  assert.equal(W7_WEBSITE_TABLES.length, 5);
+  assert.deepEqual(w7Readiness(w7Before()), []);
+  const bad = (change, match) => {
+    const s = w7Before();
+    change(s);
+    const problems = w7Readiness(s);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((s) => { s.w7_fields_rule.count = 0; s.w7_fields_rule.validated = null; }, /not there or not validated/);
+  bad((s) => { s.w7_fields_rule.validated = false; }, /not there or not validated/);
+  bad((s) => { s.w7_fields_rule.earlier = false; }, /W6 is not applied here/);
+  bad((s) => { s.w7_fields_rule.earlier = null; }, /W6 is not applied here/);
+  bad((s) => { s.w7_fields_rule.reviews_videos = true; }, /already lists: reviews_videos \(W7 is applied/);
+  bad((s) => { delete s.w7_fields_rule.reviews_videos; }, /already lists: reviews_videos \(W7 is applied, or the rule could not be read\)/);
+  bad((s) => { delete s.w7_two_functions[w7Sigs[0]]; }, /the two functions W7 replaces were not found/);
+  bad((s) => { s.w7_two_functions[w7Sigs[0]].md5 = 'other'; }, /does not have its W6 text/);
+  // The W5 text (W6 not applied) is not the W6 text either.
+  bad((s) => { s.w7_two_functions[w7Sigs[0]].md5 = W6_FUNCTION_MD5[w7Sigs[0]].w5; }, /does not have its W6 text/);
+  bad((s) => { s.w7_two_functions[w7Sigs[1]].md5 = W7_FUNCTION_MD5[w7Sigs[1]].w7; }, /already has its W7 text/);
+  bad((s) => { s.w7_uses.versions = 1; }, /stored versions that use the new field: \{"versions":1/);
+  bad((s) => { delete s.w7_uses.versions; }, /stored versions that use the new field/);
+  bad((s) => { delete s.w7_uses; }, /stored versions that use the new field: null/);
+  bad((s) => { delete s.w7_accepts_stored; }, /not every stored version passes the rules in place: null/);
+  bad((s) => { s.w7_accepts_stored.ok = false; }, /not every stored version passes/);
+  bad((s) => { s.w7_accepts_stored.versions = 3; }, /not every stored version passes/);
+  bad((s) => { delete s.w7_published.photos; }, /not every website document is published/);
+  bad((s) => { s.w7_published.blog = 'h'; }, /not every website document is published/);
+  bad((s) => { s.w7_schema_create.braunwork_website_editor = true; }, /may create objects in schema public/);
+  bad((s) => { s.w7_schema_create = {}; }, /may create objects in schema public/);
+  for (const k of ['w7_other_functions', 'w7_tables', 'w7_roles', 'w7_memberships', 'w7_schema_rights']) bad((s) => { delete s[k]; }, new RegExp(`${k} could not be read`));
+  bad((s) => { delete s.w7_data[W7_WEBSITE_TABLES[2]]; }, /the stored rows could not be read/);
+  bad((s) => { delete s.w7_data; }, /the stored rows could not be read/);
+  assert.deepEqual(w7Readiness(undefined), ['the W7 snapshot could not be read']);
+  assert.deepEqual(w7Readiness({}), ['the W7 snapshot could not be read']);
+  // The size of the largest stored Photos content is evidence, not a condition.
+  const large = w7Before();
+  large.w7_uses.photos_largest_bytes = 65536;
+  assert.deepEqual(w7Readiness(large), []);
+  // After the change: the new name is listed and both functions have the W7 text, so a second run stops here.
+  const again = w7Readiness(w7After());
+  assert.equal(again.length, 3);
+  assert.match(again[0], /^the rule about field names already lists: reviews_videos \(W7 is applied/);
+  assert.ok(again.slice(1).every((p) => / already has its W7 text$/.test(p)));
+});
+
+test('W7: whether the change is there is told by the text of the two functions; stored rows compared table by table', () => {
+  assert.equal(w7Committed(w7Before()), 'no');
+  assert.equal(w7Committed(w7After()), 'yes');
+  const half = w7After();
+  half.w7_two_functions[w7Sigs[0]].md5 = W7_FUNCTION_MD5[w7Sigs[0]].w6;
+  assert.equal(w7Committed(half), 'unknown');
+  const other = w7Before();
+  other.w7_two_functions[w7Sigs[1]].md5 = 'other';
+  assert.equal(w7Committed(other), 'unknown');
+  assert.equal(w7Committed({}), 'unknown');
+  assert.equal(w7Committed(undefined), 'unknown');
+  assert.deepEqual(w7DataChanges(w7Before(), w7After()), []);
+  const busy = w7After();
+  busy.w7_data['public.inquiries'] = { rows: 5, md5: 'r' };
+  assert.deepEqual(w7DataChanges(w7Before(), busy), ['public.inquiries: {"rows":4,"md5":"q"} → {"rows":5,"md5":"r"}']);
+  assert.deepEqual(w7DataChanges(undefined, busy), ['the stored rows could not be read']);
+});
+
+test('judging W7 from outside: the field-name rule lists the new name, the two functions get the generated text with owner, grants and settings as before; everything else as before', () => {
+  assert.deepEqual(judgeW7(w7Before(), w7After()), []);
+  // Somebody working outside the website while the change ran: evidence (w7DataChanges), not a problem.
+  const busy = w7After();
+  busy.w7_data['public.inquiries'] = { rows: 5, md5: 'r' };
+  assert.deepEqual(judgeW7(w7Before(), busy), []);
+  const bad = (change, match) => {
+    const a = w7Before();
+    const b = w7After();
+    change(b, a);
+    const problems = judgeW7(a, b);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((b) => { b.w7_other_functions.md5 = 'x'; }, /w7_other_functions differs/);
+  bad((b) => { b.w7_other_functions.count = 90; }, /w7_other_functions differs/);
+  bad((b) => { b.w7_tables.md5 = 'x'; }, /w7_tables differs/);
+  bad((b) => { b.w7_roles.count = 35; }, /w7_roles differs/);
+  bad((b) => { b.w7_memberships.count = 27; }, /w7_memberships differs/);
+  bad((b) => { b.w7_schema_rights.public = '{editor=UC/o}'; }, /w7_schema_rights differs/);
+  bad((b) => { b.w7_schema_create.braunwork_website_editor = true; }, /w7_schema_create differs/);
+  bad((b) => { b.w7_published.photos = 'other'; }, /w7_published differs/);
+  bad((b) => { b.w7_uses.versions = 1; }, /w7_uses differs/);
+  bad((b) => { b.w7_uses.photos_largest_bytes = 31000; }, /w7_uses differs/);
+  bad((b) => { b.w7_accepts_stored.versions = 41; }, /w7_accepts_stored differs/);
+  bad((b) => { delete b.w7_accepts_stored; }, /w7_accepts_stored differs from the state before W7 \(or could not be read\)/);
+  for (const t of W7_WEBSITE_TABLES) bad((b) => { b.w7_data[t].md5 = 'changed'; }, new RegExp(`the stored rows of ${t.replace('.', '\\.')} differ`));
+  bad((b) => { b.w7_data[W7_WEBSITE_TABLES[0]].rows += 1; }, /the stored rows of braunwork_private\.website_document_versions differ/);
+  bad((b) => { delete b.w7_data; }, /the stored rows of .* \(or could not be read\)/);
+  bad((b) => { b.w7_fields_rule.reviews_videos = false; }, /does not list: reviews_videos/);
+  bad((b) => { b.w7_fields_rule.reviews_videos = null; }, /does not list: reviews_videos/);
+  bad((b) => { b.w7_fields_rule.validated = false; }, /not there, not validated or lost a name afterwards/);
+  bad((b) => { b.w7_fields_rule.earlier = false; }, /not there, not validated or lost a name afterwards/);
+  bad((b) => { b.w7_two_functions[w7Sigs[0]].md5 = W7_FUNCTION_MD5[w7Sigs[0]].w6; }, /does not have the generated W7 text/);
+  bad((b) => { b.w7_two_functions[w7Sigs[1]].md5 = 'other'; }, /does not have the generated W7 text/);
+  bad((b) => { b.w7_two_functions[w7Sigs[1]].owner = 'postgres'; }, /owner, grants or settings changed/);
+  bad((b) => { b.w7_two_functions[w7Sigs[1]].acl = '{=X/x}'; }, /owner, grants or settings changed/);
+  bad((b) => { b.w7_two_functions[w7Sigs[1]].security_definer = false; }, /owner, grants or settings changed/);
+  bad((b) => { b.w7_two_functions[w7Sigs[0]].config = ''; }, /owner, grants or settings changed/);
+  bad((b) => { b.w7_two_functions[w7Sigs[0]].volatility = 'v'; }, /owner, grants or settings changed/);
+  bad((b) => { delete b.w7_two_functions[w7Sigs[0]]; }, /were not found afterwards/);
+  bad((b, a) => { a.w7_fields_rule.reviews_videos = true; }, /before the change: .*already lists: reviews_videos/);
+  bad((b, a) => { a.w7_uses.versions = 1; b.w7_uses.versions = 1; }, /before the change: stored versions that use the new field/);
+  assert.ok(judgeW7(w7Before(), undefined).some((p) => /after the change could not be read/.test(p)));
+  assert.ok(judgeW7(undefined, undefined).length >= 2);
+  // Nothing happened (the state before, twice): the name is missing and both functions lack the W7 text.
+  assert.ok(judgeW7(w7Before(), w7Before()).length >= 3);
+});
+
+test('judging the W7 checks: exact answers and exactly the sixteen expected refusals; nothing stored', () => {
+  const rows = () => w7Before().w7_data;
+  const good = () => ({ status: 0, values: {
+    v7_read_only: { read_only: true }, v7_published: { documents: 9, ok: true }, ...Object.fromEntries(W7_VERIFY_ACCEPTED.map((k) => [k, { ok: true }])),
+    v7_sizes: { six_longest_within_limit: true, over_above_limit: true },
+    v7_rights: { anon_check: false, authenticated_check: false, service_role_check: false, anon_save: false, authenticated_save: false, service_role_save: true } },
+  errors: W7_VERIFY_REFUSED.map(() => W7_VERIFY_ERROR) });
+  assert.equal(W7_VERIFY_ACCEPTED.length, 8);
+  assert.equal(W7_VERIFY_REFUSED.length, 16);
+  assert.equal(W7_VERIFY_ERROR, 'Invalid content.');
+  assert.deepEqual(judgeW7Verify(good(), rows(), rows()), []);
+  // The other tables may move while the checks run (people working); the five website tables may not.
+  assert.deepEqual(judgeW7Verify(good(), rows(), { ...rows(), 'public.inquiries': { rows: 5, md5: 'r' } }), []);
+  const bad = (change, match, before = rows(), after = rows()) => {
+    const v = good();
+    change(v);
+    const problems = judgeW7Verify(v, before, after);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((v) => { v.status = 3; }, /psql exit 3/);
+  bad((v) => { v.values.v7_read_only.read_only = false; }, /v7_read_only/);
+  bad((v) => { v.values.v7_published.documents = 8; }, /v7_published/);
+  bad((v) => { delete v.values.v7_published; }, /v7_published: null/);
+  for (const k of W7_VERIFY_ACCEPTED) bad((v) => { delete v.values[k]; }, new RegExp(`${k}: null, expected \\{"ok":true\\}`));
+  bad((v) => { v.values.v7_six_reviews.ok = false; }, /v7_six_reviews/);
+  for (const k of ['six_longest_within_limit', 'over_above_limit']) bad((v) => { v.values.v7_sizes[k] = false; }, /v7_sizes/);
+  bad((v) => { v.values.v7_rights.service_role_check = true; }, /v7_rights/);
+  bad((v) => { v.values.v7_rights.authenticated_save = true; }, /v7_rights/);
+  bad((v) => { v.values.v7_rights.service_role_save = false; }, /v7_rights/);
+  // Faulty content that was accepted: its line appears and one refusal is missing.
+  for (const k of W7_VERIFY_REFUSED) bad((v) => { v.values[k] = { ok: true }; v.errors.pop(); }, new RegExp(`${k}: faulty content was accepted`));
+  bad((v) => { v.errors.pop(); }, /refusals: /);
+  bad((v) => { v.errors.push('syntax error at or near "x"'); }, /refusals: /);
+  bad((v) => { v.errors[4] = 'permission denied for schema braunwork_private'; }, /refusals: /);
+  bad(() => {}, /braunwork_private\.website_document_versions is not as it was before the checks/, rows(), { ...rows(), 'braunwork_private.website_document_versions': { rows: 10, md5: 'y' } });
+  bad(() => {}, /braunwork_private\.website_requests is not as it was before the checks/, rows(), { ...rows(), 'braunwork_private.website_requests': { rows: 12, md5: 'changed' } });
+  bad(() => {}, /is not as it was before the checks: null → null/, null, null);
+  assert.ok(judgeW7Verify(undefined, undefined, undefined).length >= 3);
+});
+
+test('W7 SQL files of the runner: read only; the field name, limits and questions in them are the ones of the generated script', () => {
+  const read = (name) => fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', name), 'utf8').replace(/\r\n/g, '\n');
+  const code = (text) => text.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  const photos = W7_INPUTS.specs.photos;
+  const added = photos.optional.slice(W6_INPUTS.specs.photos.optional.length);
+  assert.deepEqual([...W7_FIELD_NAMES], added);
+  assert.deepEqual(added, ['reviews_videos']);
+  assert.deepEqual(photos.fields.reviews_videos, ['o', 0, 6, { video: ['i'], name: ['s', 1, 80], detail: ['s', 0, 80], quote: ['s', 0, 240] }]);
+  // No size limit changes, and no other document gets a field.
+  for (const key of W7_INPUTS.pageKeys) {
+    assert.equal(W7_INPUTS.specs[key].maxBytes, W6_INPUTS.specs[key].maxBytes, key);
+    if (key !== 'photos') assert.deepEqual(W7_INPUTS.specs[key], W6_INPUTS.specs[key], key);
+  }
+  // The snapshot: the rule is asked for every field W3 to W6 added (all at once) and for the W7 name, once;
+  // the count of versions that use the new field names exactly this field, in the content and in the three lists of field names.
+  const snap = code(read('w7_snapshot.sql'));
+  assert.deepEqual([...snap.matchAll(/'(\w+)', bool_and\(pg_get_constraintdef\(con\.oid\) LIKE '%''(\w+)''%'\)/g)].map((m) => [m[1], m[2]]),
+    W7_FIELD_NAMES.map((n) => [n, n]));
+  const earlier = /unnest\(ARRAY\[([^\]]*)\]\) AS e\(name\)/.exec(snap)[1].split(',').map((x) => x.trim().replace(/^'|'$/g, ''));
+  assert.deepEqual(earlier, W6_INPUTS.pageKeys.flatMap((key) => W6_INPUTS.specs[key].optional));
+  assert.equal(earlier.length, 35);
+  const uses = /SELECT 'w7_uses'[\s\S]*?;\n/.exec(snap)[0];
+  assert.equal(uses.split("ARRAY['reviews_videos']").length - 1, 4);
+  assert.match(uses, /v\.doc_key = 'photos' AND \(v\.content \?\| ARRAY\['reviews_videos'\] OR v\.changed_fields && ARRAY\['reviews_videos'\]\n\s+OR v\.unconfirmed_fields && ARRAY\['reviews_videos'\] OR v\.confirmed_fields && ARRAY\['reviews_videos'\]\)/);
+  // ... the very condition of the generated rollback, which refuses on nothing else.
+  const rollback = buildW7().files['backend/sql/w7_website_review_videos_rollback.sql'];
+  assert.ok(rollback.includes("(v.doc_key = 'photos' AND (v.content ?| ARRAY['reviews_videos']::text[]\n          OR v.changed_fields && ARRAY['reviews_videos']::text[]\n          OR v.unconfirmed_fields && ARRAY['reviews_videos']::text[]\n          OR v.confirmed_fields && ARRAY['reviews_videos']::text[]))"));
+  assert.ok(!/v_room|v_big/.test(rollback));
+  assert.deepEqual([...snap.matchAll(/^SELECT '(w7_\w+)'/gm)].map((m) => m[1]), ['w7_fields_rule', 'w7_two_functions', 'w7_other_functions', 'w7_tables', 'w7_roles', 'w7_memberships',
+    'w7_schema_rights', 'w7_schema_create', 'w7_published', 'w7_uses', 'w7_accepts_stored', 'w7_data']);
+  assert.ok(!/@(?!>)|\b[0-9a-f]{8}-[0-9a-f]{4}-/.test(snap), 'no address and no ID in the snapshot');
+  // Apart from its own keys, the snapshot asks the same questions as the W6 snapshot.
+  const statements = (text) => code(text).split(';\n').filter((s) => /^\s*SELECT '(w[67])_(other_functions|tables|roles|memberships|schema_rights|schema_create|published|accepts_stored|data|two_functions)'/.test(s))
+    .map((s) => s.replace(/'w[67]_/g, "'wN_").trim());
+  assert.equal(statements(read('w7_snapshot.sql')).length, 10);
+  assert.deepEqual(statements(read('w7_snapshot.sql')), statements(read('w6_snapshot.sql')));
+  // The checks: the one Photos name; every list of photo spots that may be left out with its most entries (199 in all).
+  const vcode = code(read('verify_w7.sql'));
+  assert.match(vcode, /^BEGIN READ ONLY;$/m);
+  assert.equal(vcode.match(/^(BEGIN|ROLLBACK|COMMIT)\b.*$/gm).join(), 'BEGIN READ ONLY;,ROLLBACK;');
+  const vnames = /^\\set v7_names 'ARRAY\[(.*)\]::text\[\]'$/m.exec(vcode)[1].split(',').map((x) => x.trim().replaceAll("''", ''));
+  assert.deepEqual(vnames, added);
+  const tuples = [.../^\\set v7_lists '\(VALUES (.*)\) AS f\(name, most_n\)'$/m.exec(vcode)[1].matchAll(/\(''(\w+)'', (\d+)\)/g)].map((m) => [m[1], Number(m[2])]);
+  const spot = JSON.stringify(photos.fields.services[3]);
+  const expected = photos.optional.filter((n) => JSON.stringify(photos.fields[n][3]) === spot).map((n) => [n, photos.fields[n][2]]);
+  assert.deepEqual(tuples, expected);
+  assert.equal(tuples.reduce((n, [, most]) => n + most, 0), 199);
+  // The rules the checks lean on: at most six reviews; a name of 1 to 80 characters, a line under it of up to 80, a quote of up to 240.
+  assert.equal(vcode.split('generate_series(1, 6)').length - 1, 2);
+  assert.equal(vcode.split('generate_series(1, 7)').length - 1, 1);
+  assert.equal(vcode.split("'name', repeat(chr(8364), 80), 'detail', repeat(chr(8364), 80), 'quote', repeat(chr(8364), 240)").length - 1, 1);
+  assert.equal(vcode.split("repeat('n', 81)").length - 1, 1);
+  assert.equal(vcode.split("repeat('d', 81)").length - 1, 1);
+  assert.equal(vcode.split("repeat('q', 241)").length - 1, 1);
+  assert.equal(vcode.split(`<= ${photos.maxBytes}`).length - 1, 1);
+  assert.equal(vcode.split(`> ${photos.maxBytes}`).length - 1, 1);
+  assert.match(vcode, /EXECUTE v7_photos\('v7_six_reviews', jsonb_build_object\('reviews_videos', :'v7_six'::jsonb\)\);/);
+  assert.match(vcode, /EXECUTE v7_photos\('v7_refused_seven_reviews', jsonb_build_object\('reviews_videos', :'v7_seven'::jsonb\)\);/);
+  // Its questions, in order: what must be accepted, then what must be refused; every answer is a yes or no.
+  const asked = [...vcode.matchAll(/^(?:EXECUTE v7_photos\(|SELECT )'(v7_\w+)'/gm)].map((m) => m[1]);
+  assert.deepEqual(asked, ['v7_read_only', 'v7_published', ...W7_VERIFY_ACCEPTED, 'v7_sizes', ...W7_VERIFY_REFUSED, 'v7_rights']);
+  assert.equal(vcode.split('braunwork_private.website_validate_content(').length - 1, 6); // the prepared question, the published documents, the Reviews document; three times as a name in the rights
+  assert.ok(!/\bSET (LOCAL )?ROLE\b/.test(vcode));
+  // No address, and one made-up ID only (the one the earlier checks use; it belongs to no photo and no video).
   assert.ok(!/@(?!>)/.test(vcode));
   assert.deepEqual([...new Set(vcode.match(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}\b/g))], ['0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b']);
 });

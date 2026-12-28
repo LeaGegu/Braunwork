@@ -203,7 +203,8 @@ one project record.
   Process video and team pictures (W5) that evening, and for the
   project films (P5) on 2026-12-25 and for W6, more places for the
   website's own pictures and words, that evening, and for the order
-  of the projects (P6) on 2026-12-27; a
+  of the projects (P6) on 2026-12-27, and for the video reviews (W7)
+  on 2026-12-28; a
   further run needs the owner's new approval, see "Commands"),
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generators, rehearsals and stack checks for the W2,
@@ -294,7 +295,9 @@ one project record.
   are W6, more places for the website's own pictures and words
   (`--from=P32`; done 2026-12-25, `COMMIT` about 20:39 PHT); P34/P35
   are the order of the projects on the website P6 (`--from=P34`; done
-  2026-12-27, `COMMIT` about 20:12 PHT). On a real
+  2026-12-27, `COMMIT` about 20:12 PHT); P36/P37 are W7, the video
+  reviews of the Reviews section (`--from=P36`; done 2026-12-28,
+  `COMMIT` about 21:50 PHT). On a real
   run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
@@ -501,7 +504,8 @@ Known state (verified from a structure-only export of the shared DB,
   function (P3, and P4 that night), and since 2026-12-24 the W4 and
   W5 rule changes, and since 2026-12-25 the project films table and
   function text (P5) and the W6 rule change, and since 2026-12-27 the
-  project order table and its function (P6), none of which this
+  project order table and its function (P6), and since 2026-12-28 the
+  W7 rule change, none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -2905,6 +2909,134 @@ star) and the shorter status row".
   star was refused there as designed); a staff member who is not an
   administrator; a real phone, Safari, Firefox.
 
+## Video reviews (W7): clients speaking on camera, first in the Reviews row — built and tested on this PC (2026-12-28, evening); SQL applied on the shared database (2026-12-28, about 21:50 PHT); the video reviews of Sam Pinto Semerad and Alex Gonzaga PUBLISHED through the page at the owner's request (21:55 PHT); committed and pushed that night
+
+Details: `PROJECT_STATUS.md`, "Video reviews (W7)"; decisions:
+`PROJECT_DECISIONS.md`, "Video reviews (W7): decisions of 2026-12-28".
+
+- **Why:** the owner added two review videos and four stills to the
+  company folder and asked: "add those 2 video review just cut
+  unrelevant stuff from the video so only retain the important ones".
+- **What exists (public, `src/pages/Testimonials.jsx`):** the video
+  reviews are the first cards of the Reviews row, level with the
+  written ones: a still picture of the video with a play mark, an
+  optional line said in the video over it, the person's name and
+  "Video review" under it (`reviewVideosOf` in
+  `src/site/siteLogic.js`). Nothing plays in the row and no video is
+  loaded there; a click opens `src/site/FilmViewer.jsx` (`sound`,
+  `kind`, `what`) full screen, whole (upright or wide), WITH its
+  sound, and closing stops it. The row is a new element whenever the
+  video reviews change (`key={videoKey}`): a browser keeps a snapping
+  row at the card it rested on, and when the published content arrives
+  after the built-in one the video cards would otherwise start out of
+  view. Keep that key.
+- **Rules** (`shared/websiteContentSpec.js`): one optional field in
+  the Photos document, `photos.reviews_videos`: 0 to 6 entries
+  (`websiteReviewVideos`), each `{ video, name (1–80), detail (0–80),
+  quote (0–240) }`; an entry without a video is not saved or shown. No
+  size limit changed (everything full is 58,579 of 65,536 bytes). It
+  is still ONE Photos document: video reviews are saved, previewed and
+  published with every section's photos ("Publish all photos").
+- **Website Management:** Reviews → "Video reviews" (before the
+  written reviews): "Add video review", then name, the line under the
+  name, one line said in the video, Earlier / Later / Remove
+  (`ReviewVideosEditor` and `ClipPicture` in
+  `src/admin/WebsiteVisual.jsx`; the block kind `clips` in
+  `src/admin/websiteSections.js`; `isClipList` in
+  `src/admin/websiteManagement.js`). This was added at the owner's
+  request; nothing else of Website Management was restyled.
+- **Backend:** `POST /api/admin/website/videos?kind=review` (any other
+  `kind` is refused with 400) saves with the fixed profile
+  `WEBSITE_REVIEW_VIDEO` in `backend/services/websiteVideos.js`: the
+  sound is KEPT (AAC, 2 channels, 48 kHz), up to 90 s, at most 1280 px
+  tall, the still picture taken 2 s in; every other detail (location,
+  camera, subtitles) is removed as for the background videos. Without
+  `kind` an upload is a silent background video, as before. Served by
+  the existing public `GET /api/website/videos/:id` and `/poster`,
+  only while the published Photos document names the video.
+- **The shared database has W7 since 2026-12-28 (about 21:50 PHT).** A
+  database without it (the local baseline) refuses a save that has
+  video reviews with a plain message; everything else saves.
+- **SQL (approved by the owner and applied on the shared database on
+  2026-12-28, so both files are final now, like the W6 files: never
+  edit or regenerate them, and never change `w7-inputs.json`; the
+  rollback has never run there, needs its own approval and refuses
+  since the first video review was saved; the header inside still
+  reads "PROPOSED / NOT APPROVED": they were applied exactly as
+  pinned, so that text stays):**
+  `backend/sql/w7_website_review_videos.sql` (SHA-256
+  `80dfa8f2f305757934c446ca2a1582bd7905ae77eeb172881b464bd40718e3f4`,
+  final `COMMIT` on line 979) and its rollback (`f228ff5d…13ccf234`),
+  generated by `node tools/website-sql/build-w7.mjs` from
+  `tools/website-sql/w7-inputs.json`. Same three objects as W4 to W6
+  (the CHECK constraint, the validator md5 `d5e39a4b…` → `060d62ee…`,
+  `website_save_draft` `d5c1306b…` → `09e9b7c9…`), no stored row, no
+  grant; runs only on the exact W6 state. A later change of the rules
+  makes `build-w7.test.mjs` fail on purpose: it needs a new,
+  separately reviewed and approved migration.
+- **Runner:** P36/P37 (`--from=P36`);
+  `tools/shared-db/sql/w7_snapshot.sql`, `verify_w7.sql` (8 accepted,
+  16 expected refusals); `LOCAL_EXPECTED.afterW7` `f3dab489…2e58dde0`
+  (5 export lines replaced by 5).
+- **Shared stage, 2026-12-28, 21:48–21:51 PHT: PASS** (`--from=P36`
+  in a console window the owner typed into; asked with the script
+  explained, the owner answered "yes, open the window and run the
+  database change" and pasted the connection string). P0: same
+  database as after P6 (`d9072cf3…f6c997`), backup saved (33 tables);
+  P36 dry run 0 errors, `ROLLBACK` (2.2 s), everything unchanged; P37
+  `COMMIT` about 21:50 PHT (2.1 s), only the rule and the two
+  functions changed (owner and rights as before), every other
+  function, table, role, right and all 33 tables' rows unchanged, the
+  existing checks passed and were rolled back, 8 accepted and the 16
+  expected refusals. Shared structure after W7: `2e34b285…ae79b87a`
+  (the same two known lines differ from the rehearsed `f3dab489…`,
+  compared line by line). Through the owner's backend right after:
+  nine documents, no new field stored, admin routes 401. A second run
+  is refused by the readiness check and needs the owner's new approval
+  anyway. Docker Desktop was started for the run and stopped after it.
+- **Rehearsals (throwaway containers, fake data; need Docker
+  Desktop):** bring `bw-rehearsal-db` to the project order state (the
+  runner through P35), then `node tools/website-sql/stack-check-w7.mjs
+  before` (23 checks), `node tools/website-sql/rehearse-w7.mjs` (106
+  checks; leaves W7 applied and used), `node
+  tools/website-sql/stack-check-w7.mjs after` (53 checks) and the
+  runner with `--rehearsal --auto-go --from=P36 [--backup]` on a
+  container without W7. Remove the container and network after.
+- **Tests (2026-12-28):** frontend and shared 381/381; tools 140/140;
+  backend 534/534; browser checks 860/860 in one run (Website 363);
+  rehearsal 106/106 and stack checks 23/23 and 53/53 (run by a helper
+  agent; Claude Code read the runner logs and checked the pins).
+- **Published, 2026-12-28 (21:53–21:56 PHT): PASS** (the owner's "yes,
+  open the window and upload and publish the 2 videos"; in a separate
+  Edge window the owner signed in to). Card 1 "Sam Pinto Semerad",
+  quote "It came out perfect." (19 s, upright 720 × 1280); card 2
+  "Alex Gonzaga", quote "Sobrang good din sila, sobrang bait ng owner"
+  (29 s, 1080 × 606); no line under either name. Published at
+  21:55:21 PHT ("Goes live: Reviews."); only `reviews_videos` changed
+  (compared without a login); both videos answer 200 whole and in
+  parts with picture and sound, their stills 200; on the public page
+  the row starts with the two cards and each plays with its sound
+  after a click. The cut copies are in `Documents\Braunwork website
+  uploads\2026-12-28 video-reviews`, outside the repository; the
+  originals in `Downloads\Braunwork` are untouched. Sam's cut keeps
+  her introduction and her whole review (the event and guest footage
+  replaced by empty-studio shots of the same video; every word of the
+  kept parts intact); Alex's video is whole. **Never remove, replace,
+  reorder or reword them without the owner asking.** "Public" means
+  this PC's development site.
+- **Content rules:** a video review goes up only when the owner asks
+  and only with the agreement of the person in it; the quote over the
+  picture is word for word from the video; a line under the name that
+  names a client's business is the owner's call. The written "Notable
+  mention" by Alex Gonzaga (the same words) is still shown: hiding it
+  is the owner's decision.
+- **Not verified:** a real phone, Safari (sound after a tap), Firefox;
+  replacing, reordering or removing a video review on the live
+  system; a non-admin staff member; a production host (`ffmpeg`).
+- **Pictures of Alex Gonzaga's home:** none in the company folders
+  could be tied to it; only the four new stills (two carry overlay
+  text, one shows the speaker). Nothing was used.
+
 ## Security requirements
 
 Always validate input on the backend, enforce auth and permissions, keep
@@ -3352,6 +3484,15 @@ only for work that is implemented and verified.
     pushed); six projects are featured since 23:15 PHT at the owner's
     request. A star is not recorded in the Activity history.
     See "All projects page and project order (P6)".
+24. **Video reviews (W7), 2026-12-28:** built and tested on this PC;
+    its script is **on the shared database since about 21:50 PHT**
+    (every phase as expected; its rollback refuses since the first
+    video review was saved). Two video reviews are published since
+    21:55 PHT at the owner's request. A review video keeps its sound
+    and shows a person who agreed to it (the owner's word); uploads
+    are re-encoded, not malware-scanned; replaced or removed videos
+    are never deleted; a production host needs `ffmpeg`. See "Video
+    reviews (W7)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

@@ -20,6 +20,7 @@ import {
   websitePageKeys,
   websitePageSpecs,
   websitePhotoFocus,
+  websiteReviewVideos,
   websiteTeamMorePhotos,
 } from './websiteContentSpec.js'
 import { builtInPageContent } from '../src/data/sitePageContent.js'
@@ -41,7 +42,7 @@ test('the page documents and their sorted field lists', () => {
     'about', 'about_team_more', 'contact', 'home_cards', 'home_slides', 'home_video',
     'materials', 'materials_group_1', 'materials_group_2', 'materials_group_3', 'materials_group_4', 'materials_group_5', 'materials_group_6',
     'materials_more_1', 'materials_more_2', 'materials_more_3', 'materials_more_4', 'materials_more_5', 'materials_more_6',
-    'process', 'process_video', 'reviews',
+    'process', 'process_video', 'reviews', 'reviews_videos',
     'services', 'services_more_1', 'services_more_2', 'services_more_3', 'services_more_4', 'services_more_5', 'services_more_6',
     'services_other', 'services_other_more_1', 'services_other_more_2', 'services_other_more_3', 'services_other_more_4',
     'services_other_more_5', 'services_other_more_6', 'services_other_more_7', 'services_other_more_8',
@@ -69,6 +70,7 @@ test('fields added later are optional: content without them stays valid, and the
     'materials_group_1', 'materials_group_2', 'materials_group_3', 'materials_group_4', 'materials_group_5', 'materials_group_6',
     'services_other_more_1', 'services_other_more_2', 'services_other_more_3', 'services_other_more_4',
     'services_other_more_5', 'services_other_more_6', 'services_other_more_7', 'services_other_more_8',
+    'reviews_videos',
   ])
   assert.deepEqual(websiteOptionalFields('home'), ['highlights'])
   assert.deepEqual(websiteOptionalFields('services'), ['other_descriptions'])
@@ -364,4 +366,38 @@ test('W5: the chosen highlights of the first screen, a video behind Process, mor
   assert.notEqual(setPhotos((p) => { p.about_team_more = Array.from({ length: 7 }, () => ({ ...picture })) }), null)
   assert.equal(setPhotos((p) => { p.about_team_more = Array.from({ length: 8 }, () => ({ ...picture })) }), null)
   assert.equal(setPhotos((p) => { p.about_team_more = [{ video: id, alt: '', caption: '' }] }), null)
+})
+
+test('W7: video reviews are optional; up to six, each an uploaded video with a name, a line under it and a line said in it', () => {
+  const id = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  assert.equal(websiteReviewVideos, 6)
+  assert.deepEqual(websitePageSpecs.photos.fields.reviews_videos, ['o', 0, 6, { video: ['i'], name: ['s', 1, 80], detail: ['s', 0, 80], quote: ['s', 0, 240] }])
+  assert.deepEqual(builtInPageContent.photos.reviews_videos, [])
+  const withVideos = (list) => validateWebsitePageContent('photos', { ...structuredClone(builtInPageContent.photos), reviews_videos: list })
+  const one = { video: id, name: 'Sample Client', detail: 'Sample Studio', quote: 'It came out perfect.' }
+  // Stored content without the field stays valid and is returned without it.
+  const older = structuredClone(builtInPageContent.photos)
+  delete older.reviews_videos
+  assert.equal(Object.hasOwn(validateWebsitePageContent('photos', older), 'reviews_videos'), false)
+  assert.deepEqual(withVideos([]).reviews_videos, [])
+  assert.deepEqual(withVideos([one]).reviews_videos, [one])
+  assert.deepEqual(withVideos([{ ...one, detail: '', quote: '' }]).reviews_videos, [{ ...one, detail: '', quote: '' }])
+  assert.equal(withVideos(Array.from({ length: 6 }, () => one)).reviews_videos.length, 6)
+  assert.deepEqual(withVideos([{ ...one, name: 'x'.repeat(80), detail: 'y'.repeat(80), quote: 'z'.repeat(240) }]).reviews_videos[0].quote.length, 240)
+  for (const bad of [
+    Array.from({ length: 7 }, () => one),
+    [{ ...one, name: '' }],
+    [{ ...one, name: 'x'.repeat(81) }],
+    [{ ...one, detail: 'x'.repeat(81) }],
+    [{ ...one, quote: 'x'.repeat(241) }],
+    [{ ...one, quote: 'Two\nlines' }],
+    [{ ...one, name: '<b>Name</b>' }],
+    [{ ...one, video: 'clip.mp4' }],
+    [{ ...one, video: id.toUpperCase() }],
+    [{ video: id, name: 'Sample Client', detail: '' }],
+    [{ ...one, alt: 'An extra key' }],
+    [id],
+    'not a list',
+    null,
+  ]) assert.equal(withVideos(bad), null, JSON.stringify(bad).slice(0, 80))
 })

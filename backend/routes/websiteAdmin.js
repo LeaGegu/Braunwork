@@ -35,6 +35,7 @@ import {
   isWebsiteVideoId,
   sendMediaBytes,
   videoIdsOf,
+  WEBSITE_REVIEW_VIDEO,
   WEBSITE_VIDEO_MAX_UPLOAD_BYTES,
   WEBSITE_VIDEO_POSTER_TYPE,
   WEBSITE_VIDEO_STORED_TYPE,
@@ -132,6 +133,11 @@ const photoMessages = {
   PHOTO_TOO_LARGE: 'This photo is too large. Use a file of up to 15 MB.',
 };
 const PHOTO_UNAVAILABLE = 'Photo storage is unavailable right now. Please try again.';
+// A video review (?kind=review) keeps its sound and may run longer.
+const reviewVideoMessages = {
+  VIDEO_TOO_LONG: 'This video is too long. Use a video review of up to 90 seconds.',
+  VIDEO_TOO_LARGE: 'This video is too large. Use a shorter video review, in a file of up to 60 MB.',
+};
 const videoMessages = {
   VIDEO_INVALID: 'This file could not be read as a video. Use an MP4 or MOV video.',
   VIDEO_TOO_LONG: 'This video is too long. Use a short clip of up to 45 seconds.',
@@ -333,17 +339,26 @@ export function createWebsiteAdminRouter({
     return res.status(503).json({ success: false, message: VIDEO_UNAVAILABLE });
   };
 
-  // The request body is the video file itself (MP4 or MOV).
+  // The request body is the video file itself (MP4 or MOV). The kind is
+  // either left out (a background video: stored without sound) or exactly
+  // "review" (a video review of the Reviews section: its sound stays).
   router.post('/videos', requireVideoStore, videoUploadLimit, videoBody, async (req, res) => {
+    const kind = req.query.kind;
+    if (kind !== undefined && kind !== 'review') {
+      return res.status(400).json({ success: false, message: 'Unknown kind of video.' });
+    }
     if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
       return res.status(415).json({ success: false, message: videoMessages.VIDEO_INVALID });
     }
+    const messages = kind === 'review' ? { ...videoMessages, ...reviewVideoMessages } : videoMessages;
     try {
-      const video = await videoStore.save(req.body);
+      const video = kind === 'review'
+        ? await videoStore.save(req.body, WEBSITE_REVIEW_VIDEO)
+        : await videoStore.save(req.body);
       return res.status(201).json({ success: true, data: video });
     } catch (error) {
-      if (error instanceof WebsiteVideoError && videoMessages[error.code]) {
-        return res.status(400).json({ success: false, message: videoMessages[error.code] });
+      if (error instanceof WebsiteVideoError && messages[error.code]) {
+        return res.status(400).json({ success: false, message: messages[error.code] });
       }
       if (error instanceof WebsiteVideoError && error.code === 'VIDEO_BUSY') {
         return res.status(409).json({

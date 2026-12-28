@@ -62,6 +62,16 @@ const bodyText = () => js('document.body.innerText')
 const count = (sel) => js(`document.querySelectorAll(${q(sel)}).length`)
 const exists = (sel) => js(`Boolean(document.querySelector(${q(sel)}))`)
 const clickButton = (label) => js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${q(label)} && !x.disabled); if (!b) return false; b.click(); return true })()`)
+// A click as a visitor makes it (a pressed and released mouse button): a
+// browser lets a video start with its sound only after one of those.
+const pressOn = async (selector) => {
+  const at = await js(`(() => { const el = document.querySelector(${q(selector)}); if (!el) return null; el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+  if (!at) return false
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at })
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at, button: 'left', clickCount: 1 })
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at, button: 'left', clickCount: 1 })
+  return true
+}
 const clickLabel = (label) => js(`(() => { const b = document.querySelector(${q(`[aria-label="${label}"]`)}); if (!b || b.disabled) return false; b.click(); return true })()`)
 // The page ignores a click on a tab while it is working (the reload after a
 // discard, a restore or a publish ends a moment after its notice shows), and
@@ -184,9 +194,9 @@ const chooseFiles = (sel, names) => js(`(async () => {
   return true
 })()`)
 // The small test video of the fake API, chosen like a file from disk.
-const chooseVideo = (sel) => js(`(async () => {
+const chooseVideo = (sel, from = '/__test/sample-video') => js(`(async () => {
   const input = document.querySelector(${q(sel)})
-  const blob = await fetch('/__test/sample-video').then((r) => r.blob())
+  const blob = await fetch(${q(from)}).then((r) => r.blob())
   const data = new DataTransfer(); data.items.add(new File([blob], 'clip.mp4', { type: 'video/mp4' }))
   input.files = data.files
   input.dispatchEvent(new Event('change', { bubbles: true }))
@@ -473,7 +483,7 @@ try {
   for (const [title, parts] of [
     ['Home', 'Hero,Large photos,Highlights'], ['About', 'Heading & story,Photos & badge,Vision & Mission,Core values,Team'],
     ['Services', 'Heading,Tiles,Other services,Call to action'], ['Materials', 'Heading,Material groups,Swatches'],
-    ['Process', 'Heading,Steps'], ['Reviews', 'Heading,Reviews,Mentions'], ['Contact', 'Contact details'], ['Footer', 'Footer'],
+    ['Process', 'Heading,Steps'], ['Reviews', 'Heading,Video reviews,Reviews,Mentions'], ['Contact', 'Contact details'], ['Footer', 'Footer'],
   ]) {
     const { loaded, asked } = await openSection(title)
     await sleep(150)
@@ -1036,8 +1046,11 @@ try {
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   check('public: Escape closes the full-screen view', await waitFor(`!document.querySelector('dialog.bw-svc-viewer[open]')`))
+  // The page hears of the closing a moment after the view is gone: a click
+  // sent in that same moment (no visitor is that fast) would be undone by it.
+  await sleep(300)
   await js(`document.querySelectorAll('figure.dp-ph .dp-fr')[1].click()`)
-  await waitFor(`document.querySelector('dialog.bw-svc-viewer[open]')`)
+  check('public: a click on another picture opens the view again', await waitFor(`document.querySelector('dialog.bw-svc-viewer[open] .mt19')`))
   await sleep(400)
   await clickFrameGround('dialog.bw-svc-viewer')
   check('public: a click on the frame\'s ground beside the photo closes the full-screen view', await waitFor(`!document.querySelector('dialog.bw-svc-viewer[open]')`))
@@ -1268,6 +1281,113 @@ try {
   check('public: the team\'s page opens with the first picture, then the second, each with its description, then the core values', teamPage.h1 !== '' && teamPhotos.caps === '01 The team on site|02 The team at the workshop' && teamPhotos.own && teamPhotos.published === '11' && teamPhotos.shapes && teamPage.values === 4, JSON.stringify({ ...teamPage, ...teamPhotos }))
   await shot('public-1440-team-page')
   check('public: no sideways scrolling on the team\'s page', await noOverflow())
+
+  // ---- W7: video reviews (a client speaking on camera) ----
+  await login(ON, 'admin@example.com')
+  await waitFor(overviewReady)
+  await openSection('Reviews')
+  const clipsPart = partSel('Video reviews')
+  const clipsList = '#website-reviews_videos-clips'
+  const reviewFile = '[aria-label="Video file for a video review"]'
+  check('W7: the Reviews tab has a Video reviews part before the written reviews, empty, with a card to add one', (await partTitles()) === 'Heading,Video reviews,Reviews,Mentions' && (await text(`${clipsPart} .adm-wv-part-h .adm-wv-count`)) === '0' && (await count(`${clipsPart} .adm-wv-entry:not(.is-add)`)) === 0 && (await text(`${clipsPart} .adm-wv-entry.is-add`)) === 'Add video review', await partTitles())
+  await js(`document.querySelector(${q(`${clipsPart} .adm-wv-entry.is-add`)}).click()`)
+  await waitFor(itemReady)
+  check('W7: it opens the list of video reviews, none yet, and says they play with their sound', (await itemHeading()) === 'Video reviews' && (await text(`${clipsList} .adm-wv-more-h`)).replace(/\s+/g, '') === 'Videoreviews0/6' && (await text(clipsList)).includes('with its sound') && (await text(clipsList)).includes('up to 90 s'), await text(clipsList))
+  const kindsBefore = (await js(`fetch('/__test/video-kinds').then((r) => r.json())`)).kinds.length
+  await chooseFile(reviewFile, 'notes.txt', 'text/plain')
+  await sleep(200)
+  check('W7: a file that is not a video is refused before anything is sent', (await text(`${clipsList} .adm-w-err`)) === 'Use an MP4 or MOV video.' && (await count(`${clipsList} .adm-wv-more-item`)) === 0, await text(clipsList))
+  await chooseVideo(reviewFile)
+  await waitFor(`document.querySelector(${q(`${clipsList} .adm-wv-more-item video`)})?.src.startsWith('blob:')`, 12000)
+  await sleep(150)
+  const kindsAfter = (await js(`fetch('/__test/video-kinds').then((r) => r.json())`)).kinds
+  check('W7: the video is sent as a video review, so the server keeps its sound', kindsAfter.length === kindsBefore + 1 && kindsAfter.at(-1) === 'review' && kindsAfter.slice(0, kindsBefore).every((kind) => kind === ''), JSON.stringify(kindsAfter))
+  const clipPlayer = await js(`(() => { const v = document.querySelector(${q(`${clipsList} .adm-wv-more-item video`)}); return { controls: v.controls, muted: v.muted, autoplay: v.autoplay, poster: v.poster.startsWith('blob:') } })()`)
+  check('W7: the uploaded video can be played here with its sound; it does not start by itself', clipPlayer.controls && !clipPlayer.muted && !clipPlayer.autoplay && clipPlayer.poster, JSON.stringify(clipPlayer))
+  check('W7: a video review without a name blocks saving', (await buttonState('Save draft')) === 'disabled' && (await text('#website-photos-reviews_videos-0-name-note')) === 'Required.', await saveState())
+  await setValue('#website-photos-reviews_videos-0-name', 'Sample Client')
+  await setValue('#website-photos-reviews_videos-0-detail', 'Sample Studio')
+  await setValue('#website-photos-reviews_videos-0-quote', 'It came out perfect.')
+  await chooseVideo(reviewFile, '/__test/sample-video-upright')
+  await waitFor(`[...document.querySelectorAll(${q(`${clipsList} .adm-wv-more-item video`)})].filter((v) => v.src.startsWith('blob:')).length === 2`, 12000)
+  await setValue('#website-photos-reviews_videos-1-name', 'Second Client')
+  await sleep(150)
+  await clickLabel('Move video review 2 earlier')
+  await sleep(200)
+  check('W7: the second video review moved to the front with its words', (await valueOf('#website-photos-reviews_videos-0-name')) === 'Second Client' && (await valueOf('#website-photos-reviews_videos-1-name')) === 'Sample Client' && (await valueOf('#website-photos-reviews_videos-1-quote')) === 'It came out perfect.' && (await text(`${clipsList} .adm-wv-more-h`)).replace(/\s+/g, '') === 'Videoreviews2/6')
+  await shot('admin-1440-video-reviews-item')
+  await save()
+  check('W7: saved as Photos', (await saveResults()) === 'Photos saved', await errorsShown())
+  const storedClips = await js(`fetch('/__test/website-draft?key=photos').then((r) => r.json())`)
+  check('W7: the stored Photos draft has the video reviews', storedClips.fields.includes('reviews_videos'), storedClips.fields.join(','))
+  await closeItem()
+  check('W7: the part shows a card per video review, by name, each marked Video', (await entryNames('Video reviews')) === 'Second Client|Sample Client' && (await text(`${clipsPart} .adm-wv-part-h .adm-wv-count`)) === '2' && (await count(`${clipsPart} .adm-wv-entry.is-video .adm-wv-tag.is-own`)) === 2, await text(clipsPart))
+  check('W7: the live picture shows the two video cards first in the row, then the written reviews', (await waitFor(`[...document.querySelectorAll('.adm-wv-live .bw-rev-row figure.rc.v img')].filter((i) => i.src.startsWith('blob:')).length === 2`)) && (await js(`(() => { const kids = [...document.querySelector('.adm-wv-live .bw-rev-row').children].map((c) => c.tagName); return kids.slice(0, 2).join() === 'FIGURE,FIGURE' && kids.slice(2).every((t) => t === 'BLOCKQUOTE') && kids.length > 2 })()`)))
+  check('W7: the live picture\'s row starts at the first video review', (await js(`document.querySelector('.adm-wv-live .bw-rev-row').scrollLeft`)) === 0)
+  await js(`document.querySelector('.adm-wv-live')?.scrollIntoView({ block: 'center', behavior: 'instant' })`)
+  await shot('admin-1440-video-reviews')
+  await openPublish()
+  check('W7: the Photos row names Reviews', /Reviews/.test(await pubRowText('Photos')), await pubRowText('Photos'))
+  await rowButton('Photos', 'Preview')
+  await waitFor(`document.querySelector('.adm-wv-pubpreview .adm-w-preview')`)
+  check('W7: the preview shows the two video cards with their names', (await waitFor(`[...document.querySelectorAll('.adm-wv-pubpreview .bw-rev-row figure.rc.v img')].filter((i) => i.src.startsWith('blob:')).length === 2`)) && (await js(`[...document.querySelectorAll('.adm-wv-pubpreview .bw-rev-row figure.rc.v figcaption b')].map((b) => b.textContent).join('|')`)) === 'Second Client|Sample Client', await text('.adm-wv-pubpreview'))
+  await shot('admin-1440-w7-preview')
+  await publishRow('Photos')
+  const w7Public = (await publicContent()).data.photos.reviews_videos ?? []
+  check('W7: published content has the two video reviews in their order, with their words', w7Public.length === 2 && w7Public[0].name === 'Second Client' && w7Public[0].quote === '' && w7Public[1].name === 'Sample Client' && w7Public[1].detail === 'Sample Studio' && w7Public[1].quote === 'It came out perfect.' && w7Public.every((entry) => /^[0-9a-f-]{36}$/.test(entry.video)), JSON.stringify(w7Public))
+  check('W7: a published video review and its still picture are served without a login', (await js(`Promise.all(['', '/poster'].map((part) => fetch('/api/website/videos/${w7Public[1]?.video}' + part, { credentials: 'omit' }).then((r) => r.status + ' ' + r.headers.get('content-type')))).then((all) => all.join(' | '))`)) === '200 video/mp4 | 200 image/jpeg')
+  await backToEditing()
+  await send('Page.navigate', { url: `${ON}/` })
+  await waitFor(`document.querySelectorAll('#reviews .bw-rev-row figure.rc.v').length === 2`)
+  await js(`document.querySelector('#reviews').scrollIntoView({ block: 'start', behavior: 'instant' })`)
+  await waitFor(`[...document.querySelectorAll('#reviews .bw-rev-row figure.rc.v img')].every((img) => img.complete && img.naturalWidth > 0)`)
+  await sleep(1200)
+  const reviewRow = await js(`(() => { const row = document.querySelector('#reviews .bw-rev-row'); const kids = [...row.children]; const figs = kids.filter((k) => k.tagName === 'FIGURE'); const boxes = kids.slice(0, 3).map((k) => k.getBoundingClientRect()); return {
+    order: kids.map((k) => k.tagName[0]).join(''), names: figs.map((f) => f.querySelector('figcaption b').textContent).join('|'), lines: figs.map((f) => f.querySelector('figcaption span').textContent).join('|'),
+    quotes: figs.map((f) => f.querySelector('.vq28')?.textContent ?? '').join('|'), labels: figs.map((f) => f.querySelector('button').getAttribute('aria-label')).join('|'),
+    posters: figs.map((f) => new URL(f.querySelector('img').src).pathname).join('|'), videos: row.querySelectorAll('video').length,
+    level: boxes.every((b) => Math.abs(b.top - boxes[0].top) < 1.5 && Math.abs(b.height - boxes[0].height) < 1.5 && Math.abs(b.width - boxes[0].width) < 1.5),
+    filled: figs.every((f) => { const b = f.querySelector('button').getBoundingClientRect(); const i = f.querySelector('img').getBoundingClientRect(); return b.height > 150 && Math.abs(i.width - b.width) < 1.5 && Math.abs(i.height - b.height) < 1.5 }),
+    counter: document.querySelector('#reviews .nv17 span')?.textContent ?? '', left: row.scrollLeft,
+    firstInView: (() => { const b = figs[0].getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth })(),
+  } })()`)
+  check('public: the video reviews are the first cards of the Reviews row, level with the written ones, each a still picture with a play mark, a name and a line', /^FFB+$/.test(reviewRow.order) && reviewRow.names === 'Second Client|Sample Client' && reviewRow.lines === 'Video review|Sample Studio · Video review' && reviewRow.quotes === '|“It came out perfect.”' && reviewRow.labels === 'Play the video review by Second Client|Play the video review by Sample Client' && reviewRow.posters === `/api/website/videos/${w7Public[0].video}/poster|/api/website/videos/${w7Public[1].video}/poster` && reviewRow.level && reviewRow.filled, JSON.stringify(reviewRow))
+  check('public: the row starts at the first video review (not at the first written one)', reviewRow.left === 0 && reviewRow.firstInView && reviewRow.counter === '1–3 of 8', JSON.stringify({ left: reviewRow.left, counter: reviewRow.counter, firstInView: reviewRow.firstInView }))
+  check('public: nothing plays in the row (no video is loaded until a visitor opens one)', reviewRow.videos === 0 && (await count('dialog.fv19[open]')) === 0)
+  await shot('public-1440-video-reviews', '#reviews')
+  await clickLabel('Play the video review by Sample Client')
+  await waitFor(`document.querySelector('dialog.fv19[open] video')?.readyState >= 1`)
+  await sleep(600)
+  const reviewPlayer = await js(`(() => { const d = document.querySelector('dialog.fv19[open]'); const v = d.querySelector('video'); const r = v.getBoundingClientRect(); return { src: new URL(v.src).pathname, muted: v.muted, controls: v.controls, fit: getComputedStyle(v).objectFit, kind: d.querySelector('.ct19').textContent, title: d.querySelector('.nm19').textContent, label: d.getAttribute('aria-label'), name: v.getAttribute('aria-label'), inScreen: r.width > 0 && r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight + 0.5, locked: document.documentElement.style.overflow === 'hidden' } })()`)
+  check('public: a click opens the video review full screen, whole, with its sound on and controls', reviewPlayer.src === `/api/website/videos/${w7Public[1].video}` && reviewPlayer.muted === false && reviewPlayer.controls && reviewPlayer.fit === 'contain' && reviewPlayer.kind === 'Video review' && reviewPlayer.title === 'Sample Client' && reviewPlayer.label === 'Video review by Sample Client' && reviewPlayer.name === 'Sample Client: the video review' && reviewPlayer.inScreen && reviewPlayer.locked, JSON.stringify(reviewPlayer))
+  await shot('public-1440-video-review-open')
+  await js(`document.querySelector('dialog.fv19[open] .cl19').click()`)
+  await sleep(300)
+  check('public: closing it stops the video and frees the page', (await count('dialog.fv19[open]')) === 0 && (await count('#reviews video')) === 0 && (await js(`document.documentElement.style.overflow !== 'hidden'`)))
+  // A visitor's own click this time, so the browser lets it start with its
+  // sound. (The fake server's still picture is always a wide one: the
+  // player takes the video's own shape once it plays.)
+  await pressOn('[aria-label="Play the video review by Second Client"]')
+  const uprightStarted = await waitFor(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return Boolean(v && !v.paused && v.currentTime > 0 && v.videoWidth > 0) })()`, 8000)
+  await sleep(400)
+  const uprightReview = await js(`(() => { const v = document.querySelector('dialog.fv19[open] video'); if (!v) return { open: false }; const r = v.getBoundingClientRect(); const f = v.closest('.fr19').getBoundingClientRect(); return { open: true, vw: v.videoWidth, vh: v.videoHeight, muted: v.muted, paused: v.paused, upright: r.height > r.width, whole: Math.abs(r.width / r.height - v.videoWidth / v.videoHeight) < 0.02, inFrame: r.left >= f.left - 1 && r.right <= f.right + 1 && r.top >= f.top - 1 && r.bottom <= f.bottom + 1, inScreen: r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight + 0.5 } })()`)
+  check('public: after a visitor\'s click the video review plays with its sound', uprightStarted && uprightReview.open && uprightReview.muted === false && uprightReview.paused === false, JSON.stringify(uprightReview))
+  check('public: an upright video review stays upright and whole', uprightReview.vh > uprightReview.vw && uprightReview.upright && uprightReview.whole && uprightReview.inFrame && uprightReview.inScreen, JSON.stringify(uprightReview))
+  await shot('public-1440-video-review-upright')
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await sleep(300)
+  check('public: Escape closes the video review', (await count('dialog.fv19[open]')) === 0)
+  await viewport(390, 844)
+  await sleep(500)
+  await js(`document.querySelector('#reviews').scrollIntoView({ block: 'start', behavior: 'instant' })`)
+  await sleep(500)
+  const phoneRow = await js(`(() => { const f = document.querySelector('#reviews .bw-rev-row figure.rc.v'); const r = f.getBoundingClientRect(); const b = f.querySelector('button').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), picture: Math.round(b.height), inside: r.left >= 0 && r.right <= innerWidth, left: document.querySelector('#reviews .bw-rev-row').scrollLeft, counter: document.querySelector('#reviews .nv17 span')?.textContent ?? '' } })()`)
+  check('390: the row still starts at the first video review; its card fits the phone, with room for its picture', phoneRow.inside && phoneRow.left === 0 && phoneRow.counter === '1–1 of 8' && phoneRow.w > 280 && phoneRow.picture > 200 && (await noOverflow()), JSON.stringify(phoneRow))
+  await shot('public-390-video-reviews', '#reviews')
+  await viewport(1440)
+  await sleep(300)
+
   await login(ON, 'admin@example.com')
   await waitFor(overviewReady)
   await openSection('Home')

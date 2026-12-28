@@ -1,17 +1,31 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import SampleTag from '../components/SampleTag.jsx'
+import { SiteVideoUrlContext } from '../components/siteVideoUrlContext.js'
 import { useSiteContent } from '../components/useSiteContent.js'
 import { useSitePhotos } from '../components/useSitePhotos.js'
+import FilmViewer from '../site/FilmViewer.jsx'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
 import { navLabel } from '../site/navItems.js'
+import { reviewVideosOf } from '../site/siteLogic.js'
 import { useRow } from '../site/useRow.js'
 
 // The reviews as one row of equal cards; only the cards move. A quote too
 // long for its card is cut and "Read more" opens it in full. The notable
 // mentions follow in the same row, marked as such.
+//
+// Video reviews (W7, 2026-12-28) come first in the row: a still picture
+// of the video with a play mark, the person's name and one line under it.
+// Nothing plays in the row; a click opens the video full screen, whole
+// (upright or wide), with its sound. They come from Website Management
+// (Reviews → Video reviews); with none, the row is the written reviews.
 function Testimonials() {
-  const { reviews: content } = useSiteContent()
+  const { reviews: content, photos } = useSiteContent()
+  const videoUrls = useContext(SiteVideoUrlContext)
+  const videos = reviewVideosOf(photos)
+  const [watching, setWatching] = useState(null)
+  const watched = watching ? videos.find((video) => video.id === watching) ?? null : null
+  const watchedUrls = watched ? videoUrls(watched.id) : null
   // The section's photo lies behind the cards, faded at its top and bottom.
   const [backdrop] = useSitePhotos('reviews')
   // Hidden reviews and mentions never reach the page.
@@ -19,7 +33,12 @@ function Testimonials() {
     ...content.reviews.filter((item) => !item.hidden).map((item) => ({ ...item, mention: false })),
     ...content.mentions.filter((item) => !item.hidden).map((item) => ({ ...item, mention: true })),
   ]
-  const key = cards.map((card) => card.quote).join('|')
+  // The row is a new element whenever the video reviews change. A browser
+  // keeps a snapping row at the card it rested on: when the published
+  // content arrives after the built-in one, that card is the first written
+  // review, and the video cards before it would start out of view.
+  const videoKey = videos.map((video) => video.id).join('|')
+  const key = [videoKey, ...cards.map((card) => card.quote)].join('|')
   const { row, start, end, first, shown, total, step } = useRow(key)
   const [long, setLong] = useState([])
   const [reading, setReading] = useState(null)
@@ -74,11 +93,30 @@ function Testimonials() {
           aria-label="Client reviews. Scroll sideways or use the arrows."
           className="track st24 bw-rev-row"
           innerRef={row}
+          key={videoKey}
           role="group"
           tabIndex={0}
         >
+          {videos.map((video, index) => {
+            const poster = videoUrls(video.id)?.poster
+            return (
+              <figure className="rc v vr28 bw-rev-video" key={video.id} style={{ '--gi': Math.min(index, 7) }}>
+                <button aria-label={`Play the video review by ${video.name}`} className="vp28" onClick={() => setWatching(video.id)} type="button">
+                  {poster && <img alt="" loading="lazy" src={poster} />}
+                  <span aria-hidden="true" className="play">
+                    <svg fill="currentColor" height="18" viewBox="0 0 16 18" width="16"><path d="M0 0l16 9L0 18z" /></svg>
+                  </span>
+                  {video.quote && <span className="vq28">“{video.quote}”</span>}
+                </button>
+                <figcaption>
+                  <b>{video.name}</b>
+                  <span>{video.detail ? `${video.detail} · Video review` : 'Video review'}</span>
+                </figcaption>
+              </figure>
+            )
+          })}
           {cards.map((card, index) => (
-            <blockquote className={`rc w${card.mention ? ' mn27' : ''}`} key={index} style={{ '--gi': Math.min(index, 7) }}>
+            <blockquote className={`rc w${card.mention ? ' mn27' : ''}`} key={index} style={{ '--gi': Math.min(videos.length + index, 7) }}>
               <span aria-hidden="true" className="qm17">“</span>
               {card.mention && <span className="mt27">{content.mentions_label}</span>}
               <p className="qt17">{card.quote}</p>
@@ -89,6 +127,17 @@ function Testimonials() {
         </Fx>
       </div>
       {backdrop && <SampleTag className="src" compact photo={backdrop.photo} />}
+
+      <FilmViewer
+        film={watched ? { src: watchedUrls ? watchedUrls.src : undefined, poster: watchedUrls?.poster } : null}
+        kind="Video review"
+        label={watched ? `Video review by ${watched.name}` : 'Video review'}
+        onClose={() => setWatching(null)}
+        open={Boolean(watched)}
+        sound
+        title={watched?.name ?? ''}
+        what="the video review"
+      />
 
       {reading && (
         <dialog aria-label={`Review by ${reading.author}`} className="rd17" onClose={() => setReading(null)} ref={dialog}>

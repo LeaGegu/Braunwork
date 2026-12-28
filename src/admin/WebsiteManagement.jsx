@@ -38,6 +38,8 @@ import {
   blockOfField,
   blockOfSpot,
   blockSpots,
+  clipHighlight,
+  clipsBlock,
   entryHighlight,
   entryMoreField,
   entrySnippet,
@@ -55,7 +57,7 @@ import {
   websiteProjectFedTabs,
 } from './websiteSections.js'
 import { AdminPhotosContext, hasSamplePhoto, layoutSpot, useAdminPhotos } from './websiteMedia.js'
-import { FieldEditor, LiveView, MorePhotosEditor, PhotoEditor, PublicPreview, SpotPicture, SpotTag, VideoEditor } from './WebsiteVisual.jsx'
+import { ClipPicture, FieldEditor, LiveView, MorePhotosEditor, PhotoEditor, PublicPreview, ReviewVideosEditor, SpotPicture, SpotTag, VideoEditor } from './WebsiteVisual.jsx'
 import {
   discardWebsiteDraft,
   loadWebsiteAccess,
@@ -360,7 +362,8 @@ function WebsiteManagement() {
   // 'overview', 'projects', 'journey' or a section of the website.
   const [section, setSection] = useState('overview')
   // The item open in a section: null (the whole section), { kind: 'text',
-  // block }, { kind: 'entry', field, index } or { kind: 'spot', field, index }.
+  // block }, { kind: 'entry', field, index }, { kind: 'spot', field, index }
+  // or { kind: 'clips', field } (the video reviews of a part).
   const [item, setItem] = useState(null)
   // 'publish' or 'history' over the section, or null.
   const [panel, setPanel] = useState(null)
@@ -1038,9 +1041,59 @@ function WebsiteManagement() {
     )
   }
 
+  // The video reviews of a part (W7): one card each, and one to add
+  // another. They all open the same editor, where the videos are added,
+  // named, ordered and removed.
+  const clipCards = (block) => {
+    const clips = forms.photos[block.clips]
+    const field = photoFieldOf(block.clips)
+    const open = () => openItem({ kind: 'clips', field: block.clips })
+    return (
+      <ul className="adm-wv-grid is-media">
+        {clips.map((clip, index) => {
+          const changedHere = entryChanged('photos', block.clips, index)
+          const errorHere = entryHasError('photos', block.clips, index)
+          const name = clip.name.trim() || listItemName(field, index)
+          return (
+            <li key={`${index}:${clip.video}`}>
+              <button
+                aria-label={`Edit video review ${index + 1}: ${name}`}
+                className={`adm-wv-entry is-video ${errorHere ? 'has-error' : ''}`}
+                onClick={open}
+                onMouseEnter={() => setHover(clipHighlight(index))}
+                onMouseLeave={() => setHover(null)}
+                type="button"
+              >
+                <span className="adm-wv-entry-pic">
+                  <ClipPicture video={clip.video} />
+                  <span className="adm-wv-tag is-own">Video</span>
+                </span>
+                <span className="adm-wv-entry-b"><span className="t">{name}</span></span>
+                {(changedHere || errorHere) && (
+                  <span className="adm-wv-flags">
+                    {changedHere && <span className="adm-wv-dot">Changed</span>}
+                    {errorHere && <span className="adm-wv-dot is-err">Fix</span>}
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
+        <li>
+          <button className="adm-wv-entry is-add" disabled={clips.length >= field.maxItems || Boolean(busy)} onClick={open} type="button">
+            <Icon name="plus" />
+            Add video review
+          </button>
+        </li>
+      </ul>
+    )
+  }
+
   const sectionMap = () => (
     <div className="adm-wv-map">
       {sectionBlocks(section).map((block) => {
+        // A part for video reviews shows only where the photos are loaded.
+        if (block.clips && !Array.isArray(forms.photos?.[block.clips])) return null
         const fields = block.fields.map((key) => fieldOf(section, key)).filter(Boolean)
         const textFields = fields.filter((field) => field.input !== 'list' && field.input !== 'places')
         const lists = fields.filter((field) => field.input === 'list' && shownList(field))
@@ -1050,6 +1103,7 @@ function WebsiteManagement() {
             <h3 className="adm-wv-part-h">
               {block.title}
               {countList && <span className="adm-wv-count">{forms[section][countList.key].length}</span>}
+              {block.clips && <span className="adm-wv-count">{forms.photos[block.clips].length}</span>}
             </h3>
             {section === 'home' && block.key === 'slides' && hasVideo(sectionPhotosForm) && (
               <p className="adm-wv-banner"><Icon name="play" />Hidden while the video plays.</p>
@@ -1058,6 +1112,7 @@ function WebsiteManagement() {
             {textFields.length > 0 && textCard(block, textFields)}
             {lists.map(entryCards)}
             {block.key !== 'hero' && spotCards(block)}
+            {block.clips && clipCards(block)}
           </section>
         )
       })}
@@ -1163,6 +1218,29 @@ function WebsiteManagement() {
             </div>
           )}
         </>
+      )
+    } else if (item.kind === 'clips') {
+      const field = photoFieldOf(item.field)
+      const clips = forms.photos?.[item.field]
+      const block = clipsBlock(section, item.field)
+      if (!field || !clips || !block) return null
+      blockKey = block.key
+      heading = block.title
+      highlight = block.highlight
+      body = (
+        <ReviewVideosEditor
+          errors={errors.photos ?? {}}
+          field={field}
+          idPrefix={`website-${item.field}`}
+          items={clips}
+          onAdd={(added) => setForms((current) => ({
+            ...current,
+            photos: { ...current.photos, [item.field]: [...current.photos[item.field], added] },
+          }))}
+          onChange={(next) => setValue('photos', item.field, next)}
+          path={item.field}
+          renderField={renderField('photos')}
+        />
       )
     } else {
       const field = photoFieldOf(item.field)

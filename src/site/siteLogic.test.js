@@ -10,6 +10,7 @@ import {
   placeNames,
   projectsShown,
   projectsStep,
+  reviewVideosOf,
   splitDescription,
   stripNames,
 } from './siteLogic.js'
@@ -176,4 +177,23 @@ test('the all-projects page shows a first group and one more group per step', ()
   assert.equal(projectsShown(7), 7)
   assert.equal(projectsShown(0), 0)
   assert.equal(projectsShown(undefined, -3), 0)
+})
+
+test('the video reviews the Reviews row shows: an uploaded video and a name, in their order', () => {
+  const idA = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  const idB = '5e0f3c1a-7b2d-4e6f-8a9b-0c1d2e3f4a5b'
+  assert.deepEqual(reviewVideosOf(builtInPageContent.photos), [])
+  assert.deepEqual(reviewVideosOf(undefined), [])
+  assert.deepEqual(reviewVideosOf({ reviews_videos: 'x' }), [])
+  assert.deepEqual(reviewVideosOf({ reviews_videos: [
+    { video: idA, name: ' Sample  Client ', detail: 'Sample Studio', quote: 'It came out perfect.' },
+    { video: '', name: 'No video', detail: '', quote: '' },
+    { video: idB, name: '   ', detail: '', quote: '' },
+    { video: 'clip.mp4', name: 'Not an upload', detail: '', quote: '' },
+    null,
+    { video: idB, name: 'Second Client' },
+  ] }), [
+    { id: idA, name: 'Sample Client', detail: 'Sample Studio', quote: 'It came out perfect.' },
+    { id: idB, name: 'Second Client', detail: '', quote: '' },
+  ])
 })

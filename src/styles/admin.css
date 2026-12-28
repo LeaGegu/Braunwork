@@ -1066,6 +1066,17 @@
 .adm-wv-more-b > .adm-wv-field:first-child { margin-top: 0; }
 .adm-wv-more-b > .adm-wv-row { margin-top: 12px; }
 .adm-wv-more > .adm-wv-media-bar { margin-top: 14px; }
+/* The video reviews (Reviews → Video reviews): the same list, with a
+   player in place of the picture. */
+.adm-wv-clips { margin-top: 0; padding-top: 0; border-top: 0; }
+.adm-wv-more-item.is-clip { grid-template-columns: 200px minmax(0, 1fr); }
+.adm-wv-more-pic.is-clip { background: #191613; }
+.adm-wv-more-pic.is-clip video { display: block; width: 100%; height: 100%; object-fit: contain; background: #191613; }
+.adm-wv-more-pic.is-clip .adm-wv-none { color: var(--on-dark-2); }
+@media (max-width: 640px) {
+  .adm-wv-more-item.is-clip { grid-template-columns: minmax(0, 1fr); }
+  .adm-wv-more-pic.is-clip { width: min(100%, 240px); }
+}
 .adm-wv-entry-pic .adm-wv-more-n { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 999px; background: rgba(29, 26, 23, 0.78); color: #f2ebe1; font: 700 11px/1.3 var(--bw-sans); }
 @media (max-width: 560px) {
   .adm-wv-more-item { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }

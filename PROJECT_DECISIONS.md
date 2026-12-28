@@ -1686,3 +1686,37 @@ Code's, except where the owner is quoted.
   the company's decisions.
 - **The photo's description (Claude Code):** "A living room with a sofa,
   a media wall and sheer curtains"; it names no client or place.
+## Video reviews (W7): decisions of 2026-12-28
+
+- **The request (owner):** "add those 2 video review just cut
+  unrelevant stuff from the video so only retain the important ones";
+  the two reviewers were named by the owner.
+- **Which video is whose (Claude Code):** the studio speaker says her
+  own name; the home video is Alex Gonzaga's by the owner's word.
+  Nobody was identified from a face.
+- **The cuts (Claude Code):** Sam's keeps her introduction and her
+  whole review, without the passage about her vision and without any
+  event or guest footage; Alex's is kept whole. No spoken word inside
+  a kept part was removed.
+- **Where they go (Claude Code, following the approved round-27 card
+  style):** the first cards of the Reviews row; nothing plays in the
+  row; a click opens the video full screen with its sound. Sam first.
+- **How they are stored (Claude Code):** in the Photos document, as
+  `reviews_videos`, up to 6; a review upload keeps its sound, up to 90
+  seconds. That needed a rule-widening database change (W7), built
+  like W4 to W6.
+- **Website Management (owner's request needed it):** one new part in
+  the Reviews tab; nothing else there was touched.
+- **Database run (owner):** asked with the script explained, "yes,
+  open the window and run the database change"; the owner pasted the
+  connection string themselves.
+- **Upload and publish (owner):** "yes, open the window and upload and
+  publish the 2 videos", with the words Claude Code proposed: the
+  names, no line under them, and the quotes "It came out perfect."
+  and "Sobrang good din sila, sobrang bait ng owner".
+- **Left to the owner:** hiding the written notable mention by Alex
+  Gonzaga (same words as her video); a line naming Sam's studio; the
+  four unused stills.
+- **Commit and push (owner):** asked after the two videos were
+  published, the owner answered "yes, commit to arvin and push it";
+  both were done.

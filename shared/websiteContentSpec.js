@@ -92,6 +92,17 @@ const otherServiceMoreFields = Object.freeze(Object.fromEntries(Array.from(
   (_, index) => [websiteOtherServiceMoreField(index), ['o', 0, websiteOtherServiceMore, photoSpot]],
 )))
 
+// W7 (2026-12-28). Video reviews of the Reviews section (reviews_videos):
+// a client speaking on camera, played with its sound once a visitor opens
+// it. video is the ID of an uploaded video (an entry without one is not
+// shown); name says who speaks, detail is one short line under the name
+// (a role or a project, '' for none), quote one line said in the video
+// ('' for none).
+export const websiteReviewVideos = 6
+const reviewVideo = Object.freeze({
+  video: ['i'], name: ['s', 1, 80], detail: ['s', 0, 80], quote: ['s', 0, 240],
+})
+
 export const websitePageSpecs = Object.freeze({
   home: {
     maxBytes: 8192,
@@ -214,10 +225,11 @@ export const websitePageSpecs = Object.freeze({
       about_team_more: ['o', 0, websiteTeamMorePhotos, photoSpot],
       ...groupPhotoFields,
       ...otherServiceMoreFields,
+      reviews_videos: ['o', 0, websiteReviewVideos, reviewVideo],
     },
     optional: [
       'home_video', ...Object.keys(morePhotoFields), 'services_other', 'process_video', 'about_team_more',
-      ...Object.keys(groupPhotoFields), ...Object.keys(otherServiceMoreFields),
+      ...Object.keys(groupPhotoFields), ...Object.keys(otherServiceMoreFields), 'reviews_videos',
     ],
   },
 })

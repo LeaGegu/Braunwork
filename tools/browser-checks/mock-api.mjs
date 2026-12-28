@@ -117,6 +117,8 @@ const sendPhoto = (res, photo, cache) => { res.writeHead(200, { 'Content-Type': 
 // afresh). Its still picture is one fixed test picture.
 const videos = new Map()
 const videoTypes = ['video/mp4', 'video/quicktime']
+// The kind each uploaded website video was sent with ('' for none).
+const videoKinds = []
 const videoIdsOf = (content) => Object.values(content ?? {}).flat().map((spot) => spot.video).filter(Boolean)
 const fixture = (name) => fs.readFileSync(path.join(repo, 'tools', 'browser-checks', 'fixtures', name))
 const sendVideoPart = (res, id, poster, cache) => sendPhoto(res, poster ? { type: 'image/jpeg', bytes: fixture('sample-video-poster.jpg') } : { type: 'video/mp4', bytes: videos.get(id) }, cache)
@@ -202,6 +204,7 @@ async function api(req, res, url) {
   if (p === '/api/auth/logout') return send(res, 200, { success: true })
   if (p === '/api/auth/refresh') return send(res, 401, {})
   // Test hook: someone else saves meanwhile (bumps the revision).
+  if (p === '/__test/video-kinds') return send(res, 200, { kinds: videoKinds })
   if (p === '/__test/sample-video') { res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' }); return res.end(fixture('sample-video.mp4')) }
   // An upright test film (360 × 640), as a phone films it.
   if (p === '/__test/sample-video-upright') { res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' }); return res.end(fixture('sample-video-upright.mp4')) }
@@ -359,6 +362,9 @@ async function api(req, res, url) {
   if (ap && m === 'GET') return photos.has(ap[1]) ? sendPhoto(res, photos.get(ap[1]), 'private, max-age=3600') : fail(res, 404, 'Not found.')
 
   if (p === '/api/admin/website/videos' && m === 'POST') {
+    // A video review is sent with ?kind=review (stored with its sound).
+    if (url.searchParams.has('kind') && url.searchParams.get('kind') !== 'review') return fail(res, 400, 'Unknown kind of video.')
+    videoKinds.push(url.searchParams.get('kind') ?? '')
     const type = String(req.headers['content-type'] ?? '')
     const bytes = await readBytes(req)
     if (!videoTypes.includes(type) || bytes.subarray(4, 8).toString('latin1') !== 'ftyp') return fail(res, 400, 'This file could not be read as a video. Use an MP4 or MOV video.')

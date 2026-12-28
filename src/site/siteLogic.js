@@ -204,6 +204,18 @@ export function valuePanelPhotos(spots, projects, photosBySlug = {}, count = 4) 
 
 // The all-projects page shows its first cards at once and the rest a group
 // at a time: how many cards are on the page after `more` further groups.
+// The video reviews of the Reviews section, as the row shows them: only
+// entries with an uploaded video and a name, in their order. `detail` and
+// `quote` are '' when there is none.
+const videoIdShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const oneLine = (value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '')
+export function reviewVideosOf(photos) {
+  const list = Array.isArray(photos?.reviews_videos) ? photos.reviews_videos : []
+  return list
+    .filter((entry) => typeof entry?.video === 'string' && videoIdShape.test(entry.video) && oneLine(entry.name) !== '')
+    .map((entry) => ({ id: entry.video, name: oneLine(entry.name), detail: oneLine(entry.detail), quote: oneLine(entry.quote) }))
+}
+
 export const projectsStep = 18
 
 export function projectsShown(total, more = 0) {

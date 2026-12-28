@@ -13,7 +13,9 @@ import { isWebsitePhotoId } from './websitePhotos.js';
 // Every upload is encoded again with ffmpeg before it is stored, so only
 // the moving picture survives: no sound, no location or camera details, no
 // chapters or subtitles; at most 1600 pixels wide. A still picture of the
-// first moment is stored with it. Files live in a PRIVATE Storage bucket;
+// first moment is stored with it. The one exception is a video review
+// (W7, 2026-12-28: a client speaking on camera), which keeps its sound,
+// encoded again like the picture: see WEBSITE_REVIEW_VIDEO. Files live in a PRIVATE Storage bucket;
 // the public website gets a video only through the backend, and only while
 // the published Photos document names it (routes/websitePublic.js).
 //
@@ -32,6 +34,17 @@ export const WEBSITE_VIDEO_MIN_SECONDS = 2;
 export const WEBSITE_VIDEO_MAX_WIDTH = 1600;
 export const WEBSITE_VIDEO_MIN_WIDTH = 640;
 export const WEBSITE_VIDEO_MAX_STORED_BYTES = 12 * 1024 * 1024;
+// A video review of the Reviews section: the sound stays (the review is
+// what the person says), it may run longer than a background loop, an
+// upright one stays within 1280 pixels of height, and its still picture is
+// taken two seconds in (people rarely face the camera in the first frame).
+// The route picks this profile itself; nothing of it comes from a request.
+export const WEBSITE_REVIEW_VIDEO = Object.freeze({
+  keepSound: true,
+  maxSeconds: 90,
+  maxHeight: 1280,
+  posterAt: 2,
+});
 const MAX_POSTER_BYTES = 1024 * 1024;
 const PROBE_TIMEOUT_MS = 20 * 1000;
 const ENCODE_TIMEOUT_MS = 4 * 60 * 1000;
@@ -104,7 +117,9 @@ const inputArgs = (file) => ['-protocol_whitelist', 'file', '-f', 'mov', '-i', f
 // Throws WebsiteVideoError (VIDEO_INVALID, VIDEO_TOO_LONG, VIDEO_TOO_SHORT,
 // VIDEO_TOO_SMALL, VIDEO_TOO_LARGE, VIDEO_TOOL_MISSING).
 // The limits default to the Home video's; maxHeight (none by default) also
-// keeps an upright video within that height.
+// keeps an upright video within that height. keepSound keeps the first
+// sound track (encoded again as AAC; a video without sound stays silent);
+// posterAt is the moment of the still picture, in seconds.
 export async function processWebsiteVideo(bytes, {
   ffmpegPath = process.env.FFMPEG_PATH || 'ffmpeg',
   ffprobePath = process.env.FFPROBE_PATH || 'ffprobe',
@@ -114,6 +129,8 @@ export async function processWebsiteVideo(bytes, {
   maxUploadBytes = WEBSITE_VIDEO_MAX_UPLOAD_BYTES,
   maxStoredBytes = WEBSITE_VIDEO_MAX_STORED_BYTES,
   maxHeight = null,
+  keepSound = false,
+  posterAt = 0,
   encodeTimeoutMs = ENCODE_TIMEOUT_MS,
 } = {}) {
   if (!looksLikeMp4(bytes)) {
@@ -159,21 +176,28 @@ export async function processWebsiteVideo(bytes, {
     const encoded = await run(ffmpegPath, [
       '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
       ...inputArgs(source),
-      '-map', '0:v:0', '-an', '-sn', '-dn',
+      '-map', '0:v:0',
+      ...(keepSound === true ? ['-map', '0:a:0?'] : ['-an']),
+      '-sn', '-dn',
       '-map_metadata', '-1', '-map_chapters', '-1',
       '-vf', maxHeight
         ? `scale=w='min(${WEBSITE_VIDEO_MAX_WIDTH},iw)':h='min(${maxHeight},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,format=yuv420p`
         : `scale='min(${WEBSITE_VIDEO_MAX_WIDTH},iw)':-2:flags=lanczos,format=yuv420p`,
       '-fpsmax', '30',
       '-c:v', 'libx264', '-preset', 'medium', '-crf', '26', '-profile:v', 'high',
+      ...(keepSound === true ? ['-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '48000'] : []),
       '-t', String(maxSeconds),
       '-movflags', '+faststart', '-f', 'mp4', output,
     ], { timeoutMs: encodeTimeoutMs, spawnProcess });
     if (encoded.code !== 0) {
       throw new WebsiteVideoError('VIDEO_INVALID', 'The file could not be read as a video.');
     }
+    // The still picture: the first moment, or posterAt seconds in (never
+    // past the last second of a short video).
+    const stillAt = Number.isFinite(posterAt) && posterAt > 0 ? Math.max(0, Math.min(posterAt, seconds - 1)) : 0;
     const pictured = await run(ffmpegPath, [
       '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
+      ...(stillAt > 0 ? ['-ss', String(stillAt)] : []),
       ...inputArgs(output),
       '-frames:v', '1', '-q:v', '4', '-map_metadata', '-1', '-f', 'image2', still,
     ], { timeoutMs: PROBE_TIMEOUT_MS, spawnProcess });
@@ -366,13 +390,20 @@ export function createWebsiteVideoStore({
   return {
     // Cleans and stores one upload. Returns { id, width, height, seconds,
     // bytes }. One video is processed at a time (VIDEO_BUSY otherwise).
-    async save(bytes) {
+    // profile: fixed settings of one kind of video chosen by the caller's
+    // own code (WEBSITE_REVIEW_VIDEO), laid over the store's limits; what
+    // may be stored stays within the store's own size limit.
+    async save(bytes, profile = {}) {
       if (busy) {
         throw new WebsiteVideoError('VIDEO_BUSY', 'Another video is being processed.');
       }
       busy = true;
       try {
-        const video = await processVideo(bytes, limits);
+        const video = await processVideo(bytes, {
+          ...limits,
+          ...profile,
+          ...(limits.maxStoredBytes ? { maxStoredBytes: limits.maxStoredBytes } : {}),
+        });
         await bucketIsReady();
         const id = newId();
         if (!isWebsiteVideoId(id)) {

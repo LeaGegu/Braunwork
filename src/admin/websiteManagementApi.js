@@ -205,8 +205,10 @@ export function videoFileProblem(file) {
 }
 
 // Sends the video file itself. Resolves to { id, width, height, seconds, bytes }.
-export async function uploadWebsiteVideo(request, file) {
-  const data = await readResponse(await request(`${websitePath}/videos`, {
+// kind 'review' is a video review of the Reviews section: the server keeps
+// its sound (every other video is stored without).
+export async function uploadWebsiteVideo(request, file, kind) {
+  const data = await readResponse(await request(`${websitePath}/videos${kind === 'review' ? '?kind=review' : ''}`, {
     method: 'POST',
     headers: { 'Content-Type': file.type },
     body: file,

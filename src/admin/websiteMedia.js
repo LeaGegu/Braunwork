@@ -68,7 +68,7 @@ export function useAdminPhotos(request) {
       .catch(() => setVideos((current) => ({ ...current, [videoId]: null })))
   }, [request])
   const videoUrlsOf = useCallback((videoId) => videos[videoId] || null, [videos])
-  const uploadVideo = useCallback((file) => uploadWebsiteVideo(request, file), [request])
+  const uploadVideo = useCallback((file, kind) => uploadWebsiteVideo(request, file, kind), [request])
 
   return useMemo(
     () => ({ urls, urlOf, ensure, upload, videos, videoUrlsOf, ensureVideo, uploadVideo }),

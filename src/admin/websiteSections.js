@@ -17,6 +17,9 @@
 //                  there are entries: see spotLimitsOf.
 //   highlight      a CSS selector in the public section, outlined in the
 //                  live picture for this part
+//   clips          the Photos list of uploaded videos with their words that
+//                  this part edits (the video reviews, W7); such a part has
+//                  no fields of the section's own document
 //
 // `listPhotos` pairs a list with a photo list entry by entry (tile 3 and
 // its photo), so each entry shows its own photo. `listMore` gives an entry
@@ -194,9 +197,17 @@ export const websiteSectionGuide = Object.freeze({
         highlight: '.bw-rev-head',
       },
       {
+        key: 'videos',
+        title: 'Video reviews',
+        where: 'Clients speaking on camera: the first cards of the row. A click plays the video full screen, with its sound.',
+        fields: [],
+        clips: 'reviews_videos',
+        highlight: '.bw-rev-row',
+      },
+      {
         key: 'reviews',
         title: 'Reviews',
-        where: 'The review cards. Visitors move through the row. The photo lies behind the whole section, darkened.',
+        where: 'The review cards, after the video reviews. Visitors move through the row. The photo lies behind the whole section, darkened.',
         fields: ['reviews'],
         photos: [{ field: 'reviews' }],
         highlight: '.bw-rev-row',
@@ -291,8 +302,9 @@ const entryPlaces = {
   services: { products: (n) => `.bw-tile-${n}` },
   materials: { categories: (n) => `.bw-spec > :nth-child(${n})`, swatches: (n) => `.bw-swatches > :nth-child(${n})` },
   process: { steps: (n) => `.bw-steps > :nth-child(${n})` },
-  // One row: the shown reviews first, then the shown mentions.
-  reviews: { mentions: (n) => `.bw-rev-row > :nth-child(${n} of .mn27)`, reviews: (n) => `.bw-rev-row > :nth-child(${n})` },
+  // One row: the video reviews first (figures), then the shown reviews,
+  // then the shown mentions.
+  reviews: { mentions: (n) => `.bw-rev-row > :nth-child(${n} of .mn27)`, reviews: (n) => `.bw-rev-row > :nth-child(${n} of blockquote:not(.mn27))` },
 }
 
 export function entryHighlight(section, fieldKey, index, items = []) {
@@ -321,6 +333,16 @@ const spotPlaces = {
 
 export function spotHighlight(field, index) {
   return spotPlaces[field]?.(index) ?? null
+}
+
+// Where one video review sits in the public section.
+export function clipHighlight(index) {
+  return `.bw-rev-row > :nth-child(${index + 1} of figure)`
+}
+
+// The part of a section that edits a list of video reviews, if any.
+export function clipsBlock(section, field) {
+  return sectionBlocks(section).find((block) => block.clips === field) ?? null
 }
 
 export const projectsSectionWhere = 'The “Projects” section: the projects an administrator has published, each with its own page.'

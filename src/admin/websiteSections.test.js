@@ -10,6 +10,8 @@ import {
   blockOfSpot,
   blockPhotoStrip,
   blockSpots,
+  clipHighlight,
+  clipsBlock,
   entryHighlight,
   entrySnippet,
   entryTitle,
@@ -151,7 +153,8 @@ test('the place of an entry counts only the entries visitors see', () => {
   // A hidden entry and a list without places of its own point at their part.
   assert.equal(entryHighlight('services', 'products', 1, items), '.bw-mosaic')
   assert.equal(entryHighlight('home', 'slides', 2, items), '.bw-hero')
-  assert.equal(entryHighlight('reviews', 'reviews', 3, items), '.bw-rev-row > :nth-child(3)')
+  // The written reviews come after the video reviews in the same row.
+  assert.equal(entryHighlight('reviews', 'reviews', 3, items), '.bw-rev-row > :nth-child(3 of blockquote:not(.mn27))')
   assert.equal(entryHighlight('reviews', 'mentions', 2, items), '.bw-rev-row > :nth-child(2 of .mn27)')
   assert.equal(spotHighlight('about', 3), '.bw-team-photo')
   assert.equal(spotHighlight('nothing', 0), null)
@@ -239,4 +242,25 @@ test('the further services have one photo spot per name; further pictures are no
   assert.deepEqual(sectionPhotoCounts('services', photos, () => true, { services_other: 4 }), { photos: 10, sample: 8, empty: 0, video: false })
   assert.deepEqual(sectionPhotoCounts('services', photos, () => true), { photos: 14, sample: 12, empty: 0, video: false })
   assert.deepEqual(sectionPhotoCounts('materials', { materials_more_2: [{ image: id }] }, () => true), { photos: 6, sample: 6, empty: 0, video: false })
+})
+
+test('W7: the Reviews tab has a part for the video reviews, between the heading and the written reviews', () => {
+  assert.deepEqual(sectionBlocks('reviews').map((block) => block.key), ['opening', 'videos', 'reviews', 'mentions'])
+  const block = clipsBlock('reviews', 'reviews_videos')
+  assert.deepEqual([block.key, block.title, block.fields.length, block.highlight], ['videos', 'Video reviews', 0, '.bw-rev-row'])
+  assert.equal(clipsBlock('reviews', 'reviews'), null)
+  assert.equal(clipsBlock('home', 'reviews_videos'), null)
+  // Every list a part edits this way is a Photos list of that section.
+  for (const section of websiteSectionTabs) {
+    for (const part of sectionBlocks(section).filter((entry) => entry.clips)) {
+      assert.equal(websiteSectionPhotoFields[section].includes(part.clips), true, part.clips)
+      assert.deepEqual(websitePageSpecs.photos.fields[part.clips].slice(0, 3), ['o', 0, 6])
+    }
+  }
+  assert.equal(clipHighlight(0), '.bw-rev-row > :nth-child(1 of figure)')
+  assert.equal(clipHighlight(2), '.bw-rev-row > :nth-child(3 of figure)')
+  // Video reviews are not photo spots: the counts of the section are unchanged.
+  assert.equal(spotCount('reviews_videos'), 0)
+  const counts = sectionPhotoCounts('reviews', { reviews: [{ image: '', alt: '', focus: 'center' }], reviews_videos: [{ video: 'x', name: 'A', detail: '', quote: '' }] }, () => true)
+  assert.deepEqual(counts, { photos: 1, sample: 1, empty: 0, video: false })
 })

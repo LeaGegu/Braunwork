@@ -345,6 +345,22 @@ const pageDefinitions = {
       },
       ...groupPhotoLists(),
       ...otherMoreLists(),
+      {
+        // W7 (2026-12-28). `clips` marks the list: every entry is an
+        // uploaded video with its words, and an entry without a video is
+        // not stored.
+        key: 'reviews_videos',
+        label: 'Reviews: video reviews',
+        item: 'Video review',
+        clips: true,
+        help: 'Clients speaking on camera. They are the first cards in the row of reviews; a click plays the video full screen, with its sound.',
+        fields: [
+          { key: 'video', label: 'Video', media: 'video' },
+          { key: 'name', label: 'Name', help: 'Who speaks in the video, as the name should read on the website.' },
+          { key: 'detail', label: 'Line under the name', help: 'For example what they do, or the project. May be left empty.' },
+          { key: 'quote', label: 'One line said in the video', help: 'Word for word as it is said in the video, without quotation marks. May be left empty.' },
+        ],
+      },
     ],
   },
 }
@@ -398,6 +414,8 @@ function describeField(field, rule) {
   }
   const hint = field.more
     ? `Up to ${maxItems}${field.startAt === 1 ? '' : ' more'}.`
+    : field.clips
+      ? `Up to ${maxItems}.`
     : fixed
       ? `Always ${plural(minItems, 'entry').replace('entrys', 'entries')}.`
       : `${minItems} to ${maxItems} entries.`
@@ -486,7 +504,7 @@ export const websiteSectionPhotoFields = Object.freeze({
   services: Object.freeze(['services', ...moreFieldsOf('services'), 'services_other', ...otherMoreFields]),
   materials: Object.freeze(['materials', ...moreFieldsOf('materials'), ...groupFields]),
   process: Object.freeze(['process_video', 'process']),
-  reviews: Object.freeze(['reviews']),
+  reviews: Object.freeze(['reviews', 'reviews_videos']),
   contact: Object.freeze(['contact']),
 })
 
@@ -647,7 +665,12 @@ export function isDecorativeSpot(field, index) {
 
 // The video spot (its entry has a video field).
 export function isVideoList(field) {
-  return field.input === 'list' && field.fields.some((sub) => sub.input === 'video')
+  return field.input === 'list' && !field.clips && field.fields.some((sub) => sub.input === 'video')
+}
+
+// The video reviews (W7): a list of uploaded videos, each with its words.
+export function isClipList(field) {
+  return field.input === 'list' && field.clips === true
 }
 
 function emptyPhotoSpot(field) {
@@ -691,7 +714,10 @@ function fieldToContent(field, value) {
   if (field.input === 'places') return Array.from({ length: field.count }, (_, index) => String(value?.[index] ?? '').replace(/\s*\r?\n\s*/g, ' ').trim())
   if (field.input === 'list') {
     // A list of further pictures holds uploaded pictures only.
-    const items = field.more ? (value ?? []).filter((item) => item.image !== '') : value ?? []
+    // So does a list of video reviews: uploaded videos only.
+    const items = field.more
+      ? (value ?? []).filter((item) => item.image !== '')
+      : field.clips ? (value ?? []).filter((item) => item.video !== '') : value ?? []
     return items.map((item) => {
       const entry = Object.fromEntries(field.fields.map((sub) => [sub.key, fieldToContent(sub, item[sub.key])]))
       // A photo spot without an uploaded photo carries nothing else, and
@@ -777,6 +803,8 @@ function collectFieldErrors(field, value, path, errors) {
     if (value.length < field.minItems || value.length > field.maxItems) {
       errors[path] = field.more
         ? `At most ${field.maxItems}${field.startAt === 1 ? '' : ' more'} pictures fit here. Remove one.`
+        : field.clips
+          ? `At most ${field.maxItems} video reviews fit here. Remove one.`
         : field.fixed
           ? `This list needs exactly ${field.minItems} entries.`
           : `This list needs ${field.minItems} to ${field.maxItems} entries.`
@@ -856,6 +884,9 @@ export function summarizeWebsiteValue(field, value) {
       const item = value[0]
       return item?.video ? `Uploaded video${item.alt ? ` (${item.alt})` : ''}` : 'No video'
     }
+    if (isClipList(field)) {
+      return value.map((item) => String(item?.name ?? '')).join(' · ')
+    }
     if (field.key === 'highlights') {
       return value.map((item) => `${item?.kind === 'service' ? 'Service tile' : 'Project'} ${item?.ref ?? ''}`.trim()).join(' · ')
     }
@@ -929,6 +960,7 @@ function laterFieldWords(key, value) {
   if (key === 'home_video') return 'the Home background video'
   if (key === 'process_video') return 'the Process background video'
   if (key === 'about_team_more') return 'the further team pictures'
+  if (key === 'reviews_videos') return 'the video reviews'
   if (/^(services|materials)_more_/.test(key)) return 'the further pictures of a service or material'
   if (key === 'services_other') return 'the photo of a further service'
   return 'a newer part of this section'

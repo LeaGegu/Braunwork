@@ -5,11 +5,16 @@ import { useEffect, useRef } from 'react'
 // is shown whole, upright or wide. Closing stops it. The same dark room as
 // the photo viewer.
 //
+// A video review (W7) uses the same room with `sound`: it is someone
+// speaking, so it plays with its sound, which the visitor asked for by
+// opening it. `kind` is the small word in the top bar, `what` how the
+// player is named for screen readers.
+//
 // film:    { src, poster } (src undefined while the admin preview loads it,
 //          null when it could not be loaded)
 // open:    true while the viewer is open
 // onClose: the visitor closed it
-function FilmViewer({ className = '', film, label, onClose, open, title }) {
+function FilmViewer({ className = '', film, kind = 'Film', label, onClose, open, sound = false, title, what = 'the film' }) {
   const viewer = useRef(null)
   const player = useRef(null)
   const isOpen = Boolean(open && film)
@@ -35,11 +40,11 @@ function FilmViewer({ className = '', film, label, onClose, open, title }) {
   useEffect(() => {
     const video = player.current
     if (!isOpen || !video || !src) return undefined
-    video.muted = true
+    video.muted = !sound
     const started = video.play()
     if (started && typeof started.catch === 'function') started.catch(() => {})
     return () => video.pause()
-  }, [isOpen, src])
+  }, [isOpen, sound, src])
 
   // A click on the dark room around the film closes the viewer.
   const onViewerClick = (event) => {
@@ -62,7 +67,7 @@ function FilmViewer({ className = '', film, label, onClose, open, title }) {
       {isOpen && (
         <>
           <div className="tb19 bar">
-            <span className="ct19">Film</span>
+            <span className="ct19">{kind}</span>
             <span className="nm19">{title}</span>
             <button autoFocus className="cl19" onClick={onClose} style={{ marginLeft: 'auto' }} type="button">
               Close <span aria-hidden="true">✕</span>
@@ -73,11 +78,11 @@ function FilmViewer({ className = '', film, label, onClose, open, title }) {
               <div className="fr19 pic">
                 {src ? (
                   <video
-                    aria-label={`${title}: the film`}
+                    aria-label={`${title}: ${what}`}
                     controls
                     controlsList="nodownload noremoteplayback"
                     disablePictureInPicture
-                    muted
+                    muted={!sound}
                     playsInline
                     poster={film.poster || undefined}
                     preload="auto"
@@ -85,9 +90,9 @@ function FilmViewer({ className = '', film, label, onClose, open, title }) {
                     src={src}
                   />
                 ) : src === null ? (
-                  <span className="bw-pf-wait" role="alert">The film could not be loaded.</span>
+                  <span className="bw-pf-wait" role="alert">{sound ? 'The video could not be loaded.' : 'The film could not be loaded.'}</span>
                 ) : (
-                  <span className="bw-pf-wait" role="status">Loading the film…</span>
+                  <span className="bw-pf-wait" role="status">{sound ? 'Loading the video…' : 'Loading the film…'}</span>
                 )}
               </div>
             </figure>

@@ -896,8 +896,8 @@ function createVideoStore({ saveError, readError, stored = { [videoId]: mp4Bytes
   return {
     videoCalls,
     videoStore: {
-      async save(bytes) {
-        videoCalls.push(['save', bytes.length]);
+      async save(bytes, profile) {
+        videoCalls.push(profile === undefined ? ['save', bytes.length] : ['save', bytes.length, profile]);
         if (saveError) throw saveError;
         return { id: videoId, width: 1600, height: 900, seconds: 13.9, bytes: 3830921 };
       },
@@ -1025,6 +1025,43 @@ test('video upload: what the video store refuses is explained in plain words; ot
       assert.equal((await fetch(`${url}/videos/${videoId}`, { headers: auth })).status, 503);
     },
   });
+});
+
+test('video upload: a video review (?kind=review) is stored with its sound, by the fixed review profile; any other kind is refused', async () => {
+  const { videoStore, videoCalls } = createVideoStore();
+  const send = (url, query) => fetch(`${url}/videos${query}`, { method: 'POST', headers: { ...auth, 'Content-Type': 'video/mp4' }, body: mp4Bytes });
+  await withServer({
+    routerOptions: { videoStore },
+    run: async (url, { calls }) => {
+      const response = await send(url, '?kind=review');
+      assert.equal(response.status, 201);
+      assert.equal((await response.json()).data.id, videoId);
+      // Nothing of the profile can be sent along.
+      assert.equal((await send(url, '?kind=review&keepSound=false&maxSeconds=9999&maxStoredBytes=1')).status, 201);
+      assert.deepEqual(videoCalls, [
+        ['save', mp4Bytes.length, { keepSound: true, maxSeconds: 90, maxHeight: 1280, posterAt: 2 }],
+        ['save', mp4Bytes.length, { keepSound: true, maxSeconds: 90, maxHeight: 1280, posterAt: 2 }],
+      ]);
+      for (const query of ['?kind=', '?kind=background', '?kind=REVIEW', '?kind=review&kind=review']) {
+        const refused = await send(url, query);
+        assert.equal(refused.status, 400, query);
+        assert.match((await refused.json()).message, /Unknown kind of video/);
+      }
+      assert.equal(videoCalls.length, 2);
+      assert.deepEqual(calls, []); // no database call
+    },
+  });
+  for (const [code, pattern] of [['VIDEO_TOO_LONG', /up to 90 seconds/], ['VIDEO_TOO_LARGE', /shorter video review/], ['VIDEO_TOO_SMALL', /at least 640 pixels wide/]]) {
+    const refusing = createVideoStore({ saveError: await videoError(code) });
+    await withServer({
+      routerOptions: { videoStore: refusing.videoStore },
+      run: async (url) => {
+        const response = await send(url, '?kind=review');
+        assert.equal(response.status, 400, code);
+        assert.match((await response.json()).message, pattern);
+      },
+    });
+  }
 });
 
 test('video upload: a person can only send so many in a short time', async () => {

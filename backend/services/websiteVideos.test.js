@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import test from 'node:test';
 import {
-  WEBSITE_VIDEO_BUCKET, WEBSITE_VIDEO_MAX_SECONDS, WEBSITE_VIDEO_MAX_UPLOAD_BYTES, WebsiteVideoError,
+  WEBSITE_REVIEW_VIDEO, WEBSITE_VIDEO_BUCKET, WEBSITE_VIDEO_MAX_SECONDS, WEBSITE_VIDEO_MAX_UPLOAD_BYTES, WebsiteVideoError,
   createWebsiteVideoStore, isWebsiteVideoId, looksLikeMp4, processWebsiteVideo, sendMediaBytes, videoIdsOf,
 } from './websiteVideos.js';
 
@@ -146,6 +146,73 @@ test('processing with the real ffmpeg: a clip comes out as a clean, silent MP4 w
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test('processing a video review: the sound stays (encoded again), nothing else does, and the still picture is taken two seconds in', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-video-test-'));
+  try {
+    assert.deepEqual(WEBSITE_REVIEW_VIDEO, { keepSound: true, maxSeconds: 90, maxHeight: 1280, posterAt: 2 });
+    const script = (seconds) => [{ stdout: facts(720, 1280, seconds) }, { write: mp4(7) }, { write: jpeg(9) }, { stdout: facts(720, 1280, seconds) }];
+    const tools = fakeTools(script(61.4));
+    await processWebsiteVideo(mp4(), { ...tools, tempRoot: root, ...WEBSITE_REVIEW_VIDEO });
+    const encode = tools.calls[1].args;
+    assert.equal(encode.includes('-an'), false);
+    for (const flag of ['-sn', '-dn', '-nostdin']) assert.ok(encode.includes(flag), flag);
+    const maps = encode.flatMap((arg, at) => (arg === '-map' ? [encode[at + 1]] : []));
+    assert.deepEqual(maps, ['0:v:0', '0:a:0?']);
+    assert.deepEqual(encode.slice(encode.indexOf('-c:a'), encode.indexOf('-c:a') + 8), ['-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '48000']);
+    assert.deepEqual(encode.slice(encode.indexOf('-map_metadata'), encode.indexOf('-map_metadata') + 4), ['-map_metadata', '-1', '-map_chapters', '-1']);
+    assert.equal(encode[encode.indexOf('-t') + 1], '90');
+    assert.match(encode[encode.indexOf('-vf') + 1], /min\(1280,ih\)/);
+    const still = tools.calls[2].args;
+    assert.deepEqual(still.slice(still.indexOf('-ss'), still.indexOf('-ss') + 2), ['-ss', '2']);
+    assert.ok(still.indexOf('-ss') < still.indexOf('-i'));
+    // A very short one: never past its last second.
+    const short = fakeTools(script(2.5));
+    await processWebsiteVideo(mp4(), { ...short, tempRoot: root, ...WEBSITE_REVIEW_VIDEO });
+    assert.equal(short.calls[2].args[short.calls[2].args.indexOf('-ss') + 1], '1.5');
+    // Longer than a background loop is fine; longer than 90 seconds is not.
+    assert.equal(await codeOf(processWebsiteVideo(mp4(), { ...fakeTools([{ stdout: facts(720, 1280, 91) }]), tempRoot: root, ...WEBSITE_REVIEW_VIDEO })), 'VIDEO_TOO_LONG');
+    // A background video (no profile) is still silent, with its first moment as the picture.
+    const plain = fakeTools(script(12));
+    await processWebsiteVideo(mp4(), { ...plain, tempRoot: root });
+    assert.ok(plain.calls[1].args.includes('-an') && !plain.calls[1].args.includes('-c:a') && !plain.calls[2].args.includes('-ss'));
+    assert.deepEqual(tempFolders(root), []);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('processing a video review with the real ffmpeg: picture and sound come out encoded again, without details; a background video of the same file is silent', { skip: hasFfmpeg ? false : 'ffmpeg is not installed here' }, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-video-test-'));
+  try {
+    // A made-up clip with a tone as its sound and a title in its details.
+    const spoken = path.join(root, 'spoken.mp4');
+    const made = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
+      '-f', 'lavfi', '-i', 'testsrc2=size=720x1280:rate=24:duration=4', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-metadata', 'title=Private title', '-metadata', 'location=+14.5995+120.9842/', '-shortest', spoken], { windowsHide: true });
+    assert.equal(made.status, 0);
+    const streamsOf = (data) => {
+      const out = path.join(root, 'check.mp4');
+      fs.writeFileSync(out, data);
+      const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,channels,sample_rate:format_tags', '-of', 'json', out], { windowsHide: true, encoding: 'utf8' });
+      fs.rmSync(out);
+      return JSON.parse(probe.stdout);
+    };
+    const review = await processWebsiteVideo(fs.readFileSync(spoken), { tempRoot: root, ...WEBSITE_REVIEW_VIDEO });
+    assert.deepEqual({ width: review.width, height: review.height }, { width: 720, height: 1280 });
+    assert.deepEqual([review.poster[0], review.poster[1]], [0xff, 0xd8]);
+    const info = streamsOf(review.data);
+    assert.deepEqual(info.streams.map((s) => [s.codec_type, s.codec_name]), [['video', 'h264'], ['audio', 'aac']]);
+    assert.deepEqual([info.streams[1].channels, info.streams[1].sample_rate], [2, '48000']);
+    for (const tag of Object.keys(info.format?.tags ?? {})) assert.match(tag, /^(major_brand|minor_version|compatible_brands|encoder)$/);
+    // The same file as a background video: no sound.
+    const silent = await processWebsiteVideo(fs.readFileSync(spoken), { tempRoot: root });
+    assert.deepEqual(streamsOf(silent.data).streams.map((s) => s.codec_type), ['video']);
+    // A video review without any sound is accepted and stays silent.
+    const quiet = await processWebsiteVideo(fs.readFileSync(sample), { tempRoot: root, ...WEBSITE_REVIEW_VIDEO });
+    assert.deepEqual(streamsOf(quiet.data).streams.map((s) => s.codec_type), ['video']);
+    fs.rmSync(spoken);
+    assert.deepEqual(tempFolders(root), []);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 // A stand-in for Supabase Storage.
 function fakeStorage({ bucket = null, failUpload = false, failDownload = false, files = new Map() } = {}) {
   const calls = [];
@@ -232,6 +299,23 @@ test('store: a public bucket is refused; Storage trouble and unexpected files ar
   assert.equal(await codeOf(reader.read(idA)), 'VIDEO_STORAGE');
   assert.equal(await codeOf(reader.readPoster(idA)), 'VIDEO_STORAGE');
   assert.throws(() => createWebsiteVideoStore({}), /storage client is required/);
+});
+
+test('store: a profile (a video review) is laid over the store\u2019s limits, but never over its size limit', async () => {
+  const seen = [];
+  const process = async (bytes, options) => { seen.push(options); return cleaned; };
+  const store = createWebsiteVideoStore({ storageClient: fakeStorage(), newId: () => idA, process });
+  await store.save(mp4());
+  await store.save(mp4(), WEBSITE_REVIEW_VIDEO);
+  assert.deepEqual(seen, [{}, { ...WEBSITE_REVIEW_VIDEO }]);
+  const limited = [];
+  const films = createWebsiteVideoStore({
+    storageClient: fakeStorage(), newId: () => idB, limits: { maxSeconds: 120, maxStoredBytes: 40 },
+    process: async (bytes, options) => { limited.push(options); return cleaned; },
+  });
+  await films.save(mp4());
+  await films.save(mp4(), { keepSound: true, maxSeconds: 90, maxStoredBytes: 999 });
+  assert.deepEqual(limited, [{ maxSeconds: 120, maxStoredBytes: 40 }, { keepSound: true, maxSeconds: 90, maxStoredBytes: 40 }]);
 });
 
 test('store: one video at a time; what the cleaning refuses is passed on and nothing is stored', async () => {
