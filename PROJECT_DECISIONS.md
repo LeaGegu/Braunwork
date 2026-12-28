@@ -1667,3 +1667,22 @@ Code's, except where the owner is quoted.
 - **Commit and push (owner):** asked after the six were featured, the
   owner answered "yes, commit to arvin and push it" (about 23:20 PHT);
   both were done.
+
+## Reviews section: decisions of 2026-12-28
+
+- **Which point (owner):** of the seven open points of the public-site
+  review, "go for 4 please for now" (the reviews section).
+- **Background (owner, from four proposals; A was Claude Code's
+  recommendation):** "yes, use the living room": the living room of
+  Two Roxas Triangle Residence. A home like the homes the reviews are
+  about, calm and dark so every review reads cleanly, and not a kitchen
+  because Contact already shows one.
+- **Order (proposed by Claude Code, approved by the owner: "publish the
+  new order"):** the three longer reviews first, "Sooo good!✨" kept and
+  moved last, the notable mention last as before.
+- **Not changed (Claude Code's choices, told to the owner):** no review
+  is reworded, also where a client spells the name differently; hiding
+  a review and the showing of full client names stay the owner's and
+  the company's decisions.
+- **The photo's description (Claude Code):** "A living room with a sofa,
+  a media wall and sheer curtains"; it names no client or place.

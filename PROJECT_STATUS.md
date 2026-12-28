@@ -6939,7 +6939,71 @@ the website, none on).
   (nothing is deployed). Never give or take a star without the owner
   asking.
 
+## Reviews section: a real project photo behind the reviews and a new order (2026-12-28) — PUBLISHED through the page at the owner's request (18:45 PHT); no code changed
+
+Point 4 of the public-site review of 2026-12-27 ("the reviews section is
+the weakest part"). The owner: "go for 4 please for now", then, after a
+look at the proposals, "yes, use the living room and publish the new
+order".
+
+- **Before:** the background was the stock living room marked
+  "Sample"; the four reviews stood in the order they were entered, with
+  "Sooo good!✨" among the first three cards.
+- **Proposals (pictures only, nothing changed):** a local page outside
+  the repository,
+  `Documents\Braunwork asset review\reviews-section\index.html`: the
+  section as it was and with four backgrounds from published projects
+  (A the living room of Two Roxas Triangle Residence, B the dark kitchen
+  of Ayala Alabang Kitchen, C the kitchen of Three Salcedo Place
+  Residence, D the office pantry of Central Azucarera de Bais), each on a
+  computer screen and on a phone, made in a headless browser that
+  changed the page in its own memory only. Claude Code recommended A;
+  the owner chose it.
+- **Published (in a separate Edge window the owner signed in to; Claude
+  Code never saw the password or the session; the tab was never
+  reloaded; no file in `backend/` was touched meanwhile):** nothing was
+  waiting to be published beforehand. Reviews → Reviews: review 2 moved
+  to the front and review 4 to second place with the page's "Earlier"
+  button, so the order is now "I'm so happy with the FEEL, MOOD, and
+  TONE…", "Seeing all the details finally come together…", "I saw your
+  work…", "Sooo good!✨"; the notable mention stays last. Section photo:
+  the company's file of that living room (1500 × 1500, the upload copy
+  in `Documents\Braunwork website uploads\2026-12-28 reviews`, the
+  original untouched), description "A living room with a sofa, a media
+  wall and sheer curtains" (the page requires one for this spot; the
+  public page shows the photo as decoration), part to keep in view:
+  centre. Saved as drafts (the public website unchanged), both previews
+  looked at, then **"Reviews text" published at 18:45:27 PHT and
+  "Photos" at 18:45:36 PHT** ("Goes live: Reviews.").
+- **Checked afterwards without a login:** only `reviews.reviews` and
+  `photos.reviews` differ from before; the four reviews are word for
+  word the same, only reordered; every other document is unchanged; the
+  new photo answers 200 as WebP. The public section looked at on a
+  computer screen (1440 px) and a phone (390 px): the living room behind
+  the cards, no "Sample" label, the three longer reviews first, nothing
+  wider than the screen. The earlier sample photo is a file of the code
+  and is still the fallback when no photo is published.
+- **A slip on the way:** the first save was refused by the page because
+  this photo spot needs a description; nothing had been saved. The
+  description was added and the save passed.
+- **Left as they are:** no review is reworded (two spell the name
+  "brownworks" and "brownwork": the clients' own words); full client
+  names still show (whether each client agreed is the company's to
+  confirm); "Sooo good!✨" is kept, last of the four.
+- Afterwards: signed out through the page, the window closed, its
+  temporary profile deleted. "Public" means this PC's development site
+  (nothing is deployed). **Never remove or replace this photo, and never
+  reorder, hide, add or reword a review, without the owner asking.**
+- **Still open from that review:** the first screen (1), real numbers
+  (5), the Contact section (6), wording (7), questions and answers (8),
+  link previews (9, with going live).
+
 ## Next steps
+
+- **2026-12-28:** the Reviews section has a real project photo behind
+  it and the reviews in a new order, published through the page at the
+  owner's request (18:45 PHT); no code changed (see "Reviews section: a
+  real project photo behind the reviews and a new order").
 
 - **2026-12-27 (late night):** the "Website order" page is replaced by a
   star beside each project (at most six featured, shown first on the

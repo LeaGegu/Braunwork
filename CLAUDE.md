@@ -3021,9 +3021,17 @@ concepts in `docs/design-concepts/`).
   page's ground (`--bg`) so nothing steps where they meet. The owner first
   liked the sunlit wood floor from the kickoff video behind the reviews,
   then decided (2026-12-23, 18:01 PHT) to keep the photo the spot shows
-  now, the sample living room: nothing was uploaded. It is still a labelled
-  sample to replace before launch; any other picture goes in through the
-  Reviews photo spot, never into the code.
+  now, the sample living room: nothing was uploaded. **Since 2026-12-28
+  (18:45 PHT) the spot shows the living room of Two Roxas Triangle
+  Residence**, chosen by the owner from four proposals and published
+  through Website Management together with a new order of the four
+  reviews (the three longer ones first, "Sooo good!✨" last; no review
+  reworded); upload copy in `Documents\Braunwork website
+  uploads\2026-12-28 reviews`. **Never remove or replace it, and never
+  reorder, hide, add or reword a review, without the owner asking.** Any
+  other picture goes in through the Reviews photo spot, never into the
+  code. Details: `PROJECT_STATUS.md`, "Reviews section: a real project
+  photo behind the reviews and a new order".
 - The tab icon (`public/favicon.png`, `public/apple-touch-icon.png`) is
   the two arches cut from the real logo file, colours unchanged; a cut,
   not an official icon, so it needs the company's approval too.
@@ -3149,7 +3157,8 @@ only for work that is implemented and verified.
    Services and Materials since 2026-12-24 (company pictures; the
    clients' agreement and the material names not confirmed) and the
    About page's top picture and the Contact background since
-   2026-12-25 (a Joie picture and a service kitchen); the
+   2026-12-25 (a Joie picture and a service kitchen) and the Reviews
+   background since 2026-12-28 (a published project's living room); the
    Portfolio has one real project since 2026-12-15 (since 2026-12-25
    the company's original photos, the client's agreement not confirmed);
    `src/data/projects.js` is empty. The Home video (since 2026-12-24
