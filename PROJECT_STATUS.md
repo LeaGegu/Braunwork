@@ -7246,6 +7246,137 @@ to arvin and push it") the same night (`1b613d0`). The hidden
 mention, the studio line and the one-line fix came after that push
 (`3eea6a0`, pushed), the new Reviews background after that.
 
+## Before and After folder: six Build Journey drafts (2026-12-29) — two on published projects and four new projects, all SAVED AS DRAFTS through the page at the owner's request; nothing published; no code or database change
+
+**The request.** The owner added a folder "Before and After" to the
+company folder on this PC (five numbered folders: six promotional
+videos and four photos) and asked for pictures taken from them in
+Projects and the Build Journey: watch every video first, compare with
+the published projects second, add only what is missing, never upload
+the videos themselves, no duplicate project or photo, no invented
+name or detail, and "Do not publish or deploy anything."
+
+**What was looked at.** All six videos from start to end (one frame a
+second, then finer frames around the useful moments); all 54
+published projects with their 214 photos (fetched without a login);
+the company's own photo folders for originals of the same rooms. Five
+videos are 720 px, one is 1080 px, and all carry text, frames or a
+logo over the picture, so a video frame is used only where no photo
+exists.
+
+**Per folder.**
+
+| Folder | Source | Project | Result |
+| --- | --- | --- | --- |
+| 1 | 1 video (0:37), 4 photos | "Mandaluyong Residence" (certain: the video's finished shot is the published photo) | Draft saved: Build Journey only. Three of the folder's installation photos added; the published photo reused. No video frame used. |
+| 2, 0:31–0:54 | 1 video (1:00) | "White Coat Manila, Makati" (certain: both published photos appear in the video) | Draft saved: Build Journey and one more gallery picture. Three frames added (0:34, 0:42, 0:52); the published rail-wall photo reused. |
+| 2, 0:00–0:29 and 5, video 1 | 2 videos | A tailoring shop in Makati City; not on the website (the published "Suit It Up, Molito" is a different shop) | New project "Suit It Up, Makati", draft: 5 pictures from the videos, Build Journey. |
+| 3 | 1 video (0:42) | A main kitchen in Mandaluyong City; not on the website (a different room from Mandaluyong Residence) | New project "Mandaluyong Main Kitchen", draft: 2 of the company's own photos and 3 video frames, Build Journey. |
+| 4 | 1 video (0:40) | A home in Antipolo, Rizal; not on the website | New project "Antipolo Residence", draft: 4 pictures from the video, Build Journey. |
+| 5, video 2 | 1 video (0:41) | A home in Quezon City; not on the website | New project "Quezon City Media Cabinet and Vanity", draft: 4 pictures from the video, Build Journey. |
+
+**The two drafts (2026-12-29, 01:38–01:46 PHT; the owner's "yes, open
+the window and save both as drafts"; a separate Edge window the owner
+signed in to, signed out and closed afterwards).**
+
+- **Mandaluyong Residence, draft saved 01:41:06 PHT.** Bare shell =
+  the cabinet carcasses in place (folder photo, the logo strip at its
+  lower edge cut off, 1080 × 870); Build-out = the appliances being
+  fitted (1080 × 870); Turnover and After = the published photo
+  (1500 px, unchanged, not uploaded again); Before = the wide
+  installation photo (1080 × 900). Descriptions: "Cabinet carcasses in
+  place, before doors and fronts.", "Appliances being fitted into the
+  base units.", the standard Turnover sentence, "The same kitchen
+  during installation and finished." The gallery stays the one
+  published photo. The folder's fourth photo (a title card) is not
+  used.
+- **White Coat Manila, Makati, draft saved 01:45:32 PHT.** Bare shell
+  and Before = the bare steel wall (video 0:34; a faint overlay letter
+  removed, 892 × 908 after enlarging: the softest picture of the set);
+  Build-out = the published rail-wall photo (it moves from the gallery
+  into the journey, as every Build-out photo does); Turnover and After
+  = the stocked racks (0:52, 1328 × 1328); one more gallery picture,
+  the shelves and counter in use (0:42, 992 × 1360). Descriptions:
+  "The bare wall before the display racks.", "Display rails installed
+  along the wall.", the standard Turnover sentence, "The same wall
+  before the racks and with the shop stocked." The cover stays the
+  published counter photo.
+- **Checked:** each Preview at desktop width and at a 390 px phone
+  width (four entries, every picture loads, the Before / After line
+  works, no sideways overflow; screenshots looked at); both pages show
+  "Published · changes not published yet"; without a login both
+  project pages are byte for byte what they were, the list still has
+  the same 54 projects in the same order, and only Matcha Mama has a
+  journey; the ten source files are unchanged.
+- **Not done on purpose:** no publish, no video upload, no code, SQL
+  or setting. No tests were run (no code
+  changed).
+
+**The four new projects (2026-12-29, 02:04–02:09 PHT; the owner's
+"yes, make the four new projects as drafts"; a separate Edge window
+the owner signed in to, signed out and closed afterwards).** Each is a
+new project record (Completed, no dates, the internal name equal to
+the public title, no client name) with its pictures uploaded one by
+one and a Website draft saved with "Save draft"; Publish was never
+pressed. Frames of the 720 px videos were enlarged to twice their size
+on copies (the 1080 px video's frames are at their own size); the
+first picture of each is the cover, the Turnover and the After; the
+standard Turnover sentence is kept.
+
+- **"Suit It Up, Makati"** (Office / Store Installation, Makati City;
+  draft saved 02:04:40 PHT). 1 the display wall with the suit racks
+  (folder 2 video, 0:24; cover, Turnover, After); 2 the counter (0:18,
+  the word "After" over the picture removed); 3 the fitting rooms
+  (0:28); 4 the curved walls in bare boards (folder 5 video 1, 0:13;
+  Bare shell and Before); 5 the lit shelves and base cabinets
+  installed (folder 2 video, 0:12; Build-out). Gallery: 1 to 3.
+- **"Mandaluyong Main Kitchen"** (Modular Cabinetry, Mandaluyong City;
+  draft saved 02:05:44 PHT). 1 the corner with the sink (the company's
+  own photo, 1500 px, unchanged; cover, Turnover, After); 2 the range
+  side (video 0:25, the word "After" removed); 3 the drawers (the
+  company's own photo, unchanged); 4 the kitchen with its old cabinets
+  (0:06; Bare shell and Before; 540 × 670, the softest picture of the
+  four sets, and it shows the household's dishes on the counter); 5
+  the new cabinets going in (0:13; Build-out). The third company photo
+  of this kitchen (a refrigerator with personal magnets) is not used.
+- **"Antipolo Residence"** (Modular Cabinetry, Antipolo, Rizal; draft
+  saved 02:06:45 PHT, one description reworded and saved again at
+  02:09:12). 1 the entertainment-room wall unit (video 0:14; cover,
+  Turnover, After); 2 the TV cabinet of the master bedroom (0:24); 3
+  the bare wall (0:05; Bare shell and Before); 4 the first cabinet
+  carcass (0:09; Build-out; 792 × 440, small and soft, the only
+  installation moment without a worker in view).
+- **"Quezon City Media Cabinet and Vanity"** (Modular Cabinetry,
+  Quezon City; draft saved 02:07:42 PHT). 1 the media cabinet (folder
+  5 video 2, 0:10; cover, Turnover, After); 2 a bathroom vanity
+  (0:24); 3 the living-room wall taped out for the cabinet (0:06; Bare
+  shell and Before); 4 a bathroom mirror cabinet being fitted (0:20;
+  Build-out).
+- **Left out on purpose:** every frame with workers in view, a vanity
+  with toiletries, a cabinet detail that shows a safe, collage and
+  title frames.
+- **Checked:** each Preview at desktop width and at a 390 px phone
+  width (four entries, every picture loads, no sideways overflow;
+  the desktop screenshots looked at); each page shows "Draft · not
+  published"; without a login the list is the same 54 projects in the
+  same order after every save, none of the four new addresses
+  answers (404), the two earlier drafts' pages are unchanged and only
+  Matcha Mama has a journey; the ten source files are unchanged; the
+  test window signed out and closed.
+- **Known limits:** the Build Journey frame is wide, so an upright
+  picture shows its middle band there (whole in the gallery and full
+  screen); most pictures are video frames, softer than photos.
+
+**Open for the owner.** (1) Publish any of the six drafts or not; the
+newest published one would replace Matcha Mama in the home page's
+Build Journey section. (2) The four new names are placeholders ("Suit
+It Up, Makati" names a client's business). (3) As for every published
+picture: the clients' agreement.
+
+**Files outside the repository.** Upload copies:
+`Documents\Braunwork website uploads\2026-12-29 before-after`.
+Review page: `Documents\Braunwork asset review\before-after\index.html`.
+
 ## Next steps
 
 - **2026-12-28:** the Reviews section has a real project photo behind

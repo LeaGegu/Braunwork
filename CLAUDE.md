@@ -3055,6 +3055,54 @@ Details: `PROJECT_STATUS.md`, "Video reviews (W7)"; decisions:
   new stills (two carry overlay text, one shows the speaker) are
   unused.
 
+## Before and After folder (2026-12-29): Build Journeys from the company's videos — two SAVED AS DRAFTS on published projects (01:41 and 01:45 PHT) and four NEW projects SAVED AS DRAFTS (02:04–02:09 PHT), all through the page at the owner's request; NOTHING published; no code or database change
+
+Details: `PROJECT_STATUS.md`, "Before and After folder: six Build
+Journey drafts"; decisions: `PROJECT_DECISIONS.md`, "Before and After
+folder: decisions of 2026-12-29".
+
+- **The owner's brief:** the folder `Downloads\Braunwork\Before and
+  After` (five numbered folders, six videos and four photos; READ
+  ONLY like the rest of that folder) is source material only: "I do
+  NOT want the actual videos uploaded to the website." Pictures from
+  it go into Projects and the Build Journey; no duplicate project, no
+  duplicate photo, no invented name or detail; "Do not publish or
+  deploy anything."
+- **Matched and saved as drafts** (the owner's "yes, open the window
+  and save both as drafts"; in a separate Edge window the owner signed
+  in to): **"Mandaluyong Residence"** (three of the folder's own
+  installation photos as Bare shell, Build-out and Before; the
+  published photo reused as Turnover and After) and **"White Coat
+  Manila, Makati"** (two video frames as Bare shell / Before and
+  Turnover / After, the published rail-wall photo reused as
+  Build-out, one more frame for the gallery). Both show "Published ·
+  changes not published yet"; visitors still get the earlier pages
+  (compared without a login, byte for byte).
+- **Four new projects, drafts only** (the owner's "yes, make the
+  four new projects as drafts"; the same way, 02:04–02:09 PHT): the
+  four sets that match no published project became project records
+  (Completed, no dates) with their pictures and a saved Website draft
+  with a Build Journey each: **"Suit It Up, Makati"** (folders 2 and
+  5; 5 pictures; a different shop from the published "Suit It Up,
+  Molito"), **"Mandaluyong Main Kitchen"** (folder 3; 5 pictures, two
+  of them the company's own photos; a different room from Mandaluyong
+  Residence), **"Antipolo Residence"** (folder 4; 4 pictures) and
+  **"Quezon City Media Cabinet and Vanity"** (folder 5; 4 pictures).
+  Each shows "Draft · not published"; the public list still has the
+  same 54 projects and none of the four addresses answers. **The four
+  names are Claude Code's placeholders** (place names and the videos'
+  own words; the owner gave none): the owner may rename them, and a
+  public address comes from the title at the first publish.
+- **Publishing any of the six drafts is the owner's separate word.**
+  It would also change the home page: the home Build Journey shows
+  the newest published project that has one (today Matcha Mama).
+  Never publish, discard, rename or change these drafts without the
+  owner asking.
+- **Where things are (outside the repository):** the upload copies in
+  `Documents\Braunwork website uploads\2026-12-29 before-after`; the
+  review page with the first proposals in
+  `Documents\Braunwork asset review\before-after`.
+
 ## Security requirements
 
 Always validate input on the backend, enforce auth and permissions, keep

@@ -1735,3 +1735,34 @@ Code's, except where the owner is quoted.
 - **Commit and push (owner):** asked after the two videos were
   published, the owner answered "yes, commit to arvin and push it";
   both were done.
+
+## Before and After folder: decisions of 2026-12-29
+
+- **Owner:** the videos are source material only and never go on the
+  website; pictures from them go into Projects and the Build Journey;
+  nothing is published ("Do not publish or deploy anything."). Then,
+  after the proposals: "yes, open the window and save both as drafts".
+- **Claude Code's choices, told to the owner on the review page before
+  the sign-in:** which folder belongs to which published project (two
+  certain matches, four sets left unmatched instead of guessed);
+  photos before video frames (Mandaluyong Residence uses no frame at
+  all); which frames (people, personal belongings, overlay text and
+  logos avoided; the timestamps are in the status file); reusing the
+  published photos instead of uploading them again; the wording of
+  the six descriptions (only what the pictures show); cutting a logo
+  strip off two photos and removing one faint overlay letter from a
+  frame, each on a copy.
+- **Owner, after asking whether the videos matched nothing:** "yes,
+  make the four new projects as drafts".
+- **Claude Code's choices for the four new drafts, told to the owner
+  before the sign-in:** the four names (place names in the style of
+  the published titles and the videos' own words; "Suit It Up,
+  Makati" follows the published "Suit It Up, Molito" and names a
+  client's business, which is the owner's call before publishing);
+  type, category and place of each; which frames, their order, the
+  cover and the wording; the company's own two photos of the
+  Mandaluyong kitchen instead of video frames; leaving out every
+  frame with workers, personal things or a safe; replacing two weak
+  frames before uploading.
+- **Left to the owner:** publishing any of the six drafts; the four
+  names; the clients' agreement.
