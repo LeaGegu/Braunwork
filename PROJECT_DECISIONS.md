@@ -1863,7 +1863,7 @@ Code's, except where the owner is quoted.
   titles by place, locations at city level; a line goes in only with
   a confirmed spelling and confirmed facts, so two lines were held
   until the owner confirmed them that evening (the studio's owner:
-  "yes"; the spelling: "it's joyce pring").
+  "yes"; the spelling of the name).
 - **Owner, on the Build Journey:** "is it really relevant to add 3
   or just 2 is fine? or an option to do 2 or 3", then "build the
   rule". Claude Code's design: a journey shows with a Before / After

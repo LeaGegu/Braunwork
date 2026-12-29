@@ -3408,17 +3408,21 @@ decisions: `PROJECT_DECISIONS.md`, "Third round of new folders and the
   well-known clients may carry their names, the owner answered "they
   are ok since all of this is posted on the instagram account
   already". Three such sentences are saved as DRAFTS, none
-  published: "The home of Alex Gonzaga." on Alabang Residence (19:17
-  PHT), and, after the owner confirmed the facts that evening ("yes";
-  "it's joyce pring": the company's folder spells the name with an
-  S), "The studio of Sam Pinto Semerad." on Azure Form Pilates Studio
-  (21:20 PHT; that draft holds nothing else) and "The home of Joyce
-  Pring." on Silang Residence (21:21 PHT). The wording and the place
-  of each sentence were Claude Code's choices. Titles stay by place
-  and locations at city level. A name line goes in only with facts
-  and a spelling the owner confirmed. Never publish them without the
-  owner asking; publishing Azure Form's draft moves that project to
-  the front of the projects without a star.
+  published: two say whose home a residence is (saved 19:17 and
+  21:21 PHT) and one says whose studio Azure Form Pilates Studio is
+  ("The studio of Sam Pinto Semerad.", 21:20 PHT; that draft holds
+  nothing else). The owner confirmed the studio's owner and the
+  spelling of one name that evening (the company's folder spells it
+  differently). The wording and the place of each sentence were
+  Claude Code's choices. Titles stay by place and locations at city
+  level. A name line goes in only with facts and a spelling the owner
+  confirmed. **Which residence is whose home is not written in this
+  public repository until such a line is published at the owner's
+  request** (it is in Claude Code's private memory; a notes commit of
+  21:23 PHT, `2450a27`, named them and was reworded right after).
+  Never publish the lines without the owner asking; publishing Azure
+  Form's draft moves that project to the front of the projects
+  without a star.
 - **Held:** West Gallery Place's Build Journey (no usable bare-room
   picture).
 - **Irunin West's Before / After, saved as a DRAFT (2026-12-29,

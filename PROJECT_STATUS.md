@@ -7852,14 +7852,15 @@ draft, so it shows once more in the draft's gallery.
 
 **Two more name lines and one sentence in Website Management
 (21:15–21:22 PHT).** The owner confirmed that Sam Pinto Semerad owns
-Azure Form Pilates Studio and that the Silang client's name is spelled
-"Joyce Pring" (Claude Code had asked: the company's folder spells it
-with an S), and said "yes do all three". In a separate Edge window the
+Azure Form Pilates Studio and the spelling of one residence client's
+name (Claude Code had asked: the company's folder spells it
+differently), and said "yes do all three". In a separate Edge window the
 owner signed in to: "The studio of Sam Pinto Semerad." was added to
 Azure Form Pilates Studio's description (draft saved 21:20:55 PHT;
 that project now shows "Published · changes not published yet") and
-"The home of Joyce Pring." to Silang Residence's (draft saved
-21:21:03 PHT). After each save the public page and the list of 58
+a sentence saying whose home it is to one residence's (draft saved
+21:21:03 PHT; which residence is not written here until it is
+published). After each save the public page and the list of 58
 projects were unchanged without a login. Signed out, window closed.
 In the code, the Build Journey information card of Website Management
 now says the home page shows "the newest published project that has
