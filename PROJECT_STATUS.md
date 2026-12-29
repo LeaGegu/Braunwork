@@ -7698,7 +7698,7 @@ closed.
 Firefox. The code was committed and pushed at the owner's request
 (`f00c2df`, about 16:18 PHT).
 
-## Third round of new folders: nine drafts; Build Journeys with two stages or a Before / After alone (P7) (2026-12-29, about 17:10–21:10 PHT) — drafts saved through the page (19:17–19:20 PHT), nothing published; the rule built and tested on this PC; its database script P7 applied on the shared database (about 20:30 PHT); committed and pushed (`e95743e`, about 20:41 PHT); Irunin West's Before / After saved as a draft (21:08 PHT)
+## Third round of new folders: nine drafts; Build Journeys with two stages or a Before / After alone (P7) (2026-12-29, about 17:10–21:10 PHT) — drafts saved through the page (19:17–19:20 PHT), nothing published; the rule built and tested on this PC; its database script P7 applied on the shared database (about 20:30 PHT); committed and pushed (`e95743e`, about 20:41 PHT); Irunin West's Before / After saved as a draft (21:08 PHT); nine drafts published at the owner's request (21:28–21:30 PHT)
 
 **What the owner asked.** New project folders were added to the
 company folder (read only). "Same thing": match the videos with the
@@ -7858,9 +7858,8 @@ differently), and said "yes do all three". In a separate Edge window the
 owner signed in to: "The studio of Sam Pinto Semerad." was added to
 Azure Form Pilates Studio's description (draft saved 21:20:55 PHT;
 that project now shows "Published · changes not published yet") and
-a sentence saying whose home it is to one residence's (draft saved
-21:21:03 PHT; which residence is not written here until it is
-published). After each save the public page and the list of 58
+"The home of Joyce Pring." to Silang Residence's (draft saved
+21:21:03 PHT). After each save the public page and the list of 58
 projects were unchanged without a login. Signed out, window closed.
 In the code, the Build Journey information card of Website Management
 now says the home page shows "the newest published project that has
@@ -7869,9 +7868,51 @@ sample images); a picture of the real card was taken for the owner
 (look only). Website browser suite after it: 363/363. What Bagong
 Pag-asa is, the owner does not know yet.
 
-**Open.** Publishing any of the drafts (only when the owner asks);
-what Bagong Pag-asa is; the clients' agreement; a real phone, Safari,
-Firefox.
+**Nine drafts published (21:28–21:30 PHT).** The owner: "yes, open
+the window and publish all the drafts". Before the sign-in Claude
+Code told the owner the order, where every project lands (checked
+against the live list, not estimated), that Matcha Mama moves from
+7th to 14th, that the home page's Build Journey stays Matcha Mama's,
+that three names go public, and that Bagong Pag-asa would be held
+back. The owner then signed in. "Publish changes", each followed by a
+read of the visitor's answer without a login:
+
+| Time (PHT) | Project | Live now | Place |
+| --- | --- | --- | --- |
+| 21:28:34 | Alabang Residence | the name line | 1 (starred) |
+| 21:28:56 | Central Azucarera de Bais Office Pantry | film 0:29 | 6 (starred) |
+| 21:29:05 | Viro Homes Sydney Unit, Worldbex 2026 | film 0:14 | 26 → 13 |
+| 21:29:14 | Viro Homes Kaia Unit, Worldbex 2026 | film 0:14 | 19 → 12 |
+| 21:29:28 | Avida Verge Residence | 6 → 8 photos, one sentence | 30 → 11 |
+| 21:29:42 | West Gallery Place Residence | 1 → 2 photos, new description | 45 → 10 |
+| 21:29:54 | Silang Residence | film 0:21, the name line | 21 → 9 |
+| 21:30:02 | Irunin West Residence | 1 → 6 photos, film 0:30, a Before / After | 33 → 8 |
+| 21:30:11 | Azure Form Pilates Studio | the name line | 8 → 7 |
+
+For each: title, place, type, year, cover and the earlier photos
+unchanged; every picture answers 200; every film answers in parts and
+has its still. Afterwards, without a login: 58 projects; the list
+after the six starred is Azure Form Pilates Studio, Irunin West
+Residence, Silang Residence, West Gallery Place Residence, Avida
+Verge Residence, Viro Homes Kaia Unit, Viro Homes Sydney Unit, Matcha
+Mama (14th), then the others as before; the home page's Build Journey
+is Matcha Mama's (worked out with the site's own function and seen on
+the page); the first-screen highlights are unchanged; 16 published
+projects have a film and 10 a Build Journey. Irunin West's public
+page was looked at as a visitor at 1440 and 390 px: the Before /
+After stands alone under "Before and after.", the film mark is on the
+cover, no broken picture, nothing wider than the screen. Signed out,
+window closed (21:30 PHT).
+
+**Not published.** "Bagong Pag-asa, Quezon City" (Claude Code's
+decision although the owner said "all": what it is, is not known, so
+its public type would be a guess, and it shows a bare site only) and
+the three older drafts (Greenfields Country Club Homes Residence,
+Antipolo Residence, Quezon City Media Cabinet and Vanity). Their
+addresses answer 404.
+
+**Open.** Whether to publish Bagong Pag-asa (the owner's word); what
+it is; the clients' agreement; a real phone, Safari, Firefox.
 
 ## Next steps
 

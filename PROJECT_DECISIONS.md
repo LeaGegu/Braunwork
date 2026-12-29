@@ -1880,6 +1880,15 @@ Code's, except where the owner is quoted.
   standing rule); its sentence about the home page's Build Journey
   was reported to the owner, who then approved correcting it ("yes do
   all three").
+- **Owner (about 21:25 PHT):** "yes, open the window and publish all
+  the drafts". Claude Code's choices, told before the sign-in: the
+  order (Azure Form Pilates Studio last, so it leads the projects
+  without a star); and **Bagong Pag-asa held back** although the
+  owner said "all", because its public type would be a guess and it
+  shows a bare site only (the owner's own reason for keeping
+  Greenfields a draft); it is published at one word from the owner.
+- **Name lines in the notes:** they are written in this public
+  repository only once they are published on the website.
 - **Claude Code's own:** the caption burnt into a video shot is
   removed only with real pixels from frames of the same shot that do
   not have it; never by generating the missing part.

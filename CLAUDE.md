@@ -3361,7 +3361,7 @@ in the cover, sharper pictures and film openings: decisions of
 - **Not verified:** a real phone, Safari, Firefox; a touch laptop
   (a device with both touch and a mouse counts as having a mouse).
 
-## Third round of new folders, and Build Journeys with two stages or a Before / After alone (P7) (2026-12-29, evening): nine DRAFTS saved through the page (19:17–19:20 PHT), NOTHING published; the "2 or 3" rule built and tested on this PC; its SQL applied on the shared database (2026-12-29, about 20:30 PHT); committed and pushed (`e95743e`, about 20:41 PHT); Irunin West's Before / After saved as a DRAFT (21:08 PHT)
+## Third round of new folders, and Build Journeys with two stages or a Before / After alone (P7) (2026-12-29, evening): nine DRAFTS saved through the page (19:17–19:20 PHT), NOTHING published; the "2 or 3" rule built and tested on this PC; its SQL applied on the shared database (2026-12-29, about 20:30 PHT); committed and pushed (`e95743e`, about 20:41 PHT); Irunin West's Before / After saved as a DRAFT (21:08 PHT); nine drafts PUBLISHED at the owner's request (21:28–21:30 PHT), one new project kept as a draft
 
 Details: `PROJECT_STATUS.md`, "Third round of new folders: nine drafts;
 Build Journeys with two stages or a Before / After alone (P7)";
@@ -3390,12 +3390,45 @@ decisions: `PROJECT_DECISIONS.md`, "Third round of new folders and the
   "Draft · not published"). The owner does not know yet what it is:
   its type "commercial installation" and its title are Claude Code's
   placeholders (an internal note on the project says so).
-- **Never publish these nine drafts, and never change them, without
-  the owner asking.** Before any publish, CHECK and tell the owner
-  where each project lands (the front of the projects without a star;
-  Alabang Residence and Central Azucarera de Bais Office Pantry are
-  starred and keep their places) and whether the home page's Build
-  Journey changes (none of the nine has a journey).
+- **Nine PUBLISHED (the owner's "yes, open the window and publish
+  all the drafts"; 2026-12-29, 21:28–21:30 PHT; in a separate Edge
+  window the owner signed in to; the plan, the order and every
+  landing place were told to the owner before the sign-in):**
+  "Publish changes" on Alabang Residence 21:28:34 (the name line),
+  Central Azucarera de Bais Office Pantry 21:28:56 (film), Viro Homes
+  Sydney Unit, Worldbex 2026 21:29:05 (film), Viro Homes Kaia Unit,
+  Worldbex 2026 21:29:14 (film), Avida Verge Residence 21:29:28 (8
+  photos), West Gallery Place Residence 21:29:42 (2 photos), Silang
+  Residence 21:29:54 (film, the name line), Irunin West Residence
+  21:30:02 (6 photos, film, the Before / After) and Azure Form
+  Pilates Studio 21:30:11 PHT (the name line), in that order on
+  purpose (Claude Code's choice: the last one published leads the
+  projects without a star). After each one the visitor's answer was
+  read without a login: as planned, every picture 200, every film in
+  parts and its still. **58 projects are published; 16 have a film,
+  10 a Build Journey.** The list after the six starred: Azure Form
+  Pilates Studio, Irunin West Residence, Silang Residence, West
+  Gallery Place Residence, Avida Verge Residence, Viro Homes Kaia
+  Unit, Viro Homes Sydney Unit, then **Matcha Mama (7th before, 14th
+  now**; it had no change to publish), then the others as before.
+  **The home page's Build Journey is still Matcha Mama's** (Irunin
+  West's is a Before / After alone, the first of the new kind on the
+  public site: `/portfolio/irunin-west-residence` shows it under
+  "Before and after."; looked at as a visitor at 1440 and 390 px).
+  The first-screen highlights are unchanged.
+- **NOT published, Claude Code's decision, told to the owner before
+  the sign-in:** "Bagong Pag-asa, Quezon City" stays a draft although
+  the owner said "all": nobody knows yet what it is, so its public
+  type would be a guess, and it shows a bare site only (the owner's
+  own reason for keeping Greenfields a draft). The three older drafts
+  (Greenfields Country Club Homes Residence, Antipolo Residence,
+  Quezon City Media Cabinet and Vanity) stay drafts as the owner
+  decided. Their addresses answer 404.
+- **Never unpublish, rename, edit or remove these projects, their
+  films, the Before / After or the name lines, and never publish the
+  four drafts, without the owner asking.** Before any publish, CHECK
+  and tell the owner where each project lands and whether the home
+  page's Build Journey changes.
 - **Decided by the owner:** the title stays "Irunin West" (the
   company's file says "Iruhin West"). **Films:** every film of this
   round was enlarged frame by frame with an AI model on this PC
@@ -3407,22 +3440,18 @@ decisions: `PROJECT_DECISIONS.md`, "Third round of new folders and the
 - **Name lines (owner, 2026-12-29):** asked whether projects of
   well-known clients may carry their names, the owner answered "they
   are ok since all of this is posted on the instagram account
-  already". Three such sentences are saved as DRAFTS, none
-  published: two say whose home a residence is (saved 19:17 and
-  21:21 PHT) and one says whose studio Azure Form Pilates Studio is
-  ("The studio of Sam Pinto Semerad.", 21:20 PHT; that draft holds
-  nothing else). The owner confirmed the studio's owner and the
-  spelling of one name that evening (the company's folder spells it
-  differently). The wording and the place of each sentence were
-  Claude Code's choices. Titles stay by place and locations at city
-  level. A name line goes in only with facts and a spelling the owner
-  confirmed. **Which residence is whose home is not written in this
-  public repository until such a line is published at the owner's
-  request** (it is in Claude Code's private memory; a notes commit of
-  21:23 PHT, `2450a27`, named them and was reworded right after).
-  Never publish the lines without the owner asking; publishing Azure
-  Form's draft moves that project to the front of the projects
-  without a star.
+  already". Three such sentences were saved as drafts and are
+  PUBLISHED since 21:28–21:30 PHT at the owner's request, each in
+  its project's description: "The home of Alex Gonzaga." (Alabang
+  Residence), "The home of Joyce Pring." (Silang Residence; the owner
+  confirmed that spelling, the company's folder spells the name with
+  an S) and "The studio of Sam Pinto Semerad." (Azure Form Pilates
+  Studio; the owner confirmed she owns it). The wording and the place
+  of each sentence were Claude Code's choices. Titles stay by place
+  and locations at city level. A name line goes in only with facts
+  and a spelling the owner confirmed, and is written in this public
+  repository only once it is published on the website. Never add,
+  change or remove one without the owner asking.
 - **Held:** West Gallery Place's Build Journey (no usable bare-room
   picture).
 - **Irunin West's Before / After, saved as a DRAFT (2026-12-29,
@@ -3546,9 +3575,8 @@ the rule".
   checks 881/881 in one run (all ten suites; Portfolio 168, was 154); lint and build pass; rehearsal 50/50, stack
   check 29/29 and every runner phase as expected (run by a helper
   agent; Claude Code read the run logs and checked the pins).
-- **Not verified:** a journey with fewer than three stages published
-  through the real signed-in page (one is saved as a draft); a
-  two-stage journey on the live system;
+- **Not verified:** a two-stage journey on the live system (a Before
+  / After alone is published);
   a real phone, Safari, Firefox.
 
 ## Security requirements
@@ -4016,10 +4044,13 @@ only for work that is implemented and verified.
     2026-12-29:** built and tested on this PC, committed and pushed. Its
     database script is **on the shared database since about 20:30
     PHT** (every phase as expected); one journey of the new kind (a
-    Before / After alone) is saved in a draft since 21:08 PHT, none
-    is published. Nine drafts of that evening
-    (eight published projects and one new project) are saved and not
-    published; the clients' agreement is not confirmed. See "Third
+    Before / After alone, Irunin West Residence) is published since
+    21:30 PHT. Nine drafts of that evening were published at the
+    owner's request (21:28–21:30 PHT), three of them with a
+    well-known client's name in the description (the owner's word
+    that this is fine; the persons' own agreement is not confirmed by
+    Claude Code); one new project stays a draft; the clients'
+    agreement is not confirmed. See "Third
     round of new folders, and Build Journeys with two stages or a
     Before / After alone (P7)".
 11. **Last-administrator protection was broken in the database
