@@ -7466,7 +7466,7 @@ signed in to.
   stills, so the company's original photos would be better if they
   exist; the two unpublished drafts wait for the owner.
 
-## New videos and the White Plains folder: twelve drafts (2026-12-29, 13:53–14:08 PHT) — saved through the page; nothing published; no code or database change
+## New videos and the White Plains folder: twelve drafts (2026-12-29, 13:53–14:08 PHT) — saved through the page; nine of them published that afternoon (see the next section); no code or database change
 
 The owner added five videos and the folder "Project Location White
 Plains Quezon City" to the company folder and asked, under the rules
@@ -7529,6 +7529,48 @@ changed.
 changed). The clients' agreement; the three new titles (Claude Code's
 suggestions); the internal status of Greenfields ("Ongoing", read from
 the video); a real phone, Safari, Firefox.
+
+## New videos and the White Plains folder: nine projects published (2026-12-29, 14:25–14:27 PHT)
+
+The owner: "yes, open the window and publish all except greenfields".
+Asked whether "all" includes Antipolo Residence and Quezon City Media
+Cabinet and Vanity (unpublished that morning for their picture quality;
+only a film was added since), the owner chose "Keep them as drafts".
+Done in a separate Edge window the owner signed in to; the order was
+told to the owner before the sign-in.
+
+| # | Project | Button | Published (PHT) | Visitors get |
+| --- | --- | --- | --- | --- |
+| 1 | Pomona Booth, MAFBEX | Publish changes | 14:25:59 | 4 photos, film 0:40 |
+| 2 | Orient Star, Mitsukoshi BGC | Publish changes | 14:26:12 | 4 photos, Build Journey, film 0:13 |
+| 3 | White Coat Manila, Makati | Publish changes | 14:26:23 | 7 photos, Build Journey, film 0:24 |
+| 4 | Suit It Up, Makati | Publish changes | 14:26:39 | 5 photos, Build Journey, film 0:30 |
+| 5 | Mandaluyong Main Kitchen | Publish changes | 14:26:44 | 5 photos, Build Journey, film 0:32 |
+| 6 | Bicol Kitchen, Camarines Sur | Publish | 14:26:51 | 6 photos, Build Journey (three stages), film 0:29 |
+| 7 | North Susana Residence | Publish changes | 14:26:57 | 9 photos, Build Journey, film 0:41 |
+| 8 | Matcha Mama, White Plains | Publish | 14:27:03 | 7 photos, Build Journey, no film |
+| 9 | Mandaluyong Residence | Publish changes | 14:27:12 | 5 photos, Build Journey, film 0:15 |
+
+(The photo counts include the Build Journey's own pictures; the
+galleries show fewer.)
+
+**Checked without a login.** After each publish: every picture the
+public copy names answers 200, the film answers in parts (206) and its
+still picture 200. Afterwards: 58 published projects; the six starred,
+then Mandaluyong Residence, Matcha Mama, White Plains, North Susana
+Residence, Bicol Kitchen, Camarines Sur, Mandaluyong Main Kitchen, Suit
+It Up, Makati, White Coat Manila, Makati, Orient Star, Mitsukoshi BGC,
+Pomona Booth, MAFBEX, then the others as before; all 58 project pages
+answer; 9 have a Build Journey and 11 a film; the three drafts
+(Greenfields, Antipolo, Quezon City) answer 404; the home page's Build
+Journey reads "Mandaluyong Residence". Five of the public pages were
+opened in a headless browser at 1440 and 390 px: every picture loaded,
+the film tile and the Build Journey are there, no sideways overflow.
+The window was signed out and closed.
+
+**Open.** The clients' agreement; the two new titles are Claude Code's
+suggestions and went live as they were; a real phone, Safari, Firefox.
+No tests were run (no code changed).
 
 ## Next steps
 

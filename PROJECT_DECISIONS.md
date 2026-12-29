@@ -1803,3 +1803,9 @@ Code's, except where the owner is quoted.
   photo; the After copies that repeat in two galleries; no Before /
   After for Bicol (no two shots of one view); what was cut from each
   film; Greenfields' internal status "Ongoing".
+- **Owner, the same afternoon:** "yes, open the window and publish all except
+  greenfields"; asked about the two drafts unpublished that morning:
+  "Keep them as drafts". Nine published 14:25–14:27 PHT.
+- **Claude Code's choice, told to the owner before the sign-in:** the
+  publishing order, with Mandaluyong Residence last so that the home
+  page's Build Journey stays the one the owner had approved.

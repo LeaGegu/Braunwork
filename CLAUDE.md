@@ -3156,7 +3156,7 @@ folder: decisions of 2026-12-29".
   `Documents\Braunwork asset review\before-after` (`index.html` the
   first proposals, `improved.html` the improved pictures).
 
-## New videos and the White Plains folder (2026-12-29, afternoon): twelve DRAFTS saved through the page (13:53–14:08 PHT); nothing published; no code or database change
+## New videos and the White Plains folder (2026-12-29, afternoon): twelve DRAFTS saved through the page (13:53–14:08 PHT), then nine of them PUBLISHED at the owner's request (14:25–14:27 PHT); no code or database change
 
 Details: `PROJECT_STATUS.md`, "New videos and the White Plains folder:
 twelve drafts"; decisions: `PROJECT_DECISIONS.md`, "New videos and
@@ -3194,12 +3194,28 @@ the White Plains folder: decisions of 2026-12-29".
   its internal status "Ongoing" was read from the video). Films were
   also saved into the two unpublished drafts **Antipolo Residence** and
   **Quezon City Media Cabinet and Vanity**, which stay drafts.
-- **56 projects are published, as before**, in the same order; the home
-  page's Build Journey is still Mandaluyong Residence. **Publish nothing
-  of this without the owner asking.** Publishing moves a project to the
-  front of the non-starred list, and the newest published project with a
-  Build Journey becomes the home page's (tell the owner the order
-  first).
+- **Nine PUBLISHED (the owner's "yes, open the window and publish all
+  except greenfields"; asked whether that includes the two drafts
+  unpublished that morning, the owner chose "Keep them as drafts"; in
+  a separate Edge window the owner signed in to, 14:25:59–14:27:12
+  PHT):** Pomona Booth, MAFBEX; Orient Star, Mitsukoshi BGC; White Coat
+  Manila, Makati; Suit It Up, Makati; Mandaluyong Main Kitchen; Bicol
+  Kitchen, Camarines Sur (new, `/portfolio/bicol-kitchen-camarines-sur`);
+  North Susana Residence; Matcha Mama, White Plains (new,
+  `/portfolio/matcha-mama-white-plains`); Mandaluyong Residence, in that
+  order on purpose (Claude Code's choice, told to the owner before the
+  sign-in): the last one published leads. **58 projects are published
+  now**: the six starred, then these nine in the reverse of that order,
+  then the others as before. Nine published projects have a Build
+  Journey and eleven a film. **The home page's Build Journey is still
+  Mandaluyong Residence.** Greenfields Country Club Homes Residence,
+  Antipolo Residence and Quezon City Media Cabinet and Vanity stay
+  drafts (their addresses answer 404). **Never unpublish, rename, edit
+  or remove these projects, their journeys or films, and never publish
+  the three drafts, without the owner asking.** Publishing moves a
+  project to the front of the non-starred list, and the newest
+  published project with a Build Journey becomes the home page's (tell
+  the owner the order first).
 - **AI sharpening (new, at the owner's request):** every picked picture
   went through Real-ESRGAN x4plus on this PC (no picture leaves the
   computer). It makes edges crisp and enlarges; nothing is added to or
