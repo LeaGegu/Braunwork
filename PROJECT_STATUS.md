@@ -7416,6 +7416,56 @@ household's dishes) and Antipolo's installation frame.
 `Documents\Braunwork website uploads\2026-12-29 before-after`.
 Review page: `Documents\Braunwork asset review\before-after\index.html`.
 
+## Before and After projects: two unpublished, three improved (2026-12-29, 11:08–11:13 PHT)
+
+At the owner's request after a look at the six published pages ("they
+are all so low quality"). No code, SQL or setting changed; everything
+went through the signed-in page in a separate Edge window the owner
+signed in to.
+
+- **Search first:** all 439 pictures of the company's photo folders
+  were compared again. They hold one finished photo of the Mandaluyong
+  kitchen and two of White Coat Makati (all already on the pages) and
+  none of the suit shop, the Antipolo home or the Quezon City cabinets.
+- **Better pictures from the same videos:** the videos are 720 px wide
+  at a low bit rate, but each shot is a still photo with a slow zoom.
+  Every frame of a shot (57 to 204 frames) was lined up to one frame
+  and averaged on a double-size grid, then lightly sharpened. Real
+  detail only; nothing is generated. Parts under a label, caption or
+  logo card were left out of every cut.
+- **Unpublished (drafts, photos and journeys kept):** "Quezon City
+  Media Cabinet and Vanity" 11:08:59 and "Antipolo Residence" 11:09:12
+  PHT. Both addresses answer 404; the public list went 58 → 56.
+- **Suit It Up, Makati (Publish changes 11:10:41 PHT):** Before / After
+  is the same corner in bare boards and finished (same crop of two
+  shots; checked half and half); stages: bare corner, lit shelves and
+  cabinets installed, finished corner; cover = the finished corner;
+  gallery 3 photos (finished corner, counter and display, fitting
+  rooms). The five earlier pictures are unticked.
+- **White Coat Manila, Makati (11:12:06 PHT):** Before = a trimmed copy
+  of the company's own sharp photo of the empty rails; After = the
+  stocked wall from the video, straightened onto that photo with 15
+  hand-read points on the wall (the rails coincide); stages: bare
+  wall, rails installed, stocked; gallery 5 photos (the two original
+  company photos, stocked racks, shelves and counter, counter). The
+  three earlier frames are unticked.
+- **Mandaluyong Residence (11:12:46 PHT):** one more gallery photo, the
+  sink and island from its video (the owner's "add the sink photo");
+  journey and text unchanged. Published last on purpose, so the home
+  page's Build Journey still shows it.
+- **Checked without a login:** 56 projects; after the six starred:
+  Mandaluyong Residence, White Coat Manila, Makati, Suit It Up,
+  Makati, Mandaluyong Main Kitchen; every picture the three pages name
+  answers 200 (5, 7 and 5); the three pages and the home section
+  looked at on 1440 and 390 px: four journey entries each, no broken
+  picture, no sideways overflow.
+- **Kept:** the source folder is untouched (10 files, last changed
+  2026-12-28); nothing was deleted; the earlier frames stay in each
+  project's internal photos.
+- **Open:** the clients' agreement; the pictures are still video
+  stills, so the company's original photos would be better if they
+  exist; the two unpublished drafts wait for the owner.
+
 ## Next steps
 
 - **2026-12-28:** the Reviews section has a real project photo behind

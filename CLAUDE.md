@@ -3055,7 +3055,7 @@ Details: `PROJECT_STATUS.md`, "Video reviews (W7)"; decisions:
   new stills (two carry overlay text, one shows the speaker) are
   unused.
 
-## Before and After folder (2026-12-29): Build Journeys from the company's videos — two drafts on published projects and four NEW projects saved through the page (01:41–02:09 PHT), then all six PUBLISHED at the owner's request (02:53–02:55 PHT); no code or database change
+## Before and After folder (2026-12-29): Build Journeys from the company's videos — two drafts on published projects and four NEW projects saved through the page (01:41–02:09 PHT), then all six PUBLISHED at the owner's request (02:53–02:55 PHT); two of them UNPUBLISHED again and the pictures of three improved at the owner's request (11:08–11:13 PHT); no code or database change
 
 Details: `PROJECT_STATUS.md`, "Before and After folder: six Build
 Journey drafts"; decisions: `PROJECT_DECISIONS.md`, "Before and After
@@ -3118,10 +3118,43 @@ folder: decisions of 2026-12-29".
   agreement. **Never unpublish, rename, edit or remove these projects
   or their journeys without the owner asking**; publishing another
   project with a Build Journey changes the home page's section.
+- **Changed the same morning at the owner's request ("they are all so
+  low quality"; "maybe just unpublish and draft quezon city and
+  antipolo for now"; "improve the selection of photos White Coat";
+  "suit up same build journey sucks"; then "yes, open the window again
+  and add the sink photo"; in a separate Edge window the owner signed
+  in to):** "Quezon City Media Cabinet and Vanity" (11:08:59) and
+  "Antipolo Residence" (11:09:12 PHT) are UNPUBLISHED: drafts with
+  their photos and journeys kept, both addresses answer 404. **56
+  projects are published now.** "Suit It Up, Makati" (Publish changes
+  11:10:41): a same-corner Before / After (bare boards, finished),
+  stages bare corner, fixtures installed, finished corner (also the
+  cover), 3 gallery photos. "White Coat Manila, Makati" (11:12:06):
+  Before = a trimmed copy of the company's own photo of the empty
+  rails, After = the stocked wall straightened onto it; stages bare
+  wall, rails installed, stocked; 5 gallery photos (the two original
+  company photos and three new ones). "Mandaluyong Residence"
+  (11:12:46): one more gallery photo (sink and island); its journey
+  unchanged; published last on purpose, so it is still the home
+  page's Build Journey. Public list after the six starred:
+  Mandaluyong Residence, White Coat Manila, Makati, Suit It Up,
+  Makati, Mandaluyong Main Kitchen, then the others. Five published
+  projects have a Build Journey.
+- **How the new pictures were made (Claude Code's method):** the
+  videos are 720 px wide and show still photos with a slow zoom, so
+  every frame of a shot (57 to 204) was lined up and averaged on a
+  double-size grid. Real detail only; nothing generated. The earlier
+  single frames stay in the projects' internal photos, unticked
+  (nothing deleted). The company's photo folders (439 pictures) hold
+  no better match: one finished photo of the Mandaluyong kitchen, two
+  of White Coat Makati, none of the suit shop.
+- **Never publish the two drafts again, and never change these
+  pictures or journeys, without the owner asking.**
 - **Where things are (outside the repository):** the upload copies in
-  `Documents\Braunwork website uploads\2026-12-29 before-after`; the
-  review page with the first proposals in
-  `Documents\Braunwork asset review\before-after`.
+  `Documents\Braunwork website uploads\2026-12-29 before-after`
+  (the improved ones in its folder `improved`); the review pages in
+  `Documents\Braunwork asset review\before-after` (`index.html` the
+  first proposals, `improved.html` the improved pictures).
 
 ## Security requirements
 

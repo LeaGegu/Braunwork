@@ -1775,3 +1775,14 @@ Code's, except where the owner is quoted.
 - **Left to the owner:** the four names (a rename changes nothing of
   the address unless the project is unpublished and published
   again); the clients' agreement.
+- **Owner, later that morning:** "they are all so low quality";
+  "maybe just unpublish and draft quezon city and antipolo for now the
+  others look okay"; better same-angle pictures for White Coat and
+  Suit It Up; then "yes, open the window again and add the sink
+  photo" (Mandaluyong Residence). Done 11:08–11:13 PHT.
+- **Claude Code's choices, told to the owner:** pictures built from
+  all frames of a shot instead of one frame (nothing generated);
+  White Coat's Before is a trimmed second copy of the company's rail
+  photo, so that Before and After match; the earlier frames stay as
+  unticked internal photos; Mandaluyong Residence published last so
+  the home page's Build Journey stays the one made of photos.
