@@ -7673,7 +7673,8 @@ review page: `Documents\Braunwork asset review\film-cover`.
 
 **Open.** Whether to publish the new openings of Matcha Mama and Azure
 Form (the owner's call); the clients' agreement; a real phone, Safari,
-Firefox; the code is not committed yet.
+Firefox. The code was committed and pushed at the owner's request
+(`f00c2df`, about 16:18 PHT).
 
 ## Next steps
 

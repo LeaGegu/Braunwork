@@ -3245,7 +3245,7 @@ the White Plains folder: decisions of 2026-12-29".
   blurred in the video); North Susana's and Orient Star's After copies
   show once more in their galleries.
 
-## Sharper pictures, film openings and the film in the cover (2026-12-29, late afternoon): eight published projects changed through the page at the owner's request (published 15:36–15:38 PHT); five further film drafts saved, NOT published; the film now plays inside a project's cover (code only, built and tested on this PC, not committed yet)
+## Sharper pictures, film openings and the film in the cover (2026-12-29, late afternoon): eight published projects changed through the page at the owner's request (published 15:36–15:38 PHT); five further film drafts saved, NOT published; the film now plays inside a project's cover (code only, built and tested on this PC; committed and pushed as `f00c2df` at the owner's request, about 16:18 PHT)
 
 Details: `PROJECT_STATUS.md`, "Sharper pictures, new film openings and
 the film inside the cover"; decisions: `PROJECT_DECISIONS.md`, "Film
