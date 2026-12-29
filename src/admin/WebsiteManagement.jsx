@@ -266,7 +266,8 @@ function WebsiteJourneyInfo() {
           ) : featured ? (
             <>
               <p className="adm-help">
-                The Build Journey of “{featured.title}”, the newest published project that has it switched on.
+                The Build Journey of “{featured.title}”, the newest published project that has it switched on
+                with all three stages.
               </p>
               <ul className="adm-wj-stages">
                 {Object.keys(journeyStageText).map((key) => (
@@ -280,7 +281,7 @@ function WebsiteJourneyInfo() {
           ) : (
             <p className="adm-help">
               Sample images, labelled as samples. They stay until a published project has its Build Journey
-              switched on.
+              switched on with all three stages.
             </p>
           )}
         </div>

@@ -1861,7 +1861,9 @@ Code's, except where the owner is quoted.
   are ok since all of this is posted on the instagram account
   already". Claude Code's handling: one sentence in the description,
   titles by place, locations at city level; a line goes in only with
-  a confirmed spelling and confirmed facts, so two lines are held.
+  a confirmed spelling and confirmed facts, so two lines were held
+  until the owner confirmed them that evening (the studio's owner:
+  "yes"; the spelling: "it's joyce pring").
 - **Owner, on the Build Journey:** "is it really relevant to add 3
   or just 2 is fine? or an option to do 2 or 3", then "build the
   rule". Claude Code's design: a journey shows with a Before / After
@@ -1874,9 +1876,10 @@ Code's, except where the owner is quoted.
   (P7). Built and rehearsed on this PC first; shown the change, the
   owner approved the run ("yes, open the window and run the database
   change") and it was applied on 2026-12-29 at about 20:30 PHT.
-- **Website Management:** left untouched (the owner's standing rule);
-  its one sentence about the home page's Build Journey is reported to
-  the owner instead of changed.
+- **Website Management:** left untouched at first (the owner's
+  standing rule); its sentence about the home page's Build Journey
+  was reported to the owner, who then approved correcting it ("yes do
+  all three").
 - **Claude Code's own:** the caption burnt into a video shot is
   removed only with real pixels from frames of the same shot that do
   not have it; never by generating the missing part.

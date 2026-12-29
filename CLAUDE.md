@@ -3361,7 +3361,7 @@ in the cover, sharper pictures and film openings: decisions of
 - **Not verified:** a real phone, Safari, Firefox; a touch laptop
   (a device with both touch and a mouse counts as having a mouse).
 
-## Third round of new folders, and Build Journeys with two stages or a Before / After alone (P7) (2026-12-29, evening): nine DRAFTS saved through the page (19:17–19:20 PHT), NOTHING published; the "2 or 3" rule built and tested on this PC; its SQL applied on the shared database (2026-12-29, about 20:30 PHT); not committed
+## Third round of new folders, and Build Journeys with two stages or a Before / After alone (P7) (2026-12-29, evening): nine DRAFTS saved through the page (19:17–19:20 PHT), NOTHING published; the "2 or 3" rule built and tested on this PC; its SQL applied on the shared database (2026-12-29, about 20:30 PHT); committed and pushed (`e95743e`, about 20:41 PHT); Irunin West's Before / After saved as a DRAFT (21:08 PHT)
 
 Details: `PROJECT_STATUS.md`, "Third round of new folders: nine drafts;
 Build Journeys with two stages or a Before / After alone (P7)";
@@ -3407,20 +3407,35 @@ decisions: `PROJECT_DECISIONS.md`, "Third round of new folders and the
 - **Name lines (owner, 2026-12-29):** asked whether projects of
   well-known clients may carry their names, the owner answered "they
   are ok since all of this is posted on the instagram account
-  already". One such sentence is saved as a draft on one project; two
-  more are HELD until the owner confirms a business's ownership and
-  the exact spelling of a name. Titles stay by place and locations at
-  city level. Which project is whose home is still not written in
-  this public repository (it is in Claude Code's private memory)
-  until such a line is published at the owner's request.
+  already". Three such sentences are saved as DRAFTS, none
+  published: "The home of Alex Gonzaga." on Alabang Residence (19:17
+  PHT), and, after the owner confirmed the facts that evening ("yes";
+  "it's joyce pring": the company's folder spells the name with an
+  S), "The studio of Sam Pinto Semerad." on Azure Form Pilates Studio
+  (21:20 PHT; that draft holds nothing else) and "The home of Joyce
+  Pring." on Silang Residence (21:21 PHT). The wording and the place
+  of each sentence were Claude Code's choices. Titles stay by place
+  and locations at city level. A name line goes in only with facts
+  and a spelling the owner confirmed. Never publish them without the
+  owner asking; publishing Azure Form's draft moves that project to
+  the front of the projects without a star.
 - **Held:** West Gallery Place's Build Journey (no usable bare-room
-  picture). Irunin West's Before / After is prepared on this PC, not
-  uploaded: the Before is the video's "From this" shot with the
+  picture).
+- **Irunin West's Before / After, saved as a DRAFT (2026-12-29,
+  21:08 PHT, the owner's "then open the window"; in a separate Edge
+  window the owner signed in to):** two pictures uploaded on the
+  Build Journey card, the sentence "The kitchen corner, from bare
+  plastered walls to the finished cabinets.", the switch on (a pair
+  alone: the first journey of the new kind on the live system). The
+  draft has 6 pictures now; visitors still get the earlier page and
+  the same 58 projects (checked without a login). The Preview shows
+  it under "Before and after.". Not published: never publish it
+  without the owner asking. The Before is the video's "From this" shot with the
   burnt-in caption filled from the three frames of the same shot
   that show the bare photo before the caption is typed in (real
   pixels, nothing generated), the After a matching crop of the
-  finished-kitchen photo already in the draft. Since P7 is on the
-  shared database it can be saved, but only when the owner asks.
+  finished-kitchen photo already in the draft (so that photo shows
+  once more, as its crop, in the draft's gallery).
 - **Where things are (outside the repository):** the upload copies in
   `Documents\Braunwork website uploads\2026-12-29 round3`, the review
   page in `Documents\Braunwork asset review\round3`.
@@ -3449,10 +3464,11 @@ the rule".
   visitors will see and whether the journey can be the home page's
   (`journeyStatus`, `journeyStatusLine` in
   `src/admin/projectWebsite.js`). Nothing else on the card changed.
-- **Website Management was not touched.** Its Build Journey
-  information still says the home page shows "the newest published
-  project that has it switched on"; it now also needs all three
-  stages. Changing that sentence needs the owner's word.
+- **Website Management:** only its Build Journey information card
+  changed, at the owner's word ("yes do all three", 2026-12-29, about
+  21:15 PHT): its two sentences now end "switched on with all three
+  stages" (`WebsiteJourneyInfo` in `src/admin/WebsiteManagement.jsx`;
+  staff-only text). Nothing else there was touched.
 - **The shared database has P7 since 2026-12-29 (about 20:30 PHT)**,
   so such a journey can be saved on the live system. A database
   without it (the local baseline has none of P3 to P7) refuses a
@@ -3526,9 +3542,9 @@ the rule".
   checks 881/881 in one run (all ten suites; Portfolio 168, was 154); lint and build pass; rehearsal 50/50, stack
   check 29/29 and every runner phase as expected (run by a helper
   agent; Claude Code read the run logs and checked the pins).
-- **Not verified:** a journey with fewer than three stages saved or
-  published through the real signed-in page; a film uploaded next to
-  a two-stage journey through the real routes;
+- **Not verified:** a journey with fewer than three stages published
+  through the real signed-in page (one is saved as a draft); a
+  two-stage journey on the live system;
   a real phone, Safari, Firefox.
 
 ## Security requirements
@@ -3993,11 +4009,11 @@ only for work that is implemented and verified.
     are never deleted; a production host needs `ffmpeg`. See "Video
     reviews (W7)".
 25. **Build Journeys with two stages or a Before / After alone (P7),
-    2026-12-29:** built and tested on this PC, not committed. Its
+    2026-12-29:** built and tested on this PC, committed and pushed. Its
     database script is **on the shared database since about 20:30
-    PHT** (every phase as expected); no journey with fewer than three
-    stages has been saved through the real page yet. Nine drafts of
-    that evening
+    PHT** (every phase as expected); one journey of the new kind (a
+    Before / After alone) is saved in a draft since 21:08 PHT, none
+    is published. Nine drafts of that evening
     (eight published projects and one new project) are saved and not
     published; the clients' agreement is not confirmed. See "Third
     round of new folders, and Build Journeys with two stages or a

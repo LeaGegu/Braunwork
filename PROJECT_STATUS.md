@@ -7698,7 +7698,7 @@ closed.
 Firefox. The code was committed and pushed at the owner's request
 (`f00c2df`, about 16:18 PHT).
 
-## Third round of new folders: nine drafts; Build Journeys with two stages or a Before / After alone (P7) (2026-12-29, about 17:10–20:35 PHT) — drafts saved through the page (19:17–19:20 PHT), nothing published; the rule built and tested on this PC; its database script P7 applied on the shared database (about 20:30 PHT); not committed
+## Third round of new folders: nine drafts; Build Journeys with two stages or a Before / After alone (P7) (2026-12-29, about 17:10–21:10 PHT) — drafts saved through the page (19:17–19:20 PHT), nothing published; the rule built and tested on this PC; its database script P7 applied on the shared database (about 20:30 PHT); committed and pushed (`e95743e`, about 20:41 PHT); Irunin West's Before / After saved as a draft (21:08 PHT)
 
 **What the owner asked.** New project folders were added to the
 company folder (read only). "Same thing": match the videos with the
@@ -7834,9 +7834,43 @@ runner's window themselves (`node tools/shared-db/apply.mjs
   the container and network are removed. The shared database, the
   local Supabase stack and `.env` were not touched.
 
-**Open.** Saving Irunin West's Before / After (only when the owner
-asks); what Bagong Pag-asa is; the two held name lines; the clients' agreement; the
-sentence in Website Management; a real phone, Safari, Firefox.
+**Irunin West's Before / After saved as a draft (21:07–21:08 PHT).**
+At the owner's word ("then open the window"), in a separate Edge
+window the owner signed in to: a look-only pass found the draft as
+expected (4 pictures, a film, the Build Journey empty and its switch
+off); then the Before and the After were uploaded on the Build
+Journey card (photos 5 and 6), the Before / After sentence was typed
+in, the switch turned on, and the draft saved at 21:08:09 PHT ("Draft
+saved"). The line under the switch read: "On. Visitors see Before /
+After on the project's page once this draft is published. Not on the
+home page: that takes all three stages". The Preview shows the pair
+at full width under "Before and after.". Without a login afterwards:
+the public page is unchanged (1 photo, no journey, no film) and the
+list has the same 58 projects in the same order. Signed out, window
+closed. The After is a matching crop of a photo already in the
+draft, so it shows once more in the draft's gallery.
+
+**Two more name lines and one sentence in Website Management
+(21:15–21:22 PHT).** The owner confirmed that Sam Pinto Semerad owns
+Azure Form Pilates Studio and that the Silang client's name is spelled
+"Joyce Pring" (Claude Code had asked: the company's folder spells it
+with an S), and said "yes do all three". In a separate Edge window the
+owner signed in to: "The studio of Sam Pinto Semerad." was added to
+Azure Form Pilates Studio's description (draft saved 21:20:55 PHT;
+that project now shows "Published · changes not published yet") and
+"The home of Joyce Pring." to Silang Residence's (draft saved
+21:21:03 PHT). After each save the public page and the list of 58
+projects were unchanged without a login. Signed out, window closed.
+In the code, the Build Journey information card of Website Management
+now says the home page shows "the newest published project that has
+it switched on with all three stages" (and the same in its line about
+sample images); a picture of the real card was taken for the owner
+(look only). Website browser suite after it: 363/363. What Bagong
+Pag-asa is, the owner does not know yet.
+
+**Open.** Publishing any of the drafts (only when the owner asks);
+what Bagong Pag-asa is; the clients' agreement; a real phone, Safari,
+Firefox.
 
 ## Next steps
 
