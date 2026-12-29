@@ -1,11 +1,13 @@
 // The Build Journey: how one project came about, in the photos chosen for
 // its stages on the project's Website tab (bare shell, build-out, turnover)
 // and, where the project has one, a before/after pair of the same spot.
+// A project's page shows the places that have a photo (a pair, or at least
+// two stages); the home page shows only a journey with all three stages.
 // Each photo can have a description of its own; without one the standard
 // sentence below stands there. The rules for the stored field are in
 // shared/projectWebsiteSpec.js; this file holds the fixed words and turns a
 // project into what the section shows. No React, no network.
-import { projectJourneyShown } from '../../shared/projectWebsiteSpec.js'
+import { projectJourneyComplete, projectJourneyShown } from '../../shared/projectWebsiteSpec.js'
 
 export const journeyStageText = Object.freeze({
   plan: { title: 'Bare shell', text: 'The empty space, before anything is built.', alt: 'the bare shell' },
@@ -55,9 +57,22 @@ export function journeyOfProject(project, photoUrl) {
 }
 
 // The project whose journey the home page shows: the first published
-// project that has one (the list comes newest first). Null when none has.
+// project that shows one with all three stages (the list comes newest
+// first). A journey of two stages, or of a before/after pair alone, stays
+// on its project's page. Null when no project has a whole one.
 export function featuredJourneyProject(projects) {
-  return (Array.isArray(projects) ? projects : []).find((project) => projectJourneyShown(project)) ?? null
+  return (Array.isArray(projects) ? projects : [])
+    .find((project) => projectJourneyShown(project) && projectJourneyComplete(project)) ?? null
+}
+
+// The heading and the sentence above a project's Build Journey. With a
+// before/after pair and no stage there is nothing to choose: the pair's own
+// sentence stands there.
+export function journeyIntro(journey) {
+  if (journey.stages.length === 0 && journey.pair) {
+    return { main: 'Before', accent: 'and after.', text: journey.pair.text }
+  }
+  return { main: 'From groundbreaking', accent: 'to turnover.', text: 'How this project came about. Choose a stage to see it large.' }
 }
 
 // The three stages with the given photos ({ plan, site, turnover }, each a

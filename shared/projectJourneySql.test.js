@@ -1,6 +1,10 @@
 // The second Build Journey script (backend/sql/p4_project_journey_notes.sql:
 // the switch and the descriptions) against the shared rules of
 // projectWebsiteSpec.js. No database: the script is read as text.
+// Since 2026-12-29 the shared rules let the switch be on with a before/
+// after pair or two stages (backend/sql/p7_project_journey_two.sql, with
+// its own test projectJourneyTwoSql.test.js); P4 itself still asks for all
+// three stages, and that one difference is named below.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -123,8 +127,16 @@ test("the script's own self-test agrees with the shared rules, case by case", ()
     const { value, errors } = validateProjectWebsite(sent)
     return Object.keys(errors).length === 0 && same(value, sent) ? 'accepted' : 'refused'
   }
+  // What P4 refuses and the later rule (P7) allows: the switch on with two
+  // stages, or with the before/after pair alone.
+  const allowedLater = new Set(['switched on with a stage missing', 'switched on with the before/after pair only'])
   for (const [label, expected, journeyText] of cases) {
-    assert.equal(rules(journeyText), expected, label)
+    if (allowedLater.has(label)) {
+      assert.equal(expected, 'refused', label)
+      assert.equal(rules(journeyText), 'accepted', `${label}: allowed since P7`)
+    } else {
+      assert.equal(rules(journeyText), expected, label)
+    }
   }
   // The cases cover what is new: the earlier form, the switch, each rule of the descriptions.
   const labels = cases.map(([label]) => label).join(' | ')

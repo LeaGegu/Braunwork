@@ -84,9 +84,16 @@ test('the list: unusable entries are left out; anything but a list means "not av
     normalizePortfolioCard(card({ journey: { ...shownJourney, notes: { site: 7 }, extra: 'x' } })).journey,
     shownJourney,
   )
-  // A lone Before or After is dropped; anything less than a whole journey is none.
+  // A lone Before or After is dropped. A place that is not a photo is empty; two stages are still a journey, one is none.
   assert.deepEqual(normalizePortfolioCard(card({ journey: { ...shownJourney, before: photoD } })).journey, shownJourney)
-  assert.equal(normalizePortfolioCard(card({ journey: { ...shownJourney, site: 'https://example.com/x.gif' } })).journey, null)
+  assert.deepEqual(
+    normalizePortfolioCard(card({ journey: { ...shownJourney, site: 'https://example.com/x.gif' } })).journey,
+    { ...shownJourney, site: null },
+  )
+  assert.equal(normalizePortfolioCard(card({ journey: { ...shownJourney, site: 'x', turnover: null } })).journey, null)
+  // A Before and After pair alone is a journey.
+  const pairOnly = { ...noJourney, before: photoA, after: photoB, shown: true }
+  assert.deepEqual(normalizePortfolioCard(card({ journey: pairOnly })).journey, pairOnly)
   assert.equal(normalizePortfolioCard(card({ journey: { ...shownJourney, shown: false } })).journey, null)
   assert.equal(normalizePortfolioCard(card({ journey: noJourney })).journey, null)
   assert.equal(normalizePortfolioCard(card({ journey: 'plan' })).journey, null)
@@ -106,8 +113,9 @@ test('one project: needs its photos, with the cover among them', () => {
     normalizePortfolioProject({ ...three, journey: { ...shownJourney, before: photoB, after: photoD } }).journey,
     shownJourney,
   )
-  // A stage whose photo the project does not name: no journey at all.
-  assert.equal(normalizePortfolioProject({ ...full, journey: shownJourney }).journey, null)
+  // A place whose photo the project does not name is empty: two stages are left here, and with one more gone, none.
+  assert.deepEqual(normalizePortfolioProject({ ...full, journey: shownJourney }).journey, { ...shownJourney, turnover: null })
+  assert.equal(normalizePortfolioProject({ ...full, journey: { ...shownJourney, site: photoD } }).journey, null)
   assert.equal(normalizePortfolioProject({ ...full, photo_ids: [photoB] }), null)
   assert.equal(normalizePortfolioProject({ ...full, photo_ids: undefined }), null)
   assert.equal(normalizePortfolioProject(null), null)

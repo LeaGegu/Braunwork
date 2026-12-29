@@ -626,7 +626,7 @@ try {
     (await js(`[...document.querySelectorAll('.adm-ps-jrow .name b')].map((b) => b.textContent).join('|')`)) === 'Bare shell|Build-out|Turnover|Before / After' &&
     (await js(`[...document.querySelectorAll('[data-journey-place]')].map((p) => p.dataset.journeyPlace).join('|')`)) === journeyPlaceKeys.join('|') &&
     JSON.stringify(await placePhotos()) === JSON.stringify(['', '', '', '', '']) && (await journeySwitch()) === 'off disabled' && (await journeyHead()) === 'Optional · not used' &&
-    (await journeyStatus()).includes('once Bare shell, Build-out and Turnover each have a photo') && !(await js(`Boolean(document.getElementById('project-website-journey-clear'))`)),
+    (await journeyStatus()) === 'Off. It can be switched on with a Before and After photo, or with a photo for two of Bare shell, Build-out and Turnover.' && !(await js(`Boolean(document.getElementById('project-website-journey-clear'))`)),
     [await placePhotos(), await journeySwitch(), await journeyHead(), await journeyStatus()])
   check('journey card: each entry has a description box that shows the standard sentence while it is empty',
     (await js(`['plan', 'site', 'turnover', 'compare'].map((row) => document.getElementById('project-website-journey-note-' + row)?.placeholder ?? '').join('|')`)) === journeyNoteKeys.map((key) => standard[key]).join('|') &&
@@ -638,8 +638,8 @@ try {
   check('journey card: "Choose from this project\'s photos" puts the photo in the place and ticks it for the website, marked as shown in the Build Journey only',
     (await placePhoto('plan')) === 'Bare shell: photo 2' && (await chosen())[1] === 'on' && (await photoMarks())[1] === 'Build Journey · Bare shell · not in the gallery' &&
     !(await js(`Boolean(document.getElementById('project-website-journey-picker'))`)), [await placePhoto('plan'), await chosen(), await photoMarks()])
-  check('journey card: with one stage it is "not complete", says which photos are still needed, and the switch stays unavailable',
-    (await journeyHead()) === 'Not complete yet · off' && (await journeyStatus()) === 'Off. Still needed to switch it on: a photo for Build-out and Turnover.' && (await journeySwitch()) === 'off disabled' &&
+  check('journey card: with one stage it is "not complete", says what is still needed (one more stage, or a Before and After photo), and the switch stays unavailable',
+    (await journeyHead()) === 'Not complete yet · off' && (await journeyStatus()) === 'Off. Still needed to switch it on: a photo for Build-out or Turnover, or a Before and After photo.' && (await journeySwitch()) === 'off disabled' &&
     (await js(`Boolean(document.getElementById('project-website-journey-clear'))`)), [await journeyHead(), await journeyStatus(), await journeySwitch()])
   await pickPlace('site', j2)
   await clickButton('Save draft')
@@ -656,10 +656,18 @@ try {
     afterUpload.photo_ids.length === 4 && (await placePhoto('site')) === 'Build-out: photo 4' && (await placePhoto('plan')) === 'Bare shell: photo 2' && (await noteValue('site')) === 'Carcasses going in.' &&
     (await js(`document.querySelectorAll('.adm-ps-photo').length`)) === 4 && (await chosen())[3] === 'on' && (await photoMarks())[3] === 'Build Journey · Build-out · not in the gallery' &&
     !(await savedJourney()), [afterUpload.photo_ids.length, await placePhotos(), await noteValue('site'), await chosen(), await photoMarks()])
+  check('journey card: two stages are enough: it is "ready", the switch can be used, and the line names what visitors would see',
+    (await journeyHead()) === 'Ready · switched off' && (await journeySwitch()) === 'off' &&
+    (await journeyStatus()) === 'Off. Ready to show: Bare shell and Build-out. Switch it on to show it.', [await journeyHead(), await journeySwitch(), await journeyStatus()])
+  await flipSwitch()
+  check('journey card: switched on with two stages, it says which two visitors see and that the home page takes all three',
+    (await journeySwitch()) === 'on' && (await journeyStatus()) === 'On. Visitors see Bare shell and Build-out on the project’s page once this draft is published. Not on the home page: that takes all three stages (no photo yet for Turnover).',
+    [await journeySwitch(), await journeyStatus()])
+  await flipSwitch()
   await pickPlace('turnover', j3)
   await waitFor(`document.querySelector('[data-journey-place="turnover"] .pic img')`)
   check('journey card: with a photo for each stage it is "ready", and the switch can be used; the turnover photo stays a gallery photo',
-    (await journeyHead()) === 'Ready · switched off' && (await journeySwitch()) === 'off' && (await journeyStatus()).includes('Everything it needs is here') &&
+    (await journeyHead()) === 'Ready · switched off' && (await journeySwitch()) === 'off' && (await journeyStatus()) === 'Off. Ready to show: Bare shell, Build-out and Turnover. Switch it on to show it.' &&
     (await photoMarks())[2] === 'Build Journey · Turnover', [await journeyHead(), await journeySwitch(), await photoMarks()])
   await pickPlace('before', j4)
   await clickButton('Save draft')
@@ -670,18 +678,19 @@ try {
   await typeNote('compare', '  The same wall, before and after.  ')
   await flipSwitch()
   check('journey card: switched on, it says so and what that means; every place shows its small picture',
-    (await journeySwitch()) === 'on' && (await journeyHead()) === 'Switched on' && (await journeyStatus()).startsWith('On. Visitors see it on the project’s page once this draft is published.') &&
+    (await journeySwitch()) === 'on' && (await journeyHead()) === 'Switched on' &&
+    (await journeyStatus()) === 'On. Visitors see Bare shell, Build-out, Turnover and Before / After on the project’s page once this draft is published. With all three stages it can also be the home page’s Build Journey (the newest such published project is shown there).' &&
     (await js(`document.querySelector('[aria-labelledby="project-website-journey"]').dataset.journeyState`)) === 'on' &&
     (await waitFor(`document.querySelectorAll('[data-journey-place] .pic img').length === 5`)) &&
     JSON.stringify(await placePhotos()) === JSON.stringify(['Bare shell: photo 2', 'Build-out: photo 4', 'Turnover: photo 3', 'Before: photo 4', 'After: photo 3']), [await journeySwitch(), await journeyHead(), await placePhotos()])
-  // A photo that is taken off the website leaves the journey too, and the switch goes off with it.
+  // A photo that is taken off the website leaves the journey too. Two stages and the pair are left, so it stays on.
   await tick(1)
   await sleep(200)
-  check('journey card: unticking a stage photo empties its place and switches the journey off',
-    (await placePhoto('plan')) === '' && (await journeySwitch()) === 'off disabled' && (await journeyStatus()) === 'Off. Still needed to switch it on: a photo for Bare shell.', [await placePhotos(), await journeySwitch(), await journeyStatus()])
+  check('journey card: unticking a stage photo empties its place; with two stages left the journey stays on and says what is missing for the home page',
+    (await placePhoto('plan')) === '' && (await journeySwitch()) === 'on' &&
+    (await journeyStatus()) === 'On. Visitors see Build-out, Turnover and Before / After on the project’s page once this draft is published. Not on the home page: that takes all three stages (no photo yet for Bare shell).', [await placePhotos(), await journeySwitch(), await journeyStatus()])
   await pickPlace('plan', j2)
   await waitFor(`document.querySelector('[data-journey-place="plan"] .pic img')`)
-  await flipSwitch()
   await js(`document.querySelector('.adm-ps-jrows').scrollIntoView({ block: 'center' })`)
   await sleep(400)
   await shot('journey-1440-tab-card')
@@ -854,6 +863,115 @@ try {
   check('journey card, phone: no sideways scrolling', await noOverflow())
   await shot('journey-390-tab-card')
   await desktop()
+
+  // ---- Fewer than three stages: two stages, or the pair alone, are a journey of the project's page only ----
+  const clearPlace = (key) => js(`(() => { const b = document.getElementById('project-website-journey-clear-${key}'); if (!b || b.disabled) return false; b.click(); return true })()`)
+  const publishChanges = async () => {
+    await clickButton('Save draft')
+    await waitText('Draft saved.')
+    await clickButton('Publish changes')
+    await waitFor(`document.querySelector('dialog[open]')`)
+    await clickDialog('Publish changes')
+    const done = await waitText('Published. The project is on the public website now.')
+    await waitFor(`document.querySelector('.adm-ps-state')?.textContent.trim() === 'Published'`, 6000)
+    return done
+  }
+  await openProject()
+  await openWebsiteTab()
+  await waitFor(`document.querySelectorAll('[data-journey-place] .pic img').length === 5`)
+  await clearPlace('site')
+  await sleep(200)
+  check('journey card: emptying one stage of a journey that is on leaves it on, with two stages and the pair',
+    (await placePhoto('site')) === '' && (await journeySwitch()) === 'on' && (await journeyHead()) === 'Switched on' &&
+    (await journeyStatus()) === 'On. Visitors see Bare shell, Turnover and Before / After on the project’s page once this draft is published. Not on the home page: that takes all three stages (no photo yet for Build-out).',
+    [await placePhotos(), await journeySwitch(), await journeyStatus()])
+  const twoPublished = await publishChanges()
+  const twoList = await visitor(ON, '/api/website/projects')
+  const twoPage = await visitor(ON, '/api/website/projects/walnut-closet-build')
+  check('journey with two stages, published: visitors get it with the empty place empty, with the list and the page',
+    twoPublished && sameJourney(twoPage.body.data?.journey, { ...journeyOn, site: null }) && sameJourney(twoList.body.data?.[0]?.journey, { ...journeyOn, site: null }), [twoPage.body, await websiteState()])
+  await open(`${ON}/portfolio/walnut-closet-build`)
+  await waitFor(`document.querySelector('#project-journey .st17')`)
+  await scrollTo('#project-journey .bw-journey')
+  await waitFor(`(() => { const img = document.querySelector('#project-journey .pc17:not([data-hidden]) img'); return Boolean(img && img.complete && img.naturalWidth > 0) })()`, 8000)
+  check('journey with two stages, project page: only the places that have a photo, numbered in their order, then the pair',
+    JSON.stringify(await journeyChoices('#project-journey')) === JSON.stringify(['Bare shell*', 'Turnover', 'Before / After']) && (await journeyFrames('#project-journey')) === 'shh' &&
+    (await js(`[...document.querySelectorAll('#project-journey .pc17 .tg17')].map((t) => t.textContent).join('|')`)) === '01 · Bare shell|02 · Turnover' &&
+    (await text('#project-journey .sh16')).includes('From groundbreaking') && (await noOverflow()), [await journeyChoices('#project-journey'), await journeyFrames('#project-journey')])
+  await sleep(1800)
+  let twoBox = await journeyBox('#project-journey')
+  if (twoBox.moving) { await sleep(1500); twoBox = await journeyBox('#project-journey') }
+  check('journey with two stages, project page: the picture frame and the list of three choices are equally tall (no hollow space)',
+    !twoBox.moving && Math.abs(twoBox.frame[1] - twoBox.list[1]) <= 2, twoBox)
+  await shot('journey-1440-project-two-stages')
+  await open(`${ON}/`)
+  await waitFor(`document.querySelector('#journey .bw-journey .st17')`)
+  await scrollTo('#journey .bw-journey')
+  await sleep(400)
+  check('journey with two stages: the home page does not show it (that takes all three stages) and is back at the labelled samples',
+    (await has('here with sample images')) && !(await js(`Boolean(document.querySelector('#journey a.jl27'))`)) &&
+    JSON.stringify(await journeyChoices('#journey')) === JSON.stringify(['Bare shell*', 'Build-out', 'Turnover', 'Before / After']) && (await has('Walnut closet build')), await journeyChoices('#journey'))
+  await login(ON, 'admin@example.com')
+  await openProject()
+  await openWebsiteTab()
+  await waitFor(`document.querySelectorAll('[data-journey-place] .pic img').length === 4`)
+  await clearPlace('plan')
+  await clearPlace('turnover')
+  await sleep(200)
+  check('journey card: with the Before and After photos alone it stays on, and photo 2 (Bare shell only) left the website',
+    (await journeySwitch()) === 'on' && JSON.stringify(await placePhotos()) === JSON.stringify(['', '', '', 'Before: photo 4', 'After: photo 3']) && (await chosen())[1] === 'off' &&
+    (await journeyStatus()) === 'On. Visitors see Before / After on the project’s page once this draft is published. Not on the home page: that takes all three stages (no photo yet for Bare shell, Build-out and Turnover).',
+    [await placePhotos(), await chosen(), await journeyStatus()])
+  const pairPublished = await publishChanges()
+  const pairPage = await visitor(ON, '/api/website/projects/walnut-closet-build')
+  check('journey of the pair alone, published: visitors get the two photos and their description; the photo that was Bare shell only is not served any more',
+    pairPublished && sameJourney(pairPage.body.data?.journey, { ...journeyOn, plan: null, site: null, turnover: null }) &&
+    (await visitor(ON, `/api/website/project-photos/${j2}`)).status === 404 && (await visitor(ON, `/api/website/project-photos/${j4}`)).status === 200, pairPage.body)
+  await open(`${ON}/portfolio/walnut-closet-build`)
+  await waitFor(`document.querySelector('#project-journey .cmp')`)
+  await scrollTo('#project-journey .bw-journey')
+  await waitFor(`(() => { const all = [...document.querySelectorAll('#project-journey .cmp img')]; return all.length === 2 && all.every((img) => img.complete && img.naturalWidth > 0) })()`, 8000)
+  await moveSlider('#project-journey', 30)
+  await sleep(200)
+  check('journey of the pair alone, project page: the comparison stands by itself (no list), under "Before and after." with the project\'s own sentence',
+    (await js(`Boolean(document.querySelector('#project-journey .jr17.one17')) && !document.querySelector('#project-journey .ls17') && document.querySelectorAll('#project-journey .vw17 > .pc17').length === 1`)) &&
+    (await text('#project-journey .sh16')).includes('Before') && (await text('#project-journey .sh16')).includes('and after.') && !(await text('#project-journey .sh16')).includes('groundbreaking') &&
+    (await text('#project-journey .sh16 p')) === 'The same wall, before and after.' && (await cutAt('#project-journey')) === '30%' &&
+    (await js(`document.querySelector('#project-journey .cmp .b img').src`)).includes(j4) && (await js(`document.querySelector('#project-journey .cmp .a img').src`)).includes(j3) && (await noOverflow()),
+    [await text('#project-journey .sh16'), await cutAt('#project-journey')])
+  await sleep(1200)
+  await shot('journey-1440-project-pair-only')
+  await phone()
+  await open(`${ON}/portfolio/walnut-closet-build`)
+  await waitFor(`document.querySelector('#project-journey .cmp')`)
+  await scrollTo('#project-journey .bw-journey')
+  await sleep(800)
+  check('journey of the pair alone, phone: no sideways scrolling', await noOverflow())
+  await shot('journey-390-project-pair-only')
+  await desktop()
+  await open(`${ON}/`)
+  await waitFor(`document.querySelector('#journey .bw-journey .st17')`)
+  check('journey of the pair alone: the home page still shows the labelled samples', (await has('here with sample images')) && !(await js(`Boolean(document.querySelector('#journey a.jl27'))`)))
+  // Back to the whole journey, so that what follows starts from the same published project as before.
+  await login(ON, 'admin@example.com')
+  await openProject()
+  await openWebsiteTab()
+  await waitFor(`document.querySelectorAll('[data-journey-place] .pic img').length === 2`)
+  await clearPlace('before')
+  await sleep(200)
+  check('journey card: with too little left (one photo of the pair) the switch goes off and says what is needed',
+    (await journeySwitch()) === 'off disabled' && (await journeyHead()) === 'Not complete yet · off' &&
+    (await journeyStatus()) === 'Off. Still needed to switch it on: photos for two of Bare shell, Build-out and Turnover, or a Before and After photo.', [await journeySwitch(), await journeyStatus()])
+  await pickPlace('plan', j2)
+  await pickPlace('site', j4)
+  await pickPlace('turnover', j3)
+  await pickPlace('before', j4)
+  await waitFor(`document.querySelectorAll('[data-journey-place] .pic img').length === 5`)
+  await flipSwitch()
+  const wholeAgain = await publishChanges()
+  check('journey: put back whole and published again, visitors get the three stages and the pair as before',
+    wholeAgain && sameJourney((await visitor(ON, '/api/website/projects/walnut-closet-build')).body.data?.journey, journeyOn) &&
+    sameJourney((await visitor(ON, '/api/website/projects')).body.data?.[0]?.journey, journeyOn), await websiteState())
 
   // ================= Film =================
   // The project is published with its Build Journey on. A film is uploaded

@@ -7,6 +7,7 @@ import {
   projectGalleryPhotoIds,
   projectJourneyHasContent,
   projectJourneyKeys,
+  projectJourneyCanShow,
   projectJourneyMissingStages,
   projectJourneyNoteKeys,
   projectJourneyOf,
@@ -46,9 +47,10 @@ function copyJourney(journey) {
   return { ...journey, notes: { ...journey.notes } }
 }
 
-// The switch cannot stay on without a photo for every stage.
+// The switch cannot stay on without something to show: a Before and After
+// pair, or a photo for two of the three stages.
 function settleJourney(journey) {
-  if (projectJourneyStages.some((key) => !journey[key])) journey.shown = false
+  if (!projectJourneyCanShow({ journey })) journey.shown = false
   return journey
 }
 
@@ -174,7 +176,7 @@ export function setJourneyNote(form, row, text) {
   return { ...form, journey }
 }
 
-// The switch. It only goes on while every stage has a photo.
+// The switch. It only goes on while there is enough to show.
 export function setJourneyShown(form, on) {
   const journey = copyJourney(form.journey)
   journey.shown = Boolean(on)
@@ -191,15 +193,44 @@ export function clearJourney(form) {
 
 // Where the Build Journey of the form stands.
 //   empty       nothing entered
-//   incomplete  something entered, a stage still has no photo
-//   ready       every stage has a photo, switched off
+//   incomplete  something entered, not enough to show yet
+//   ready       enough to show, switched off
 //   on          switched on
-// `missing` names the stages without a photo.
+// `missing` names the stages without a photo; `shows` names what visitors
+// would see of it on the project's page (the stages that have a photo, and
+// "Before / After" with a whole pair); `home` says whether it could be the
+// home page's Build Journey (that takes all three stages).
 export function journeyStatus(form) {
   const missing = projectJourneyMissingStages(form).map(placeLabel)
-  if (!projectJourneyHasContent(form)) return { state: 'empty', missing }
-  if (missing.length > 0) return { state: 'incomplete', missing }
-  return { state: form.journey.shown ? 'on' : 'ready', missing }
+  const journey = form.journey
+  const shows = [
+    ...projectJourneyStages.filter((key) => journey[key]).map(placeLabel),
+    ...(journey.before && journey.after ? ['Before / After'] : []),
+  ]
+  const home = missing.length === 0
+  if (!projectJourneyHasContent(form)) return { state: 'empty', missing, shows, home }
+  if (!projectJourneyCanShow(form)) return { state: 'incomplete', missing, shows, home }
+  return { state: journey.shown ? 'on' : 'ready', missing, shows, home }
+}
+
+// The line under the switch: what is still needed, or what visitors will
+// see and whether the home page can show it.
+export function journeyStatusLine(status) {
+  const stages = 'Bare shell, Build-out and Turnover'
+  if (status.state === 'empty') {
+    return `Off. It can be switched on with a Before and After photo, or with a photo for two of ${stages}.`
+  }
+  if (status.state === 'incomplete') {
+    const more = status.missing.length === projectJourneyStages.length
+      ? `photos for two of ${stages}`
+      : `a photo for ${listInWords(status.missing, 'or')}`
+    return `Off. Still needed to switch it on: ${more}, or a Before and After photo.`
+  }
+  const home = status.home
+    ? 'With all three stages it can also be the home page’s Build Journey (the newest such published project is shown there).'
+    : `Not on the home page: that takes all three stages (no photo yet for ${listInWords(status.missing)}).`
+  if (status.state === 'ready') return `Off. Ready to show: ${listInWords(status.shows)}. Switch it on to show it.`
+  return `On. Visitors see ${listInWords(status.shows)} on the project’s page once this draft is published. ${home}`
 }
 
 // What a ticked photo does in the Build Journey: the names of its places
@@ -214,9 +245,9 @@ export function journeyUseOf(form, photoId) {
 }
 
 // "Bare shell", "Bare shell and Build-out", "Bare shell, Build-out and Turnover".
-export function listInWords(words) {
+export function listInWords(words, joiner = 'and') {
   if (words.length < 2) return words.join('')
-  return `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
+  return `${words.slice(0, -1).join(', ')} ${joiner} ${words.at(-1)}`
 }
 
 // The short mark on the Website tab button; '' while nothing is prepared.

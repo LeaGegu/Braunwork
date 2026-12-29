@@ -48,12 +48,19 @@ export const projectWebsiteFields = Object.freeze([
 //                          turnover) and one for the before/after pair; an
 //                          empty one means "use the standard sentence"
 //
-// The switch can only be on while all three stages have a photo. While it
-// is off, the journey and the photos that belong to it alone are not public.
+// The switch can only be on while there is something to show: a before/
+// after pair, or a photo for at least two of the three stages (since
+// 2026-12-29; until then all three stages were needed). The project's page
+// then shows the stages that have a photo and the pair; a place without a
+// photo is simply not there. Only a journey with all three stages can be
+// the home page's (projectJourneyComplete). While the switch is off, the
+// journey and the photos that belong to it alone are not public.
 // A public side without a journey simply has no such field, so everything
 // stored before this existed stays valid. The database accepts this shape
 // once backend/sql/p4_project_journey_notes.sql is applied (the earlier
-// backend/sql/p3_project_journey.sql knew the five photo places only).
+// backend/sql/p3_project_journey.sql knew the five photo places only), and
+// a journey switched on with fewer than three stages once
+// backend/sql/p7_project_journey_two.sql is applied.
 export const projectJourneyStages = Object.freeze(['plan', 'site', 'turnover'])
 // The five photo places.
 export const projectJourneyKeys = Object.freeze([...projectJourneyStages, 'before', 'after'])
@@ -139,10 +146,29 @@ export function projectFilmLength(seconds) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
-// The stages that still need a photo before the journey can be switched on.
+// The stages without a photo.
 export function projectJourneyMissingStages(content) {
   const journey = projectJourneyOf(content)
   return projectJourneyStages.filter((key) => !journey[key])
+}
+
+// How many stages a journey needs for the switch when it has no before/
+// after pair.
+export const projectJourneyMinStages = 2
+
+// Is there enough to show, so that the switch may be on? A before/after
+// pair, or a photo for at least two of the three stages.
+export function projectJourneyCanShow(content) {
+  const journey = projectJourneyOf(content)
+  return Boolean(journey.before && journey.after)
+    || projectJourneyStages.filter((key) => journey[key]).length >= projectJourneyMinStages
+}
+
+// Switched on with a photo for every stage: only such a journey can be the
+// home page's Build Journey.
+export function projectJourneyComplete(content) {
+  const journey = projectJourneyOf(content)
+  return journey.shown && projectJourneyStages.every((key) => journey[key])
 }
 
 // Does this public side hold anything of a journey (a photo, a description)?
@@ -151,15 +177,16 @@ export function projectJourneyHasContent(content) {
   return projectJourneyKeys.some((key) => journey[key]) || projectJourneyNoteKeys.some((key) => journey.notes[key].trim() !== '')
 }
 
-// What the website shows of a journey: the three stages in their order and
-// the before/after pair when both photos are there, each with its
-// description (empty = the standard sentence). Null while the switch is off
-// or a stage has no photo: then nothing of the journey is public.
+// What the website shows of a journey: the stages that have a photo, in
+// their order, and the before/after pair when both photos are there, each
+// with its description (empty = the standard sentence). Null while the
+// switch is off or there is not enough to show (projectJourneyCanShow):
+// then nothing of the journey is public.
 export function projectJourneyShown(content) {
   const journey = projectJourneyOf(content)
-  if (!journey.shown || projectJourneyStages.some((key) => !journey[key])) return null
+  if (!journey.shown || !projectJourneyCanShow({ journey })) return null
   return {
-    stages: projectJourneyStages.map((key) => ({ key, photo_id: journey[key], note: journey.notes[key] })),
+    stages: projectJourneyStages.filter((key) => journey[key]).map((key) => ({ key, photo_id: journey[key], note: journey.notes[key] })),
     pair: journey.before && journey.after
       ? { before: journey.before, after: journey.after, note: journey.notes.compare }
       : null,
@@ -298,8 +325,8 @@ export function validateProjectWebsite(input) {
         errors.journey = 'Choose both a Before and an After photo, or neither.'
       } else if (journey.before && journey.before === journey.after) {
         errors.journey = 'Before and After need two different photos.'
-      } else if (journey.shown && stagePhotos.length < projectJourneyStages.length) {
-        errors.journey = 'The Build Journey needs a photo for Bare shell, Build-out and Turnover before it can be shown.'
+      } else if (journey.shown && !(journey.before && journey.after) && stagePhotos.length < projectJourneyMinStages) {
+        errors.journey = 'The Build Journey needs a Before and After photo, or a photo for two of Bare shell, Build-out and Turnover, before it can be shown.'
       } else if (used.length > 0 || written.length > 0) {
         value.journey = {
           ...Object.fromEntries(projectJourneyKeys.map((key) => [key, journey[key]])),

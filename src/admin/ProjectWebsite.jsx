@@ -38,8 +38,8 @@ import {
   contentFromWebsiteForm,
   journeyRows,
   journeyStatus,
+  journeyStatusLine,
   journeyUseOf,
-  listInWords,
   placeJourneyPhoto,
   setJourneyNote,
   setJourneyShown,
@@ -523,12 +523,7 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
     ready: 'Ready · switched off',
     on: 'Switched on',
   }[journey.state]
-  const journeyLine = {
-    empty: 'Off. It can be switched on once Bare shell, Build-out and Turnover each have a photo.',
-    incomplete: `Off. Still needed to switch it on: a photo for ${listInWords(journey.missing)}.`,
-    ready: 'Off. Everything it needs is here: switch it on to show it.',
-    on: 'On. Visitors see it on the project’s page once this draft is published. The home page shows the Build Journey of the newest published project that has it on.',
-  }[journey.state]
+  const journeyLine = journeyStatusLine(journey)
   const websiteFull = form.photo_ids.length >= projectWebsiteLimits.photos
   const pickerPlace = journeyRows.flatMap((row) => row.places).find((place) => place.key === picker) ?? null
   // What a visitor would get of the saved draft: the gallery, and the journey while it is on.
@@ -762,7 +757,7 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
               <input
                 aria-describedby="project-website-journey-status"
                 checked={form.journey.shown}
-                disabled={locked || journey.missing.length > 0}
+                disabled={locked || journey.state === 'empty' || journey.state === 'incomplete'}
                 id="project-website-journey-shown"
                 onChange={(event) => changePhotos((current) => setJourneyShown(current, event.target.checked))}
                 role="switch"
@@ -776,7 +771,8 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
             </label>
             <p className="adm-help adm-ps-lead">
               How the project came about, from bare shell to turnover. Upload a photo for each stage or choose one of
-              this project’s photos, and add a short description if you like. Photos for Bare shell, Build-out
+              this project’s photos, and add a short description if you like. A Before and After photo, or two of the
+              three stages, are enough to show it; a place without a photo is left out. Photos for Bare shell, Build-out
               and Before appear in the Build Journey only, never in the gallery. While the switch is off, nothing
               of it is public.
             </p>

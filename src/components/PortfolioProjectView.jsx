@@ -7,7 +7,7 @@ import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
 import PhotoViewer from '../site/PhotoViewer.jsx'
 import Photo from '../site/ProjectPhoto.jsx'
-import { journeyOfProject } from '../site/journey.js'
+import { journeyIntro, journeyOfProject } from '../site/journey.js'
 import { splitDescription } from '../site/siteLogic.js'
 
 // One project as visitors see it: the title, a short text with the facts
@@ -161,9 +161,9 @@ function PortfolioProjectView({ project, photoUrl, filmUrls = null, children = n
             <Fx className="sh16 hb24">
               <div>
                 <span className="kick">Build Journey</span>
-                <Heading accent="to turnover." main="From groundbreaking" />
+                <Heading accent={journeyIntro(journey).accent} main={journeyIntro(journey).main} />
               </div>
-              <p>How this project came about. Choose a stage to see it large.</p>
+              <p>{journeyIntro(journey).text}</p>
             </Fx>
             <BuildJourney pair={journey.pair} stages={journey.stages} />
           </div>

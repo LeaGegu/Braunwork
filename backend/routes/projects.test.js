@@ -653,11 +653,18 @@ test('save draft: the Build Journey is stored with the draft; an empty one is no
       });
       assert.equal(typed.status, 200);
       assert.deepEqual(calls.at(-1), { method: 'saveWebsiteDraft', args: [projectId, null, { ...two, journey }] });
+      // Switched on with two of the three stages, or with a Before and After pair alone: stored.
+      for (const shown of [{ ...journey, shown: true }, { ...none, before: photoB, after: photoId, shown: true }]) {
+        const on = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: { ...two, journey: shown } });
+        assert.equal(on.status, 200, JSON.stringify(shown));
+        assert.deepEqual(calls.at(-1), { method: 'saveWebsiteDraft', args: [projectId, null, { ...two, journey: shown }] });
+      }
       const stored = writes(calls).length;
       for (const bad of [
         { plan: photoB, site: null, turnover: photoId, before: null, after: null },
-        // Switched on without a photo for every stage.
-        { ...journey, shown: true },
+        // Switched on with one stage only, and with half a pair.
+        { ...journey, turnover: null, shown: true },
+        { ...journey, turnover: null, before: photoId, shown: true },
         { ...journey, notes: { ...noNotes, site: 'x'.repeat(201) } },
       ]) {
         const response = await send(`${url}/${projectId}/website`, 'PUT', { expected_updated_at: null, content: { ...two, journey: bad } });

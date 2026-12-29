@@ -11,6 +11,7 @@ import {
   journeyPlaces,
   journeyRows,
   journeyStatus,
+  journeyStatusLine,
   journeyUseOf,
   listInWords,
   placeJourneyPhoto,
@@ -121,9 +122,11 @@ test('the Build Journey: stored only when it holds something, and it follows the
   assert.ok(sameProjectWebsite(content, withJourney))
   assert.equal(sameProjectWebsite(content, { ...stored, photo_ids: all }), false)
 
-  // A photo that left the project leaves the journey too, and the switch goes off with it.
+  // A photo that left the project leaves the journey too; with two stages left the switch stays on,
+  // and it goes off once only one is left.
   const afterRemoval = websiteFormFrom(withJourney, [photoB, photoC, photoD])
-  assert.deepEqual(afterRemoval.journey, journey({ site: photoC, turnover: photoB }, { site: 'Tiles going in.' }))
+  assert.deepEqual(afterRemoval.journey, journey({ site: photoC, turnover: photoB, shown: true }, { site: 'Tiles going in.' }))
+  assert.deepEqual(websiteFormFrom(withJourney, [photoB, photoD]).journey, journey({ turnover: photoB }, { site: 'Tiles going in.' }))
   // What is typed into a description is stored trimmed; a description alone is kept.
   const typed = contentFromWebsiteForm(setJourneyNote(websiteFormFrom(stored, [photoA, photoB]), 'plan', '  Drawn first.  '))
   assert.deepEqual(typed.journey, journey({}, { plan: 'Drawn first.' }))
@@ -170,28 +173,39 @@ test('putting a photo into the Build Journey ticks it; taking it out never fills
   assert.equal(placeJourneyPhoto(onlyJourney, 'turnover', photoB, all).cover_photo_id, photoB)
 })
 
-test('the switch goes on only with a photo for every stage, and off when one leaves', () => {
+test('the switch goes on with two stages or a Before and After pair, and off when too little is left', () => {
   const all = [photoA, photoB, photoC, photoD]
   let form = websiteFormFrom(stored, all)
-  assert.deepEqual(journeyStatus(form), { state: 'empty', missing: ['Bare shell', 'Build-out', 'Turnover'] })
+  assert.deepEqual(journeyStatus(form), { state: 'empty', missing: ['Bare shell', 'Build-out', 'Turnover'], shows: [], home: false })
   assert.equal(setJourneyShown(form, true).journey.shown, false)
   form = placeJourneyPhoto(form, 'plan', photoC, all)
-  assert.deepEqual(journeyStatus(form), { state: 'incomplete', missing: ['Build-out', 'Turnover'] })
-  form = placeJourneyPhoto(placeJourneyPhoto(form, 'site', photoD, all), 'turnover', photoA, all)
-  assert.deepEqual(journeyStatus(form), { state: 'ready', missing: [] })
+  assert.deepEqual(journeyStatus(form), { state: 'incomplete', missing: ['Build-out', 'Turnover'], shows: ['Bare shell'], home: false })
+  assert.equal(setJourneyShown(form, true).journey.shown, false)
+  // Two stages are enough.
+  form = placeJourneyPhoto(form, 'site', photoD, all)
+  assert.deepEqual(journeyStatus(form), { state: 'ready', missing: ['Turnover'], shows: ['Bare shell', 'Build-out'], home: false })
+  const two = setJourneyShown(form, true)
+  assert.equal(journeyStatus(two).state, 'on')
+  assert.deepEqual(validateProjectWebsite(contentFromWebsiteForm(two)).errors, {})
+  // With one of the two gone it goes off again.
+  assert.equal(placeJourneyPhoto(two, 'site', null, all).journey.shown, false)
+  form = placeJourneyPhoto(form, 'turnover', photoA, all)
+  assert.deepEqual(journeyStatus(form), { state: 'ready', missing: [], shows: ['Bare shell', 'Build-out', 'Turnover'], home: true })
   form = setJourneyShown(form, true)
   assert.equal(journeyStatus(form).state, 'on')
   assert.deepEqual(validateProjectWebsite(contentFromWebsiteForm(form)).errors, {})
-  // Unticking a stage photo empties its place and switches the journey off.
+  // Unticking a stage photo empties its place; with two stages left it stays on.
   const unticked = toggleWebsitePhoto(form, photoD, all)
   assert.equal(unticked.journey.site, null)
-  assert.equal(unticked.journey.shown, false)
-  assert.deepEqual(journeyStatus(unticked), { state: 'incomplete', missing: ['Build-out'] })
-  // Emptying a place does the same; so does a photo that left the project.
-  assert.equal(placeJourneyPhoto(form, 'plan', null, all).journey.shown, false)
+  assert.equal(unticked.journey.shown, true)
+  assert.deepEqual(journeyStatus(unticked), { state: 'on', missing: ['Build-out'], shows: ['Bare shell', 'Turnover'], home: false })
+  // Emptying a second place switches it off; so does a second photo that left the project.
+  assert.equal(placeJourneyPhoto(form, 'plan', null, all).journey.shown, true)
+  assert.equal(placeJourneyPhoto(unticked, 'plan', null, all).journey.shown, false)
+  assert.equal(websiteFormPruned(form, [photoA, photoB]).journey.shown, false)
   const pruned = websiteFormPruned({ ...form, title: 'Typed, not saved' }, [photoA, photoB, photoC])
   assert.equal(pruned.journey.site, null)
-  assert.equal(pruned.journey.shown, false)
+  assert.equal(pruned.journey.shown, true)
   assert.equal(pruned.title, 'Typed, not saved')
   assert.deepEqual(pruned.photo_ids, [photoA, photoB, photoC])
   // A photo that was added to the project changes nothing in the form.
@@ -218,6 +232,48 @@ test('clearing the Build Journey takes its photos off the website and keeps the 
   assert.equal(listInWords(['Plan']), 'Plan')
   assert.equal(listInWords(['Plan', 'On site']), 'Plan and On site')
   assert.equal(listInWords(['Plan', 'On site', 'Turnover']), 'Plan, On site and Turnover')
+})
+
+test('a Before and After pair alone can be switched on; the line under the switch says what visitors see', () => {
+  const all = [photoA, photoB, photoC, photoD]
+  const empty = websiteFormFrom(stored, all)
+  assert.equal(
+    journeyStatusLine(journeyStatus(empty)),
+    'Off. It can be switched on with a Before and After photo, or with a photo for two of Bare shell, Build-out and Turnover.',
+  )
+  // Half a pair is not enough yet.
+  let form = placeJourneyPhoto(empty, 'before', photoC, all)
+  assert.equal(journeyStatus(form).state, 'incomplete')
+  assert.equal(
+    journeyStatusLine(journeyStatus(form)),
+    'Off. Still needed to switch it on: photos for two of Bare shell, Build-out and Turnover, or a Before and After photo.',
+  )
+  form = placeJourneyPhoto(form, 'after', photoA, all)
+  assert.deepEqual(journeyStatus(form), { state: 'ready', missing: ['Bare shell', 'Build-out', 'Turnover'], shows: ['Before / After'], home: false })
+  assert.equal(journeyStatusLine(journeyStatus(form)), 'Off. Ready to show: Before / After. Switch it on to show it.')
+  form = setJourneyShown(form, true)
+  assert.equal(form.journey.shown, true)
+  assert.deepEqual(validateProjectWebsite(contentFromWebsiteForm(form)).errors, {})
+  assert.equal(
+    journeyStatusLine(journeyStatus(form)),
+    'On. Visitors see Before / After on the project’s page once this draft is published. Not on the home page: that takes all three stages (no photo yet for Bare shell, Build-out and Turnover).',
+  )
+  // The pair gone: off again.
+  assert.equal(placeJourneyPhoto(form, 'before', null, all).journey.shown, false)
+  // One stage: what is still needed is named.
+  const one = placeJourneyPhoto(empty, 'turnover', photoA, all)
+  assert.equal(
+    journeyStatusLine(journeyStatus(one)),
+    'Off. Still needed to switch it on: a photo for Bare shell or Build-out, or a Before and After photo.',
+  )
+  // All three stages: the home page can show it.
+  let whole = empty
+  for (const [place, id] of [['plan', photoC], ['site', photoD], ['turnover', photoA]]) whole = placeJourneyPhoto(whole, place, id, all)
+  assert.equal(
+    journeyStatusLine(journeyStatus(setJourneyShown(whole, true))),
+    'On. Visitors see Bare shell, Build-out and Turnover on the project’s page once this draft is published. With all three stages it can also be the home page’s Build Journey (the newest such published project is shown there).',
+  )
+  assert.equal(listInWords(['Bare shell', 'Build-out'], 'or'), 'Bare shell or Build-out')
 })
 
 test('the mark on the Website tab', () => {

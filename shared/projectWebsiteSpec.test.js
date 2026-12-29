@@ -9,6 +9,8 @@ import {
   projectFilmLength,
   projectFilmOf,
   projectGalleryPhotoIds,
+  projectJourneyCanShow,
+  projectJourneyComplete,
   projectJourneyFields,
   projectJourneyHasContent,
   projectJourneyKeys,
@@ -277,10 +279,17 @@ test('the Build Journey: optional; five places, the switch and four descriptions
   assert.match(check(journey({ before: photoA, after: photoA })).errors.journey, /two different/)
   // The finished space may stand as Turnover and as After, the site photo as Before.
   assert.deepEqual(check(journey({ site: photoB, turnover: photoA, before: photoB, after: photoA })).errors, {})
-  // The switch: only with a photo for each of the three stages.
-  assert.match(check(journey({ plan: photoA, site: photoB, shown: true })).errors.journey, /Bare shell, Build-out and Turnover/)
-  assert.match(check(journey({ before: photoA, after: photoB, shown: true })).errors.journey, /Bare shell, Build-out and Turnover/)
-  assert.match(check(journey({ shown: true })).errors.journey, /Bare shell, Build-out and Turnover/)
+  // The switch: with a Before and After photo, or with a photo for two of the three stages.
+  assert.deepEqual(check(journey({ plan: photoA, site: photoB, shown: true })).errors, {})
+  assert.deepEqual(check(journey({ plan: photoA, turnover: photoB, shown: true })).errors, {})
+  assert.deepEqual(check(journey({ before: photoA, after: photoB, shown: true })).errors, {})
+  assert.deepEqual(check(journey({ turnover: photoA, before: photoB, after: photoA, shown: true })).errors, {})
+  assert.match(check(journey({ turnover: photoA, shown: true })).errors.journey, /a Before and After photo, or a photo for two of Bare shell, Build-out and Turnover/)
+  assert.match(check(journey({ shown: true }, { plan: 'Soon.' })).errors.journey, /a Before and After photo, or a photo for two/)
+  // Half a pair does not count for the switch (and is refused as half a pair).
+  assert.match(check(journey({ plan: photoA, before: photoB, shown: true })).errors.journey, /both/)
+  // Switched on with nothing in it: the same as no journey.
+  assert.equal('journey' in check(journey({ shown: true })).value, false)
   assert.deepEqual(check(journey({ plan: photoA, site: photoB, turnover: photoC, shown: true })).errors, {})
   assert.deepEqual(check(journey({ plan: photoA, site: photoB, turnover: photoC, shown: false })).errors, {})
   // Nothing else may ride along with it.
@@ -306,15 +315,43 @@ test('the Build Journey: what is read from a stored record', () => {
   assert.equal(projectJourneyHasContent({ journey: journey({ after: photoA }) }), true)
 })
 
-test('the Build Journey shows only while it is switched on and has its three stages', () => {
+test('the Build Journey shows while it is switched on and has a pair or two stages; only the places with a photo', () => {
   const three = { plan: photoA, site: photoB, turnover: photoC }
   assert.equal(projectJourneyShown(content()), null)
   // Complete but switched off: not shown.
   assert.equal(projectJourneyShown({ journey: journey(three) }), null)
   assert.equal(projectJourneyShown({ journey: journey({ ...three, before: photoA, after: photoD }) }), null)
-  // Switched on but a stage is missing (a stored record that should not exist): not shown.
-  assert.equal(projectJourneyShown({ journey: journey({ plan: photoA, site: photoB, shown: true }) }), null)
-  assert.equal(projectJourneyShown({ journey: journey({ before: photoA, after: photoB, shown: true }) }), null)
+  // Two stages: those two, in their order; the empty place is not there.
+  assert.deepEqual(projectJourneyShown({ journey: journey({ plan: photoA, turnover: photoB, shown: true }, { turnover: 'Handed over.' }) }), {
+    stages: [
+      { key: 'plan', photo_id: photoA, note: '' },
+      { key: 'turnover', photo_id: photoB, note: 'Handed over.' },
+    ],
+    pair: null,
+  })
+  // The pair alone, and the pair with one stage.
+  assert.deepEqual(projectJourneyShown({ journey: journey({ before: photoA, after: photoB, shown: true }) }), {
+    stages: [],
+    pair: { before: photoA, after: photoB, note: '' },
+  })
+  assert.deepEqual(
+    projectJourneyShown({ journey: journey({ turnover: photoB, before: photoA, after: photoB, shown: true }) }).stages.map((stage) => stage.key),
+    ['turnover'],
+  )
+  // Switched on with too little (a stored record that should not exist): not shown.
+  assert.equal(projectJourneyShown({ journey: journey({ site: photoB, shown: true }) }), null)
+  assert.equal(projectJourneyShown({ journey: journey({ site: photoB, before: photoA, shown: true }) }), null)
+  assert.equal(projectJourneyShown({ journey: journey({ shown: true }, { plan: 'Soon.' }) }), null)
+  // Enough to show, whatever the switch says.
+  assert.equal(projectJourneyCanShow(content()), false)
+  assert.equal(projectJourneyCanShow({ journey: journey({ site: photoB }) }), false)
+  assert.equal(projectJourneyCanShow({ journey: journey({ site: photoB, turnover: photoC }) }), true)
+  assert.equal(projectJourneyCanShow({ journey: journey({ before: photoA, after: photoB }) }), true)
+  // The home page takes only a journey that is on with all three stages.
+  assert.equal(projectJourneyComplete({ journey: journey({ ...three, shown: true }) }), true)
+  assert.equal(projectJourneyComplete({ journey: journey(three) }), false)
+  assert.equal(projectJourneyComplete({ journey: journey({ plan: photoA, turnover: photoB, before: photoA, after: photoB, shown: true }) }), false)
+  assert.equal(projectJourneyComplete(content()), false)
   assert.deepEqual(projectJourneyShown({ journey: journey({ ...three, shown: true }, { site: 'Tiles going in.' }) }), {
     stages: [
       { key: 'plan', photo_id: photoA, note: '' },
