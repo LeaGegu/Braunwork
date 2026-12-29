@@ -1847,3 +1847,36 @@ Code's, except where the owner is quoted.
 - **Rule from this (Claude Code's own):** before any publish, say
   exactly where the project lands in the list and whether the home
   page's Build Journey changes; check it, do not estimate.
+
+## Third round of new folders and the "2 or 3" Build Journey rule: decisions of 2026-12-29 (evening)
+
+- **Owner:** the new folders are handled like the earlier ones ("same
+  thing … you already know what to do"), with the videos always
+  enlarged by AI and blurry pictures sharpened. Everything is saved as
+  drafts first: "yes, open the window and save as drafts, build the
+  rule". Nothing is published without the owner's word.
+- **Owner:** the title stays "Irunin West"; the empty notepads need
+  nothing; what Bagong Pag-asa is, is open.
+- **Owner, on names of well-known clients on their projects:** "they
+  are ok since all of this is posted on the instagram account
+  already". Claude Code's handling: one sentence in the description,
+  titles by place, locations at city level; a line goes in only with
+  a confirmed spelling and confirmed facts, so two lines are held.
+- **Owner, on the Build Journey:** "is it really relevant to add 3
+  or just 2 is fine? or an option to do 2 or 3", then "build the
+  rule". Claude Code's design: a journey shows with a Before / After
+  or with two of the three stages; a project's page shows what there
+  is; **the home page's Build Journey still needs all three stages**,
+  so the home page stays as it is and a thin journey never becomes
+  the site's showpiece; the card on the Website tab says so in one
+  line instead of adding a setting.
+- **Database:** the rule needs one condition of one function changed
+  (P7). Built and rehearsed on this PC first; shown the change, the
+  owner approved the run ("yes, open the window and run the database
+  change") and it was applied on 2026-12-29 at about 20:30 PHT.
+- **Website Management:** left untouched (the owner's standing rule);
+  its one sentence about the home page's Build Journey is reported to
+  the owner instead of changed.
+- **Claude Code's own:** the caption burnt into a video shot is
+  removed only with real pixels from frames of the same shot that do
+  not have it; never by generating the missing part.

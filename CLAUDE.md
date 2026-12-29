@@ -300,7 +300,9 @@ one project record.
   are the order of the projects on the website P6 (`--from=P34`; done
   2026-12-27, `COMMIT` about 20:12 PHT); P36/P37 are W7, the video
   reviews of the Reviews section (`--from=P36`; done 2026-12-28,
-  `COMMIT` about 21:50 PHT). On a real
+  `COMMIT` about 21:50 PHT); P38/P39 are P7, Build Journeys with two
+  stages or a Before / After alone (`--from=P38`; done 2026-12-29,
+  `COMMIT` about 20:30 PHT). On a real
   run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
@@ -508,7 +510,8 @@ Known state (verified from a structure-only export of the shared DB,
   W5 rule changes, and since 2026-12-25 the project films table and
   function text (P5) and the W6 rule change, and since 2026-12-27 the
   project order table and its function (P6), and since 2026-12-28 the
-  W7 rule change, none of which this
+  W7 rule change, and since 2026-12-29 the Build Journey text of that
+  one function again (P7), none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -3358,6 +3361,176 @@ in the cover, sharper pictures and film openings: decisions of
 - **Not verified:** a real phone, Safari, Firefox; a touch laptop
   (a device with both touch and a mouse counts as having a mouse).
 
+## Third round of new folders, and Build Journeys with two stages or a Before / After alone (P7) (2026-12-29, evening): nine DRAFTS saved through the page (19:17–19:20 PHT), NOTHING published; the "2 or 3" rule built and tested on this PC; its SQL applied on the shared database (2026-12-29, about 20:30 PHT); not committed
+
+Details: `PROJECT_STATUS.md`, "Third round of new folders: nine drafts;
+Build Journeys with two stages or a Before / After alone (P7)";
+decisions: `PROJECT_DECISIONS.md`, "Third round of new folders and the
+'2 or 3' Build Journey rule: decisions of 2026-12-29 (evening)".
+
+- **The owner's request** (2026-12-29, about 17:08 PHT; "same rules"
+  as the Before and After brief): new project folders in
+  `Downloads\Braunwork` (READ ONLY); match the videos with the
+  published projects, add pictures, the film and a Build Journey;
+  "always upscale the video using ai and the pictures that is
+  blurryy"; use the notepads as an add-on to the descriptions (both
+  notepads were empty; the owner: "no need"). After the picks page:
+  "yes, open the window and save as drafts, build the rule".
+- **Saved as drafts on eight published projects** (each shows
+  "Published · changes not published yet"; visitors still get the
+  earlier pages and the same 58 projects in the same order, checked
+  without a login after every save): West Gallery Place Residence (+1
+  photo, a description edit), Avida Verge Residence (+2 photos, one
+  more sentence), Alabang Residence (one more sentence), Irunin West Residence (+3 photos, one sentence, a 0:30
+  film), Central Azucarera de Bais Office Pantry (a 0:29 film), Silang
+  Residence (a 0:21 film), Viro Homes Kaia Unit, Worldbex 2026 and Viro
+  Homes Sydney Unit, Worldbex 2026 (a 0:14 film each).
+- **One new project, draft only:** "Bagong Pag-asa, Quezon City"
+  (status Ongoing; 5 pictures of the bare site and a 0:26 film;
+  "Draft · not published"). The owner does not know yet what it is:
+  its type "commercial installation" and its title are Claude Code's
+  placeholders (an internal note on the project says so).
+- **Never publish these nine drafts, and never change them, without
+  the owner asking.** Before any publish, CHECK and tell the owner
+  where each project lands (the front of the projects without a star;
+  Alabang Residence and Central Azucarera de Bais Office Pantry are
+  starred and keep their places) and whether the home page's Build
+  Journey changes (none of the nine has a journey).
+- **Decided by the owner:** the title stays "Irunin West" (the
+  company's file says "Iruhin West"). **Films:** every film of this
+  round was enlarged frame by frame with an AI model on this PC
+  (Real-ESRGAN's compact model; nothing leaves the computer; nothing
+  added or removed), 14 to 30 s, each opening on the finished work.
+  Pictures taken from video were stacked from every frame of their
+  shot and AI-sharpened; pictures that were already sharp went up as
+  they are.
+- **Name lines (owner, 2026-12-29):** asked whether projects of
+  well-known clients may carry their names, the owner answered "they
+  are ok since all of this is posted on the instagram account
+  already". One such sentence is saved as a draft on one project; two
+  more are HELD until the owner confirms a business's ownership and
+  the exact spelling of a name. Titles stay by place and locations at
+  city level. Which project is whose home is still not written in
+  this public repository (it is in Claude Code's private memory)
+  until such a line is published at the owner's request.
+- **Held:** West Gallery Place's Build Journey (no usable bare-room
+  picture). Irunin West's Before / After is prepared on this PC, not
+  uploaded: the Before is the video's "From this" shot with the
+  burnt-in caption filled from the three frames of the same shot
+  that show the bare photo before the caption is typed in (real
+  pixels, nothing generated), the After a matching crop of the
+  finished-kitchen photo already in the draft. Since P7 is on the
+  shared database it can be saved, but only when the owner asks.
+- **Where things are (outside the repository):** the upload copies in
+  `Documents\Braunwork website uploads\2026-12-29 round3`, the review
+  page in `Documents\Braunwork asset review\round3`.
+
+**The "2 or 3" rule (P7).** The owner asked whether a Build Journey
+really needs three stages "or an option to do 2 or 3", then: "build
+the rule".
+
+- **Rules now** (`shared/projectWebsiteSpec.js`; they replace the
+  "true only while plan, site and turnover each have a photo" of the
+  P4 section): `shown` may be true with a Before and After photo, or
+  with a photo for at least two of Bare shell, Build-out and Turnover
+  (`projectJourneyCanShow`, `projectJourneyMinStages`). A place
+  without a photo is left out: `projectJourneyShown` hands out only
+  the stages that have one (numbered in their order) and the pair.
+  `projectJourneyComplete` = on with all three stages.
+- **Public:** a project's page shows what there is; a Before / After
+  alone stands at full width under "Before and after." with its own
+  sentence (`journeyIntro` in `src/site/journey.js`). **The home
+  page's Build Journey takes only a complete journey** (the newest
+  published project that is on with all three stages:
+  `featuredJourneyProject`), so it stays Matcha Mama's until such a
+  project is published.
+- **The card on a project's Website tab:** the switch can be turned
+  on as soon as there is enough to show; one line under it says what
+  visitors will see and whether the journey can be the home page's
+  (`journeyStatus`, `journeyStatusLine` in
+  `src/admin/projectWebsite.js`). Nothing else on the card changed.
+- **Website Management was not touched.** Its Build Journey
+  information still says the home page shows "the newest published
+  project that has it switched on"; it now also needs all three
+  stages. Changing that sentence needs the owner's word.
+- **The shared database has P7 since 2026-12-29 (about 20:30 PHT)**,
+  so such a journey can be saved on the live system. A database
+  without it (the local baseline has none of P3 to P7) refuses a
+  journey switched on with fewer than three stages (23514) and the
+  backend answers 400 `JOURNEY_NOT_READY` with a plain message;
+  everything else saves as before. No such journey is saved yet.
+- **SQL (approved by the owner and applied on the shared database
+  on 2026-12-29, so both files are final now, like the P5 files:
+  never edit them; the rollback has never run there and needs its own
+  approval; the header inside still reads "PROPOSED / NOT APPROVED":
+  they were applied exactly as pinned, so that text stays; a later
+  change of the rules needs a new, separately reviewed and approved
+  migration):** `backend/sql/p7_project_journey_two.sql` (SHA-256
+  `b7a42f3c0ba973952fb449245b4e014241b3b723b38539f7c93232b6b8d7032f`,
+  final `COMMIT` on line 454) and
+  `p7_project_journey_two_rollback.sql` (`936a034a…2485ae7f836`). It
+  replaces the text of the same ONE function,
+  `braunwork_private.project_website_stamp()` (P5 text md5
+  `7909b7ea…`, P7 text `43762c13…`): exactly one condition and two
+  comment lines differ. No table, row, policy, grant or role; still
+  SECURITY INVOKER with an empty search path; every stored journey
+  stays valid. It runs only on the exact P5 text, holds the two
+  project website tables against writes while it runs, tests the new
+  function on a temporary table inside its own transaction (34
+  cases, 14 accepted) and compares everything around the function
+  before and after. The rollback puts the P5 text back, refuses while
+  a draft or published copy has a journey on with fewer than three
+  stages, and must run before a P5 rollback.
+  `shared/projectJourneyTwoSql.test.js` compares the SQL with the
+  rules file.
+- **Runner:** P38
+  (readiness, the existing checks, dry run) and P39 (`COMMIT`, a look
+  from outside, the existing checks and the journey checks, rolled
+  back), `--from=P38`; `tools/shared-db/sql/journey_two_snapshot.sql`,
+  `verify_journey_two.sql` (14 expected refusals);
+  `LOCAL_EXPECTED.afterJourneyTwo` `9c92409c…f0bd9de2fb` (3 export
+  lines replaced by 5).
+- **Shared stage, 2026-12-29, 20:28–20:31 PHT: PASS** (`--from=P38`
+  in a console window the owner typed into; asked with the script
+  explained, the owner answered "yes, open the window and run the
+  database change" and pasted the connection string). P0: same
+  database as after W7 (`2e34b285…ae79b87a`), backup saved (33
+  tables). P38: readiness as expected (the P5 text, 63 drafts, 58
+  published copies, no journey that the rollback would refuse), the
+  existing checks, dry run 0 errors, `ROLLBACK` (1.5 s), everything
+  unchanged. P39: `COMMIT` at about 20:30:02 PHT (1.6 s); only the
+  text of the one function differs (md5 `43762c13…`; owner, rights
+  and settings as before); every other function, table, role,
+  membership and right and all 33 tables' rows unchanged; the
+  existing checks and the journey checks (exactly the 14 expected
+  refusals) passed and were rolled back; 3 export lines replaced by
+  5; roles export unchanged. Shared structure after P7:
+  `45e042ce…2834e0608` (differs from the rehearsed `9c92409c…` in the
+  same two known lines, compared line by line). Through the owner's
+  running backend right after: the public list answers with the same
+  58 projects in the same order, the admin routes 401. A second run
+  is refused by the readiness check and needs the owner's new
+  approval anyway. Docker Desktop was started for the run and stopped
+  after it.
+- **Rehearsals (throwaway containers, fake data; need Docker
+  Desktop):** bring `bw-rehearsal-db` to the W7 state (the runner
+  through P37), then `node tools/projects-sql/rehearse-p7.mjs` (50
+  checks; it compares the database with the shared rules on 31,250
+  journeys; leaves P7 rolled back), `node
+  tools/projects-sql/stack-check-p7.mjs` (29 checks: the real routes
+  and store through PostgREST, before and after P7) and the runner
+  with `--rehearsal --auto-go --from=P38 [--backup]`. Remove the
+  container and network after.
+- **Tests (2026-12-29, evening):** frontend, shared and tools 534/534
+  (frontend and shared 389, tools 145); backend 534/534; browser
+  checks 881/881 in one run (all ten suites; Portfolio 168, was 154); lint and build pass; rehearsal 50/50, stack
+  check 29/29 and every runner phase as expected (run by a helper
+  agent; Claude Code read the run logs and checked the pins).
+- **Not verified:** a journey with fewer than three stages saved or
+  published through the real signed-in page; a film uploaded next to
+  a two-stage journey through the real routes;
+  a real phone, Safari, Firefox.
+
 ## Security requirements
 
 Always validate input on the backend, enforce auth and permissions, keep
@@ -3819,6 +3992,16 @@ only for work that is implemented and verified.
     are re-encoded, not malware-scanned; replaced or removed videos
     are never deleted; a production host needs `ffmpeg`. See "Video
     reviews (W7)".
+25. **Build Journeys with two stages or a Before / After alone (P7),
+    2026-12-29:** built and tested on this PC, not committed. Its
+    database script is **on the shared database since about 20:30
+    PHT** (every phase as expected); no journey with fewer than three
+    stages has been saved through the real page yet. Nine drafts of
+    that evening
+    (eight published projects and one new project) are saved and not
+    published; the clients' agreement is not confirmed. See "Third
+    round of new folders, and Build Journeys with two stages or a
+    Before / After alone (P7)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

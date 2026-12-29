@@ -7698,6 +7698,146 @@ closed.
 Firefox. The code was committed and pushed at the owner's request
 (`f00c2df`, about 16:18 PHT).
 
+## Third round of new folders: nine drafts; Build Journeys with two stages or a Before / After alone (P7) (2026-12-29, about 17:10–20:35 PHT) — drafts saved through the page (19:17–19:20 PHT), nothing published; the rule built and tested on this PC; its database script P7 applied on the shared database (about 20:30 PHT); not committed
+
+**What the owner asked.** New project folders were added to the
+company folder (read only). "Same thing": match the videos with the
+projects on the website, add pictures, the film and a Build Journey,
+always enlarge the videos with AI and sharpen the blurry pictures,
+and use the notepads for the descriptions. After the picks page
+(`Documents\Braunwork asset review\round3\index.html`, outside the
+repository) and two rounds of answers: "yes, open the window and save
+as drafts, build the rule".
+
+**What was saved (drafts only).** In a separate Edge window the owner
+signed in to, 19:17–19:20 PHT:
+
+| Project | Saved in its draft |
+| --- | --- |
+| West Gallery Place Residence | 1 more photo (the living room), a description edit |
+| Avida Verge Residence | 2 more photos, one more sentence |
+| Alabang Residence | one more sentence |
+| Irunin West Residence | 3 more photos, one sentence, a film (0:30) |
+| Central Azucarera de Bais Office Pantry | a film (0:29) |
+| Silang Residence | a film (0:21) |
+| Viro Homes Kaia Unit, Worldbex 2026 | a film (0:14) |
+| Viro Homes Sydney Unit, Worldbex 2026 | a film (0:14) |
+| NEW: Bagong Pag-asa, Quezon City | 5 photos, a film (0:26), a first website draft |
+
+Before the saves a look-only pass found all eight projects and their
+drafts clean. After every save the public page and the public list
+were read without a login: unchanged, 58 projects in the same order.
+A second pass read back every tick, film and description: as planned.
+The window was signed out and closed at 19:21 PHT. Six films went up
+in two minutes (the limit is ten in ten minutes).
+
+**How the pictures and films were made.** The films are cuts of the
+company's videos (14 to 30 s, each opening on the finished work, no
+sound), enlarged frame by frame with Real-ESRGAN's compact model on
+this PC. Pictures from video were stacked from every frame of their
+shot on a double-size grid and then AI-sharpened; nothing is added or
+removed. Exhibit visitors' faces are not in the cuts.
+
+**Answers from the owner.** The two notepads were empty ("no need").
+The title stays "Irunin West". What Bagong Pag-asa is, is not known
+yet (type and title are placeholders). Names of well-known clients on
+their projects: "they are ok since all of this is posted on the
+instagram account already"; one such sentence is in a draft, two are
+held for a confirmation each (a business's ownership, a name's
+spelling).
+
+**Held.** West Gallery Place's Build Journey (no usable bare-room
+picture). Irunin West's Before / After: prepared on this PC (the
+"From this" shot with its caption filled from the three frames that
+show the bare photo before the caption is typed in; a matching crop
+of the finished kitchen), not uploaded; it needs the rule below on
+the shared database.
+
+**The "2 or 3" rule.** The owner asked whether three stages are
+really needed. Built: a Build Journey can be switched on with a
+Before and After photo, or with two of the three stages. A project's
+page shows the places that have a photo; a Before / After alone
+stands at full width under "Before and after.". The home page takes
+only a journey with all three stages, so it does not change. The
+card on the Website tab says under its switch what visitors will see.
+Files: `shared/projectWebsiteSpec.js`, `src/admin/projectWebsite.js`,
+`src/admin/ProjectWebsite.jsx`, `src/site/journey.js`,
+`src/components/PortfolioProjectView.jsx`, their tests, and
+`tools/browser-checks/drive-portfolio.mjs`. Website Management was
+not touched (one sentence there now says a little too much: the home
+page needs all three stages).
+
+**The database part (P7).**
+`backend/sql/p7_project_journey_two.sql` and its rollback replace the
+text of the one function that checks a saved draft; one condition
+changes. No table, row, right or role changes and every stored
+journey stays valid. Runner phases P38/P39 were added
+(`tools/shared-db/apply.mjs`, `sql/journey_two_snapshot.sql`,
+`sql/verify_journey_two.sql`), with a rehearsal and a stack check
+(`tools/projects-sql/rehearse-p7.mjs`, `stack-check-p7.mjs`).
+
+**Shared stage for P7, 2026-12-29, 20:28–20:31 PHT: PASS.** Shown the
+change and asked, the owner answered "yes, open the window and run
+the database change" and pasted the connection string into the
+runner's window themselves (`node tools/shared-db/apply.mjs
+--from=P38`; Claude Code never saw that window).
+
+- **P0 (20:28):** the same database as after the video reviews stage
+  (structure `2e34b285…ae79b87a`), no errors, backup copy saved (33
+  tables), nothing waiting on locks.
+- **P38 (20:29):** readiness as expected (the function has its P5
+  text; 63 drafts, 58 published copies, 33 films; 11 drafts and 9
+  published copies have a journey, none of a kind the rollback would
+  refuse); the existing checks passed; dry run 0 errors, `ROLLBACK`
+  (1.5 s); every snapshot and export identical before and after.
+- **P39 (20:30):** `COMMIT` at about 20:30:02 PHT (1.6 s). From
+  outside: the function has the P7 text (md5 `43762c13…`), its owner,
+  rights and settings as before; every other function, table, role,
+  membership and right, and the rows of all 33 tables, unchanged. The
+  existing checks (inquiries, staff, BW001, website) and the journey
+  checks with the real administrator and staff member passed and
+  were rolled back: a Before / After alone, one stage with the pair
+  and two stages are stored switched on, and the two-stage one is
+  published and read by the public side; exactly the 14 expected
+  refusals. 3 export lines replaced by 5; roles export
+  unchanged; no recovery report.
+- Shared structure after P7: `45e042ce…2834e0608`. It differs from
+  the rehearsed `9c92409c…f0bd9de2fb` in the same two known lines
+  (how two older CHECK constraints are printed), compared line by
+  line.
+- Through the owner's running backend right after: the public list
+  answers with the same 58 projects in the same order; the admin
+  routes answer 401 without a login.
+- Docker Desktop was started for the run and stopped after it; the
+  runner's window is closed. A second run is refused by the readiness
+  check and needs the owner's new approval anyway.
+
+**Checks and results.**
+
+- Frontend, shared and tools unit tests: 534/534 (frontend and
+  shared 389, tools 145). First run after the rule change: 7 failed,
+  all tests that held the old rule; updated.
+- Backend: 534/534 (first run 533: one test held the old rule).
+- Browser checks: 881/881 in one run (all ten suites; Portfolio 168, was 154). The Portfolio suite's first run had
+  one failure, a mistake in a new check (it measured while the
+  section was still sliding in).
+- Lint and build: pass.
+- Rehearsal on a throwaway container (helper agent; Claude Code read
+  the logs and checked the pins): 50/50, twice; the database accepts
+  exactly the 1,397 of 31,250 journeys that the shared rules accept;
+  stack check 29/29; the runner through P39 every phase as expected,
+  structure after it `9c92409c…f0bd9de2fb` (3 export lines replaced
+  by 5), a second run refused at the readiness check, the run with a
+  backup the same. Two of the helper's new unit tests failed on their
+  first run (its own mistakes, corrected).
+- Docker Desktop was started for the rehearsal and stopped after it;
+  the container and network are removed. The shared database, the
+  local Supabase stack and `.env` were not touched.
+
+**Open.** Saving Irunin West's Before / After (only when the owner
+asks); what Bagong Pag-asa is; the two held name lines; the clients' agreement; the
+sentence in Website Management; a real phone, Safari, Firefox.
+
 ## Next steps
 
 - **2026-12-28:** the Reviews section has a real project photo behind
