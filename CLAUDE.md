@@ -3156,6 +3156,74 @@ folder: decisions of 2026-12-29".
   `Documents\Braunwork asset review\before-after` (`index.html` the
   first proposals, `improved.html` the improved pictures).
 
+## New videos and the White Plains folder (2026-12-29, afternoon): twelve DRAFTS saved through the page (13:53–14:08 PHT); nothing published; no code or database change
+
+Details: `PROJECT_STATUS.md`, "New videos and the White Plains folder:
+twelve drafts"; decisions: `PROJECT_DECISIONS.md`, "New videos and
+the White Plains folder: decisions of 2026-12-29".
+
+- **The owner's brief** ("same rules" as the Before and After brief):
+  five new videos and one photo folder in `Downloads\Braunwork` (READ
+  ONLY). Match them with the published projects; add pictures and a
+  same-angle Build Journey where they match; make a project where they
+  do not; this time add the video itself as the project's film, and
+  add yesterday's videos to yesterday's projects; show the picks first.
+  After the first picks: "all photos upscale it so use ai to make the
+  quality better". Then "yes, open the window and save all as drafts".
+- **Saved as drafts on published projects** (each shows "Published ·
+  changes not published yet"; visitors still get the earlier pages,
+  compared without a login): **North Susana Residence** (a Build Journey:
+  the taped-out wall, the installation, the cover as Turnover, and a
+  Before / After of the same wall, whose After is a matching crop of a
+  published photo; a 41 s film), **Orient Star, Mitsukoshi BGC** (a
+  Build Journey whose Before is two video shots joined onto the
+  published photo's view; a 13 s film), **Pomona Booth, MAFBEX** (two
+  more gallery photos; the 40 s film the owner chose, the booth only),
+  and films only on **Mandaluyong Residence** (15 s), **Mandaluyong Main
+  Kitchen** (32 s), **Suit It Up, Makati** (30 s) and **White Coat
+  Manila, Makati** (24 s).
+- **Three new projects, drafts only:** **"Matcha Mama, White Plains"**
+  (the owner confirmed it is a Matcha Mama branch; the title is Claude
+  Code's suggestion; 7 pictures from the company's own photos, a Build
+  Journey with a counter-aligned Before / After, no film), **"Bicol
+  Kitchen, Camarines Sur"** (the owner: a different home from Camarines
+  Sur Residence; placeholder title; 6 pictures, three stages, no Before
+  / After, a 29 s film) and **"Greenfields Country Club Homes
+  Residence"** (placeholder title; 4 progress pictures and a 13 s film;
+  **the owner decided it stays a draft** until finished photos arrive;
+  its internal status "Ongoing" was read from the video). Films were
+  also saved into the two unpublished drafts **Antipolo Residence** and
+  **Quezon City Media Cabinet and Vanity**, which stay drafts.
+- **56 projects are published, as before**, in the same order; the home
+  page's Build Journey is still Mandaluyong Residence. **Publish nothing
+  of this without the owner asking.** Publishing moves a project to the
+  front of the non-starred list, and the newest published project with a
+  Build Journey becomes the home page's (tell the owner the order
+  first).
+- **AI sharpening (new, at the owner's request):** every picked picture
+  went through Real-ESRGAN x4plus on this PC (no picture leaves the
+  computer). It makes edges crisp and enlarges; nothing is added to or
+  removed from a scene; very small printed text (bottle labels, a menu
+  board) is the model's estimate. Films are enlarged only. Use it only
+  when the owner asks, and never for anything but real company
+  pictures.
+- **Film uploads are rate-limited:** after ten films in five minutes
+  (13:53–13:58 PHT) the eleventh was refused four times with the
+  page's general "could not be uploaded" message (13:58–14:03) and was
+  accepted at 14:08. The exact limit was not looked up. Pace a batch
+  of films.
+- **Where things are (outside the repository):** the pictures in
+  `Documents\Braunwork website uploads\2026-12-29 new-videos-ai`
+  (the plain ones before the AI in `2026-12-29 new-videos`), the film
+  cuts in `2026-12-29 films`, the review page in
+  `Documents\Braunwork asset review\new-videos`.
+- **Open:** the clients' agreement; the three new titles; the
+  Mandaluyong Main Kitchen film still shows the old kitchen with
+  household things and two workers from behind; the Orient Star film
+  has the company's own two-second shot of installers (faces already
+  blurred in the video); North Susana's and Orient Star's After copies
+  show once more in their galleries.
+
 ## Security requirements
 
 Always validate input on the backend, enforce auth and permissions, keep

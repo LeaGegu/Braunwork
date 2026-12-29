@@ -1786,3 +1786,20 @@ Code's, except where the owner is quoted.
   photo, so that Before and After match; the earlier frames stay as
   unticked internal photos; Mandaluyong Residence published last so
   the home page's Build Journey stays the one made of photos.
+## New videos and the White Plains folder: decisions of 2026-12-29
+
+- **Owner:** "same rules" as the Before and After brief, with one
+  change: the videos themselves go on the projects as films. Show the
+  picks first. After round 1: White Plains is a Matcha Mama branch; the
+  Bicol kitchen is a different home from Camarines Sur Residence;
+  Greenfields stays a draft; the short Pomona film; "all photos upscale
+  it so use ai to make the quality better". Then "yes, open the window
+  and save all as drafts" (13:53–14:08 PHT). Nothing published.
+- **Claude Code's choices, told to the owner:** the three new titles
+  ("Matcha Mama, White Plains", "Bicol Kitchen, Camarines Sur",
+  "Greenfields Country Club Homes Residence"); which shots became
+  pictures and stages; the AI model and that it runs only on this PC;
+  North Susana's Before / After from the taped-out wall to a published
+  photo; the After copies that repeat in two galleries; no Before /
+  After for Bicol (no two shots of one view); what was cut from each
+  film; Greenfields' internal status "Ongoing".

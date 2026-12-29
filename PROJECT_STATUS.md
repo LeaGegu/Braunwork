@@ -7466,6 +7466,70 @@ signed in to.
   stills, so the company's original photos would be better if they
   exist; the two unpublished drafts wait for the owner.
 
+## New videos and the White Plains folder: twelve drafts (2026-12-29, 13:53–14:08 PHT) — saved through the page; nothing published; no code or database change
+
+The owner added five videos and the folder "Project Location White
+Plains Quezon City" to the company folder and asked, under the rules
+of the Before and After brief: match them with the published projects,
+add pictures and same-angle Build Journeys, make projects where nothing
+matches, add each video as the project's film, add yesterday's videos
+to yesterday's projects, and show the picks first. Two review rounds
+(the page is outside the repository); after the first the owner
+answered four questions (White Plains is a Matcha Mama branch; the
+Bicol kitchen is a different home from Camarines Sur Residence;
+Greenfields stays a draft; the short Pomona film) and asked for every
+picture to be AI-sharpened. Then: "yes, open the window and save all as
+drafts".
+
+**How the pictures were made.** Video stills as on the morning (all
+frames of a shot lined up and averaged on a double-size grid), then
+every picked picture through Real-ESRGAN x4plus running on this PC's
+graphics chip (no picture left the computer). Before / After pairs were
+lined up by hand-read landmarks: North Susana's taped-out wall onto one
+of its published photos (12 points); Orient Star's bare wall, which the
+video shows in two halves, joined onto the published photo's view;
+White Plains' counter under construction onto the finished photo (8
+points). The films are the company's videos without sound, logo cards
+and shots of household things, enlarged only.
+
+**Saved (a separate Edge window the owner signed in to; "Save draft"
+only):**
+
+| Project | State after | What the draft adds |
+| --- | --- | --- |
+| North Susana Residence | Published · changes not published yet | Build Journey (4 new pictures, the cover as Turnover), film 0:41 |
+| Orient Star, Mitsukoshi BGC | Published · changes not published yet | Build Journey (3 new pictures), film 0:13 |
+| Pomona Booth, MAFBEX | Published · changes not published yet | 2 gallery photos, film 0:40 |
+| Mandaluyong Residence | Published · changes not published yet | film 0:15 |
+| Mandaluyong Main Kitchen | Published · changes not published yet | film 0:32 |
+| Suit It Up, Makati | Published · changes not published yet | film 0:30 |
+| White Coat Manila, Makati | Published · changes not published yet | film 0:24 |
+| Matcha Mama, White Plains (new) | Draft · not published | 7 pictures, Build Journey with Before / After |
+| Bicol Kitchen, Camarines Sur (new) | Draft · not published | 6 pictures, three stages, film 0:29 |
+| Greenfields Country Club Homes Residence (new) | Draft · not published | 4 progress pictures, film 0:13 |
+| Antipolo Residence | Draft · not published | film 0:37 |
+| Quezon City Media Cabinet and Vanity | Draft · not published | film 0:31 |
+
+**Checked.** After every save the public list was read without a
+login: 56 projects, same order. The seven published projects' public
+pages were byte for byte as before. The three new addresses and the two
+older drafts answer 404. Each draft's Preview was opened at desktop and
+at phone width: titles, "Watch the film" with its length, the Build
+Journey entries and pictures, no sideways overflow. The home page's
+Build Journey is still Mandaluyong Residence. The window was signed out
+and closed. Nothing in `Downloads\Braunwork` was changed.
+
+**Found on the way.** After ten film uploads in five minutes (13:53–13:58
+PHT) the eleventh was refused four times with the page's general
+message (13:58–14:03) and was accepted at 14:08, with the same file:
+most likely the backend's upload limit (not looked up). No code was
+changed.
+
+**Not done / open.** Nothing is published. No tests were run (no code
+changed). The clients' agreement; the three new titles (Claude Code's
+suggestions); the internal status of Greenfields ("Ongoing", read from
+the video); a real phone, Safari, Firefox.
+
 ## Next steps
 
 - **2026-12-28:** the Reviews section has a real project photo behind
