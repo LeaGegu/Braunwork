@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { projectFilmLength, projectGalleryPhotoIds } from '../../shared/projectWebsiteSpec.js'
+import { projectGalleryPhotoIds } from '../../shared/projectWebsiteSpec.js'
 import BuildJourney from '../site/BuildJourney.jsx'
+import CoverFilm from '../site/CoverFilm.jsx'
 import FilmViewer from '../site/FilmViewer.jsx'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
@@ -21,9 +22,12 @@ import { splitDescription } from '../site/siteLogic.js'
 // photoUrl(id): the photo's address; undefined while it loads, null when it
 //               cannot be shown.
 // filmUrls: { src, poster } of the project's film (project.video), each
-//           undefined while it loads; null or missing: no film tile. The
-//           film is one tile beside the cover ("Watch the film"); it plays
-//           full screen, without sound, only once someone opens it.
+//           undefined while it loads; null or missing: no film. The film
+//           lives in the cover (src/site/CoverFilm.jsx): the cover photo
+//           with a small "Film" mark; with the mouse over it the film plays
+//           there, without sound, and "Full screen" (or a tap on a phone)
+//           opens it in the dark room. A project without a film keeps the
+//           plain cover, which opens the photos.
 // children: what stands above the title (the way back to the projects).
 // actions: further buttons under "View all photos" (the public page's
 //          link to the inquiry form).
@@ -117,12 +121,17 @@ function PortfolioProjectView({ project, photoUrl, filmUrls = null, children = n
 
           {photoIds.length > 0 ? (
             <div className="gl19 bw-pf-gallery">
-              {photoIds.map((id, index) => [
+              {photoIds.map((id, index) => (index === 0 && film ? (
+                // The cover of a project with a film: the film plays in it.
+                <CoverFilm film={film} key={id} onOpen={() => setFilmOpen(true)} title={title} viewing={filmOpen}>
+                  <Photo alt={`${title} — cover photo`} eager url={photoUrl(id)} />
+                </CoverFilm>
+              ) : (
                 <Fx
                   aria-label={index === 0 ? 'Open the cover photo full screen' : `Open photo ${index + 1} of ${photoIds.length} full screen`}
                   as="button"
                   className={`ph19${index === 0 ? ' lead19 bw-pf-cover' : ''}`}
-                  d={index === 0 ? undefined : `${((index - 1 + (film ? 1 : 0)) % 2) * 0.07}s`}
+                  d={index === 0 ? undefined : `${((index - 1) % 2) * 0.07}s`}
                   key={id}
                   onClick={() => setOpenIndex(index)}
                   type="button"
@@ -132,29 +141,9 @@ function PortfolioProjectView({ project, photoUrl, filmUrls = null, children = n
                     eager={index === 0}
                     url={photoUrl(id)}
                   />
-                </Fx>,
-                // The film: the first tile after the cover.
-                index === 0 && film ? (
-                  <Fx
-                    aria-label={`Watch the film of ${title}, ${projectFilmLength(film.seconds)}, without sound`}
-                    as="button"
-                    className="ph19 fm19 bw-pf-film"
-                    key="film"
-                    onClick={() => setFilmOpen(true)}
-                    type="button"
-                  >
-                    {film.poster === undefined ? (
-                      <span className="bw-pf-wait" role="status">Loading the film…</span>
-                    ) : film.poster ? <img alt="" decoding="async" loading="lazy" src={film.poster} /> : null}
-                    <span aria-hidden="true" className="pl19" />
-                    <span className="lb19">
-                      <span>Watch the film</span>
-                      <span className="tm19">{projectFilmLength(film.seconds)}</span>
-                    </span>
-                  </Fx>
-                ) : null,
-              ])}
-              <p className="hint19">Select any photo to see it full screen.</p>
+                </Fx>
+              )))}
+              <p className="hint19">{film ? 'Select a photo to see it full screen.' : 'Select any photo to see it full screen.'}</p>
             </div>
           ) : (
             <div className="gl19 bw-pf-gallery">

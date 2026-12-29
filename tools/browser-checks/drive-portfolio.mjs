@@ -85,6 +85,13 @@ async function shot(name) {
 const noOverflow = () => js('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
 const desktop = () => send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
 const phone = () => send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true })
+// A phone has no mouse: with touch on, the page's "is there a mouse" question answers no.
+const touch = (on) => send('Emulation.setTouchEmulationEnabled', on ? { enabled: true, maxTouchPoints: 5 } : { enabled: false })
+const mouseTo = (x, y) => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+const mouseClick = async (x, y) => {
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 })
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 })
+}
 const open = async (url) => { await send('Page.navigate', { url }); await sleep(300); await waitFor(`document.readyState === 'complete'`) }
 // What a visitor (no login) gets from an address: status and body.
 // (Asked of the server itself, not of the browser's own copy.)
@@ -123,6 +130,34 @@ const tick = (index) => js(`(() => { const box = document.querySelectorAll('.adm
 const chosen = () => js(`[...document.querySelectorAll('.adm-ps-photo')].map((li) => (li.querySelector('input').checked ? (li.querySelector('.cover') ? 'cover' : 'on') : 'off'))`)
 const loadedImages = (sel) => js(`[...document.querySelectorAll(${q(sel)})].filter((img) => img.complete && img.naturalWidth > 0).length`)
 const scrollTo = (sel) => js(`(() => { document.querySelector(${q(sel)})?.scrollIntoView({ block: 'center' }); return true })()`)
+const middleOf = (sel) => js(`(() => { const b = document.querySelector(${q(sel)}).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } })()`)
+// The film in a project's cover (2026-12-29): the tiles of the gallery, what
+// the cover shows and does, and a real mouse over it.
+const tilesOf = (scope = '') => js(`[...document.querySelectorAll(${q(`${scope}.bw-pf-gallery > .ph19`)})].map((b) => (b.classList.contains('bw-pf-cover') ? (b.querySelector('.bw-pf-film') ? 'cover with film' : 'cover') : 'photo'))`)
+const coverFilm = (scope = '') => js(`(() => {
+  const c = document.querySelector(${q(`${scope}.bw-pf-cover`)})
+  const v = c.querySelector('video')
+  return {
+    state: c.dataset.film ?? null, fills: c.classList.contains('fill19'), videos: c.querySelectorAll('video').length,
+    mark: [...c.querySelectorAll('.lb19 span')].filter((s) => s.textContent && getComputedStyle(s).display !== 'none').map((s) => s.textContent).join(' '),
+    label: c.querySelector('.bw-pf-film')?.getAttribute('aria-label') ?? null,
+    playing: Boolean(v && !v.paused && v.currentTime > 0), paused: v ? v.paused : null, muted: v ? v.muted : null, controls: v ? v.controls : null,
+    blob: Boolean(v && v.src.startsWith('blob:')), path: v && !v.src.startsWith('blob:') ? new URL(v.src).pathname : null,
+    fit: v ? getComputedStyle(v).objectFit : null, vw: v ? v.videoWidth : null, vh: v ? v.videoHeight : null,
+    veil: getComputedStyle(c.querySelector('.vl19')).opacity,
+  }
+})()`)
+const hoverCover = async (scope = '') => {
+  await scrollTo(`${scope}.bw-pf-cover`)
+  await sleep(400)
+  const at = await middleOf(`${scope}.bw-pf-cover`)
+  await mouseTo(2, 2)
+  await mouseTo(at.x, at.y)
+  await waitFor(`(() => { const v = document.querySelector(${q(`${scope}.bw-pf-cover video`)}); return Boolean(v && !v.paused && v.currentTime > 0.1) })()`, 8000)
+  await sleep(500)
+  return at
+}
+const fullScreenFromCover = async (scope = '') => { const at = await middleOf(`${scope}.bw-pf-cover .fs19`); await mouseClick(at.x, at.y) }
 
 try {
   await getJson(`http://127.0.0.1:${DEBUG_PORT}/json/version`)
@@ -841,7 +876,7 @@ try {
   const cardOrder = await js(`[...document.querySelectorAll('.adm-ps form h2')].map((h) => h.textContent)`)
   check('film card: between "Website photos" and "Build Journey"; no film yet, and it says what a film is for',
     JSON.stringify(cardOrder) === JSON.stringify(['Public details', 'Website photos', 'Film', 'Build Journey']) && (await filmState()) === 'empty' &&
-    (await text('[data-film-state] .adm-card-h small')) === 'Optional · not used' && (await has('Visitors see it as “Watch the film” after the cover')) &&
+    (await text('[data-film-state] .adm-card-h small')) === 'Optional · not used' && (await has('Visitors see it in the cover photo')) &&
     (await buttonState('Upload film')) === 'enabled' && (await buttonState('Remove from the website')) === 'missing', cardOrder)
   await chooseFilm('notes.txt', 'text/plain')
   check('film card: a file that is not a film is refused before anything is sent', (await waitText('notes.txt: Use an MP4 or MOV film.')) && (await filmState()) === 'empty')
@@ -868,22 +903,29 @@ try {
     filmBefore[0].body.data.video === null && filmBefore[1].status === 404 && filmBefore[2].status === 404 && (await websiteState()) === 'Published · changes not published yet',
     [filmDraft.draft.content.video, filmBefore.map((a) => a.status)])
   await clickButton('Preview')
-  await waitFor(pictureReady('dialog.adm-ps-preview[open] .bw-pf-film img'), 8000)
-  const previewTiles = await js(`[...document.querySelectorAll('dialog.adm-ps-preview[open] .bw-pf-gallery > .ph19')].map((b) => (b.classList.contains('bw-pf-film') ? 'film' : b.classList.contains('bw-pf-cover') ? 'cover' : 'photo'))`)
-  check('film preview: "Watch the film" with its length is the tile right after the cover; nothing plays by itself',
-    JSON.stringify(previewTiles) === JSON.stringify(['cover', 'film', 'photo']) && (await text('dialog.adm-ps-preview[open] .bw-pf-film .lb19')) === 'Watch the film0:03' &&
-    (await js(`document.querySelectorAll('dialog.adm-ps-preview video').length`)) === 0, previewTiles)
-  await js(`document.querySelector('dialog.adm-ps-preview[open] .bw-pf-film').click()`)
+  await waitFor(pictureReady('dialog.adm-ps-preview[open] .bw-pf-cover img'), 8000)
+  const PREVIEW = 'dialog.adm-ps-preview[open] '
+  const previewTiles = await tilesOf(PREVIEW)
+  const previewRest = await coverFilm(PREVIEW)
+  check('film preview: the film is in the cover (a "Film" mark with its length), not a tile of its own; nothing loads or plays by itself',
+    JSON.stringify(previewTiles) === JSON.stringify(['cover with film', 'photo']) && previewRest.mark === 'Film 0:03' && previewRest.state === 'rest' &&
+    (await js(`document.querySelectorAll('dialog.adm-ps-preview video').length`)) === 0, [previewTiles, previewRest])
+  await hoverCover(PREVIEW)
+  const previewPlay = await coverFilm(PREVIEW)
+  check('film preview: with the mouse over the cover the draft film plays inside it, without sound',
+    previewPlay.playing && previewPlay.muted && !previewPlay.controls && previewPlay.blob && previewPlay.state === 'play' && previewPlay.mark === 'Playing 0:03', previewPlay)
+  await fullScreenFromCover(PREVIEW)
   await waitFor(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return Boolean(v && v.readyState >= 2) })()`, 8000)
-  check('film preview: opening the tile plays the film full screen, without sound, with the controls',
-    await js(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return v.muted && v.controls && v.src.startsWith('blob:') && document.querySelector('dialog.fv19[open] .nm19').textContent === 'Walnut closet build' })()`))
+  check('film preview: "Full screen" on the cover plays the film in the dark room, without sound, with the controls; the cover goes back to its photo',
+    await js(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return v.muted && v.controls && v.src.startsWith('blob:') && document.querySelector('dialog.fv19[open] .nm19').textContent === 'Walnut closet build' && document.querySelector('dialog.adm-ps-preview[open] .bw-pf-cover').dataset.film === 'rest' && document.querySelector('dialog.adm-ps-preview[open] .bw-pf-cover video').paused })()`))
   const filmBar = await js(viewerBar('dialog.fv19[open]'))
   check('film preview: the viewer keeps the public dark bar with a readable "Close" (the preview\'s own bar style does not reach it)',
     filmBar.ratio >= 4.5 && filmBar.bgLight < 0.2, filmBar)
   await js(`document.querySelector('dialog.fv19[open] .cl19').click()`)
   await sleep(300)
   check('film preview: "Close" stops the film and leaves the preview open', (await js(`document.querySelectorAll('dialog.fv19[open], dialog.fv19 video').length`)) === 0 && (await js(`Boolean(document.querySelector('dialog.adm-ps-preview[open]'))`)))
-  await js(`document.querySelector('dialog.adm-ps-preview[open] .bw-pf-cover').click()`)
+  await mouseTo(2, 2)
+  await js(`document.querySelector('dialog.adm-ps-preview[open] .bw-pf-gallery > button.ph19').click()`)
   await waitFor(`document.querySelector('dialog.adm-ps-preview dialog.bw-pf-viewer[open] .cl19')`, 8000)
   const photoBar = await js(viewerBar('dialog.adm-ps-preview dialog.bw-pf-viewer[open]'))
   // Since 2026-12-26 the Projects page is dark, and so is the preview's own
@@ -906,19 +948,43 @@ try {
     filmAfter[2].status === 200 && filmAfter[2].type.startsWith('image/jpeg'), filmAfter.map((a) => [a.status, a.type]))
   await open(`${ON}/portfolio/walnut-closet-build`)
   await waitFor(`document.querySelector('.bw-pf-film')`)
-  await scrollTo('.bw-pf-film')
-  await waitFor(pictureReady('.bw-pf-film img'), 8000)
-  const pageTiles = await js(`[...document.querySelectorAll('.bw-pf-gallery > .ph19')].map((b) => (b.classList.contains('bw-pf-film') ? 'film' : b.classList.contains('bw-pf-cover') ? 'cover' : 'photo'))`)
-  check('film, project page: the tile after the cover, named for screen readers; no film loads or plays until it is opened',
-    JSON.stringify(pageTiles) === JSON.stringify(['cover', 'film', 'photo']) &&
-    (await js(`document.querySelector('.bw-pf-film').getAttribute('aria-label')`)) === 'Watch the film of Walnut closet build, 0:03, without sound' &&
-    (await js(`document.querySelectorAll('video').length`)) === 0 && (await noOverflow()), pageTiles)
+  await scrollTo('.bw-pf-cover')
+  await waitFor(pictureReady('.bw-pf-cover img'), 8000)
+  const pageTiles = await tilesOf()
+  const coverRest = await coverFilm()
+  check('film, project page: the film is in the cover, named for screen readers; no film loads or plays until the visitor asks',
+    JSON.stringify(pageTiles) === JSON.stringify(['cover with film', 'photo']) && coverRest.mark === 'Film 0:03' && coverRest.state === 'rest' &&
+    coverRest.label === 'Watch the film of Walnut closet build, 0:03, without sound' &&
+    (await js(`document.querySelectorAll('video').length`)) === 0 && (await noOverflow()), [pageTiles, coverRest])
   await sleep(1200)
   await shot('film-1440-project')
-  await js(`document.querySelector('.bw-pf-film').click()`)
+  const coverAt = await hoverCover()
+  const coverPlay = await coverFilm()
+  check('film, project page: with the mouse over the cover the film plays inside it from the public address, without sound or controls',
+    coverPlay.playing && coverPlay.muted && !coverPlay.controls && coverPlay.path === `/api/website/project-videos/${filmId}` && coverPlay.state === 'play' &&
+    coverPlay.mark === 'Playing 0:03' && coverPlay.label === 'Pause the film of Walnut closet build' && coverPlay.videos === 1, coverPlay)
+  check('film, project page: a film of another shape than the cover (16:9 here) is shown whole over the darkened photo, not cropped',
+    coverPlay.fit === 'contain' && !coverPlay.fills && coverPlay.vw === 640 && coverPlay.vh === 360 && coverPlay.veil === '1', coverPlay)
+  await shot('film-1440-cover-playing')
+  await mouseClick(coverAt.x, coverAt.y)
+  await sleep(400)
+  const coverPause = await coverFilm()
+  await mouseClick(coverAt.x, coverAt.y)
+  await waitFor(`document.querySelector('.bw-pf-cover').dataset.film === 'play'`, 4000)
+  const coverAgain = await coverFilm()
+  check('film, project page: a click pauses the film where it is, another click plays it on',
+    coverPause.state === 'pause' && coverPause.paused && coverPause.mark === 'Paused 0:03' && coverPause.label === 'Play the film of Walnut closet build again' &&
+    coverAgain.state === 'play' && coverAgain.paused === false && (await js(`document.querySelectorAll('dialog[open]').length`)) === 0, [coverPause, coverAgain])
+  await mouseTo(2, 2)
+  await sleep(600)
+  const coverAway = await coverFilm()
+  check('film, project page: with the mouse away the cover is its photo again and the film has stopped',
+    coverAway.state === 'rest' && coverAway.paused && coverAway.mark === 'Film 0:03' && coverAway.veil === '0', coverAway)
+  await hoverCover()
+  await fullScreenFromCover()
   await waitFor(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return Boolean(v && v.readyState >= 2) })()`, 8000)
-  check('film, project page: opened, it plays from the public address, without sound; the page behind stays put',
-    await js(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return v.muted && v.controls && new URL(v.src).pathname === ${q(`/api/website/project-videos/${filmId}`)} && document.documentElement.style.overflow === 'hidden' })()`))
+  check('film, project page: "Full screen" on the cover opens the dark room; it plays from the public address, without sound; the cover stops; the page behind stays put',
+    await js(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return v.muted && v.controls && new URL(v.src).pathname === ${q(`/api/website/project-videos/${filmId}`)} && document.documentElement.style.overflow === 'hidden' && document.querySelector('.bw-pf-cover').dataset.film === 'rest' && document.querySelector('.bw-pf-cover video').paused })()`))
   const deskFilm = await js(`(() => { const v = document.querySelector('dialog.fv19[open] video').getBoundingClientRect(); return { w: Math.round(v.width), h: Math.round(v.height), mid: Math.round(v.left + v.width / 2), vw: innerWidth } })()`)
   check('film, project page: the film stands in the middle of the dark room at its own size (640 × 360 here), not squeezed to the side',
     deskFilm.w === 640 && deskFilm.h === 360 && Math.abs(deskFilm.mid - deskFilm.vw / 2) <= 2, deskFilm)
@@ -927,21 +993,38 @@ try {
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await sleep(300)
-  check('film, project page: Escape closes it and the film stops', (await js(`document.querySelectorAll('dialog.fv19[open], video').length`)) === 0 && (await js(`document.documentElement.style.overflow`)) !== 'hidden')
+  await sleep(700)
+  const afterRoom = await coverFilm()
+  check('film, project page: Escape closes it and the film stops; the cover does not start it again by itself while the mouse still rests on it',
+    (await js(`document.querySelectorAll('dialog.fv19[open], dialog.fv19 video').length`)) === 0 && afterRoom.state === 'rest' && afterRoom.paused &&
+    (await js(`[...document.querySelectorAll('video')].every((v) => v.paused)`)) && (await js(`document.documentElement.style.overflow`)) !== 'hidden', afterRoom)
+  await mouseTo(2, 2)
+  await sleep(300)
+  await hoverCover()
+  const afterBack = await coverFilm()
+  check('film, project page: once the mouse has left and come back, the film plays in the cover again', afterBack.state === 'play' && afterBack.playing, afterBack)
+  await mouseTo(2, 2)
   await phone()
+  await touch(true)
   await open(`${ON}/portfolio/walnut-closet-build`)
   await waitFor(`document.querySelector('.bw-pf-film')`)
-  await scrollTo('.bw-pf-film')
-  await waitFor(pictureReady('.bw-pf-film img'), 8000)
-  check('film, phone: the tile fits, no sideways scrolling', (await noOverflow()) && (await js(`document.querySelector('.bw-pf-film').getBoundingClientRect().width <= innerWidth`)))
+  await scrollTo('.bw-pf-cover')
+  await waitFor(pictureReady('.bw-pf-cover img'), 8000)
+  const phoneRest = await coverFilm()
+  check('film, phone: the cover fits, no sideways scrolling; without a mouse the mark reads "Watch the film"; nothing is loaded',
+    (await noOverflow()) && (await js(`document.querySelector('.bw-pf-cover').getBoundingClientRect().width <= innerWidth`)) &&
+    (await js(`matchMedia('(hover: hover) and (pointer: fine)').matches`)) === false && phoneRest.mark === 'Watch the film 0:03' && phoneRest.videos === 0, phoneRest)
   await sleep(1200)
   await shot('film-390-project')
   await js(`document.querySelector('.bw-pf-film').click()`)
   await waitFor(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return Boolean(v && v.readyState >= 2) })()`, 8000)
   const phoneFilm = await js(`(() => { const v = document.querySelector('dialog.fv19[open] video').getBoundingClientRect(); return { w: Math.round(v.width), h: Math.round(v.height), vw: innerWidth, vh: innerHeight } })()`)
-  check('film, phone: the player shows the film whole inside the screen', phoneFilm.w <= phoneFilm.vw && phoneFilm.h <= phoneFilm.vh && phoneFilm.w > 0, phoneFilm)
+  const phoneCover = await coverFilm()
+  check('film, phone: a tap on the cover opens the film full screen, whole inside the screen; nothing plays in the cover',
+    phoneFilm.w <= phoneFilm.vw && phoneFilm.h <= phoneFilm.vh && phoneFilm.w > 0 && phoneCover.state === 'rest' && phoneCover.videos === 0, [phoneFilm, phoneCover])
   await sleep(800)
   await shot('film-390-viewer')
+  await touch(false)
   await desktop()
   await login(ON, 'admin@example.com')
   await openProject()
@@ -983,16 +1066,25 @@ try {
   const wholeAndUpright = (x) => x.src === `/api/website/project-videos/${uprightId}` && x.vw === 360 && x.vh === 640 && x.fit === 'contain' && x.w > 0
     && Math.abs(x.w / x.h - 360 / 640) < 0.02 && x.left >= x.fl - 1 && x.right <= x.fr + 1 && x.top >= x.ft - 1 && x.bottom <= x.fb + 1
     && x.left >= 0 && x.right <= x.iw && x.top >= 0 && x.bottom <= x.ih
-  const openUpright = async () => {
+  let uprightCover = null
+  const openUpright = async (byTouch = false) => {
     await open(`${ON}/portfolio/walnut-closet-build`)
     await waitFor(`document.querySelector('.bw-pf-film')`)
-    await scrollTo('.bw-pf-film')
-    await waitFor(pictureReady('.bw-pf-film img'), 8000)
-    await js(`document.querySelector('.bw-pf-film').click()`)
+    await scrollTo('.bw-pf-cover')
+    await waitFor(pictureReady('.bw-pf-cover img'), 8000)
+    if (byTouch) await js(`document.querySelector('.bw-pf-film').click()`)
+    else {
+      await hoverCover()
+      uprightCover = await coverFilm()
+      await shot('film-1440-cover-upright')
+      await fullScreenFromCover()
+    }
     await waitFor(`(() => { const v = document.querySelector('dialog.fv19[open] video'); return Boolean(v && v.readyState >= 2) })()`, 8000)
     return js(uprightPlayer)
   }
   const upDesk = await openUpright()
+  check('upright film, project page: in the cover it plays whole and upright over the darkened photo, not cropped to the cover\'s shape',
+    uprightCover.playing && uprightCover.fit === 'contain' && !uprightCover.fills && uprightCover.vw === 360 && uprightCover.vh === 640 && uprightCover.veil === '1', uprightCover)
   check('upright film, project page: shown whole and upright (its own shape, inside its frame and the screen), in the middle of the dark room',
     wholeAndUpright(upDesk) && Math.abs(upDesk.mid - upDesk.iw / 2) <= 2, upDesk)
   await sleep(800)
@@ -1000,11 +1092,14 @@ try {
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await sleep(300)
+  await mouseTo(2, 2)
   await phone()
-  const upPhone = await openUpright()
+  await touch(true)
+  const upPhone = await openUpright(true)
   check('upright film, phone: shown whole and upright inside the screen', wholeAndUpright(upPhone), upPhone)
   await sleep(800)
   await shot('film-390-viewer-upright')
+  await touch(false)
   await desktop()
 
   // ---- Taken off again: the home page goes back to its sample pictures ----

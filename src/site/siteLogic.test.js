@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { builtInPageContent } from '../data/sitePageContent.js'
 import {
+  coverFrameRatio,
+  filmFillsCover,
   heroHighlights,
   inquiryCategoryFor,
   inquiryPickFor,
@@ -196,4 +198,29 @@ test('the video reviews the Reviews row shows: an uploaded video and a name, in 
     { id: idA, name: 'Sample Client', detail: 'Sample Studio', quote: 'It came out perfect.' },
     { id: idB, name: 'Second Client', detail: '', quote: '' },
   ])
+})
+
+test('a film fills the cover only when little of it would be trimmed', () => {
+  assert.equal(coverFrameRatio, 4 / 3)
+  // the cover's own shape, and shapes close to it
+  assert.equal(filmFillsCover(1600, 1200), true)
+  assert.equal(filmFillsCover(1440, 1080), true)
+  assert.equal(filmFillsCover(1500, 1200), true)
+  assert.equal(filmFillsCover(1600, 1100), true)
+  // wide, square and upright films are shown whole instead
+  assert.equal(filmFillsCover(1600, 900), false)
+  assert.equal(filmFillsCover(640, 360), false)
+  assert.equal(filmFillsCover(1080, 1080), false)
+  assert.equal(filmFillsCover(720, 1280), false)
+  assert.equal(filmFillsCover(360, 640), false)
+  // exactly at the limit (12% trimmed) it still fills; just past it, not
+  assert.equal(filmFillsCover(1100, 937.5), true)
+  assert.equal(filmFillsCover(1100, 950), false)
+  // another frame
+  assert.equal(filmFillsCover(1600, 900, 16 / 9), true)
+  assert.equal(filmFillsCover(1600, 1200, 16 / 9), false)
+  // no size yet, or nonsense
+  for (const [w, h] of [[0, 0], [1600, 0], [0, 900], [-1600, 900], [NaN, 900], [1600, Infinity], [undefined, undefined], ['1600', '900']]) {
+    assert.equal(filmFillsCover(w, h), false)
+  }
 })

@@ -7572,6 +7572,109 @@ The window was signed out and closed.
 suggestions and went live as they were; a real phone, Safari, Firefox.
 No tests were run (no code changed).
 
+## Sharper pictures, new film openings and the film inside the cover (2026-12-29, 15:17–16:20 PHT)
+
+**What the owner asked.** With two screenshots (White Coat's
+stocked-racks photo; the Pomona film tile showing a blank golden-brown
+picture): that photo "should be the cover for white coat"; "the 4
+publish projects we did yesterday, can u ai sharpen them? its a little
+blurry"; the still picture of each film "should be the finished
+product"; and whether the film should be the project's cover instead,
+playing with the mouse over it and pausing on a click ("let me know
+first"). A review page was opened at 15:17 PHT (outside the
+repository): three covers to try the idea on (a wide, a square and an
+upright film), the old and new film stills, and the 22 pictures as
+they were and sharpened. The owner asked how it affects Website
+Management (it does not: films are edited on the project) and what
+happens without a film (the plain cover, as before), then: "yes, open
+the window and build the film cover".
+
+**Why the film tiles were blank.** A film's still picture is its first
+frame, and the films cut earlier that day started on the source
+video's fade-in. That was Claude Code's mistake. Each new cut opens
+with 1.5 seconds of the project's finished photo, cropped to the
+film's own shape, and dissolves over half a second into the company's
+film from its first clear moment.
+
+**Changed on the live system (15:28–15:44 PHT, in a separate Edge
+window the owner signed in to).** Drafts were saved first and looked
+at in the Preview, then "Publish changes":
+
+| Project | Published (PHT) | What changed |
+| --- | --- | --- |
+| Pomona Booth, MAFBEX | 15:36:53 | film opening |
+| Orient Star, Mitsukoshi BGC | 15:37:11 | film opening |
+| White Coat Manila, Makati | 15:37:20 | cover = the stocked racks; 7 sharpened photos; film opening |
+| Suit It Up, Makati | 15:37:32 | 5 sharpened photos; film opening |
+| Mandaluyong Main Kitchen | 15:37:38 | 5 sharpened photos; film opening |
+| Bicol Kitchen, Camarines Sur | 15:37:44 | film opening |
+| North Susana Residence | 15:37:50 | film opening |
+| Mandaluyong Residence | 15:37:59 | 5 sharpened photos; film opening |
+
+The sharpened pictures took the places of the earlier ones (cover,
+Build Journey places, gallery); every description is unchanged. The
+earlier pictures stay in each project's internal photos, unticked.
+Checked as a visitor after each publish: every picture answers 200,
+the film in parts (206) and its still 200, the earlier photos and
+films 404, the text identical, 58 projects. The eight new stills were
+fetched and looked at: each shows the finished work.
+
+**The Projects list.** A project without a saved change cannot be
+published again, so Matcha Mama, White Plains (no change) is now the
+ninth of that day's nine instead of the second: the six starred, then
+Mandaluyong Residence, North Susana Residence, Bicol Kitchen,
+Camarines Sur, Mandaluyong Main Kitchen, Suit It Up, Makati, White
+Coat Manila, Makati, Orient Star, Mitsukoshi BGC, Pomona Booth, MAFBEX,
+Matcha Mama, White Plains, then the others. The owner was told before
+the publish. The home page's Build Journey is still Mandaluyong
+Residence.
+
+**Saved as drafts, not published.** New film openings on Matcha Mama
+(1:06, saved 15:38:42) and Azure Form Pilates Studio (0:17, 15:39:24):
+publishing them would move both up the list, so they wait for the
+owner's word; visitors still get their earlier films. Also saved into
+the three unpublished drafts: Greenfields (0:14), Antipolo Residence
+(0:38), Quezon City Media Cabinet and Vanity (0:32). Joie's film
+already opens on the finished shop front and was left alone. The
+window was signed out and closed at about 15:44 PHT.
+
+**The film inside the cover (code; built after the window was
+closed).** `src/site/CoverFilm.jsx` (new),
+`src/components/PortfolioProjectView.jsx`, `src/site/siteLogic.js`
+(`filmFillsCover`, with tests), `src/styles/site.css`, the Film card's
+sentence in `src/admin/ProjectWebsite.jsx`, and the film checks of
+`tools/browser-checks/drive-portfolio.mjs`. How it behaves: `CLAUDE.md`,
+"Sharper pictures, film openings and the film in the cover". No
+backend, SQL, stored content or permission changed.
+
+**Tried on the real public pages as a visitor (headless Edge, no
+login):** North Susana Residence (wide film: fills the cover), White
+Coat Manila, Makati (square) and Mandaluyong Residence (upright; both
+shown whole over the darkened photo), at 1440 px: no film element
+before the mouse comes; playing within a second; a click pauses,
+another plays on; mouse away returns to the photo; "Full screen" opens
+the dark room, which plays without sound. At 390 px with touch: the
+mark reads "Watch the film", a tap opens the film full screen, no
+sideways overflow. Three Salcedo Place Residence (no film): the cover
+opens the photos as before.
+
+**Tests.** Frontend, shared and tools 522/522; backend not run (no
+backend file changed); browser checks 867/867 in one run (Portfolio
+154); lint and build pass. The first full run had one failure of 866
+(Portfolio 152 of 153), a real flaw: after Escape closed the
+full-screen film, the cover started the film again by itself because
+the mouse still rested on it. Fixed in `CoverFilm.jsx` (a short quiet
+moment after the view closes) and covered by two checks.
+
+**Where things are (outside the repository).** The sharpened pictures:
+`Documents\Braunwork website uploads\2026-12-29 sharpened`; the film
+cuts: `Documents\Braunwork website uploads\2026-12-29 films\v2`; the
+review page: `Documents\Braunwork asset review\film-cover`.
+
+**Open.** Whether to publish the new openings of Matcha Mama and Azure
+Form (the owner's call); the clients' agreement; a real phone, Safari,
+Firefox; the code is not committed yet.
+
 ## Next steps
 
 - **2026-12-28:** the Reviews section has a real project photo behind

@@ -1809,3 +1809,31 @@ Code's, except where the owner is quoted.
 - **Claude Code's choice, told to the owner before the sign-in:** the
   publishing order, with Mandaluyong Residence last so that the home
   page's Build Journey stays the one the owner had approved.
+
+## Film in the cover, sharper pictures and film openings: decisions of 2026-12-29 (afternoon)
+
+- **Owner:** White Coat's stocked-racks photo is its cover; the four
+  projects published the day before get AI-sharpened pictures; a
+  film's still picture "should be the finished product"; and, after a
+  review page and the answers to two questions, "yes, open the window
+  and build the film cover": the film plays inside the project's
+  cover with the mouse over it and pauses on a click.
+- **Claude Code's recommendation, accepted by the owner:** the cover
+  stays the photo at rest (a film as a permanent cover would start
+  every page on a moving, often darker picture, and would load a film
+  for every visitor); the film is loaded only when the visitor asks.
+- **Claude Code's choices:** each film opens on the project's finished
+  photo and dissolves into the company's film (the company's videos
+  are edited pieces without a clean full-frame finished moment); Azure
+  Form's opening is its studio photo; Joie's film is left alone; a
+  film fills the cover only when at most 12% of it would be trimmed,
+  otherwise it is shown whole over the darkened photo; "Full screen"
+  appears while the film plays; on a phone a tap opens the film full
+  screen; no play on hover for visitors who ask for less motion; the
+  separate "Watch the film" tile is removed; the publishing order,
+  with Mandaluyong Residence last.
+- **Told to the owner before the publish:** Matcha Mama, White Plains
+  moves from second to ninth of that day's nine (it had no change to
+  publish), and publishing Matcha Mama and Azure Form would move those
+  two up the list, so their new openings stay drafts until the owner
+  says so.

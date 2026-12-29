@@ -1582,33 +1582,46 @@ html body .bw-site .scene .bw-proc-film button:hover { color: var(--tp); }
   html body .bw-site .scene .bw-proc-film span, html body .bw-site .scene .bw-proc-film button { padding: 7px 10px; font-size: 11px; }
 }
 
-/* A project's film (2026-12-24): one tile after the cover, its still
-   picture under a flat dark veil, a round play mark and "Watch the film"
-   with its length. It opens the dark room of the photo viewer, where the
-   film is shown whole (upright or wide) and plays without sound. */
-html body .bw-site .ph19.fm19 { cursor: pointer; }
-html body .bw-site .ph19.fm19::before { content: ""; position: absolute; inset: 0; z-index: 1; background: rgba(var(--vc), .38); transition: background .3s; }
-html body .bw-site .ph19.fm19:hover::before, html body .bw-site .ph19.fm19:focus-visible::before { background: rgba(var(--vc), .22); }
-html body .bw-site .ph19.fm19::after { content: "Play"; z-index: 3; }
-html body .bw-site .ph19.fm19 .pl19 { position: absolute; z-index: 2; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border: 1px solid rgba(var(--gdc, 201,164,92), .85); border-radius: 50%; background: rgba(var(--bgc), .55); transition: transform .3s, background .3s; }
-html body .bw-site .ph19.fm19 .pl19::after { content: ""; position: absolute; left: 26px; top: 21px; border-style: solid; border-width: 11px 0 11px 17px; border-color: transparent transparent transparent var(--tx); }
-html body .bw-site .ph19.fm19:hover .pl19 { transform: scale(1.06); background: rgba(var(--bgc), .75); }
-html body .bw-site .ph19.fm19 .lb19 { position: absolute; z-index: 2; left: 16px; bottom: 14px; display: flex; gap: 10px; align-items: baseline; color: var(--tx); font: 600 12px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; }
+/* A project's film (2026-12-24; inside the cover since 2026-12-29, the
+   owner's idea): at rest the cover is its photo with a small "Film" mark and
+   the film's length. With the mouse over it the film plays inside the
+   cover: a film of nearly the cover's shape fills it (fill19), any other is
+   shown whole over the darkened photo. A click pauses and plays; "Full
+   screen" opens the dark room of the photo viewer, where the film is shown
+   whole. Without a mouse the mark reads "Watch the film" and a tap opens
+   that room (src/site/CoverFilm.jsx). */
+html body .bw-site .ph19.fm19 { cursor: default; }
+html body .bw-site .ph19.fm19::after { content: none; }
+html body .bw-site .ph19.fm19:hover img { transform: none; }
+html body .bw-site .ph19.fm19 .vl19 { position: absolute; inset: 0; z-index: 1; background: rgba(var(--bgc), .88); opacity: 0; transition: opacity .45s; }
+html body .bw-site .ph19.fm19 video { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .45s; }
+html body .bw-site .ph19.fm19.fill19 video { object-fit: cover; }
+html body .bw-site .ph19.fm19.on19 video { opacity: 1; }
+html body .bw-site .ph19.fm19.on19:not(.fill19) .vl19 { opacity: 1; }
+html body .bw-site .ph19.fm19 .go19 { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; cursor: pointer; }
+html body .bw-site .ph19.fm19 .go19:focus-visible { outline: 2px solid var(--tp2); outline-offset: -5px; }
+html body .bw-site .ph19.fm19 .lb19 { position: absolute; z-index: 4; left: 16px; bottom: 14px; display: flex; gap: 10px; align-items: center; padding: 10px 12px; background: rgba(var(--bgc), .8); color: var(--tx); font: 600 11.5px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; pointer-events: none; }
+html body .bw-site .ph19.fm19 .lb19 .pl19 { width: 0; height: 0; border-style: solid; border-width: 5px 0 5px 8px; border-color: transparent transparent transparent var(--tx); }
+html body .bw-site .ph19.fm19[data-film="pause"] .lb19 .pl19 { width: 9px; height: 10px; border-width: 0 3px; border-color: var(--tx); }
 html body .bw-site .ph19.fm19 .lb19 .tm19 { color: var(--lb, var(--tp2)); letter-spacing: .08em; }
-html body .bw-site .ph19.fm19 .bw-pf-wait { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; }
+html body .bw-site .ph19.fm19 .lb19 .tc19 { display: none; }
+html body .bw-site .ph19.fm19 .fs19 { position: absolute; z-index: 4; right: 14px; bottom: 14px; padding: 10px 12px; background: var(--tp); color: var(--on-tp); font: 600 11px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; opacity: 0; pointer-events: none; transition: opacity .25s; }
+html body .bw-site .ph19.fm19.on19 .fs19, html body .bw-site .ph19.fm19 .fs19:focus-visible { opacity: 1; pointer-events: auto; }
+html body .bw-site .ph19.fm19 .fs19:focus-visible { outline: 2px solid var(--tx); outline-offset: 2px; }
+@media (hover: none), (pointer: coarse) {
+  html body .bw-site .ph19.fm19 .lb19 .hv19, html body .bw-site .ph19.fm19 .fs19 { display: none; }
+  html body .bw-site .ph19.fm19 .lb19 .tc19 { display: inline; }
+}
 html body .bw-site dialog.fv19 .fr19 video { position: absolute; inset: 0; margin: auto; display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; background: #000; }
 /* The film sits in the middle column, where the photo viewer shows its
    photo (the film player has no arrows beside it). */
 html body .bw-site dialog.fv19 .st19 figure { grid-column: 2; padding-bottom: 24px; }
 @media (max-width: 900px) {
   html body .bw-site dialog.fv19 .st19 figure { grid-column: 1; }
-  html body .bw-site .ph19.fm19 .pl19 { width: 52px; height: 52px; margin: -26px 0 0 -26px; }
-  html body .bw-site .ph19.fm19 .pl19::after { left: 20px; top: 16px; border-width: 9px 0 9px 14px; }
-  html body .bw-site .ph19.fm19 .lb19 { left: 10px; bottom: 10px; font-size: 10.5px; gap: 7px; }
+  html body .bw-site .ph19.fm19 .lb19 { left: 10px; bottom: 10px; padding: 8px 10px; font-size: 10.5px; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html body .bw-site .ph19.fm19 .pl19, html body .bw-site .ph19.fm19::before { transition: none; }
-  html body .bw-site .ph19.fm19:hover .pl19 { transform: none; }
+  html body .bw-site .ph19.fm19 video, html body .bw-site .ph19.fm19 .vl19, html body .bw-site .ph19.fm19 .fs19 { transition: none; }
 }
 
 /*  ---- pages of their own: a service, a material group, the team (2026-12-25) ----

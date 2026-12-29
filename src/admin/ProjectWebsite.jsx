@@ -67,8 +67,9 @@ import { pictureClass } from '../site/pageClasses.js'
 //
 // Film (optional): one short film of the project, uploaded right in its card
 // (the server cleans it: no sound, no location or camera details). Visitors
-// see it as "Watch the film" after the cover and it plays only when they
-// open it. It is part of the same draft and becomes public with it.
+// see it inside the project's cover photo: a small "Film" mark, and it plays
+// only when they move the mouse over the cover (a tap on a phone opens it
+// full screen). It is part of the same draft and becomes public with it.
 //
 // Only what is entered here and the photos ticked here can become public.
 // The internal description, notes, dates and the other photos never do.
@@ -688,9 +689,9 @@ function ProjectWebsite({ project, access, request, site, onSiteChange, onReload
           </div>
           <div className="adm-p-sect-b">
             <p className="adm-help adm-ps-lead">
-              One short film of the project. Visitors see it as “Watch the film” after the cover, and it plays
-              only when they open it, without sound. MP4 or MOV, up to 2 minutes and 100 MB. Use only footage
-              Braunwork may show.
+              One short film of the project. Visitors see it in the cover photo: it plays without sound while
+              the mouse is over the cover, or full screen after a tap on a phone. MP4 or MOV, up to 2 minutes and
+              100 MB. Use only footage Braunwork may show.
             </p>
             {fieldErrors.video && <p className="adm-field-error">{fieldErrors.video}</p>}
             <div className={`adm-ps-jplace adm-ps-film${form.video ? ' has-photo' : ''}`}>

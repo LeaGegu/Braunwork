@@ -223,3 +223,17 @@ export function projectsShown(total, more = 0) {
   const groups = Number.isInteger(more) && more > 0 ? more : 0
   return Math.min(count, projectsStep * (groups + 1))
 }
+
+// A project's film inside its cover: the cover's frame is 4:3. A film of
+// nearly that shape fills the frame (a little of its edges is trimmed); any
+// other film, square, upright or very wide, is shown whole over the darkened
+// cover photo, so none of it (and none of its captions) is cut off.
+export const coverFrameRatio = 4 / 3
+export const coverFilmTrimLimit = 0.12
+
+export function filmFillsCover(width, height, frame = coverFrameRatio) {
+  if (!(Number.isFinite(width) && Number.isFinite(height)) || width <= 0 || height <= 0) return false
+  const ratio = width / height
+  const kept = Math.min(ratio / frame, frame / ratio)
+  return 1 - kept <= coverFilmTrimLimit
+}

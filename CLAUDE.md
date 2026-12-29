@@ -76,6 +76,9 @@ one project record.
   the Build Journey, see "Build Journey (P3)"; since 2026-12-24
   `PhotoViewer.jsx`, the full-screen view shared with the project
   page, see "Website more pictures (W4)"; since 2026-12-25
+  `CoverFilm.jsx` (since 2026-12-29: a project's film inside its
+  cover, see "Sharper pictures, film openings and the film in the
+  cover"),
   `FilmViewer.jsx`, a project's film full screen, see "Project films
   (P5)"; since 2026-12-25 evening the pages of their own:
   `detailPages.js` (addresses, the photo rows `photoRows` and
@@ -2197,9 +2200,11 @@ Details: `PROJECT_STATUS.md`, "Project films (P5)"; decisions:
   (`src/admin/ProjectWebsite.jsx`: "Upload film", "Upload another
   film", "Remove from the website"; the card's picture and the preview
   through `src/admin/useProjectFilmUrls.js`). The public project page
-  shows the film as the first tile after the cover ("Watch the film"
-  and its length; `src/components/PortfolioProjectView.jsx`); a click
-  opens `src/site/FilmViewer.jsx`: full screen, no sound, it plays
+  showed the film as the first tile after the cover ("Watch the film"
+  and its length) until 2026-12-29; **since then the film is inside
+  the cover itself** (see "Sharper pictures, film openings and the
+  film in the cover"). Full screen it is
+  `src/site/FilmViewer.jsx`: no sound, it plays
   only once opened and stops when closed, and an upright film stays
   upright and whole (`object-fit: contain`). The public project LIST
   never carries the film (only the project page does).
@@ -3226,8 +3231,8 @@ the White Plains folder: decisions of 2026-12-29".
 - **Film uploads are rate-limited:** after ten films in five minutes
   (13:53–13:58 PHT) the eleventh was refused four times with the
   page's general "could not be uploaded" message (13:58–14:03) and was
-  accepted at 14:08. The exact limit was not looked up. Pace a batch
-  of films.
+  accepted at 14:08. The limit, looked up later that day: 10 films in
+  10 minutes per person. Pace a batch of films.
 - **Where things are (outside the repository):** the pictures in
   `Documents\Braunwork website uploads\2026-12-29 new-videos-ai`
   (the plain ones before the AI in `2026-12-29 new-videos`), the film
@@ -3239,6 +3244,104 @@ the White Plains folder: decisions of 2026-12-29".
   has the company's own two-second shot of installers (faces already
   blurred in the video); North Susana's and Orient Star's After copies
   show once more in their galleries.
+
+## Sharper pictures, film openings and the film in the cover (2026-12-29, late afternoon): eight published projects changed through the page at the owner's request (published 15:36–15:38 PHT); five further film drafts saved, NOT published; the film now plays inside a project's cover (code only, built and tested on this PC, not committed yet)
+
+Details: `PROJECT_STATUS.md`, "Sharper pictures, new film openings and
+the film inside the cover"; decisions: `PROJECT_DECISIONS.md`, "Film
+in the cover, sharper pictures and film openings: decisions of
+2026-12-29".
+
+- **The owner's request:** White Coat's stocked-racks photo "should be
+  the cover"; "the 4 publish projects we did yesterday, can u ai
+  sharpen them? its a little blurry"; the still picture of every film
+  "should be the finished product" (the Pomona tile showed a blank
+  golden-brown picture); and a question: should the film be the
+  project's cover, playing with the mouse over it and pausing on a
+  click ("let me know first"). After a review page and two short
+  questions: "yes, open the window and build the film cover".
+- **Why the film tiles were blank (Claude Code's mistake):** a film's
+  still picture is its FIRST FRAME, and the eleven films cut that day
+  started on the source video's fade-in. **Lesson: cut a film so that
+  it opens on the finished work.** The new cuts open with 1.5 s of the
+  project's finished photo (cropped to the film's shape) and a 0.5 s
+  dissolve into the company's film from its first clear moment; no
+  sound, nothing else changed.
+- **Published ("Publish changes", in a separate Edge window the owner
+  signed in to), in this order on purpose:** Pomona Booth, MAFBEX
+  15:36:53; Orient Star, Mitsukoshi BGC 15:37:11; White Coat Manila,
+  Makati 15:37:20; Suit It Up, Makati 15:37:32; Mandaluyong Main
+  Kitchen 15:37:38; Bicol Kitchen, Camarines Sur 15:37:44; North
+  Susana Residence 15:37:50; Mandaluyong Residence 15:37:59 PHT.
+  **White Coat:** the cover is the stocked-racks photo (also Turnover
+  and After); all 7 public photos are AI-sharpened versions. **Suit It
+  Up, Makati, Mandaluyong Main Kitchen, Mandaluyong Residence:** all 5
+  public photos each replaced by sharpened versions in the same
+  places; text unchanged. **Pomona, Orient Star, Bicol Kitchen, North
+  Susana:** only the film (new opening). The earlier pictures stay in
+  each project's internal photos, unticked (nothing deleted); the
+  earlier films and photos answer 404 publicly. 58 projects are
+  published, 11 with a film, 9 with a Build Journey; the home page's
+  Build Journey is still Mandaluyong Residence (published last).
+- **The Projects list changed by one place:** a project without a
+  saved change cannot be published again, so **Matcha Mama, White
+  Plains is now the ninth of that day's nine** (it was second); the
+  other eight keep their order. The owner was told before the publish.
+- **Saved as drafts only, NOT published:** new film openings on
+  **Matcha Mama** (1:06) and **Azure Form Pilates Studio** (0:17; it
+  opens on the studio photo, because the cover's sign does not fit an
+  upright film); both show "Published · changes not published yet" and
+  visitors still get their earlier films. **Never publish these two
+  without the owner saying so:** it would move both up the Projects
+  list. Joie's film already opens on the finished shop front and was
+  left alone. New openings were also saved into the three unpublished
+  drafts (Greenfields, Antipolo Residence, Quezon City Media Cabinet
+  and Vanity), which stay drafts.
+- **AI sharpening** as in the section above (Real-ESRGAN on this PC, at
+  the owner's request, real company pictures only, nothing added or
+  removed; tiny printed text is the model's estimate): 22 pictures.
+- **The film in the cover (owner-approved design; code only: no
+  backend, SQL, stored content or permission changed):** a project
+  with a film has NO separate "Watch the film" tile any more. Its
+  cover stays the cover photo with a small mark, "Film 0:41"
+  (`src/site/CoverFilm.jsx`, used by
+  `src/components/PortfolioProjectView.jsx`; styles "A project's film
+  inside its cover" in `src/styles/site.css`). With the mouse over the
+  cover the film plays inside it, without sound; a click pauses it,
+  another plays it on; the mouse away brings the photo back; "Full
+  screen" (shown while it plays) opens the existing
+  `src/site/FilmViewer.jsx`. On a phone (no mouse) the mark reads
+  "Watch the film" and a tap opens the film full screen. Visitors who
+  ask for less motion get no play on hover (a click still plays it).
+  For 0.6 s after the full-screen view closes, a mouse that still
+  rests on the cover does not start the film again (the browser
+  reports it as newly arrived); away and back, or a click, plays it.
+  **No film is loaded before the visitor asks for it.** A film of
+  nearly the cover's shape (4:3) fills the cover; any other (wide,
+  square, upright) is shown whole over the darkened photo, never
+  cropped (`filmFillsCover` in `src/site/siteLogic.js`: at most 12%
+  of the film may be trimmed). A project without a film keeps the
+  plain cover that opens the photos. The cover photo of a project
+  with a film opens full screen through "View all N photos" or any
+  other photo. The admin Preview shows the same, and the Film card's
+  sentence says where visitors see it.
+- **Film uploads: at most 10 films in 10 minutes per person**
+  (`filmUploadMax`, `filmUploadWindowMs` in
+  `backend/routes/projects.js`; over it the upload answers 429 and the
+  page shows its general message). Pace a batch of films.
+- **Tests (2026-12-29):** frontend, shared and tools 522/522; backend
+  not run (no backend file changed); browser checks 867/867 in one
+  run (Portfolio 154); lint and build pass. The real public
+  pages were tried as a visitor at 1440 and 390 px (a wide, a square
+  and an upright film; a project without a film).
+- **Where things are (outside the repository):** the 22 sharpened
+  pictures in `Documents\Braunwork website uploads\2026-12-29
+  sharpened`, the new film cuts in `2026-12-29 films\v2`, the review
+  page in `Documents\Braunwork asset review\film-cover`.
+- **Never change these pictures, covers or films, and never publish
+  the two waiting drafts, without the owner asking.**
+- **Not verified:** a real phone, Safari, Firefox; a touch laptop
+  (a device with both touch and a mouse counts as having a mouse).
 
 ## Security requirements
 
