@@ -3245,7 +3245,7 @@ the White Plains folder: decisions of 2026-12-29".
   blurred in the video); North Susana's and Orient Star's After copies
   show once more in their galleries.
 
-## Sharper pictures, film openings and the film in the cover (2026-12-29, late afternoon): eight published projects changed through the page at the owner's request (published 15:36–15:38 PHT); five further film drafts saved, NOT published; the film now plays inside a project's cover (code only, built and tested on this PC; committed and pushed as `f00c2df` at the owner's request, about 16:18 PHT)
+## Sharper pictures, film openings and the film in the cover (2026-12-29, late afternoon): eight published projects changed through the page at the owner's request (published 15:36–15:38 PHT); the new film openings of Azure Form and Matcha Mama PUBLISHED at the owner's request (16:32 PHT), which made Matcha Mama's the home page's Build Journey; three further film drafts saved, NOT published; the film now plays inside a project's cover (code only, built and tested on this PC; committed and pushed as `f00c2df` at the owner's request, about 16:18 PHT)
 
 Details: `PROJECT_STATUS.md`, "Sharper pictures, new film openings and
 the film inside the cover"; decisions: `PROJECT_DECISIONS.md`, "Film
@@ -3282,21 +3282,33 @@ in the cover, sharper pictures and film openings: decisions of
   each project's internal photos, unticked (nothing deleted); the
   earlier films and photos answer 404 publicly. 58 projects are
   published, 11 with a film, 9 with a Build Journey; the home page's
-  Build Journey is still Mandaluyong Residence (published last).
+  Build Journey was still Mandaluyong Residence then (published last;
+  since 16:32 PHT it is Matcha Mama's, see below).
 - **The Projects list changed by one place:** a project without a
   saved change cannot be published again, so **Matcha Mama, White
   Plains is now the ninth of that day's nine** (it was second); the
   other eight keep their order. The owner was told before the publish.
-- **Saved as drafts only, NOT published:** new film openings on
-  **Matcha Mama** (1:06) and **Azure Form Pilates Studio** (0:17; it
-  opens on the studio photo, because the cover's sign does not fit an
-  upright film); both show "Published · changes not published yet" and
-  visitors still get their earlier films. **Never publish these two
-  without the owner saying so:** it would move both up the Projects
-  list. Joie's film already opens on the finished shop front and was
-  left alone. New openings were also saved into the three unpublished
-  drafts (Greenfields, Antipolo Residence, Quezon City Media Cabinet
-  and Vanity), which stay drafts.
+- **Matcha Mama and Azure Form (drafts at 15:38–15:39, PUBLISHED at
+  16:32 PHT):** new film openings on **Matcha Mama** (1:06) and
+  **Azure Form Pilates Studio** (0:17; it opens on the studio photo,
+  because the cover's sign does not fit an upright film) were first
+  saved as drafts only. Claude Code had told the owner that publishing
+  would put them "just after yesterday's projects": wrong, and
+  corrected before anything was published (a published change goes to
+  the very front, and the newest project with a Build Journey becomes
+  the home page's). Told so, the owner chose "publish both, because
+  azure and matcha mama is the most beautiful projects of braunwork".
+  "Publish changes": Azure Form 16:32:07, Matcha Mama 16:32:22 PHT
+  (that order was Claude Code's choice: Matcha Mama leads, as in the
+  first-screen highlights); photos and text unchanged, the earlier
+  films answer 404. **Since then the Projects list after the six
+  starred starts Matcha Mama, Azure Form Pilates Studio, Mandaluyong
+  Residence, …, and the home page's Build Journey is Matcha Mama's**
+  (no longer Mandaluyong Residence's; the first screen's highlights
+  are unchanged). Joie's film already opens on the finished shop
+  front and was left alone. New openings were also saved into the
+  three unpublished drafts (Greenfields, Antipolo Residence, Quezon
+  City Media Cabinet and Vanity), which stay drafts.
 - **AI sharpening** as in the section above (Real-ESRGAN on this PC, at
   the owner's request, real company pictures only, nothing added or
   removed; tiny printed text is the model's estimate): 22 pictures.
@@ -3339,7 +3351,10 @@ in the cover, sharper pictures and film openings: decisions of
   sharpened`, the new film cuts in `2026-12-29 films\v2`, the review
   page in `Documents\Braunwork asset review\film-cover`.
 - **Never change these pictures, covers or films, and never publish
-  the two waiting drafts, without the owner asking.**
+  the three drafts, without the owner asking.** Before any publish,
+  tell the owner where the project lands in the list (the very front
+  of the projects without a star) and whether the home page's Build
+  Journey changes.
 - **Not verified:** a real phone, Safari, Firefox; a touch laptop
   (a device with both touch and a mouse counts as having a mouse).
 

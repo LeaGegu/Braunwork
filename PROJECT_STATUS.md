@@ -7671,8 +7671,30 @@ moment after the view closes) and covered by two checks.
 cuts: `Documents\Braunwork website uploads\2026-12-29 films\v2`; the
 review page: `Documents\Braunwork asset review\film-cover`.
 
-**Open.** Whether to publish the new openings of Matcha Mama and Azure
-Form (the owner's call); the clients' agreement; a real phone, Safari,
+**Matcha Mama and Azure Form published (16:32 PHT).** Asked whether
+to publish the two waiting openings, the owner said yes. Before
+opening the window Claude Code checked where the two would land and
+corrected its own earlier statement ("just after yesterday's
+projects"): a published change goes to the very front of the projects
+without a star, so both would move from places 56 and 57 to 7 and 8,
+and Matcha Mama, having a Build Journey, would replace Mandaluyong
+Residence on the home page. With that explained in simple terms, the
+owner chose: "publish both, because azure and matcha mama is the most
+beautiful projects of braunwork". In a separate Edge window the owner
+signed in to: "Publish changes" for Azure Form Pilates Studio at
+16:32:07 and Matcha Mama at 16:32:22 PHT (Matcha Mama last, so it
+leads; Claude Code's choice, told to the owner first). Checked as a
+visitor: both keep their photos (8 and 9) and text, the new films
+answer in parts (17 s and 66 s) with stills that show the finished
+shop and studio, the earlier films answer 404, 58 projects. The list
+after the six starred: Matcha Mama, Azure Form Pilates Studio,
+Mandaluyong Residence, North Susana Residence, and on as before. The
+home page (opened in a headless browser): the Build Journey reads
+"Matcha Mama" with "View project"; the first screen still shows
+Matcha Mama, Azure Form and Joie. The window was signed out and
+closed.
+
+**Open.** The clients' agreement; a real phone, Safari,
 Firefox. The code was committed and pushed at the owner's request
 (`f00c2df`, about 16:18 PHT).
 

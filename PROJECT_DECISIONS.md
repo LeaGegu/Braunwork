@@ -1837,3 +1837,13 @@ Code's, except where the owner is quoted.
   publish), and publishing Matcha Mama and Azure Form would move those
   two up the list, so their new openings stay drafts until the owner
   says so.
+- **Owner, about 16:30 PHT:** asked to publish the two waiting film
+  openings, then, once the real effect was explained (both go to the
+  front of the projects without a star, and the home page's Build
+  Journey becomes Matcha Mama's): "publish both, because azure and
+  matcha mama is the most beautiful projects of braunwork". Claude
+  Code's choice: Azure Form first, Matcha Mama last, so Matcha Mama
+  leads.
+- **Rule from this (Claude Code's own):** before any publish, say
+  exactly where the project lands in the list and whether the home
+  page's Build Journey changes; check it, do not estimate.
