@@ -41,6 +41,8 @@ import {
   judgeW7, judgeW7Verify, w7Committed, w7DataChanges, w7Readiness,
   JOURNEY_TWO_EARLIER, JOURNEY_TWO_FUNCTION_MD5, JOURNEY_TWO_SCHEMA_DIFF, JOURNEY_TWO_VERIFY_REFUSED_SHAPES, journeyTwoCommitted, journeyTwoDataChanges,
   journeyTwoReadiness, judgeJourneyTwo, judgeJourneyTwoVerify,
+  W8_FIELD_NAMES, W8_FUNCTION_MD5, W8_PHOTOS_LIMIT, W8_SCHEMA_DIFF, W8_VERIFY_ACCEPTED, W8_VERIFY_ERROR, W8_VERIFY_REFUSED, W8_WEBSITE_TABLES,
+  judgeW8, judgeW8Verify, w8Committed, w8DataChanges, w8Readiness,
   stoppedRecord, lookupAddress, toolErrorLine,
 } from './apply.mjs';
 
@@ -62,15 +64,35 @@ import { W4_INPUTS, build as buildW4 } from '../website-sql/build-w4.mjs';
 import { W5_INPUTS, build as buildW5 } from '../website-sql/build-w5.mjs';
 import { W6_INPUTS, build as buildW6 } from '../website-sql/build-w6.mjs';
 import { W7_INPUTS, build as buildW7 } from '../website-sql/build-w7.mjs';
+import { W8_INPUTS, build as buildW8 } from '../website-sql/build-w8.mjs';
 
 // What a database holds right after W2: the page text W2 seeded.
 const builtInPageContent = W2_INPUTS.seed;
 
 const bytes = (key) => fs.readFileSync(path.join(REPO, CHANGES[key].file));
 
-test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, M2, the Build Journey, its switch and descriptions, W4, W5, the project films, W6, the project order, W7, then the Build Journey with two stages or the pair alone)', () => {
+test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, Projects, the project website side, W3, Customers, A1, M2, the Build Journey, its switch and descriptions, W4, W5, the project films, W6, the project order, W7, the Build Journey with two stages or the pair alone, then W8)', () => {
   assert.deepEqual(pinProblems(), []);
-  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2', 'journey', 'journeyNotes', 'w4', 'w5', 'films', 'w6', 'order', 'w7', 'journeyTwo']);
+  assert.deepEqual(Object.keys(CHANGES), ['migration_a', 'fix', 'w1', 'w2', 'projects', 'projectWebsite', 'w3', 'customers', 'activity', 'm2', 'journey', 'journeyNotes', 'w4', 'w5', 'films', 'w6', 'order', 'w7', 'journeyTwo', 'w8']);
+  // W8 (the years in review and a team event on the team's page): the pinned file is exactly what its generator produces (proposed; not approved for the shared database).
+  assert.equal(CHANGES.w8.file, 'backend/sql/w8_website_years_team_event.sql');
+  assert.equal(CHANGES.w8.sha256, 'cd552c3af4a5006ef6584d9b8d28a901706193aa6a10f05e8380d3ffb7c0a6d1');
+  assert.equal(CHANGES.w8.commitLine, 1070);
+  assert.equal(bytes('w8').toString('utf8'), buildW8().files[CHANGES.w8.file]);
+  assert.deepEqual([...W8_FIELD_NAMES], ['team_event_title', 'team_event_text', 'about_team_event', 'year_recaps']);
+  assert.deepEqual({ ...W8_PHOTOS_LIMIT }, { before: 65536, after: 98304 });
+  assert.deepEqual([...W8_WEBSITE_TABLES], [...W7_WEBSITE_TABLES]);
+  // The two functions W8 replaces are the two W7 replaced; it starts from the text W7 gave them.
+  assert.deepEqual(JSON.parse(JSON.stringify(W8_FUNCTION_MD5)), {
+    'braunwork_private.website_validate_content(text, jsonb)': { w7: '060d62ee313d2b923725257a2feef32d', w8: 'bc3372c0173627714c22d3012acf2894' },
+    'public.website_save_draft(uuid, text, integer, jsonb, text[], uuid)': { w7: '09e9b7c92e3343c9c0c19b8d3dac191b', w8: 'ca3206c401ed1783d5804b3b9bbbb4d8' },
+  });
+  for (const [sig, md5] of Object.entries(W8_FUNCTION_MD5)) assert.equal(md5.w7, W7_FUNCTION_MD5[sig].w7, sig);
+  // Measured in the rehearsals of 2026-12-30: the rules line of the content
+  // check, the About and the Photos list of website_save_draft and the rule
+  // about field names (printed three times, two changed lines each).
+  assert.deepEqual({ ...W8_SCHEMA_DIFF }, { removed: 9, added: 9 });
+  assert.equal(LOCAL_EXPECTED.afterW8, '03ac759853c8432c148b14584fad6c17ade551cd90f089237f27b6a924dfdbe5');
   // A Build Journey with two stages or the pair alone (P7, written by hand; proposed, not approved for the shared database).
   assert.equal(CHANGES.journeyTwo.file, 'backend/sql/p7_project_journey_two.sql');
   assert.equal(CHANGES.journeyTwo.sha256, 'b7a42f3c0ba973952fb449245b4e014241b3b723b38539f7c93232b6b8d7032f');
@@ -219,9 +241,10 @@ test('pins: the files are the pinned ones, in order (Migration A, fix, W1, W2, P
     afterOrder: 'b20fdc0833ebf0805ba57a2776f5a71c4afae6a3f550e70173af51517b5671af',
     afterW7: 'f3dab4897b0a3c1062d58d9524246abb8159658990adbc40951e2d6b2e58dde0',
     afterJourneyTwo: '9c92409c81efa27d3cc2bdb2990e3e90bf797d561293e329952721f0bd9de2fb',
+    afterW8: '03ac759853c8432c148b14584fad6c17ade551cd90f089237f27b6a924dfdbe5',
   });
   const changed = { readFileSync: (p) => Buffer.concat([fs.readFileSync(p), Buffer.from(' ')]) };
-  assert.equal(pinProblems(REPO, changed).length, 19);
+  assert.equal(pinProblems(REPO, changed).length, 20);
 });
 
 test('dry runs: exact copies with only the final COMMIT line changed to ROLLBACK (line endings kept), no COMMIT left', () => {
@@ -441,7 +464,7 @@ test('verify.sql: the staff check runs as service_role inside a savepoint that i
 });
 
 test('phases and SQL files: approved order; read-only files are READ ONLY and end in ROLLBACK; verify.sql has no COMMIT', () => {
-  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P28', 'P29', 'P30', 'P31', 'P32', 'P33', 'P34', 'P35', 'P36', 'P37', 'P38', 'P39']);
+  assert.deepEqual(PHASES.map((p) => p.id), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18', 'P19', 'P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P28', 'P29', 'P30', 'P31', 'P32', 'P33', 'P34', 'P35', 'P36', 'P37', 'P38', 'P39', 'P40', 'P41']);
   // Customers: P16 runs the existing checks (rolled back) after its readiness
   // check and before its dry run, so a fault unrelated to Customers stops
   // there, before any change; P17 marks the change as started (for the
@@ -634,7 +657,7 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(!p38.includes("'apply'"));
   assert.equal(p38.split("sql('journey_two_snapshot.sql')").length, 3);
   assert.ok(p38.includes("const base = exports.E18 ?? (from === 'P38' ? exports.E0 : null);"));
-  const p39 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P39') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const p39 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P39') {"), runnerSource.indexOf("} else if (ph.id === 'P40') {"));
   const order39 = ['data.readinessProblems = journeyTwoReadiness(data.before);', "stopIf('P39', data.readinessProblems, data);", "change('P39', 'journeyTwo', 'apply')",
     'judgeJourneyTwo(data.before, data.after)', "verify('P39', 5, data);", "sql('verify_journey_two.sql')", 'judgeJourneyTwoVerify(v, data.after?.jt_data, data.afterChecks?.jt_data)',
     "stopIf('P39', [...data.steps.apply.problems, ...(data.journeyTwoProblems ?? []), ...(data.verifyProblems ?? []), ...(data.journeyTwoVerifyProblems ?? [])"].map((x) => p39.indexOf(x));
@@ -647,8 +670,31 @@ test('phases and SQL files: approved order; read-only files are READ ONLY and en
   assert.ok(p37.includes("exportLabels.beforeJourneyTwo = 'E18_after_w7';") && p39.includes("exportLabels.beforeJourneyTwo ?? (from === 'P38' || from === 'P39' ? 'E0' : '')"));
   assert.ok(!p37.includes("'journeyTwo'") && !p37.includes('journey_two_snapshot') && !p37.includes('verify_journey_two') && !p37.includes('judgeJourneyTwo'));
   assert.ok(!p39.includes("'w7'") && !p39.includes('w7_snapshot') && !p39.includes('verify_w7') && !p39.includes("'journeyNotes'") && !p39.includes('journey_notes_snapshot') && !p39.includes("'films'"));
+  // W8 the same way: P40 runs the readiness check, then the existing checks, then its dry run, and never applies;
+  // P41 checks readiness again right before the one change, judges it from outside and asks the rules (read only).
+  const p40 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P40') {"), runnerSource.indexOf("} else if (ph.id === 'P41') {"));
+  const order40 = ['w8Readiness(ready.values)', "stopIf('P40', data.readinessProblems, data);", "verify('P40', 5, data);", "stopIf('P40', data.verifyProblems, data);", "change('P40', 'w8', 'dry')",
+    "stopIf('P40', data.steps.dry.problems, data);", "stopIf('P40', isDeepStrictEqual(data.w8After, data.w8)", "stopIf('P40', sameAs(exports.E19b, base)"].map((x) => p40.indexOf(x));
+  assert.ok(order40.every((i, k) => i > 0 && (k === 0 || i > order40[k - 1])), JSON.stringify(order40));
+  assert.ok(!p40.includes("'apply'"));
+  assert.equal(p40.split("sql('w8_snapshot.sql')").length, 3);
+  assert.ok(p40.includes("const base = exports.E19 ?? (from === 'P40' ? exports.E0 : null);"));
+  const p41 = runnerSource.slice(runnerSource.indexOf("} else if (ph.id === 'P41') {"), runnerSource.indexOf('phaseResult(ph.id, data);'));
+  const order41 = ['data.readinessProblems = w8Readiness(data.before);', "stopIf('P41', data.readinessProblems, data);", "change('P41', 'w8', 'apply')",
+    'judgeW8(data.before, data.after)', "verify('P41', 5, data);", "sql('verify_w8.sql')", 'judgeW8Verify(v, data.after?.w8_data, data.afterChecks?.w8_data)',
+    "stopIf('P41', [...data.steps.apply.problems, ...(data.w8Problems ?? []), ...(data.verifyProblems ?? []), ...(data.w8VerifyProblems ?? [])"].map((x) => p41.indexOf(x));
+  assert.ok(order41.every((i, k) => i > 0 && (k === 0 || i > order41[k - 1])), JSON.stringify(order41));
+  assert.equal(p41.split("change('P41'").length, 2);
+  assert.ok(!p41.includes("'dry'"));
+  // The W8 files are used by P40/P41 only; the export P41 compares with is the one P39 took (or P0's when the run starts at W8).
+  assert.equal(runnerSource.split("sql('w8_snapshot.sql')").length - 1, 5);
+  assert.equal(runnerSource.split("sql('verify_w8.sql')").length - 1, 1);
+  assert.equal(runnerSource.split("'w8', '").length - 1, 2);
+  assert.ok(p39.includes("exportLabels.beforeW8 = 'E19_after_journey_two';") && p41.includes("exportLabels.beforeW8 ?? (from === 'P40' || from === 'P41' ? 'E0' : '')"));
+  assert.ok(!p39.includes("'w8'") && !p39.includes('w8_snapshot') && !p39.includes('verify_w8') && !p39.includes('judgeW8'));
+  assert.ok(!p41.includes("'journeyTwo'") && !p41.includes('journey_two_snapshot') && !p41.includes('verify_journey_two') && !p41.includes("'w7'") && !p41.includes('w7_snapshot') && !p41.includes('verify_w7'));
   const dir = path.join(REPO, 'tools', 'shared-db', 'sql');
-  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql', 'journey_snapshot.sql', 'journey_notes_snapshot.sql', 'w4_snapshot.sql', 'verify_w4.sql', 'w5_snapshot.sql', 'verify_w5.sql', 'films_snapshot.sql', 'w6_snapshot.sql', 'verify_w6.sql', 'order_snapshot.sql', 'w7_snapshot.sql', 'verify_w7.sql', 'journey_two_snapshot.sql']) {
+  for (const f of ['preflight.sql', 'state.sql', 'after_w1.sql', 'after_w2.sql', 'projects_snapshot.sql', 'portfolio_snapshot.sql', 'w3_snapshot.sql', 'customers_snapshot.sql', 'activity_snapshot.sql', 'm2_snapshot.sql', 'journey_snapshot.sql', 'journey_notes_snapshot.sql', 'w4_snapshot.sql', 'verify_w4.sql', 'w5_snapshot.sql', 'verify_w5.sql', 'films_snapshot.sql', 'w6_snapshot.sql', 'verify_w6.sql', 'order_snapshot.sql', 'w7_snapshot.sql', 'verify_w7.sql', 'journey_two_snapshot.sql', 'w8_snapshot.sql', 'verify_w8.sql']) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     const code = s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
     assert.match(code, /^BEGIN READ ONLY;$/m, f);
@@ -4887,4 +4933,290 @@ test('Build Journey with two stages, SQL: one transaction that replaces the one 
   // The staff member's part runs only where one exists, and holds no statement that is expected to fail.
   const staffPart = v.slice(v.indexOf('\\if :{?vt_staff}'), v.indexOf('\\endif'));
   assert.ok(staffPart.length > 0 && !staffPart.includes('-- EXPECTED error') && staffPart.includes("SELECT 'vt_staff_read'") && staffPart.includes("SELECT 'vt_staff_save'"));
+});
+
+// ---- W8, the years in review and a team event on the team's page: P40/P41 ----
+
+const w8Sigs = Object.keys(W8_FUNCTION_MD5);
+const w8Hash = (n) => ({ count: n, md5: String(n).repeat(32).slice(0, 32) });
+// sql/w8_snapshot.sql before the change: W7, the Build Journey with two stages and every earlier stage, nothing of W8.
+const w8Before = () => ({
+  w8_fields_rule: { count: 1, validated: true, earlier: true, ...Object.fromEntries(W8_FIELD_NAMES.map((n) => [n, false])) },
+  w8_two_functions: Object.fromEntries(w8Sigs.map((s) => [s, { owner: s.startsWith('public.') ? 'braunwork_website_editor' : 'postgres', acl: '{x=X/x}',
+    security_definer: s.startsWith('public.'), config: '{"search_path=\\"\\""}', volatility: s.startsWith('public.') ? 'v' : 's', md5: W8_FUNCTION_MD5[s].w7 }])),
+  w8_other_functions: w8Hash(89), w8_tables: w8Hash(33), w8_roles: w8Hash(34), w8_memberships: w8Hash(26),
+  w8_schema_rights: { public: '{a=U/o}', braunwork_private: '{b=U/o}' },
+  w8_schema_create: { braunwork_website_access_admin: false, braunwork_website_editor: false, braunwork_website_publisher: false },
+  w8_published: Object.fromEntries(W2_ALL_KEYS.map((k) => [k, `h-${k}`])),
+  w8_uses: { versions: 0, big: 0, about_largest_bytes: 5120, photos_largest_bytes: 30210 },
+  w8_accepts_stored: { versions: 40, ok: true },
+  w8_data: { ...Object.fromEntries(W8_WEBSITE_TABLES.map((t, i) => [t, { rows: 9 + i, md5: `m${i}` }])), 'public.inquiries': { rows: 4, md5: 'q' } },
+});
+const w8After = () => {
+  const s = w8Before();
+  for (const n of W8_FIELD_NAMES) s.w8_fields_rule[n] = true;
+  for (const sig of w8Sigs) s.w8_two_functions[sig].md5 = W8_FUNCTION_MD5[sig].w8;
+  return s;
+};
+
+test('W8 readiness: W7 there exactly, nothing of W8 yet; no stored version uses a new field or the larger limit; a second run stops here', () => {
+  assert.deepEqual([...w8Sigs].sort(), ['braunwork_private.website_validate_content(text, jsonb)', 'public.website_save_draft(uuid, text, integer, jsonb, text[], uuid)']);
+  assert.deepEqual([...w8Sigs].sort(), Object.keys(W7_FUNCTION_MD5).sort());
+  assert.equal(W8_WEBSITE_TABLES.length, 5);
+  assert.deepEqual(w8Readiness(w8Before()), []);
+  const bad = (change, match) => {
+    const s = w8Before();
+    change(s);
+    const problems = w8Readiness(s);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((s) => { s.w8_fields_rule.count = 0; s.w8_fields_rule.validated = null; }, /not there or not validated/);
+  bad((s) => { s.w8_fields_rule.validated = false; }, /not there or not validated/);
+  bad((s) => { s.w8_fields_rule.earlier = false; }, /W7 is not applied here/);
+  bad((s) => { s.w8_fields_rule.earlier = null; }, /W7 is not applied here/);
+  for (const n of W8_FIELD_NAMES) {
+    bad((s) => { s.w8_fields_rule[n] = true; }, new RegExp(`already lists: ${n} \\(W8 is applied`));
+    bad((s) => { delete s.w8_fields_rule[n]; }, new RegExp(`already lists: ${n} \\(W8 is applied, or the rule could not be read\\)`));
+  }
+  bad((s) => { delete s.w8_two_functions[w8Sigs[0]]; }, /the two functions W8 replaces were not found/);
+  bad((s) => { s.w8_two_functions[w8Sigs[0]].md5 = 'other'; }, /does not have its W7 text/);
+  // The W6 text (W7 not applied) is not the W7 text either.
+  bad((s) => { s.w8_two_functions[w8Sigs[0]].md5 = W7_FUNCTION_MD5[w8Sigs[0]].w6; }, /does not have its W7 text/);
+  bad((s) => { s.w8_two_functions[w8Sigs[1]].md5 = W8_FUNCTION_MD5[w8Sigs[1]].w8; }, /already has its W8 text/);
+  bad((s) => { s.w8_uses.versions = 1; }, /stored versions that use a new field or the larger limit: \{"versions":1/);
+  bad((s) => { s.w8_uses.big = 2; }, /stored versions that use a new field or the larger limit: .*"big":2/);
+  bad((s) => { delete s.w8_uses.versions; }, /stored versions that use a new field or the larger limit/);
+  bad((s) => { delete s.w8_uses.big; }, /stored versions that use a new field or the larger limit/);
+  bad((s) => { delete s.w8_uses; }, /stored versions that use a new field or the larger limit: null/);
+  bad((s) => { delete s.w8_accepts_stored; }, /not every stored version passes the rules in place: null/);
+  bad((s) => { s.w8_accepts_stored.ok = false; }, /not every stored version passes/);
+  bad((s) => { s.w8_accepts_stored.versions = 3; }, /not every stored version passes/);
+  bad((s) => { delete s.w8_published.photos; }, /not every website document is published/);
+  bad((s) => { s.w8_published.blog = 'h'; }, /not every website document is published/);
+  bad((s) => { s.w8_schema_create.braunwork_website_editor = true; }, /may create objects in schema public/);
+  bad((s) => { s.w8_schema_create = {}; }, /may create objects in schema public/);
+  for (const k of ['w8_other_functions', 'w8_tables', 'w8_roles', 'w8_memberships', 'w8_schema_rights']) bad((s) => { delete s[k]; }, new RegExp(`${k} could not be read`));
+  bad((s) => { delete s.w8_data[W8_WEBSITE_TABLES[2]]; }, /the stored rows could not be read/);
+  bad((s) => { delete s.w8_data; }, /the stored rows could not be read/);
+  assert.deepEqual(w8Readiness(undefined), ['the W8 snapshot could not be read']);
+  assert.deepEqual(w8Readiness({}), ['the W8 snapshot could not be read']);
+  // The sizes of the largest stored About and Photos content are evidence, not a condition.
+  const large = w8Before();
+  large.w8_uses.photos_largest_bytes = 65536;
+  large.w8_uses.about_largest_bytes = 16384;
+  assert.deepEqual(w8Readiness(large), []);
+  // After the change: the new names are listed and both functions have the W8 text, so a second run stops here.
+  const again = w8Readiness(w8After());
+  assert.equal(again.length, 3);
+  assert.match(again[0], /^the rule about field names already lists: team_event_title, team_event_text, about_team_event, year_recaps \(W8 is applied/);
+  assert.ok(again.slice(1).every((p) => / already has its W8 text$/.test(p)));
+});
+
+test('W8: whether the change is there is told by the text of the two functions; stored rows compared table by table', () => {
+  assert.equal(w8Committed(w8Before()), 'no');
+  assert.equal(w8Committed(w8After()), 'yes');
+  const half = w8After();
+  half.w8_two_functions[w8Sigs[0]].md5 = W8_FUNCTION_MD5[w8Sigs[0]].w7;
+  assert.equal(w8Committed(half), 'unknown');
+  const other = w8Before();
+  other.w8_two_functions[w8Sigs[1]].md5 = 'other';
+  assert.equal(w8Committed(other), 'unknown');
+  assert.equal(w8Committed({}), 'unknown');
+  assert.equal(w8Committed(undefined), 'unknown');
+  assert.deepEqual(w8DataChanges(w8Before(), w8After()), []);
+  const busy = w8After();
+  busy.w8_data['public.inquiries'] = { rows: 5, md5: 'r' };
+  assert.deepEqual(w8DataChanges(w8Before(), busy), ['public.inquiries: {"rows":4,"md5":"q"} → {"rows":5,"md5":"r"}']);
+  assert.deepEqual(w8DataChanges(undefined, busy), ['the stored rows could not be read']);
+});
+
+test('judging W8 from outside: the field-name rule lists the new names, the two functions get the generated text with owner, grants and settings as before; everything else as before', () => {
+  assert.deepEqual(judgeW8(w8Before(), w8After()), []);
+  // Somebody working outside the website while the change ran: evidence (w8DataChanges), not a problem.
+  const busy = w8After();
+  busy.w8_data['public.inquiries'] = { rows: 5, md5: 'r' };
+  assert.deepEqual(judgeW8(w8Before(), busy), []);
+  const bad = (change, match) => {
+    const a = w8Before();
+    const b = w8After();
+    change(b, a);
+    const problems = judgeW8(a, b);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((b) => { b.w8_other_functions.md5 = 'x'; }, /w8_other_functions differs/);
+  bad((b) => { b.w8_other_functions.count = 90; }, /w8_other_functions differs/);
+  bad((b) => { b.w8_tables.md5 = 'x'; }, /w8_tables differs/);
+  bad((b) => { b.w8_roles.count = 35; }, /w8_roles differs/);
+  bad((b) => { b.w8_memberships.count = 27; }, /w8_memberships differs/);
+  bad((b) => { b.w8_schema_rights.public = '{editor=UC/o}'; }, /w8_schema_rights differs/);
+  bad((b) => { b.w8_schema_create.braunwork_website_editor = true; }, /w8_schema_create differs/);
+  bad((b) => { b.w8_published.photos = 'other'; }, /w8_published differs/);
+  bad((b) => { b.w8_published.about = 'other'; }, /w8_published differs/);
+  bad((b) => { b.w8_uses.versions = 1; }, /w8_uses differs/);
+  bad((b) => { b.w8_uses.big = 1; }, /w8_uses differs/);
+  bad((b) => { b.w8_uses.photos_largest_bytes = 31000; }, /w8_uses differs/);
+  bad((b) => { b.w8_accepts_stored.versions = 41; }, /w8_accepts_stored differs/);
+  bad((b) => { delete b.w8_accepts_stored; }, /w8_accepts_stored differs from the state before W8 \(or could not be read\)/);
+  for (const t of W8_WEBSITE_TABLES) bad((b) => { b.w8_data[t].md5 = 'changed'; }, new RegExp(`the stored rows of ${t.replace('.', '\\.')} differ`));
+  bad((b) => { b.w8_data[W8_WEBSITE_TABLES[0]].rows += 1; }, /the stored rows of braunwork_private\.website_document_versions differ/);
+  bad((b) => { delete b.w8_data; }, /the stored rows of .* \(or could not be read\)/);
+  for (const n of W8_FIELD_NAMES) {
+    bad((b) => { b.w8_fields_rule[n] = false; }, new RegExp(`does not list: ${n}`));
+    bad((b) => { b.w8_fields_rule[n] = null; }, new RegExp(`does not list: ${n}`));
+  }
+  bad((b) => { b.w8_fields_rule.validated = false; }, /not there, not validated or lost a name afterwards/);
+  bad((b) => { b.w8_fields_rule.earlier = false; }, /not there, not validated or lost a name afterwards/);
+  bad((b) => { b.w8_two_functions[w8Sigs[0]].md5 = W8_FUNCTION_MD5[w8Sigs[0]].w7; }, /does not have the generated W8 text/);
+  bad((b) => { b.w8_two_functions[w8Sigs[1]].md5 = 'other'; }, /does not have the generated W8 text/);
+  bad((b) => { b.w8_two_functions[w8Sigs[1]].owner = 'postgres'; }, /owner, grants or settings changed/);
+  bad((b) => { b.w8_two_functions[w8Sigs[1]].acl = '{=X/x}'; }, /owner, grants or settings changed/);
+  bad((b) => { b.w8_two_functions[w8Sigs[1]].security_definer = false; }, /owner, grants or settings changed/);
+  bad((b) => { b.w8_two_functions[w8Sigs[0]].config = ''; }, /owner, grants or settings changed/);
+  bad((b) => { b.w8_two_functions[w8Sigs[0]].volatility = 'v'; }, /owner, grants or settings changed/);
+  bad((b) => { delete b.w8_two_functions[w8Sigs[0]]; }, /were not found afterwards/);
+  bad((b, a) => { a.w8_fields_rule.year_recaps = true; }, /before the change: .*already lists: year_recaps/);
+  bad((b, a) => { a.w8_uses.versions = 1; b.w8_uses.versions = 1; }, /before the change: stored versions that use a new field or the larger limit/);
+  bad((b, a) => { a.w8_uses.big = 1; b.w8_uses.big = 1; }, /before the change: stored versions that use a new field or the larger limit/);
+  assert.ok(judgeW8(w8Before(), undefined).some((p) => /after the change could not be read/.test(p)));
+  assert.ok(judgeW8(undefined, undefined).length >= 2);
+  // Nothing happened (the state before, twice): the names are missing and both functions lack the W8 text.
+  assert.ok(judgeW8(w8Before(), w8Before()).length >= 3);
+});
+
+test('judging the W8 checks: exact answers and exactly the twenty-seven expected refusals; nothing stored', () => {
+  const rows = () => w8Before().w8_data;
+  const good = () => ({ status: 0, values: {
+    v8_read_only: { read_only: true }, v8_published: { documents: 9, ok: true }, ...Object.fromEntries(W8_VERIFY_ACCEPTED.map((k) => [k, { ok: true }])),
+    v8_sizes: { between_above_earlier_limit: true, between_within_new_limit: true, full_within_new_limit: true, over_above_new_limit: true },
+    v8_rights: { anon_check: false, authenticated_check: false, service_role_check: false, anon_save: false, authenticated_save: false, service_role_save: true } },
+  errors: W8_VERIFY_REFUSED.map(() => W8_VERIFY_ERROR) });
+  assert.equal(W8_VERIFY_ACCEPTED.length, 17);
+  assert.equal(W8_VERIFY_REFUSED.length, 27);
+  assert.equal(new Set([...W8_VERIFY_ACCEPTED, ...W8_VERIFY_REFUSED]).size, 44);
+  assert.equal(W8_VERIFY_ERROR, 'Invalid content.');
+  assert.deepEqual(judgeW8Verify(good(), rows(), rows()), []);
+  // The other tables may move while the checks run (people working); the five website tables may not.
+  assert.deepEqual(judgeW8Verify(good(), rows(), { ...rows(), 'public.inquiries': { rows: 5, md5: 'r' } }), []);
+  const bad = (change, match, before = rows(), after = rows()) => {
+    const v = good();
+    change(v);
+    const problems = judgeW8Verify(v, before, after);
+    assert.ok(problems.some((p) => match.test(p)), `${match}: ${JSON.stringify(problems)}`);
+  };
+  bad((v) => { v.status = 3; }, /psql exit 3/);
+  bad((v) => { v.values.v8_read_only.read_only = false; }, /v8_read_only/);
+  bad((v) => { v.values.v8_published.documents = 8; }, /v8_published/);
+  bad((v) => { delete v.values.v8_published; }, /v8_published: null/);
+  for (const k of W8_VERIFY_ACCEPTED) bad((v) => { delete v.values[k]; }, new RegExp(`${k}: null, expected \\{"ok":true\\}`));
+  bad((v) => { v.values.v8_twelve_years.ok = false; }, /v8_twelve_years/);
+  for (const k of ['between_above_earlier_limit', 'between_within_new_limit', 'full_within_new_limit', 'over_above_new_limit']) bad((v) => { v.values.v8_sizes[k] = false; }, /v8_sizes/);
+  bad((v) => { v.values.v8_rights.service_role_check = true; }, /v8_rights/);
+  bad((v) => { v.values.v8_rights.authenticated_save = true; }, /v8_rights/);
+  bad((v) => { v.values.v8_rights.service_role_save = false; }, /v8_rights/);
+  // Faulty content that was accepted: its line appears and one refusal is missing.
+  for (const k of W8_VERIFY_REFUSED) bad((v) => { v.values[k] = { ok: true }; v.errors.pop(); }, new RegExp(`${k}: faulty content was accepted`));
+  bad((v) => { v.errors.pop(); }, /refusals: /);
+  bad((v) => { v.errors.push('syntax error at or near "x"'); }, /refusals: /);
+  bad((v) => { v.errors[4] = 'permission denied for schema braunwork_private'; }, /refusals: /);
+  bad(() => {}, /braunwork_private\.website_document_versions is not as it was before the checks/, rows(), { ...rows(), 'braunwork_private.website_document_versions': { rows: 10, md5: 'y' } });
+  bad(() => {}, /braunwork_private\.website_requests is not as it was before the checks/, rows(), { ...rows(), 'braunwork_private.website_requests': { rows: 12, md5: 'changed' } });
+  bad(() => {}, /is not as it was before the checks: null → null/, null, null);
+  assert.ok(judgeW8Verify(undefined, undefined, undefined).length >= 3);
+});
+
+test('W8 SQL files of the runner: read only; the field names, limits and questions in them are the ones of the generated script', () => {
+  const read = (name) => fs.readFileSync(path.join(REPO, 'tools', 'shared-db', 'sql', name), 'utf8').replace(/\r\n/g, '\n');
+  const code = (text) => text.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  const about = W8_INPUTS.specs.about;
+  const photos = W8_INPUTS.specs.photos;
+  const addedAbout = about.optional.slice(W7_INPUTS.specs.about.optional.length);
+  const addedPhotos = photos.optional.slice(W7_INPUTS.specs.photos.optional.length);
+  assert.deepEqual([...W8_FIELD_NAMES], [...addedAbout, ...addedPhotos]);
+  assert.deepEqual(addedAbout, ['team_event_title', 'team_event_text']);
+  assert.deepEqual(addedPhotos, ['about_team_event', 'year_recaps']);
+  assert.deepEqual(about.fields.team_event_title, ['s', 0, 80]);
+  assert.deepEqual(about.fields.team_event_text, ['t', 0, 500]);
+  assert.deepEqual(photos.fields.about_team_event, ['o', 0, 100, photos.fields.services[3]]);
+  assert.deepEqual(photos.fields.year_recaps, ['o', 0, 12, { year: ['s', 4, 4], text: ['t', 0, 600], video: ['i'] }]);
+  // Only the Photos limit changes, and no other document gets a field.
+  for (const key of W8_INPUTS.pageKeys) {
+    assert.equal(W8_INPUTS.specs[key].maxBytes, key === 'photos' ? W8_PHOTOS_LIMIT.after : W7_INPUTS.specs[key].maxBytes, key);
+    if (key !== 'photos' && key !== 'about') assert.deepEqual(W8_INPUTS.specs[key], W7_INPUTS.specs[key], key);
+  }
+  assert.equal(W7_INPUTS.specs.photos.maxBytes, W8_PHOTOS_LIMIT.before);
+  // The snapshot: the rule is asked for every field W3 to W7 added (all at once) and for each W8 name, once;
+  // the count of versions that use a new field names exactly these fields, per document, in the content and in the three lists of field names.
+  const snap = code(read('w8_snapshot.sql'));
+  assert.deepEqual([...snap.matchAll(/'(\w+)', bool_and\(pg_get_constraintdef\(con\.oid\) LIKE '%''(\w+)''%'\)/g)].map((m) => [m[1], m[2]]),
+    W8_FIELD_NAMES.map((n) => [n, n]));
+  const earlier = /unnest\(ARRAY\[([^\]]*)\]\) AS e\(name\)/.exec(snap)[1].split(',').map((x) => x.trim().replace(/^'|'$/g, ''));
+  assert.deepEqual(earlier, W7_INPUTS.pageKeys.flatMap((key) => W7_INPUTS.specs[key].optional));
+  assert.equal(earlier.length, 36);
+  const namesOf = (text, name) => new RegExp(`^\\\\set ${name} 'ARRAY\\[(.*)\\]::text\\[\\]'$`, 'm').exec(text)[1].split(',').map((x) => x.trim().replaceAll("''", ''));
+  assert.deepEqual(namesOf(snap, 'w8_about_names'), addedAbout);
+  assert.deepEqual(namesOf(snap, 'w8_photo_names'), addedPhotos);
+  const uses = /SELECT 'w8_uses'[\s\S]*?;\n/.exec(snap)[0];
+  assert.equal(uses.split(':w8_about_names').length - 1, 4);
+  assert.equal(uses.split(':w8_photo_names').length - 1, 4);
+  assert.match(uses, /\(v\.doc_key = 'about' AND \(v\.content \?\| :w8_about_names OR v\.changed_fields && :w8_about_names\n\s+OR v\.unconfirmed_fields && :w8_about_names OR v\.confirmed_fields && :w8_about_names\)\)/);
+  assert.match(uses, /OR \(v\.doc_key = 'photos' AND \(v\.content \?\| :w8_photo_names OR v\.changed_fields && :w8_photo_names\n\s+OR v\.unconfirmed_fields && :w8_photo_names OR v\.confirmed_fields && :w8_photo_names\)\)/);
+  assert.ok(uses.includes(`'big', count(*) FILTER (WHERE v.doc_key = 'photos' AND octet_length(v.content::text) > ${W8_PHOTOS_LIMIT.before})`));
+  // ... the very conditions of the generated rollback, which refuses on nothing else.
+  const rollback = buildW8().files['backend/sql/w8_website_years_team_event_rollback.sql'];
+  for (const [key, names] of [['about', addedAbout], ['photos', addedPhotos]]) {
+    const list = `ARRAY[${names.map((n) => `'${n}'`).join(', ')}]::text[]`;
+    assert.ok(rollback.includes(`(v.doc_key = '${key}' AND (v.content ?| ${list}\n          OR v.changed_fields && ${list}\n          OR v.unconfirmed_fields && ${list}\n          OR v.confirmed_fields && ${list}))`), key);
+  }
+  assert.ok(rollback.includes(`(v.doc_key = 'photos' AND pg_catalog.octet_length(v.content::text) > ${W8_PHOTOS_LIMIT.before})`));
+  assert.ok(!/v_room/.test(rollback));
+  assert.deepEqual([...snap.matchAll(/^SELECT '(w8_\w+)'/gm)].map((m) => m[1]), ['w8_fields_rule', 'w8_two_functions', 'w8_other_functions', 'w8_tables', 'w8_roles', 'w8_memberships',
+    'w8_schema_rights', 'w8_schema_create', 'w8_published', 'w8_uses', 'w8_accepts_stored', 'w8_data']);
+  assert.ok(!/@(?!>)|\b[0-9a-f]{8}-[0-9a-f]{4}-/.test(snap), 'no address and no ID in the snapshot');
+  // Apart from its own keys, the snapshot asks the same questions as the W7 snapshot.
+  const statements = (text) => code(text).split(';\n').filter((s) => /^\s*SELECT '(w[78])_(other_functions|tables|roles|memberships|schema_rights|schema_create|published|accepts_stored|data|two_functions)'/.test(s))
+    .map((s) => s.replace(/'w[78]_/g, "'wN_").trim());
+  assert.equal(statements(read('w8_snapshot.sql')).length, 10);
+  assert.deepEqual(statements(read('w8_snapshot.sql')), statements(read('w7_snapshot.sql')));
+  // The checks: the names per document; every list of photo spots that may be left out since before W8 with its most entries (199 in all).
+  const vcode = code(read('verify_w8.sql'));
+  assert.match(vcode, /^BEGIN READ ONLY;$/m);
+  assert.equal(vcode.match(/^(BEGIN|ROLLBACK|COMMIT)\b.*$/gm).join(), 'BEGIN READ ONLY;,ROLLBACK;');
+  assert.deepEqual(namesOf(vcode, 'v8_about_names'), addedAbout);
+  assert.deepEqual(namesOf(vcode, 'v8_photo_names'), addedPhotos);
+  const tuples = [.../^\\set v8_lists '\(VALUES (.*)\) AS f\(name, most_n\)'$/m.exec(vcode)[1].matchAll(/\(''(\w+)'', (\d+)\)/g)].map((m) => [m[1], Number(m[2])]);
+  const spot = JSON.stringify(photos.fields.services[3]);
+  const before = W7_INPUTS.specs.photos;
+  const expected = before.optional.filter((n) => JSON.stringify(before.fields[n][3]) === spot).map((n) => [n, before.fields[n][2]]);
+  assert.deepEqual(tuples, expected);
+  assert.equal(tuples.reduce((n, [, most]) => n + most, 0), 199);
+  // The rules the checks lean on: at most 100 team event pictures and 12 years; a name of up to 80 characters, a description of up
+  // to 500, a year of exactly 4, a message of up to 600.
+  assert.equal(vcode.split('generate_series(1, 100)').length - 1, 5);
+  assert.equal(vcode.split('generate_series(1, 101)').length - 1, 1);
+  assert.equal(vcode.split('generate_series(1, 12)').length - 1, 5);
+  assert.equal(vcode.split('generate_series(1, 13)').length - 1, 1);
+  assert.equal(vcode.split("'team_event_title', repeat('t', 80), 'team_event_text', repeat('x', 500)").length - 1, 1);
+  assert.equal(vcode.split("repeat('t', 81)").length - 1, 1);
+  assert.equal(vcode.split("repeat('x', 501)").length - 1, 1);
+  assert.equal(vcode.split("repeat('m', 601)").length - 1, 1);
+  assert.equal(vcode.split('repeat(chr(8364), 600)').length - 1, 2);
+  assert.equal(vcode.split('"year": "202"').length - 1, 1);
+  assert.equal(vcode.split('"year": "20255"').length - 1, 1);
+  // The limits: one content between the earlier and the new one, one above the new one.
+  assert.equal(vcode.split(`> ${W8_PHOTOS_LIMIT.before}`).length - 1, 1);
+  assert.equal(vcode.split(`<= ${W8_PHOTOS_LIMIT.after}`).length - 1, 2);
+  assert.equal(vcode.split(`> ${W8_PHOTOS_LIMIT.after}`).length - 1, 1);
+  assert.equal(vcode.split(`(${W8_PHOTOS_LIMIT.before + 1} - `).length - 1, 2);
+  assert.match(vcode, /EXECUTE v8_photos\('v8_event_full', jsonb_build_object\('about_team_event', :'v8_hundred'::jsonb\)\);/);
+  assert.match(vcode, /EXECUTE v8_photos\('v8_refused_too_many_event_pictures', jsonb_build_object\('about_team_event', :'v8_hundred_one'::jsonb\)\);/);
+  assert.match(vcode, /EXECUTE v8_photos\('v8_twelve_years', jsonb_build_object\('year_recaps', :'v8_twelve'::jsonb\)\);/);
+  assert.match(vcode, /EXECUTE v8_photos\('v8_refused_thirteen_years', jsonb_build_object\('year_recaps', :'v8_thirteen'::jsonb\)\);/);
+  // Its questions, in order: what must be accepted, then what must be refused; every answer is a yes or no.
+  const asked = [...vcode.matchAll(/^(?:EXECUTE v8_(?:about|photos)\(|SELECT )'(v8_\w+)'/gm)].map((m) => m[1]);
+  assert.deepEqual(asked, ['v8_read_only', 'v8_published', ...W8_VERIFY_ACCEPTED, 'v8_sizes', ...W8_VERIFY_REFUSED, 'v8_rights']);
+  assert.equal(vcode.split('braunwork_private.website_validate_content(').length - 1, 7); // the two prepared questions, the published documents, the Reviews document; three times as a name in the rights
+  assert.ok(!/\bSET (LOCAL )?ROLE\b/.test(vcode));
+  // No address, and one made-up ID only (the one the earlier checks use; it belongs to no photo and no video).
+  assert.ok(!/@(?!>)/.test(vcode));
+  assert.deepEqual([...new Set(vcode.match(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}\b/g))], ['0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b']);
 });

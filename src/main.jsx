@@ -19,6 +19,7 @@ import PortfolioIndex from './pages/PortfolioIndex.jsx'
 import PortfolioProject from './pages/PortfolioProject.jsx'
 import ServicePage from './pages/ServicePage.jsx'
 import TeamPage from './pages/TeamPage.jsx'
+import YearInReview from './pages/YearInReview.jsx'
 import { AuthProvider } from './auth/AuthContext.jsx'
 
 createRoot(document.getElementById('root')).render(
@@ -29,6 +30,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/" element={<App />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/about/team" element={<TeamPage />} />
+          <Route path="/about/year-in-review" element={<YearInReview />} />
           <Route path="/services/:slug" element={<ServicePage />} />
           <Route path="/materials/:slug" element={<MaterialPage />} />
           <Route path="/portfolio" element={<PortfolioIndex />} />

@@ -12,6 +12,8 @@ import {
   blockSpots,
   clipHighlight,
   clipsBlock,
+  galleryBlock,
+  yearsBlock,
   entryHighlight,
   entrySnippet,
   entryTitle,
@@ -263,4 +265,30 @@ test('W7: the Reviews tab has a part for the video reviews, between the heading 
   assert.equal(spotCount('reviews_videos'), 0)
   const counts = sectionPhotoCounts('reviews', { reviews: [{ image: '', alt: '', focus: 'center' }], reviews_videos: [{ video: 'x', name: 'A', detail: '', quote: '' }] }, () => true)
   assert.deepEqual(counts, { photos: 1, sample: 1, empty: 0, video: false })
+})
+
+test('W8: the About tab has a part for the team event and one for the Year in review', () => {
+  assert.deepEqual(sectionBlocks('about').map((block) => block.key), ['opening', 'photos', 'vision', 'values', 'team', 'event', 'years'])
+  const event = galleryBlock('about', 'about_team_event')
+  assert.deepEqual([event.key, event.title, event.fields], ['event', 'Team event', ['team_event_title', 'team_event_text']])
+  const years = yearsBlock('about', 'year_recaps')
+  assert.deepEqual([years.key, years.title, years.fields.length], ['years', 'Year in review', 0])
+  assert.equal(galleryBlock('about', 'about_team_more'), null)
+  assert.equal(yearsBlock('reviews', 'year_recaps'), null)
+  assert.equal(blockOfField('about', 'team_event_text'), 'event')
+  // Every list a part edits this way is a Photos list of that section.
+  for (const section of websiteSectionTabs) {
+    for (const part of sectionBlocks(section)) {
+      for (const key of [part.gallery, part.years].filter(Boolean)) {
+        assert.equal(websiteSectionPhotoFields[section].includes(key), true, key)
+        assert.equal(websitePageSpecs.photos.fields[key][1], 0, key)
+      }
+    }
+  }
+  // Neither is a photo spot of the layout: the section's counts are unchanged.
+  assert.equal(spotCount('about_team_event'), 0)
+  assert.equal(spotCount('year_recaps'), 0)
+  const spot = { image: '', alt: '', focus: 'center' }
+  const counts = sectionPhotoCounts('about', { about: [spot, spot, spot, spot], about_team_event: [{ image: 'x', alt: 'A', focus: 'center' }], year_recaps: [{ video: 'x', year: '2025', text: '' }] }, () => true)
+  assert.deepEqual(counts, { photos: 4, sample: 4, empty: 0, video: false })
 })

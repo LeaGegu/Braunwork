@@ -6,6 +6,7 @@ import test from 'node:test'
 import { jsonbTextLength, validateWebsitePageContent, websitePageKeys, websitePageSpecs } from '../../shared/websiteContentSpec.js'
 import { builtInPageContent } from '../../src/data/sitePageContent.js'
 import { REPO, W2_INPUTS } from './build-w2.mjs'
+import { isSameOrWider, withRoomOf } from './rules-widening.mjs'
 import {
   W6_FILE, W6_INPUTS, build as buildW6, functionTextMd5 as w6FunctionTextMd5, pagesSpecJson as w6PagesSpecJson,
 } from './build-w6.mjs'
@@ -25,15 +26,22 @@ test('the committed W7 files are exactly what the generator builds', () => {
   assert.equal(read(W7_ROLLBACK_FILE), files[W7_ROLLBACK_FILE])
 })
 
-// The deliberate check: the rules W7 embeds are today's shared rules. A
-// later change of shared/websiteContentSpec.js makes this test fail on
-// purpose; once W7 is applied it needs a new, separately approved
-// migration built the way W7 was built on W6 (and this check moves there).
-test('the rules W7 embeds are the rules the backend and the forms use today', () => {
+// W7 is applied and final. Its rules are the ones frozen in w7-inputs.json
+// (the shared rules of the evening of 2026-12-28). Today's rules have moved
+// on (W8, see build-w8.test.mjs) and may only have added to them: every W7
+// field keeps its rule or, for a list, makes room for more entries, every
+// field W7 made optional is still optional, and a size limit is the same
+// or larger.
+test('the rules W7 embeds are the frozen W7 rules; today\'s rules only add to them or make room', () => {
   assert.deepEqual(W7_INPUTS.pageKeys, [...websitePageKeys])
   for (const key of websitePageKeys) {
-    assert.deepEqual(W7_INPUTS.specs[key], JSON.parse(JSON.stringify({ maxBytes: websitePageSpecs[key].maxBytes, fields: websitePageSpecs[key].fields,
-      optional: websitePageSpecs[key].optional ?? [] })), key)
+    const live = JSON.parse(JSON.stringify({ maxBytes: websitePageSpecs[key].maxBytes, fields: websitePageSpecs[key].fields,
+      optional: websitePageSpecs[key].optional ?? [] }))
+    const frozen = W7_INPUTS.specs[key]
+    assert.ok(live.maxBytes >= frozen.maxBytes, key)
+    for (const [field, rule] of Object.entries(frozen.fields)) assert.ok(isSameOrWider(rule, live.fields[field]), `${key}.${field}`)
+    assert.deepEqual(live.optional.slice(0, frozen.optional.length), frozen.optional, key)
+    assert.deepEqual(Object.keys(live.fields).filter((field) => !Object.hasOwn(frozen.fields, field)), live.optional.slice(frozen.optional.length), key)
   }
   const pages = JSON.parse(files[W7_FILE].match(/c_pages CONSTANT jsonb := '(\{.*\})'::jsonb;/)[1])
   assert.deepEqual(pages, pagesSpecJson())
@@ -58,10 +66,15 @@ test('W7 only adds one optional field to Photos: every W6 rule and size limit is
     for (const [field, rule] of Object.entries(before.fields)) assert.deepEqual(after.fields[field], rule, `${key}.${field}`)
     assert.deepEqual(Object.keys(after.fields).filter((f) => !(f in before.fields)), NEW_FIELDS[key] ?? [], key)
     assert.deepEqual(after.optional, [...before.optional, ...(NEW_FIELDS[key] ?? [])], key)
-    // The text W2 seeded passes the W7 rules as it is, and so does the
-    // website's built-in content.
+    // The text W2 seeded passes the W7 rules as it is (also as today's
+    // rules read it), and so does the website's built-in content.
     assert.notEqual(validateWebsitePageContent(key, W2_INPUTS.seed[key], W7_INPUTS.specs), null, key)
-    assert.notEqual(validateWebsitePageContent(key, builtInPageContent[key], W7_INPUTS.specs), null, key)
+    assert.notEqual(validateWebsitePageContent(key, W2_INPUTS.seed[key]), null, key)
+    // The built-in content: cut to the fields W7 knows under the W7 rules,
+    // whole under today's rules.
+    const known = Object.fromEntries(Object.entries(builtInPageContent[key]).filter(([field]) => Object.hasOwn(after.fields, field)))
+    assert.notEqual(validateWebsitePageContent(key, known, W7_INPUTS.specs), null, key)
+    assert.notEqual(validateWebsitePageContent(key, builtInPageContent[key]), null, key)
   }
   // The new rule: up to six video reviews; each names an uploaded video (or
   // none), who speaks (1 to 80 characters), one short line under the name
@@ -259,7 +272,9 @@ test('the samples of the self-test: accepted and refused as the migration expect
     for (const s of samples.refused) {
       const content = s.js(pub[s.doc])
       assert.equal(validateWebsitePageContent(s.doc, content, W7_INPUTS.specs), null, s.label)
-      assert.equal(validateWebsitePageContent(s.doc, content), null, s.label)
+      // Today's rules refuse it too, unless only the room a later
+      // migration made lets it in (W8 raised the size limit of Photos).
+      assert.equal(validateWebsitePageContent(s.doc, content, withRoomOf(W7_INPUTS.specs)), null, s.label)
     }
   }
   // The samples that need W7 cover the new field, with all its places used.

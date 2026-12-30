@@ -195,6 +195,10 @@ const pageDefinitions = {
       { key: 'team_label', label: 'Team: small label' },
       { key: 'team_title', label: 'Team: title' },
       { key: 'team_text', label: 'Team: text' },
+      // W8 (2026-12-30): one event of the team on the Meet the Team page
+      // (its pictures are the Photos list 'about_team_event').
+      { key: 'team_event_title', label: 'Team event: title', help: 'For example “Team Building 2026”. Shown above the event’s pictures on the Meet the Team page. May be left empty.' },
+      { key: 'team_event_text', label: 'Team event: text', help: 'A few lines about the day, without names or positions of staff. May be left empty.' },
     ],
   },
   services: {
@@ -361,6 +365,32 @@ const pageDefinitions = {
           { key: 'quote', label: 'One line said in the video', help: 'Word for word as it is said in the video, without quotation marks. May be left empty.' },
         ],
       },
+      {
+        // W8 (2026-12-30): the pictures of the team event, a chapter of the
+        // Meet the Team page. No first spot of its own, so they count from 1.
+        key: 'about_team_event',
+        label: 'Team event: pictures',
+        item: 'Picture',
+        more: true,
+        startAt: 1,
+        fields: photoSpotFields,
+        help: 'The pictures of the team event on the Meet the Team page. Visitors see the first twelve and can show them all; each opens full screen with its description as the caption. Describe what a picture shows, without names or positions, and upload no picture with a readable name on it.',
+      },
+      {
+        // W8. `years` marks the list: one entry per year of the Year in
+        // review page, with its message and (optionally) its recap video.
+        // An entry with nothing typed and no video is not stored.
+        key: 'year_recaps',
+        label: 'Year in review',
+        item: 'Year',
+        years: true,
+        help: 'One chapter per year on the Year in review page, the newest year first: the year, the company’s message and the recap video, which plays without sound after a click.',
+        fields: [
+          { key: 'video', label: 'Recap video', media: 'video' },
+          { key: 'year', label: 'Year', help: 'Four digits, for example 2025.' },
+          { key: 'text', label: 'Message', help: 'The company’s words for that year. May be left empty.' },
+        ],
+      },
     ],
   },
 }
@@ -416,6 +446,8 @@ function describeField(field, rule) {
     ? `Up to ${maxItems}${field.startAt === 1 ? '' : ' more'}.`
     : field.clips
       ? `Up to ${maxItems}.`
+    : field.years
+      ? `Up to ${maxItems} years.`
     : fixed
       ? `Always ${plural(minItems, 'entry').replace('entrys', 'entries')}.`
       : `${minItems} to ${maxItems} entries.`
@@ -500,7 +532,7 @@ const groupFields = Array.from({ length: websiteGroupPhotos.groups }, (_, index)
 const otherMoreFields = Array.from({ length: websiteOtherServiceSpots }, (_, index) => websiteOtherServiceMoreField(index))
 export const websiteSectionPhotoFields = Object.freeze({
   home: Object.freeze(['home_video', 'home_slides']),
-  about: Object.freeze(['about', 'about_team_more']),
+  about: Object.freeze(['about', 'about_team_more', 'about_team_event', 'year_recaps']),
   services: Object.freeze(['services', ...moreFieldsOf('services'), 'services_other', ...otherMoreFields]),
   materials: Object.freeze(['materials', ...moreFieldsOf('materials'), ...groupFields]),
   process: Object.freeze(['process_video', 'process']),
@@ -665,13 +697,22 @@ export function isDecorativeSpot(field, index) {
 
 // The video spot (its entry has a video field).
 export function isVideoList(field) {
-  return field.input === 'list' && !field.clips && field.fields.some((sub) => sub.input === 'video')
+  return field.input === 'list' && !field.clips && !field.years && field.fields.some((sub) => sub.input === 'video')
 }
 
 // The video reviews (W7): a list of uploaded videos, each with its words.
 export function isClipList(field) {
   return field.input === 'list' && field.clips === true
 }
+
+// The years of the Year in review page (W8): a year, its message and,
+// where there is one, its recap video.
+export function isYearList(field) {
+  return field.input === 'list' && field.years === true
+}
+
+// A year as the Year in review page takes it: four digits, 1900 to 2099.
+export const yearShape = /^(19|20)[0-9]{2}$/
 
 function emptyPhotoSpot(field) {
   return Object.fromEntries(field.fields.map((sub) => [
@@ -717,7 +758,10 @@ function fieldToContent(field, value) {
     // So does a list of video reviews: uploaded videos only.
     const items = field.more
       ? (value ?? []).filter((item) => item.image !== '')
-      : field.clips ? (value ?? []).filter((item) => item.video !== '') : value ?? []
+      : field.clips ? (value ?? []).filter((item) => item.video !== '')
+        // A year that was added and left empty is not stored.
+        : field.years ? (value ?? []).filter((item) => item.video !== '' || String(item.year ?? '').trim() !== '' || String(item.text ?? '').trim() !== '')
+          : value ?? []
     return items.map((item) => {
       const entry = Object.fromEntries(field.fields.map((sub) => [sub.key, fieldToContent(sub, item[sub.key])]))
       // A photo spot without an uploaded photo carries nothing else, and
@@ -805,6 +849,8 @@ function collectFieldErrors(field, value, path, errors) {
         ? `At most ${field.maxItems}${field.startAt === 1 ? '' : ' more'} pictures fit here. Remove one.`
         : field.clips
           ? `At most ${field.maxItems} video reviews fit here. Remove one.`
+        : field.years
+          ? `At most ${field.maxItems} years fit here. Remove one.`
         : field.fixed
           ? `This list needs exactly ${field.minItems} entries.`
           : `This list needs ${field.minItems} to ${field.maxItems} entries.`
@@ -819,6 +865,14 @@ function collectFieldErrors(field, value, path, errors) {
       }
       if (isVideoList(field) && item.video !== '' && item.alt === '') {
         errors[`${path}.${index}.alt`] ??= 'Describe the video in a few words.'
+      }
+      // A year reads as a year, and each year has one chapter.
+      if (isYearList(field)) {
+        if (!yearShape.test(item.year)) {
+          errors[`${path}.${index}.year`] = 'Enter the year as four digits, for example 2025.'
+        } else if (value.findIndex((other) => other.year === item.year) !== index) {
+          errors[`${path}.${index}.year`] = 'This year is already in the list.'
+        }
       }
     })
     return
@@ -886,6 +940,9 @@ export function summarizeWebsiteValue(field, value) {
     }
     if (isClipList(field)) {
       return value.map((item) => String(item?.name ?? '')).join(' · ')
+    }
+    if (isYearList(field)) {
+      return value.map((item) => `${String(item?.year ?? '')}${item?.video ? ' (with video)' : ''}`).join(' · ')
     }
     if (field.key === 'highlights') {
       return value.map((item) => `${item?.kind === 'service' ? 'Service tile' : 'Project'} ${item?.ref ?? ''}`.trim()).join(' · ')
@@ -961,6 +1018,9 @@ function laterFieldWords(key, value) {
   if (key === 'process_video') return 'the Process background video'
   if (key === 'about_team_more') return 'the further team pictures'
   if (key === 'reviews_videos') return 'the video reviews'
+  if (key === 'about_team_event') return 'the pictures of the team event'
+  if (key.startsWith('team_event_')) return 'the team event'
+  if (key === 'year_recaps') return 'the Year in review'
   if (/^(services|materials)_more_/.test(key)) return 'the further pictures of a service or material'
   if (key === 'services_other') return 'the photo of a further service'
   return 'a newer part of this section'

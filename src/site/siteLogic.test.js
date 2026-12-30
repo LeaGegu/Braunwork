@@ -8,6 +8,7 @@ import {
   inquiryCategoryFor,
   inquiryPickFor,
   matchSwatches,
+  paragraphsOf,
   materialPickFor,
   placeNames,
   projectsShown,
@@ -15,6 +16,11 @@ import {
   reviewVideosOf,
   splitDescription,
   stripNames,
+  teamEventFirst,
+  teamEventOf,
+  yearRecapsOf,
+  yearSpan,
+  filmClock,
 } from './siteLogic.js'
 
 test('a service finds its inquiry category', () => {
@@ -223,4 +229,48 @@ test('a film fills the cover only when little of it would be trimmed', () => {
   for (const [w, h] of [[0, 0], [1600, 0], [0, 900], [-1600, 900], [NaN, 900], [1600, Infinity], [undefined, undefined], ['1600', '900']]) {
     assert.equal(filmFillsCover(w, h), false)
   }
+})
+
+test('W8: the years in review, newest first, and the team event', () => {
+  const id = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  assert.deepEqual(yearRecapsOf(builtInPageContent.photos), [])
+  assert.deepEqual(yearRecapsOf(undefined), [])
+  assert.deepEqual(yearRecapsOf({ year_recaps: 'x' }), [])
+  const years = yearRecapsOf({ year_recaps: [
+    { year: '2023', text: 'Grateful.\n\n  Thank   you. ', video: id },
+    { year: '2025', text: '', video: id },
+    { year: '2024', text: 'Looking ahead.', video: '' },
+    { year: '2024', text: 'A second entry for the same year', video: id },
+    { year: '2022', text: '', video: '' },
+    { year: 'next', text: 'Not a year', video: id },
+    { year: '2021', text: '', video: 'recap.mp4' },
+    null,
+  ] })
+  assert.deepEqual(years, [
+    { year: '2025', paragraphs: [], video: id },
+    { year: '2024', paragraphs: ['Looking ahead.'], video: null },
+    { year: '2023', paragraphs: ['Grateful.', 'Thank you.'], video: id },
+  ])
+  assert.equal(yearSpan(years), '2023 – 2025')
+  assert.equal(yearSpan(years.slice(0, 1)), '2025')
+  assert.equal(yearSpan([]), '')
+  assert.equal(yearSpan(undefined), '')
+  assert.deepEqual(paragraphsOf('One.\r\nTwo.\n\n'), ['One.', 'Two.'])
+  assert.deepEqual(paragraphsOf(null), [])
+
+  assert.equal(teamEventFirst, 12)
+  assert.deepEqual(teamEventOf(builtInPageContent.about), { title: '', paragraphs: [] })
+  assert.deepEqual(teamEventOf({ team_event_title: ' Team  Building 2026 ', team_event_text: 'A day together.\nThank you.' }), { title: 'Team Building 2026', paragraphs: ['A day together.', 'Thank you.'] })
+  assert.deepEqual(teamEventOf(undefined), { title: '', paragraphs: [] })
+})
+
+test("a film's clock reads minutes and seconds", () => {
+  assert.equal(filmClock(0), '0:00')
+  assert.equal(filmClock(7.9), '0:07')
+  assert.equal(filmClock(66.7), '1:06')
+  assert.equal(filmClock(600), '10:00')
+  assert.equal(filmClock(NaN), '0:00')
+  assert.equal(filmClock(undefined), '0:00')
+  assert.equal(filmClock(-3), '0:00')
+  assert.equal(filmClock(Infinity), '0:00')
 })

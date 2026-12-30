@@ -1892,3 +1892,62 @@ Code's, except where the owner is quoted.
 - **Claude Code's own:** the caption burnt into a video shot is
   removed only with real pixels from frames of the same shot that do
   not have it; never by generating the missing part.
+
+## Year in review and a team event (W8): decisions of 2026-12-30
+
+- **Owner:** a year-in-review on the public website with the
+  company's year-end messages of 2023, 2024 and 2025 and their recap
+  videos; the texts and videos "editable in website management".
+- **Owner, on the team-building pictures:** "raise the limit because
+  i think the picturrs on the meet the teama folder all represents
+  good trust build."
+- **Owner, on building it:** "do it", in answer to: build on this PC
+  as a preview the Year in review page with its editor in Website
+  Management, silent recap films, and the Team Building 2026 chapter
+  with room for all 95 pictures. Not asked: the shared-database run,
+  uploads, a publish, a commit.
+- **Claude Code's recommendations, accepted with that answer:** a
+  page of its own reached from About and from the all-projects page,
+  not a switch inside Projects (the Projects page stays about
+  projects); one chapter per year, the newest first; the recap films
+  without sound (their sound is most likely music the company does
+  not own) and only after a click; the team event as a chapter of
+  the team's page that shows twelve pictures and opens the rest with
+  a button, so the page stays calm with a hundred pictures.
+- **Claude Code's own choices (told to the owner):** the limits (100
+  event pictures, 12 years, a message of up to 600 characters, a
+  recap of up to 2 minutes); the still picture of a recap taken 4 s
+  in; a large set of pictures shown three to a row with numbers
+  only; the first 2 s of the 2024 logo card cut on the copy; the
+  suggested twelve and the 27 pictures suggested to leave out.
+- **Still the owner's:** every wording, whether the partner firm is
+  named, which pictures stay, the 2025 party collage, the database
+  run, every upload and the publish.
+- **Owner, on the database run (2026-12-30, after the preview and
+  the script were explained):** "yes, open the window and run the
+  database change". Done the same morning (P40/P41, `COMMIT` about
+  08:26 PHT); uploads and a publish were not asked.
+- **Owner, after the first preview (2026-12-30):** "add 14 on the
+  first 12 also improve the design of the year in review make it
+  more professional, add motion graphic, and stuff it is too
+  simple". Picture 14 of the team-building day is in the first
+  twelve (fourth; the place and moving the picture of the place
+  alone to thirteenth were Claude Code's choices). The Year in
+  review page was made richer, in code only.
+- **Claude Code's choices for that redesign (told to the owner):**
+  the recaps now play inside their frames, without sound, while on
+  screen (this replaces "only after a click"; a click still opens
+  one full screen; never for a visitor who asks for less motion or
+  to save data); the years on one drawn line in the opening, each
+  with its recap's still picture; a slim bar that names the year in
+  view instead of a side rail (it also fits a 1366 px screen); the
+  year as a large outline at the chapter's lower edge; a fine gold
+  line behind the frame instead of corner marks inside it (those
+  vanished on the pale title cards). No gradient, no new colour, no
+  invented text beyond the small labels "Recap film", "Message",
+  "Before that: <year>", "Back to <year>", "Pause", "Play", "Full
+  screen", "Without sound".
+- **Owner, on the commit (2026-12-30, after the second preview):**
+  "yes, commit to arvin and push it". Covers the W8 work, the
+  redesign and these notes. Uploads and a publish are still not
+  asked.

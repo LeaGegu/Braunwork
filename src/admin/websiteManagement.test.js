@@ -15,6 +15,7 @@ import {
   followerMap,
   formToContent,
   isClipList,
+  isYearList,
   isDecorativeSpot,
   isPhotoList,
   isVideoList,
@@ -253,8 +254,9 @@ test('photos form: 26 named spots and 8 for the further services; an uploaded ph
   const photoId = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
   const definition = websiteDocuments.photos
   assert.equal(websiteTabOrder.at(-1), 'photos')
-  // Every list is exactly one of: photo spots, a video spot, the video reviews.
-  assert.equal(definition.fields.every((field) => [isPhotoList(field), isVideoList(field), isClipList(field)].filter(Boolean).length === 1), true)
+  // Every list is exactly one of: photo spots, a video spot, the video reviews, the years in review.
+  assert.equal(definition.fields.every((field) => [isPhotoList(field), isVideoList(field), isClipList(field), isYearList(field)].filter(Boolean).length === 1), true)
+  assert.deepEqual(definition.fields.filter(isYearList).map((field) => field.key), ['year_recaps'])
   assert.deepEqual(definition.fields.filter(isClipList).map((field) => field.key), ['reviews_videos'])
   assert.deepEqual(definition.fields.filter(isVideoList).map((field) => field.key), ['home_video', 'process_video'])
   const named = definition.fields.filter((field) => isPhotoList(field) && !field.more)
@@ -262,8 +264,8 @@ test('photos form: 26 named spots and 8 for the further services; an uploaded ph
   assert.equal(definition.fields.find((field) => field.key === 'services_other').names.length, 8)
   // The lists of further pictures have no fixed spots.
   const more = definition.fields.filter((field) => field.more)
-  // 6 + 6 for the tiles, the team (W5), 6 groups and 8 further services (W6).
-  assert.equal(more.length, 13 + 6 + 8)
+  // 6 + 6 for the tiles, the team (W5), 6 groups and 8 further services (W6), the team event (W8).
+  assert.equal(more.length, 13 + 6 + 8 + 1)
   assert.equal(morePhotosFieldOf('about', 3), 'about_team_more')
   assert.equal(morePhotosFieldOf('about', 2), null)
   assert.equal(more.every((field) => isPhotoList(field) && field.names === undefined && field.item === 'Picture'), true)
@@ -316,7 +318,7 @@ test('the tabs: one per section, no Photos tab; each tab shows its own photo spo
   )
   assert.equal(websiteSectionPhotoFields.footer, undefined)
   assert.deepEqual(shownWebsiteFields('photos', 'home').map((field) => field.key), ['home_video', 'home_slides'])
-  assert.deepEqual(shownWebsiteFields('photos', 'about').map((field) => field.key), ['about', 'about_team_more'])
+  assert.deepEqual(shownWebsiteFields('photos', 'about').map((field) => field.key), ['about', 'about_team_more', 'about_team_event', 'year_recaps'])
   assert.deepEqual(shownWebsiteFields('photos', 'process').map((field) => field.key), ['process_video', 'process'])
   assert.equal(photosPartLabel('process'), 'Photos & video')
   assert.deepEqual(shownWebsiteFields('photos', 'footer'), [])
@@ -505,6 +507,11 @@ test('a content that is too large altogether gets a plain message before anythin
       if (key === 'reviews_videos') {
         // Six video reviews with every text at its full length.
         photos[key] = Array.from({ length: 6 }, () => ({ video: photoId, name: alt.slice(0, 80), detail: alt.slice(0, 80), quote: alt + alt.slice(0, 80) }))
+        continue
+      }
+      if (key === 'year_recaps') {
+        // Twelve years, each with a message at its full length.
+        photos[key] = Array.from({ length: 12 }, (_, index) => ({ video: photoId, year: String(2014 + index), text: alt.repeat(4).slice(0, 600) }))
         continue
       }
       const rule = websitePageSpecs.photos.fields[key]
@@ -729,4 +736,78 @@ test('W7: the video reviews in the Reviews tab: uploaded videos only, a name eac
   assert.equal(summarizeWebsiteValue(field, []), 'None')
   assert.equal(summarizeWebsiteValue(field, [{ video: idA, name: 'Sample Client', detail: '', quote: '' }, { video: idB, name: 'Second Client', detail: '', quote: '' }]), 'Sample Client · Second Client')
   assert.equal(listItemName(field, 1), 'Video review 2')
+})
+
+test('W8: the team event and the Year in review in the form', () => {
+  const idA = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  const about = websiteDocuments.about
+  assert.deepEqual(about.fields.slice(-2).map((field) => [field.key, field.input, field.optional]), [['team_event_title', 'text', true], ['team_event_text', 'multiline', true]])
+  const event = websiteDocuments.photos.fields.find((entry) => entry.key === 'about_team_event')
+  assert.deepEqual([event.more, event.startAt, event.maxItems, isPhotoList(event)], [true, 1, 100, true])
+  assert.equal(listItemName(event, 0), 'Picture 1')
+  const years = websiteDocuments.photos.fields.find((entry) => entry.key === 'year_recaps')
+  assert.deepEqual([isYearList(years), isClipList(years), isVideoList(years), isPhotoList(years), years.maxItems], [true, false, false, false, 12])
+  assert.deepEqual(years.fields.map((sub) => [sub.key, sub.input]), [['video', 'video'], ['year', 'text'], ['text', 'multiline']])
+  assert.match(years.help, /Up to 12 years\.$/)
+
+  // Stored content from before W8: the form fills the new fields, and a save leaves them out untouched.
+  const storedAbout = structuredClone(builtInSiteContent.about)
+  delete storedAbout.team_event_title
+  delete storedAbout.team_event_text
+  const aboutForm = contentToForm('about', completePageContent('about', storedAbout))
+  assert.deepEqual([aboutForm.team_event_title, aboutForm.team_event_text], ['', ''])
+  assert.deepEqual(validateWebsiteForm('about', aboutForm), {})
+  const savedAbout = contentToSave('about', aboutForm, storedAbout)
+  assert.equal(Object.hasOwn(savedAbout, 'team_event_title'), false)
+  assert.equal(Object.hasOwn(savedAbout, 'team_event_text'), false)
+  aboutForm.team_event_title = '  Team Building 2026 '
+  aboutForm.team_event_text = 'A day together. \n\nThank you.\n'
+  const changedAbout = contentToSave('about', aboutForm, storedAbout)
+  assert.equal(changedAbout.team_event_title, 'Team Building 2026')
+  assert.equal(changedAbout.team_event_text, 'A day together.\n\nThank you.')
+  assert.deepEqual(validateWebsitePageContent('about', changedAbout), changedAbout)
+  assert.equal(laterFieldsRefusal('about', changedAbout, storedAbout), 'Not saved. You changed the team event: the database may not have that update yet. Everything else can be saved; the change stays in the form.')
+
+  const stored = structuredClone(builtInSiteContent.photos)
+  delete stored.about_team_event
+  delete stored.year_recaps
+  const form = contentToForm('photos', completePageContent('photos', stored))
+  assert.deepEqual([form.about_team_event, form.year_recaps], [[], []])
+  const untouched = contentToSave('photos', form, stored)
+  assert.equal(Object.hasOwn(untouched, 'about_team_event'), false)
+  assert.equal(Object.hasOwn(untouched, 'year_recaps'), false)
+
+  // The team event's pictures: uploaded pictures only, each with a description.
+  form.about_team_event = [{ image: idA, alt: '', focus: 'center' }, { image: '', alt: 'left over', focus: 'top' }]
+  assert.deepEqual(formToContent('photos', form).about_team_event, [{ image: idA, alt: '', focus: 'center' }])
+  assert.deepEqual(validateWebsiteForm('photos', form), { 'about_team_event.0.alt': 'Describe the photo in a few words.' })
+  form.about_team_event = Array.from({ length: 101 }, () => ({ image: idA, alt: 'The team at a table', focus: 'center' }))
+  assert.deepEqual(validateWebsiteForm('photos', form), { about_team_event: 'At most 100 pictures fit here. Remove one.' })
+  form.about_team_event = [{ image: idA, alt: 'The team at a table', focus: 'center' }]
+
+  // The years: an untouched new entry is dropped; a year needs four digits and is there once; the video is optional.
+  form.year_recaps = [
+    { video: idA, year: ' 2025 ', text: 'Thank you. \nSee you next year.\n' },
+    { video: '', year: '', text: '  ' },
+    { video: '', year: '2024', text: '' },
+  ]
+  const saved = contentToSave('photos', form, stored)
+  assert.deepEqual(saved.year_recaps, [{ video: idA, year: '2025', text: 'Thank you.\nSee you next year.' }, { video: '', year: '2024', text: '' }])
+  assert.deepEqual(validateWebsiteForm('photos', form), {})
+  assert.deepEqual(validateWebsitePageContent('photos', saved), saved)
+  assert.deepEqual(changedWebsiteFields('photos', form, completePageContent('photos', stored)).toSorted(), ['about_team_event', 'year_recaps'])
+  assert.equal(laterFieldsRefusal('photos', saved, stored), 'Not saved. You changed the pictures of the team event or the Year in review: the database may not have that update yet. Everything else can be saved; the change stays in the form.')
+  assert.equal(summarizeWebsiteValue(years, saved.year_recaps), '2025 (with video) · 2024')
+  assert.equal(summarizeWebsiteValue(years, []), 'None')
+
+  form.year_recaps = [{ video: '', year: '25', text: '' }, { video: 'recap.mp4', year: 'next', text: '' }, { video: '', year: '2025', text: 'x' }, { video: '', year: '2025', text: '' }, { video: idA, year: '', text: '' }]
+  assert.deepEqual(validateWebsiteForm('photos', form), {
+    'year_recaps.0.year': 'Enter the year as four digits, for example 2025.',
+    'year_recaps.1.video': 'Upload the video again.',
+    'year_recaps.1.year': 'Enter the year as four digits, for example 2025.',
+    'year_recaps.3.year': 'This year is already in the list.',
+    'year_recaps.4.year': 'Enter the year as four digits, for example 2025.',
+  })
+  form.year_recaps = Array.from({ length: 13 }, (_, index) => ({ video: '', year: String(2010 + index), text: '' }))
+  assert.deepEqual(validateWebsiteForm('photos', form), { year_recaps: 'At most 12 years fit here. Remove one.' })
 })

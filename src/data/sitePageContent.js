@@ -151,6 +151,9 @@ export const builtInPageContent = deepFreeze({
           'We deliver world-class execution and uncompromising quality that matches the prestige of our high-profile clients and properties.',
       },
     ],
+    // No team event on the team's page (W8, 2026-12-30).
+    team_event_title: '',
+    team_event_text: '',
   },
   services: {
     label: '02 — Services & Solutions',
@@ -319,5 +322,8 @@ export const builtInPageContent = deepFreeze({
     // No video reviews (W7, 2026-12-28): the Reviews row shows the written
     // reviews only.
     reviews_videos: [],
+    // No team event pictures and no year in review (W8, 2026-12-30).
+    about_team_event: [],
+    year_recaps: [],
   },
 })

@@ -35,6 +35,7 @@ import {
   isWebsiteVideoId,
   sendMediaBytes,
   videoIdsOf,
+  WEBSITE_RECAP_VIDEO,
   WEBSITE_REVIEW_VIDEO,
   WEBSITE_VIDEO_MAX_UPLOAD_BYTES,
   WEBSITE_VIDEO_POSTER_TYPE,
@@ -137,6 +138,17 @@ const PHOTO_UNAVAILABLE = 'Photo storage is unavailable right now. Please try ag
 const reviewVideoMessages = {
   VIDEO_TOO_LONG: 'This video is too long. Use a video review of up to 90 seconds.',
   VIDEO_TOO_LARGE: 'This video is too large. Use a shorter video review, in a file of up to 60 MB.',
+};
+// A year's recap video (?kind=recap) is stored without sound and may run
+// up to two minutes.
+const recapVideoMessages = {
+  VIDEO_TOO_LONG: 'This video is too long. Use a recap video of up to 2 minutes.',
+  VIDEO_TOO_LARGE: 'This video is too large. Use a shorter recap video, in a file of up to 60 MB.',
+};
+// The kinds of video an upload may name, each with its fixed settings.
+const videoKinds = {
+  review: { profile: WEBSITE_REVIEW_VIDEO, messages: reviewVideoMessages },
+  recap: { profile: WEBSITE_RECAP_VIDEO, messages: recapVideoMessages },
 };
 const videoMessages = {
   VIDEO_INVALID: 'This file could not be read as a video. Use an MP4 or MOV video.',
@@ -340,20 +352,22 @@ export function createWebsiteAdminRouter({
   };
 
   // The request body is the video file itself (MP4 or MOV). The kind is
-  // either left out (a background video: stored without sound) or exactly
-  // "review" (a video review of the Reviews section: its sound stays).
+  // either left out (a background video: stored without sound), exactly
+  // "review" (a video review of the Reviews section: its sound stays) or
+  // exactly "recap" (a year's recap video: no sound, up to two minutes).
   router.post('/videos', requireVideoStore, videoUploadLimit, videoBody, async (req, res) => {
     const kind = req.query.kind;
-    if (kind !== undefined && kind !== 'review') {
+    if (kind !== undefined && (typeof kind !== 'string' || !Object.hasOwn(videoKinds, kind))) {
       return res.status(400).json({ success: false, message: 'Unknown kind of video.' });
     }
     if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
       return res.status(415).json({ success: false, message: videoMessages.VIDEO_INVALID });
     }
-    const messages = kind === 'review' ? { ...videoMessages, ...reviewVideoMessages } : videoMessages;
+    const chosen = kind === undefined ? null : videoKinds[kind];
+    const messages = chosen ? { ...videoMessages, ...chosen.messages } : videoMessages;
     try {
-      const video = kind === 'review'
-        ? await videoStore.save(req.body, WEBSITE_REVIEW_VIDEO)
+      const video = chosen
+        ? await videoStore.save(req.body, chosen.profile)
         : await videoStore.save(req.body);
       return res.status(201).json({ success: true, data: video });
     } catch (error) {

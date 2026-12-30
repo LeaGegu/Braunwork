@@ -206,9 +206,11 @@ export function videoFileProblem(file) {
 
 // Sends the video file itself. Resolves to { id, width, height, seconds, bytes }.
 // kind 'review' is a video review of the Reviews section: the server keeps
-// its sound (every other video is stored without).
+// its sound (every other video is stored without). kind 'recap' is the
+// recap video of a year (Year in review): longer, upright allowed, no sound.
+export const websiteVideoKinds = Object.freeze(['review', 'recap'])
 export async function uploadWebsiteVideo(request, file, kind) {
-  const data = await readResponse(await request(`${websitePath}/videos${kind === 'review' ? '?kind=review' : ''}`, {
+  const data = await readResponse(await request(`${websitePath}/videos${websiteVideoKinds.includes(kind) ? `?kind=${kind}` : ''}`, {
     method: 'POST',
     headers: { 'Content-Type': file.type },
     body: file,

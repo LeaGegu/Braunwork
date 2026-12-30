@@ -7,8 +7,8 @@ import { useMorePhotoList, useSitePhotos } from '../components/useSitePhotos.js'
 import { portfolioPhotoUrl } from '../data/portfolio.js'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
-import { countText, teamPath } from '../site/detailPages.js'
-import { valuePanelPhotos } from '../site/siteLogic.js'
+import { countText, teamPath, yearAnchor, yearsPath } from '../site/detailPages.js'
+import { valuePanelPhotos, yearRecapsOf } from '../site/siteLogic.js'
 import { SitePreviewContext } from '../site/sitePreviewContext.js'
 
 // The story as a line of points: one chapter is shown at a time.
@@ -208,8 +208,34 @@ function About() {
       <VisionMission about={about} />
       <CoreValues about={about} photos={panelPhotos} />
 
+      <YearsBand />
       <Team about={about} teamPhoto={teamPhoto} />
     </>
+  )
+}
+
+// The way to the Year in review (/about/year-in-review,
+// src/pages/YearInReview.jsx): one quiet line between the core values and
+// the team, with the years that have a chapter. It is there only while a
+// year is published (Website Management, About → Year in review).
+function YearsBand() {
+  const { photos } = useSiteContent()
+  const years = yearRecapsOf(photos)
+  if (years.length === 0) return null
+  return (
+    <section aria-label="Year in review" className="yr-band bw-years-link">
+      <Fx className="w yb">
+        <span className="kick">Year in review</span>
+        <ul className="ys">
+          {years.map((entry) => (
+            <li key={entry.year}>
+              <Link aria-label={`The year ${entry.year} in review`} to={`${yearsPath}#${yearAnchor(entry.year)}`}>{entry.year}</Link>
+            </li>
+          ))}
+        </ul>
+        <Link className="lk2" to={yearsPath}>Look back <span aria-hidden="true">→</span></Link>
+      </Fx>
+    </section>
   )
 }
 

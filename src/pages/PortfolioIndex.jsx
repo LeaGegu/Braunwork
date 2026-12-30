@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { usePortfolio } from '../components/usePortfolio.js'
+import { useSiteContent } from '../components/useSiteContent.js'
 import { portfolioCategories, portfolioPhotoUrl, portfolioProjectPath } from '../data/portfolio.js'
 import AskLink from '../site/AskLink.jsx'
 import ClosingBand from '../site/ClosingBand.jsx'
 import { Crumb, DetailFrame, DetailMessage } from '../site/DetailParts.jsx'
+import { yearsPath } from '../site/detailPages.js'
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
-import { projectsShown, projectsStep, twoDigits } from '../site/siteLogic.js'
+import { projectsShown, projectsStep, twoDigits, yearRecapsOf } from '../site/siteLogic.js'
 import { useDetailHead } from '../site/useDetailContent.js'
 
 // All projects (/portfolio): every published project as a card, in the
@@ -55,6 +57,9 @@ function PortfolioIndexBody() {
   const [chosen, setChosen] = useState('')
   const [more, setMore] = useState(0)
   const category = categories.some((item) => item.key === chosen) ? chosen : ''
+  // A small way to the Year in review, only while a year is published.
+  const { photos } = useSiteContent()
+  const hasYears = yearRecapsOf(photos).length > 0
   useDetailHead('All projects', 'portfolio')
 
   const crumb = <Crumb label="Projects" to="/#projects"> / All</Crumb>
@@ -104,9 +109,12 @@ function PortfolioIndexBody() {
               </div>
             )}
           </Fx>
-          <p aria-live="polite" className="pcnt16 pf-count">
-            {category ? `${count} of ${projects.length}` : count}
-          </p>
+          <div className="pf-bar">
+            <p aria-live="polite" className="pcnt16 pf-count">
+              {category ? `${count} of ${projects.length}` : count}
+            </p>
+            {hasYears && <Link className="lk2 pf-yr" to={yearsPath}>Year in review <span aria-hidden="true">→</span></Link>}
+          </div>
           <Cards projects={visible} />
           {left > 0 && (
             <div className="pf-more">

@@ -25,7 +25,8 @@
 //
 // A rule may also grow later (W6, 2026-12-25: a service's further pictures
 // went from 7 to 15): a list may then hold more entries, and a size limit
-// may be larger. Content that passed the earlier rule passes the new one.
+// may be larger (W8, 2026-12-30: the Photos document again). Content that
+// passed the earlier rule passes the new one.
 
 // One photo spot of the layout. image '' keeps the built-in photo (with its
 // own description and framing); alt describes an uploaded photo for people
@@ -103,6 +104,17 @@ const reviewVideo = Object.freeze({
   video: ['i'], name: ['s', 1, 80], detail: ['s', 0, 80], quote: ['s', 0, 240],
 })
 
+// W8 (2026-12-30). A team event on the team's page (about.team_event_title
+// and team_event_text name and describe it, '' for none; its pictures are
+// photos.about_team_event, each an uploaded photo), and the years in review
+// (photos.year_recaps): per year its four digits, the company's message
+// ('' for none) and the ID of an uploaded recap video ('' for none). A year
+// with neither a message nor a video is not shown. The Photos document may
+// be larger for them.
+export const websiteTeamEventPhotos = 100
+export const websiteYearRecaps = 12
+const yearRecap = Object.freeze({ year: ['s', 4, 4], text: ['t', 0, 600], video: ['i'] })
+
 export const websitePageSpecs = Object.freeze({
   home: {
     maxBytes: 8192,
@@ -151,8 +163,10 @@ export const websitePageSpecs = Object.freeze({
       core_values_label: ['s', 0, 60],
       core_values_title: ['s', 0, 80],
       core_values: ['o', 0, 6, { title: ['s', 1, 60], internal: ['s', 1, 400], external: ['s', 1, 400] }],
+      team_event_title: ['s', 0, 80],
+      team_event_text: ['t', 0, 500],
     },
-    optional: ['core_values_label', 'core_values_title', 'core_values'],
+    optional: ['core_values_label', 'core_values_title', 'core_values', 'team_event_title', 'team_event_text'],
   },
   services: {
     maxBytes: 8192,
@@ -208,7 +222,7 @@ export const websitePageSpecs = Object.freeze({
   // The fixed photo spots of the layout, section by section (their number
   // and order belong to the layout; see src/data/sitePhotoSpots.js).
   photos: {
-    maxBytes: 65536,
+    maxBytes: 98304,
     fields: {
       home_slides: ['o', 4, 4, photoSpot],
       home_cards: ['o', 3, 3, photoSpot],
@@ -226,10 +240,13 @@ export const websitePageSpecs = Object.freeze({
       ...groupPhotoFields,
       ...otherServiceMoreFields,
       reviews_videos: ['o', 0, websiteReviewVideos, reviewVideo],
+      about_team_event: ['o', 0, websiteTeamEventPhotos, photoSpot],
+      year_recaps: ['o', 0, websiteYearRecaps, yearRecap],
     },
     optional: [
       'home_video', ...Object.keys(morePhotoFields), 'services_other', 'process_video', 'about_team_more',
       ...Object.keys(groupPhotoFields), ...Object.keys(otherServiceMoreFields), 'reviews_videos',
+      'about_team_event', 'year_recaps',
     ],
   },
 })

@@ -21,7 +21,9 @@ import {
   websitePageSpecs,
   websitePhotoFocus,
   websiteReviewVideos,
+  websiteTeamEventPhotos,
   websiteTeamMorePhotos,
+  websiteYearRecaps,
 } from './websiteContentSpec.js'
 import { builtInPageContent } from '../src/data/sitePageContent.js'
 
@@ -39,13 +41,14 @@ const process = {
 test('the page documents and their sorted field lists', () => {
   assert.deepEqual(websitePageKeys, ['home', 'about', 'services', 'materials', 'process', 'reviews', 'photos'])
   assert.deepEqual(websitePageFields('photos'), [
-    'about', 'about_team_more', 'contact', 'home_cards', 'home_slides', 'home_video',
+    'about', 'about_team_event', 'about_team_more', 'contact', 'home_cards', 'home_slides', 'home_video',
     'materials', 'materials_group_1', 'materials_group_2', 'materials_group_3', 'materials_group_4', 'materials_group_5', 'materials_group_6',
     'materials_more_1', 'materials_more_2', 'materials_more_3', 'materials_more_4', 'materials_more_5', 'materials_more_6',
     'process', 'process_video', 'reviews', 'reviews_videos',
     'services', 'services_more_1', 'services_more_2', 'services_more_3', 'services_more_4', 'services_more_5', 'services_more_6',
     'services_other', 'services_other_more_1', 'services_other_more_2', 'services_other_more_3', 'services_other_more_4',
     'services_other_more_5', 'services_other_more_6', 'services_other_more_7', 'services_other_more_8',
+    'year_recaps',
   ])
   assert.deepEqual(websitePageFields('process'), ['heading', 'heading_accent', 'intro', 'label', 'steps'])
   assert.equal(websitePageFields('contact'), null)
@@ -61,7 +64,7 @@ test('valid content is copied; unknown documents are refused', () => {
 })
 
 test('fields added later are optional: content without them stays valid, and they are checked when present', () => {
-  assert.deepEqual(websiteOptionalFields('about'), ['core_values_label', 'core_values_title', 'core_values'])
+  assert.deepEqual(websiteOptionalFields('about'), ['core_values_label', 'core_values_title', 'core_values', 'team_event_title', 'team_event_text'])
   assert.deepEqual(websiteOptionalFields('photos'), [
     'home_video',
     'services_more_1', 'services_more_2', 'services_more_3', 'services_more_4', 'services_more_5', 'services_more_6',
@@ -70,7 +73,7 @@ test('fields added later are optional: content without them stays valid, and the
     'materials_group_1', 'materials_group_2', 'materials_group_3', 'materials_group_4', 'materials_group_5', 'materials_group_6',
     'services_other_more_1', 'services_other_more_2', 'services_other_more_3', 'services_other_more_4',
     'services_other_more_5', 'services_other_more_6', 'services_other_more_7', 'services_other_more_8',
-    'reviews_videos',
+    'reviews_videos', 'about_team_event', 'year_recaps',
   ])
   assert.deepEqual(websiteOptionalFields('home'), ['highlights'])
   assert.deepEqual(websiteOptionalFields('services'), ['other_descriptions'])
@@ -275,7 +278,7 @@ test('further pictures of a tile and the photos of the further services: optiona
   }
   assert.deepEqual(validateWebsitePageContent('photos', fullest), fullest)
   assert.ok(jsonbTextLength(fullest) < websitePageSpecs.photos.maxBytes)
-  assert.equal(websitePageSpecs.photos.maxBytes, 65536)
+  assert.equal(websitePageSpecs.photos.maxBytes, 98304)
 })
 
 test('W6: pictures of a material group, further pictures and a description of a further service', () => {
@@ -400,4 +403,73 @@ test('W7: video reviews are optional; up to six, each an uploaded video with a n
     'not a list',
     null,
   ]) assert.equal(withVideos(bad), null, JSON.stringify(bad).slice(0, 80))
+})
+
+test('W8: a team event (title, text, up to 100 pictures) and the years of the Year in review are optional', () => {
+  const id = '0b9d0c0e-3f1a-4c5e-9d2b-7a8e6f5d4c3b'
+  assert.equal(websiteTeamEventPhotos, 100)
+  assert.equal(websiteYearRecaps, 12)
+  assert.deepEqual(websitePageSpecs.about.fields.team_event_title, ['s', 0, 80])
+  assert.deepEqual(websitePageSpecs.about.fields.team_event_text, ['t', 0, 500])
+  assert.deepEqual(websitePageSpecs.photos.fields.year_recaps, ['o', 0, 12, { year: ['s', 4, 4], text: ['t', 0, 600], video: ['i'] }])
+  assert.deepEqual(websitePageSpecs.photos.fields.about_team_event.slice(0, 3), ['o', 0, 100])
+  // The further team pictures keep their own limit.
+  assert.equal(websiteTeamMorePhotos, 7)
+
+  // About: built in empty; stored content without the two fields stays valid.
+  const about = structuredClone(builtInPageContent.about)
+  assert.deepEqual([about.team_event_title, about.team_event_text], ['', ''])
+  const older = structuredClone(about)
+  delete older.team_event_title
+  delete older.team_event_text
+  const kept = validateWebsitePageContent('about', older)
+  assert.notEqual(kept, null)
+  assert.equal(Object.hasOwn(kept, 'team_event_title'), false)
+  const setAbout = (change) => { const copy = structuredClone(about); change(copy); return validateWebsitePageContent('about', copy) }
+  assert.notEqual(setAbout((a) => { a.team_event_title = 'Team Building 2026'; a.team_event_text = 'A day together.\nThank you.' }), null)
+  assert.equal(setAbout((a) => { a.team_event_title = 'x'.repeat(81) }), null)
+  assert.equal(setAbout((a) => { a.team_event_title = 'Two\nlines' }), null)
+  assert.equal(setAbout((a) => { a.team_event_text = 'x'.repeat(501) }), null)
+
+  // Photos: built in empty; without the fields still valid.
+  const photos = structuredClone(builtInPageContent.photos)
+  assert.deepEqual([photos.about_team_event, photos.year_recaps], [[], []])
+  const olderPhotos = structuredClone(photos)
+  delete olderPhotos.about_team_event
+  delete olderPhotos.year_recaps
+  assert.equal(Object.hasOwn(validateWebsitePageContent('photos', olderPhotos), 'year_recaps'), false)
+  const setPhotos = (change) => { const copy = structuredClone(photos); change(copy); return validateWebsitePageContent('photos', copy) }
+  const picture = { image: id, alt: 'The team at a table', focus: 'center' }
+  assert.notEqual(setPhotos((p) => { p.about_team_event = Array.from({ length: 100 }, () => ({ ...picture })) }), null)
+  assert.equal(setPhotos((p) => { p.about_team_event = Array.from({ length: 101 }, () => ({ ...picture })) }), null)
+  assert.equal(setPhotos((p) => { p.about_team_event = [{ video: id, alt: '', caption: '' }] }), null)
+  const year = { year: '2025', text: 'Thank you.', video: id }
+  assert.notEqual(setPhotos((p) => { p.year_recaps = [year, { year: '2024', text: '', video: '' }] }), null)
+  assert.notEqual(setPhotos((p) => { p.year_recaps = Array.from({ length: 12 }, () => ({ ...year })) }), null)
+  for (const bad of [
+    Array.from({ length: 13 }, () => ({ ...year })),
+    [{ ...year, year: '25' }],
+    [{ ...year, year: '20255' }],
+    [{ ...year, text: 'x'.repeat(601) }],
+    [{ ...year, text: '<b>Thanks</b>' }],
+    [{ ...year, video: 'recap.mp4' }],
+    [{ year: '2025', text: '' }],
+    [{ ...year, alt: 'An extra key' }],
+    ['2025'],
+    'not a list',
+    null,
+  ]) assert.equal(setPhotos((p) => { p.year_recaps = bad }), null, JSON.stringify(bad).slice(0, 80))
+
+  // Everything full at once, descriptions at full length in plain letters, fits the limit.
+  const long = 'x'.repeat(160)
+  const fullest = structuredClone(photos)
+  for (const [key, value] of Object.entries(fullest)) {
+    const rule = websitePageSpecs.photos.fields[key]
+    if (key === 'home_video' || key === 'process_video') fullest[key] = [{ video: id, alt: long, caption: 'x'.repeat(60) }]
+    else if (key === 'reviews_videos') fullest[key] = Array.from({ length: rule[2] }, () => ({ video: id, name: 'x'.repeat(80), detail: 'x'.repeat(80), quote: 'x'.repeat(240) }))
+    else if (key === 'year_recaps') fullest[key] = Array.from({ length: rule[2] }, () => ({ year: '2025', text: 'x'.repeat(600), video: id }))
+    else fullest[key] = Array.from({ length: rule[1] === rule[2] ? value.length : rule[2] }, () => ({ image: id, alt: long, focus: 'bottom' }))
+  }
+  assert.deepEqual(validateWebsitePageContent('photos', fullest), fullest)
+  assert.ok(jsonbTextLength(fullest) < websitePageSpecs.photos.maxBytes, String(jsonbTextLength(fullest)))
 })

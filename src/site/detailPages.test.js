@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { builtInPageContent } from '../data/sitePageContent.js'
 import {
-  cardColumns, countText, furtherHasPage, furtherSlugs, longestWord, lookPick, photoRows, rowRule, slugOf, slugsOf,
+  cardColumns, countText, denseRowRule, furtherHasPage, furtherSlugs, longestWord, lookPick, photoRows, rowRule, slugOf, slugsOf,
 } from './detailPages.js'
 
 test('a title becomes an address part', () => {
@@ -128,4 +128,21 @@ test('the band of the next service shows two or three large photos in their orde
 
 test('picture cards: large enough to see, in even rows', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 15].map(cardColumns), [0, 3, 3, 3, 4, 3, 3, 4, 4, 5, 7, 7, 7])
+})
+
+test('W8: a large set stands smaller: three landscape photos to a row on a wide screen and a tablet, two on a phone', () => {
+  const landscape = Array.from({ length: 12 }, () => 1.5)
+  const perRow = (width) => photoRows(landscape, width, denseRowRule(width)).map((row) => row.items.length).join(',')
+  assert.equal(perRow(1280), '3,3,3,3')
+  assert.equal(perRow(700), '3,3,3,3')
+  assert.equal(perRow(350), '2,2,2,2,2,2')
+  // The ordinary rule would give two to a row on a wide screen: twice the length.
+  assert.equal(photoRows(landscape, 1280, rowRule(1280)).length, 6)
+  // Ninety-five of them: 31 rows (two of them with four photos) where the ordinary rule needs 47.
+  const many = Array.from({ length: 95 }, () => 1.5)
+  assert.equal(photoRows(many, 1280, denseRowRule(1280)).length, 31)
+  assert.equal(photoRows(many, 1280, rowRule(1280)).length, 47)
+  // Every row fills the column; upright photos may stand four to a row.
+  for (const row of photoRows(many, 1280, denseRowRule(1280))) assert.ok(row.height > 200 && row.height < 430, String(row.height))
+  assert.equal(photoRows([0.67, 0.67, 0.67, 0.67], 1280, denseRowRule(1280)).length, 1)
 })

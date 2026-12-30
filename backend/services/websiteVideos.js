@@ -45,6 +45,16 @@ export const WEBSITE_REVIEW_VIDEO = Object.freeze({
   maxHeight: 1280,
   posterAt: 2,
 });
+// A year's recap video of the "Year in review" page (W8, 2026-12-30): no
+// sound (such a recap usually carries music made for social media), it may
+// run up to two minutes, an upright one stays within 1280 pixels of height,
+// and its still picture is taken four seconds in (a recap opens on a logo
+// card). The route picks this profile itself, like the one above.
+export const WEBSITE_RECAP_VIDEO = Object.freeze({
+  maxSeconds: 120,
+  maxHeight: 1280,
+  posterAt: 4,
+});
 const MAX_POSTER_BYTES = 1024 * 1024;
 const PROBE_TIMEOUT_MS = 20 * 1000;
 const ENCODE_TIMEOUT_MS = 4 * 60 * 1000;
@@ -391,7 +401,7 @@ export function createWebsiteVideoStore({
     // Cleans and stores one upload. Returns { id, width, height, seconds,
     // bytes }. One video is processed at a time (VIDEO_BUSY otherwise).
     // profile: fixed settings of one kind of video chosen by the caller's
-    // own code (WEBSITE_REVIEW_VIDEO), laid over the store's limits; what
+    // own code (WEBSITE_REVIEW_VIDEO, WEBSITE_RECAP_VIDEO), laid over the store's limits; what
     // may be stored stays within the store's own size limit.
     async save(bytes, profile = {}) {
       if (busy) {

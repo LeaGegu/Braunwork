@@ -7,7 +7,8 @@ import { Crumb, DetailFrame, DetailMessage, DetailPhoto, PhotoSheet } from '../s
 import Fx from '../site/Fx.jsx'
 import Heading from '../site/Heading.jsx'
 import PhotoViewer from '../site/PhotoViewer.jsx'
-import { longestWord } from '../site/detailPages.js'
+import { countText, denseRowRule, longestWord } from '../site/detailPages.js'
+import { teamEventFirst, teamEventOf } from '../site/siteLogic.js'
 import { useContentReady, useDetailHead, viewerPhotos } from '../site/useDetailContent.js'
 
 // Meet the Team (/about/team): the team's own page. The group photo and
@@ -17,6 +18,62 @@ import { useContentReady, useDetailHead, viewerPhotos } from '../site/useDetailC
 // the core values as the company states them for its own team close it.
 // It shows no names, positions or sentences about a person: the words are
 // the About content's, the captions the pictures' descriptions.
+//
+// A team event (W8) is a chapter of its own after the team's pictures: its
+// title, a few lines and its pictures from Website Management (About →
+// Team event). The first twelve are shown at once and the rest when the
+// visitor asks for them, so the page never arrives as one long wall of
+// pictures; they stand smaller than the team's own pictures, about three
+// to a row, with their numbers (the descriptions show full screen), and
+// have their own full-screen view. No picture, no chapter.
+
+function TeamEvent({ about }) {
+  const { pictures, fail } = useMorePhotoList('about_team_event')
+  const [all, setAll] = useState(false)
+  const [viewing, setViewing] = useState(null)
+  const event = teamEventOf(about)
+  if (pictures.length === 0) return null
+  const title = event.title || 'Together'
+  const first = pictures.slice(0, teamEventFirst)
+  const rest = pictures.slice(teamEventFirst)
+  return (
+    <section aria-label={title} className="tm-ev" id="event">
+      <div className="w">
+        <Fx className="dh hb24">
+          <div>
+            <span className="kick">Team event</span>
+            <Heading main={title} />
+          </div>
+          <div className="tx">
+            {event.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+            <span className="dp-ct">{countText(pictures.length, 'photograph')}</span>
+          </div>
+        </Fx>
+        <PhotoSheet first={1} onFail={fail} onOpen={setViewing} pictures={first} ruleOf={denseRowRule} />
+        {rest.length > 0 && !all && (
+          <div className="pf-more tm-more">
+            <button className="btn" onClick={() => setAll(true)} type="button">Show all {pictures.length} photographs</button>
+            <span>{first.length} of {pictures.length} shown</span>
+          </div>
+        )}
+        {rest.length > 0 && all && (
+          <div className="all">
+            <PhotoSheet first={first.length + 1} onFail={fail} onOpen={setViewing} pictures={rest} ruleOf={denseRowRule} />
+            <p className="tm-ld" role="status">Loading the photographs…</p>
+          </div>
+        )}
+      </div>
+      <PhotoViewer
+        className="bw-team-viewer"
+        label={`Pictures: ${title}`}
+        onChange={setViewing}
+        open={viewing}
+        photos={viewerPhotos(pictures)}
+        title={title}
+      />
+    </section>
+  )
+}
 
 function TeamBody() {
   const ready = useContentReady()
@@ -71,6 +128,8 @@ function TeamBody() {
           </div>
         </section>
       )}
+
+      <TeamEvent about={about} />
 
       {values.length > 0 && (
         <section className="sec alt tm-vl">

@@ -61,6 +61,9 @@ export function furtherHasPage(description, furtherPictures) {
 export const servicePath = (slug) => `/services/${slug}`
 export const materialPath = (slug) => `/materials/${slug}`
 export const teamPath = '/about/team'
+// The Year in review (W8), and one year's chapter on it.
+export const yearsPath = '/about/year-in-review'
+export const yearAnchor = (year) => `y${year}`
 
 // "1 photograph", "8 photographs" (the words on the pages are English).
 export function countText(count, word) {
@@ -125,6 +128,17 @@ export function rowRule(width) {
   if (width >= 900) return { target: width / 2.9, gap: 16, max: 3, narrow: width * 0.15 }
   if (width >= 600) return { target: width / 2.1, gap: 14, max: 3, narrow: width * 0.22 }
   return { target: width / 1.45, gap: 8, max: 2, narrow: width * 0.4 }
+}
+
+// The row rule of a large set (the team event's pictures, W8): smaller
+// photos, so many of them stay a sheet and not a long road: about three
+// landscape photos per row on a wide screen and on a tablet, two on a
+// phone. Under them only their numbers stand (the descriptions show full
+// screen), so no photo is too narrow for its caption.
+export function denseRowRule(width) {
+  if (width >= 900) return { target: width / 4.4, gap: 14, max: 4, narrow: 0 }
+  if (width >= 600) return { target: width / 4.2, gap: 12, max: 3, narrow: 0 }
+  return { target: width / 2.9, gap: 8, max: 2, narrow: 0 }
 }
 
 // Which of the next service's first photos (their shapes, width / height)

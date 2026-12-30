@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import test from 'node:test';
 import {
-  WEBSITE_REVIEW_VIDEO, WEBSITE_VIDEO_BUCKET, WEBSITE_VIDEO_MAX_SECONDS, WEBSITE_VIDEO_MAX_UPLOAD_BYTES, WebsiteVideoError,
+  WEBSITE_RECAP_VIDEO, WEBSITE_REVIEW_VIDEO, WEBSITE_VIDEO_BUCKET, WEBSITE_VIDEO_MAX_SECONDS, WEBSITE_VIDEO_MAX_UPLOAD_BYTES, WebsiteVideoError,
   createWebsiteVideoStore, isWebsiteVideoId, looksLikeMp4, processWebsiteVideo, sendMediaBytes, videoIdsOf,
 } from './websiteVideos.js';
 
@@ -299,6 +299,26 @@ test('store: a public bucket is refused; Storage trouble and unexpected files ar
   assert.equal(await codeOf(reader.read(idA)), 'VIDEO_STORAGE');
   assert.equal(await codeOf(reader.readPoster(idA)), 'VIDEO_STORAGE');
   assert.throws(() => createWebsiteVideoStore({}), /storage client is required/);
+});
+
+test('processing a recap video: no sound, up to two minutes, upright within 1280 pixels, the still picture four seconds in', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-video-test-'));
+  try {
+    assert.deepEqual(WEBSITE_RECAP_VIDEO, { maxSeconds: 120, maxHeight: 1280, posterAt: 4 });
+    const script = (seconds) => [{ stdout: facts(720, 900, seconds) }, { write: mp4(7) }, { write: jpeg(9) }, { stdout: facts(720, 900, seconds) }];
+    const tools = fakeTools(script(66.8));
+    await processWebsiteVideo(mp4(), { ...tools, tempRoot: root, ...WEBSITE_RECAP_VIDEO });
+    const encode = tools.calls[1].args;
+    assert.ok(encode.includes('-an') && !encode.includes('-c:a'));
+    assert.deepEqual(encode.flatMap((arg, at) => (arg === '-map' ? [encode[at + 1]] : [])), ['0:v:0']);
+    assert.equal(encode[encode.indexOf('-t') + 1], '120');
+    assert.match(encode[encode.indexOf('-vf') + 1], /min\(1280,ih\)/);
+    const still = tools.calls[2].args;
+    assert.deepEqual(still.slice(still.indexOf('-ss'), still.indexOf('-ss') + 2), ['-ss', '4']);
+    // Longer than a video review is fine; longer than two minutes is not.
+    assert.equal(await codeOf(processWebsiteVideo(mp4(), { ...fakeTools([{ stdout: facts(720, 900, 121) }]), tempRoot: root, ...WEBSITE_RECAP_VIDEO })), 'VIDEO_TOO_LONG');
+    assert.deepEqual(tempFolders(root), []);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test('store: a profile (a video review) is laid over the store\u2019s limits, but never over its size limit', async () => {

@@ -279,12 +279,13 @@ export function FieldEditor({ field, id, value, error, note, onChange }) {
   )
 }
 
-// kind: 'photo', 'video' (a background video, stored without sound) or
-// 'review' (a video review, stored with its sound).
+// kind: 'photo', 'video' (a background video, stored without sound),
+// 'review' (a video review, stored with its sound) or 'recap' (the recap
+// video of a year, stored without sound).
 function useUpload(kind) {
   const media = useContext(AdminPhotosContext)
   const [state, setState] = useState({ busy: false, error: '' })
-  const isVideo = kind === 'video' || kind === 'review'
+  const isVideo = kind === 'video' || kind === 'review' || kind === 'recap'
   const run = async (file, onDone) => {
     const problem = isVideo ? videoFileProblem(file) : photoFileProblem(file)
     if (problem) {
@@ -293,7 +294,7 @@ function useUpload(kind) {
     }
     setState({ busy: true, error: '' })
     try {
-      const stored = isVideo ? await media.uploadVideo(file, kind === 'review' ? 'review' : undefined) : await media.upload(file)
+      const stored = isVideo ? await media.uploadVideo(file, kind === 'video' ? undefined : kind) : await media.upload(file)
       onDone(stored.id)
       setState({ busy: false, error: '' })
       return true
@@ -588,6 +589,147 @@ export function ReviewVideosEditor({ field, items, errors, path, idPrefix, onAdd
       <p className="adm-wv-note">MP4 or MOV · up to 90 s · up to 60 MB · kept with its sound · only with the agreement of the person in it</p>
       {upload.busy && <p className="adm-wv-note" role="status">This can take a minute. Please keep this page open.</p>}
       {upload.error && <p className="adm-w-err" role="alert">{upload.error}</p>}
+      {listError && <p className="adm-w-err">{listError}</p>}
+    </div>
+  )
+}
+
+// One uploaded picture of a set on its card in the section map (the first
+// picture of the team event, W8).
+export function GalleryPicture({ image, focus }) {
+  const media = useContext(AdminPhotosContext)
+  const { ensure } = media
+  useEffect(() => { ensure(image) }, [ensure, image])
+  const src = image ? media.urlOf(image) : ''
+  return (
+    <span className="adm-wv-pic">
+      {src ? <img alt="" src={src} style={{ objectPosition: photoFocusPosition[focus] }} /> : <span className="adm-wv-none"><Icon name="image" /></span>}
+    </span>
+  )
+}
+
+// The years of the Year in review page (W8): add a year, type the year and
+// the company's message, upload its recap video (stored without sound) or
+// take it away again, put the years in order, remove one. The page itself
+// shows the newest year first whatever the order here. onAdd(entry)
+// appends one; onChange(items) replaces the list.
+function YearRecap({ field, item, index, count, errors, path, onChange, onMove, onRemove, renderField }) {
+  const media = useContext(AdminPhotosContext)
+  const input = useRef(null)
+  const [upload, runUpload] = useUpload('recap')
+  const urls = item.video ? media.videoUrlsOf(item.video) : null
+  const unreadable = Boolean(item.video) && media.videos[item.video] === null
+  const label = item.year.trim() ? `the year ${item.year.trim()}` : `year ${index + 1}`
+  const choose = (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (file) runUpload(file, (id) => onChange({ ...item, video: id }))
+  }
+  const videoError = errors[`${path}.${index}.video`]
+  return (
+    <li className="adm-wv-more-item is-clip">
+      <span className="adm-wv-more-pic is-clip">
+        {urls
+          ? <video aria-label={`Recap video of ${label}`} controls muted playsInline poster={urls.poster} preload="metadata" src={urls.src} />
+          : <span className="adm-wv-none">{item.video ? (unreadable ? 'This video could not be loaded.' : 'Loading…') : 'No recap video'}</span>}
+        <span aria-hidden="true" className="n">{index + 1}</span>
+      </span>
+      <div className="adm-wv-more-b">
+        {field.fields.filter((sub) => sub.input !== 'video').map((sub) => renderField(
+          sub,
+          `${path}.${index}.${sub.key}`,
+          item[sub.key],
+          (value) => onChange({ ...item, [sub.key]: value }),
+        ))}
+        <div className="adm-wv-row">
+          <input
+            accept={websiteVideoTypes.join(',')}
+            aria-label={`Recap video file for ${label}`}
+            className="adm-w-photo-file"
+            onChange={choose}
+            ref={input}
+            type="file"
+          />
+          <button className="adm-btn adm-btn-dark adm-btn-sm" disabled={upload.busy} onClick={() => input.current?.click()} type="button">
+            <Icon name="play" />
+            {upload.busy ? 'Uploading and preparing…' : item.video ? 'Replace recap video' : 'Upload recap video'}
+          </button>
+          {item.video && (
+            <button aria-label={`Take the recap video off ${label}`} className="adm-btn adm-btn-soft adm-btn-sm" disabled={upload.busy} onClick={() => onChange({ ...item, video: '' })} type="button">
+              Remove video
+            </button>
+          )}
+        </div>
+        {upload.busy && <p className="adm-wv-note" role="status">This can take a minute or two. Please keep this page open.</p>}
+        {upload.error && <p className="adm-w-err" role="alert">{upload.error}</p>}
+        {videoError && <p className="adm-w-err">{videoError}</p>}
+        <div className="adm-wv-row">
+          <button aria-label={`Move ${label} earlier`} className="adm-btn adm-btn-soft adm-btn-sm" disabled={index === 0} onClick={() => onMove(-1)} type="button">
+            <Icon name="arrowUp" />Earlier
+          </button>
+          <button aria-label={`Move ${label} later`} className="adm-btn adm-btn-soft adm-btn-sm" disabled={index === count - 1} onClick={() => onMove(1)} type="button">
+            Later
+          </button>
+          <button aria-label={`Remove ${label}`} className="adm-btn adm-btn-soft adm-btn-sm" onClick={onRemove} type="button">
+            Remove
+          </button>
+        </div>
+      </div>
+    </li>
+  )
+}
+
+export function YearRecapsEditor({ field, items, errors, path, idPrefix, onAdd, onChange, renderField }) {
+  const media = useContext(AdminPhotosContext)
+  const { ensureVideo } = media
+  const ids = items.map((item) => item.video).join('|')
+  useEffect(() => {
+    for (const id of ids.split('|')) ensureVideo(id)
+  }, [ensureVideo, ids])
+  const room = field.maxItems - items.length
+  const move = (index, by) => {
+    const next = [...items]
+    const [moved] = next.splice(index, 1)
+    next.splice(index + by, 0, moved)
+    onChange(next)
+  }
+  const listError = errors[path]
+  return (
+    <div className="adm-wv-more adm-wv-clips" id={`${idPrefix}-years`}>
+      <div className="adm-wv-more-h">
+        <h4>Year in review</h4>
+        <span className="adm-wv-count">{items.length} / {field.maxItems}</span>
+      </div>
+      {field.help && <p className="adm-wv-note">{field.help}</p>}
+      {items.length > 0 && (
+        <ol className="adm-wv-more-list">
+          {items.map((item, index) => (
+            <YearRecap
+              count={items.length}
+              errors={errors}
+              field={field}
+              index={index}
+              item={item}
+              // The position is the key: an entry keeps its place while it
+              // is typed in, and a move or removal redraws the list.
+              key={index}
+              onChange={(next) => onChange(items.map((current, position) => (position === index ? next : current)))}
+              onMove={(by) => move(index, by)}
+              onRemove={() => onChange(items.filter((_, position) => position !== index))}
+              path={path}
+              renderField={renderField}
+            />
+          ))}
+        </ol>
+      )}
+      <div className="adm-wv-media-bar">
+        <button className="adm-btn adm-btn-dark adm-btn-sm" disabled={room <= 0} onClick={() => onAdd(itemToForm(field))} type="button">
+          <Icon name="plus" />
+          Add year
+        </button>
+        {room <= 0 && <span className="adm-wv-size">That is the most that fit here.</span>}
+      </div>
+      <p className="adm-wv-note">Recap video: MP4 or MOV · up to 2 minutes · up to 60 MB · stored without sound · only with the agreement of the people in it</p>
       {listError && <p className="adm-w-err">{listError}</p>}
     </div>
   )

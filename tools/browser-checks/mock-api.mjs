@@ -362,8 +362,9 @@ async function api(req, res, url) {
   if (ap && m === 'GET') return photos.has(ap[1]) ? sendPhoto(res, photos.get(ap[1]), 'private, max-age=3600') : fail(res, 404, 'Not found.')
 
   if (p === '/api/admin/website/videos' && m === 'POST') {
-    // A video review is sent with ?kind=review (stored with its sound).
-    if (url.searchParams.has('kind') && url.searchParams.get('kind') !== 'review') return fail(res, 400, 'Unknown kind of video.')
+    // A video review is sent with ?kind=review (stored with its sound), the
+    // recap video of a year with ?kind=recap (stored without).
+    if (url.searchParams.has('kind') && !['review', 'recap'].includes(url.searchParams.get('kind'))) return fail(res, 400, 'Unknown kind of video.')
     videoKinds.push(url.searchParams.get('kind') ?? '')
     const type = String(req.headers['content-type'] ?? '')
     const bytes = await readBytes(req)

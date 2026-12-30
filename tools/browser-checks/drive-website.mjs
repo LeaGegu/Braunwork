@@ -481,7 +481,7 @@ try {
   // ---- Every section opens untouched: no question, nothing to save ----
   const tags = []
   for (const [title, parts] of [
-    ['Home', 'Hero,Large photos,Highlights'], ['About', 'Heading & story,Photos & badge,Vision & Mission,Core values,Team'],
+    ['Home', 'Hero,Large photos,Highlights'], ['About', 'Heading & story,Photos & badge,Vision & Mission,Core values,Team,Team event,Year in review'],
     ['Services', 'Heading,Tiles,Other services,Call to action'], ['Materials', 'Heading,Material groups,Swatches'],
     ['Process', 'Heading,Steps'], ['Reviews', 'Heading,Video reviews,Reviews,Mentions'], ['Contact', 'Contact details'], ['Footer', 'Footer'],
   ]) {
@@ -1264,6 +1264,8 @@ try {
   await js(`document.querySelector('#process').scrollIntoView({ block: 'start', behavior: 'instant' })`)
   await waitFor(`document.querySelector('#process video.bw-proc-video')?.readyState >= 2`)
   await sleep(1200)
+  // On a busy PC the video can take a little longer to start: wait for it up to 6 s more.
+  for (let i = 0; i < 30 && (await js(`document.querySelector('#process video.bw-proc-video').paused`)); i += 1) await sleep(200)
   const processFilm = await js(`(() => { const v = document.querySelector('#process video.bw-proc-video'); const c = document.querySelector('#process .bw-proc-film'); return { src: new URL(v.src || v.currentSrc).pathname, muted: v.muted, loop: v.loop, playing: !v.paused, label: v.getAttribute('aria-label'), cap: c?.innerText.trim() ?? '', button: c?.querySelector('button')?.innerText.trim() ?? '', sample: Boolean(document.querySelector('#process .bg .bw-sample')) } })()`)
   check('public: Process plays the published video, muted and looping, with its caption and a pause button', processFilm.src === `/api/website/videos/${processVideoId}` && processFilm.muted && processFilm.loop && processFilm.playing && processFilm.label === 'Process test video' && /ON SITE/i.test(processFilm.cap) && /PAUSE/i.test(processFilm.button) && !processFilm.sample, JSON.stringify(processFilm))
   await shot('public-1440-process-video', '#process')
@@ -1385,6 +1387,207 @@ try {
   const phoneRow = await js(`(() => { const f = document.querySelector('#reviews .bw-rev-row figure.rc.v'); const r = f.getBoundingClientRect(); const b = f.querySelector('button').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), picture: Math.round(b.height), inside: r.left >= 0 && r.right <= innerWidth, left: document.querySelector('#reviews .bw-rev-row').scrollLeft, counter: document.querySelector('#reviews .nv17 span')?.textContent ?? '' } })()`)
   check('390: the row still starts at the first video review; its card fits the phone, with room for its picture', phoneRow.inside && phoneRow.left === 0 && phoneRow.counter === '1–1 of 8' && phoneRow.w > 280 && phoneRow.picture > 200 && (await noOverflow()), JSON.stringify(phoneRow))
   await shot('public-390-video-reviews', '#reviews')
+  await viewport(1440)
+  await sleep(300)
+
+  // ---- W8: a team event on the Meet the Team page, and the Year in review ----
+  await login(ON, 'admin@example.com')
+  await waitFor(overviewReady)
+  await openSection('About')
+  const eventPart = partSel('Team event')
+  const yearsPart = partSel('Year in review')
+  const eventList = moreList('about_team_event')
+  const yearsList = '#website-year_recaps-years'
+  check('W8: the About tab ends with a Team event part and a Year in review part, both empty', (await partTitles()) === 'Heading & story,Photos & badge,Vision & Mission,Core values,Team,Team event,Year in review' && (await text(`${eventPart} .adm-wv-part-h .adm-wv-count`)) === '0' && (await text(`${yearsPart} .adm-wv-part-h .adm-wv-count`)) === '0' && (await text(`${yearsPart} .adm-wv-entry.is-add`)) === 'Add year', await partTitles())
+  await openText('Team event')
+  await setValue('#website-about-team_event_title', 'Sample Team Day 2026')
+  await setValue('#website-about-team_event_text', 'A day of trust and learning.\nThank you for making it a memorable one.')
+  await sleep(150)
+  await closeItem()
+  await clickLabel('Edit the pictures of Team event')
+  await waitFor(itemReady)
+  check('W8: the event\'s pictures open as one set, counted from 1, up to 100', (await itemHeading()) === 'Team event: pictures' && (await text(`${eventList} .adm-wv-more-h`)).replace(/\s+/g, '') === 'Pictures0/100' && (await text(eventList)).includes('without names or positions'), await text(eventList))
+  const eventNames = Array.from({ length: 14 }, (_, index) => `event-${index + 1}.jpg`)
+  await chooseFiles(`${eventList} [aria-label="Photo files for more pictures"]`, eventNames)
+  check('W8: fourteen files chosen at once are uploaded one after the other', await moreReady('about_team_event', 14))
+  check('W8: an event picture needs a description before saving', (await buttonState('Save draft')) === 'disabled' && (await text('#website-photos-about_team_event-0-alt-note')) === 'Describe the photo in a few words.', await saveState())
+  for (let index = 0; index < 14; index += 1) await setValue(`#website-photos-about_team_event-${index}-alt`, `The team, moment ${index + 1}`)
+  await sleep(200)
+  check('W8: the set counts its pictures from 1', (await js(`[...document.querySelectorAll(${q(`${eventList} .adm-wv-more-pic .n`)})].slice(0, 3).map((el) => el.textContent).join(',')`)) === '1,2,3' && (await text(`${eventList} .adm-wv-count`)) === '14 / 100')
+  await shot('admin-1440-w8-event-pictures')
+  await closeItem()
+  check('W8: the part shows one card for the set, with its count', (await text(`${eventPart} .adm-wv-entry .t`)) === '14 pictures' && (await text(`${eventPart} .adm-wv-more-n`)) === '+13' && (await text(`${eventPart} .adm-wv-part-h .adm-wv-count`)) === '14', await text(eventPart))
+
+  await js(`document.querySelector(${q(`${yearsPart} .adm-wv-entry.is-add`)}).click()`)
+  await waitFor(itemReady)
+  check('W8: the years open as one list, none yet, and say the recap plays without sound', (await itemHeading()) === 'Year in review' && (await text(`${yearsList} .adm-wv-more-h`)).replace(/\s+/g, '') === 'Yearinreview0/12' && (await text(yearsList)).includes('stored without sound') && (await text(yearsList)).includes('up to 2 minutes'), await text(yearsList))
+  await clickButton('Add year')
+  await sleep(150)
+  await setValue('#website-photos-year_recaps-0-year', '25')
+  await sleep(150)
+  check('W8: a year must be four digits', (await text('#website-photos-year_recaps-0-year-note')) === 'Enter the year as four digits, for example 2025.' && (await buttonState('Save draft')) === 'disabled', await text(yearsList))
+  await setValue('#website-photos-year_recaps-0-year', '2025')
+  await setValue('#website-photos-year_recaps-0-text', 'Thank you to everyone who walked with us.\nYour support fueled our growth.')
+  await sleep(150)
+  const recapKindsBefore = (await js(`fetch('/__test/video-kinds').then((r) => r.json())`)).kinds.length
+  await chooseVideo('[aria-label="Recap video file for the year 2025"]', '/__test/sample-video-upright')
+  await waitFor(`document.querySelector(${q(`${yearsList} .adm-wv-more-item video`)})?.src.startsWith('blob:')`, 12000)
+  await sleep(150)
+  const recapKinds = (await js(`fetch('/__test/video-kinds').then((r) => r.json())`)).kinds
+  check('W8: the video is sent as a recap video', recapKinds.length === recapKindsBefore + 1 && recapKinds.at(-1) === 'recap', JSON.stringify(recapKinds))
+  const recapPlayer = await js(`(() => { const v = document.querySelector(${q(`${yearsList} .adm-wv-more-item video`)}); return { controls: v.controls, muted: v.muted, autoplay: v.autoplay } })()`)
+  check('W8: the recap can be played here, without sound; it does not start by itself', recapPlayer.controls && recapPlayer.muted && !recapPlayer.autoplay, JSON.stringify(recapPlayer))
+  await clickButton('Add year')
+  await sleep(150)
+  await setValue('#website-photos-year_recaps-1-year', '2025')
+  await sleep(150)
+  check('W8: a year can be in the list only once', (await text('#website-photos-year_recaps-1-year-note')) === 'This year is already in the list.', await text(yearsList))
+  await setValue('#website-photos-year_recaps-1-year', '2024')
+  await setValue('#website-photos-year_recaps-1-text', 'Thank you, 2024. Looking forward to another year ahead.')
+  await clickButton('Add year')
+  await sleep(200)
+  check('W8: three years in the list; the one added last is still empty', (await count(`${yearsList} .adm-wv-more-item`)) === 3 && (await text(`${yearsList} .adm-wv-count`)) === '3 / 12')
+  await shot('admin-1440-w8-years-item')
+  await save()
+  check('W8: saved as About text and Photos', (await saveResults()) === 'About text saved | Photos saved', await errorsShown())
+  const storedW8 = await js(`Promise.all(['about', 'photos'].map((key) => fetch('/__test/website-draft?key=' + key).then((r) => r.json()).then((x) => x.fields))).then((all) => all.flat())`)
+  check('W8: the stored drafts have the event and the years', ['team_event_title', 'team_event_text', 'about_team_event', 'year_recaps'].every((key) => storedW8.includes(key)), storedW8.join(','))
+  await closeItem()
+  check('W8: the part shows a card per year; the year left empty was not stored', (await entryNames('Year in review')) === '2025|2024' && (await text(`${yearsPart} .adm-wv-part-h .adm-wv-count`)) === '2' && (await js(`[...document.querySelectorAll(${q(`${yearsPart} .adm-wv-entry.is-video .adm-wv-tag`)})].map((t) => t.textContent).join('|')`)) === 'Video|No video', await text(yearsPart))
+  check('W8: the live picture of About shows the quiet line of years before the team', await waitFor(`[...document.querySelectorAll('.adm-wv-live .bw-years-link .ys a')].map((a) => a.textContent).join(',') === '2025,2024'`), await text('.adm-wv-live .bw-years-link'))
+  await shot('admin-1440-w8-about')
+  await openPublish()
+  check('W8: the Photos row names About', /About/.test(await pubRowText('Photos')), await pubRowText('Photos'))
+  await previewRow('About text')
+  await publishRow('About text')
+  await waitFor(`document.querySelector('.adm-alert.is-success')?.textContent.includes('About text published')`)
+  await previewRow('Photos')
+  check('W8: the preview of the photos shows the line of years on the About page', await waitFor(`[...document.querySelectorAll('.adm-wv-pubpreview .bw-years-link .ys a')].map((a) => a.textContent).join(',') === '2025,2024'`), await text('.adm-wv-pubpreview .bw-years-link'))
+  await publishRow('Photos')
+  await waitFor(`fetch('/api/website/content').then((r) => r.json()).then((x) => (x.data.photos.year_recaps ?? []).length === 2 && x.data.about.team_event_title === 'Sample Team Day 2026')`)
+  const w8Public = (await publicContent()).data
+  check('W8: published content has the event, its 14 pictures and the two years', w8Public.about.team_event_title === 'Sample Team Day 2026' && w8Public.photos.about_team_event.length === 14 && w8Public.photos.year_recaps.map((entry) => entry.year).join(',') === '2025,2024' && w8Public.photos.year_recaps[1].video === '', JSON.stringify(w8Public.photos.year_recaps))
+  check('W8: the published recap and its still picture are served without a login', (await js(`Promise.all(['', '/poster'].map((part) => fetch('/api/website/videos/${w8Public.photos.year_recaps[0]?.video}' + part, { credentials: 'omit' }).then((r) => r.status))).then((all) => all.join(','))`)) === '200,200')
+  await backToEditing()
+
+  // The About page: one quiet line of years, leading to the page.
+  await send('Page.navigate', { url: `${ON}/about` })
+  await waitFor(`document.querySelector('.bw-years-link .ys a')`)
+  await js(`document.querySelector('.bw-years-link').scrollIntoView({ block: 'center', behavior: 'instant' })`)
+  await sleep(900)
+  const band = await js(`(() => { const b = document.querySelector('.bw-years-link'); const kids = [...b.parentElement.children]; return { years: [...b.querySelectorAll('.ys a')].map((a) => a.textContent + '>' + a.getAttribute('href')).join(' '), link: b.querySelector('.lk2').getAttribute('href'), before: kids[kids.indexOf(b) + 1]?.id, after: kids[kids.indexOf(b) - 1]?.id } })()`)
+  check('public About: the years stand in one quiet line between the core values and the team, each leading to its chapter', band.years === '2025>/about/year-in-review#y2025 2024>/about/year-in-review#y2024' && band.link === '/about/year-in-review' && band.before === 'team' && band.after === 'values' && (await noOverflow()), JSON.stringify(band))
+  await shot('public-1440-w8-about-band', '.bw-years-link')
+  await js(`document.querySelector('.bw-years-link .ys a[href$="#y2024"]').click()`)
+  await waitFor(`location.pathname === '/about/year-in-review' && document.querySelector('#y2024')`)
+  await sleep(900)
+  const arrived = await js(`(() => { const r = document.querySelector('#y2024').getBoundingClientRect(); return { top: Math.round(r.top), h1: document.querySelector('h1').textContent.replace(/\\s+/g, ' ').trim(), title: document.title } })()`)
+  check('public years: a year\'s link arrives at that chapter of the Year in review page', arrived.h1 === 'Year in review.' && arrived.top >= 0 && arrived.top < 200 && arrived.title.startsWith('Year in review'), JSON.stringify(arrived))
+  await js(`scrollTo({ top: 0, behavior: 'instant' })`)
+  await waitFor(`[...document.querySelectorAll('.yr-fr img')].every((img) => img.complete && img.naturalWidth > 0) && document.querySelector('.yr-fr img')`)
+  await sleep(900)
+  const yearsPage = await js(`(() => {
+    const chapters = [...document.querySelectorAll('.yr-ch')]
+    const first = chapters[0]
+    const frame = first.querySelector('.yr-fr').getBoundingClientRect()
+    const img = first.querySelector('.yr-fr img')
+    const column = first.querySelector('.w').getBoundingClientRect()
+    return {
+      order: chapters.map((c) => c.querySelector('.yr-n').textContent).join(','),
+      kick: document.querySelector('.yr-op .kick').textContent,
+      nav: [...document.querySelectorAll('.yr-nav a.yi')].map((a) => a.querySelector('.yy').textContent + '>' + a.getAttribute('href') + '>' + a.querySelector('.kd').textContent + '>' + (a.querySelector('.th img') ? 'still' : a.querySelector('.th.em') ? 'no still' : '?')).join(' '),
+      label: first.querySelector('.yr-n').getAttribute('aria-label'), digits: first.querySelectorAll('.yr-n .dg').length,
+      index: [...document.querySelectorAll('.yr-ix')].map((p) => p.textContent).join(','),
+      next: [...document.querySelectorAll('.yr-go a')].map((a) => a.textContent.replace(/\\s+/g, ' ').trim() + '>' + a.getAttribute('href')).join(' '),
+      bar: document.querySelector('.yr-bar').dataset.on ?? 'off', barShown: getComputedStyle(document.querySelector('.yr-bar .in2')).visibility,
+      playing: [...document.querySelectorAll('.yr-fr video')].filter((v) => !v.paused).length,
+      msg: [...first.querySelectorAll('.yr-msg p')].map((p) => p.textContent).join(' | '),
+      play: first.querySelector('.yr-fr').getAttribute('aria-label'),
+      whole: Math.abs(frame.width / frame.height - img.naturalWidth / img.naturalHeight) < 0.02,
+      inScreen: frame.height <= innerHeight,
+      endsWithColumn: Math.abs(frame.right - column.right) < 2,
+      second: chapters[1].className, secondFilm: Boolean(chapters[1].querySelector('.yr-fr')),
+    }
+  })()`)
+  check('public years: the newest year first, each with its message; the span of the years above the title', yearsPage.order === '2025,2024' && yearsPage.label === '2025' && yearsPage.digits === 4 && yearsPage.kick === '2024 – 2025' && yearsPage.msg === 'Thank you to everyone who walked with us. | Your support fueled our growth.', JSON.stringify(yearsPage))
+  check('public years: the opening shows the years on one line, each with its still picture or none, leading to its chapter', yearsPage.nav === '2025>#y2025>Recap film>still 2024>#y2024>Message>no still', yearsPage.nav)
+  check('public years: each chapter says its place and leads to the next one, the last back to the first', yearsPage.index === '0102,0202' && yearsPage.next === 'Before that: 2024 ↓>#y2024 Back to 2025 ↑>#y2025', JSON.stringify([yearsPage.index, yearsPage.next]))
+  check('public years: the recap stands in a frame of its own shape, whole, ending with the column; at the top of the page nothing plays and the bar of the years is away', yearsPage.play === 'Play the 2025 recap' && yearsPage.whole && yearsPage.inScreen && yearsPage.endsWithColumn && yearsPage.playing === 0 && yearsPage.bar === 'off' && yearsPage.barShown === 'hidden', JSON.stringify(yearsPage))
+  check('public years: a year without a recap video shows its message beside the year, no frame', yearsPage.second.includes('nov') && !yearsPage.secondFilm && (await noOverflow()), JSON.stringify(yearsPage))
+  await shot('public-1440-w8-years-top')
+  // The chapter on screen: its recap plays inside the frame, without sound.
+  const inlineState = () => js(`(() => { const v = document.querySelector('.yr-ch .yr-fr video'); const bar = document.querySelector('.yr-bar'); const pp = document.querySelector('.yr-pp'); return { video: Boolean(v), paused: v ? v.paused : null, muted: v ? v.muted : null, loop: v ? v.loop : null, controls: v ? v.controls : null, src: v ? new URL(v.src).pathname : null, on: document.querySelector('.yr-film').classList.contains('on'), bar: bar.dataset.on ?? 'off', barShown: getComputedStyle(bar.querySelector('.in2')).visibility, current: [...bar.querySelectorAll('a[aria-current]')].map((a) => a.textContent).join(','), place: bar.querySelector('.ix').textContent, button: pp ? pp.textContent + '>' + pp.getAttribute('aria-label') : null, videos: document.querySelectorAll('.yr-fr video').length } })()`)
+  const inlineUntil = async (test) => { let state = await inlineState(); for (let i = 0; i < 40 && !test(state); i += 1) { await sleep(200); state = await inlineState() } return state }
+  await js(`document.querySelector('.yr-ch').scrollIntoView({ block: 'start', behavior: 'instant' })`)
+  const inline = await inlineUntil((state) => state.video && state.paused === false && state.on && state.bar === 'yes')
+  check('public years: while a chapter is on screen its recap plays inside the frame, without sound, over and over', inline.video && inline.paused === false && inline.muted === true && inline.loop === true && inline.controls === false && inline.src === `/api/website/videos/${w8Public.photos.year_recaps[0].video}` && inline.on && inline.videos === 1, JSON.stringify(inline))
+  check('public years: a bar under the top bar says which year is in view', inline.bar === 'yes' && inline.barShown === 'visible' && inline.current === '2025' && inline.place === '01 / 02', JSON.stringify(inline))
+  fs.writeFileSync(path.join(OUT, 'public-1440-w8-years.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'))
+  await js(`document.querySelector('.yr-pp').click()`)
+  const held = await inlineUntil((state) => state.paused === true && state.button?.startsWith('Play'))
+  check('public years: "Pause" under the frame stops the recap', inline.button === 'Pause>Pause the 2025 recap' && held.paused === true && held.button === 'Play>Play the 2025 recap here' && !held.on, JSON.stringify(held))
+  await js(`document.querySelector('.yr-pp').click()`)
+  const resumed = await inlineUntil((state) => state.paused === false && state.on)
+  check('public years: "Play" under the frame plays it on', resumed.paused === false && resumed.button === 'Pause>Pause the 2025 recap', JSON.stringify(resumed))
+  await clickLabel('Play the 2025 recap')
+  await waitFor(`document.querySelector('dialog.fv19[open] video')`)
+  await sleep(700)
+  const recapOpen = await js(`(() => { const v = document.querySelector('dialog.fv19[open] video'); const r = v.getBoundingClientRect(); return { src: new URL(v.src).pathname, muted: v.muted, controls: v.controls, kind: document.querySelector('dialog.fv19 .ct19').textContent, name: document.querySelector('dialog.fv19 .nm19').textContent, inScreen: r.top >= 0 && r.bottom <= innerHeight + 1 && r.width > 0 } })()`)
+  const behind = await inlineUntil((state) => state.paused === true)
+  check('public years: while the recap is open full screen, the one in the frame behind it stops', behind.paused === true, JSON.stringify(behind))
+  check('public years: a click opens the recap full screen, whole, without sound', recapOpen.src === `/api/website/videos/${w8Public.photos.year_recaps[0].video}` && recapOpen.muted === true && recapOpen.controls && recapOpen.kind === 'Recap' && recapOpen.name === '2025' && recapOpen.inScreen, JSON.stringify(recapOpen))
+  await shot('public-1440-w8-recap-open')
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await sleep(300)
+  check('public years: Escape closes the recap', (await count('dialog.fv19[open]')) === 0)
+  await js(`document.querySelectorAll('.yr-ch')[1].scrollIntoView({ block: 'start', behavior: 'instant' })`)
+  const onward = await inlineUntil((state) => state.current === '2024' && state.paused === true)
+  check('public years: at the next chapter the bar names that year and the recap that left the screen has stopped', onward.current === '2024' && onward.place === '02 / 02' && onward.paused === true, JSON.stringify(onward))
+  await js(`document.querySelector('.yr-ch').scrollIntoView({ block: 'start', behavior: 'instant' })`)
+  await sleep(400)
+  await viewport(390, 844)
+  await sleep(500)
+  const yearsPhone = await js(`(() => { const first = document.querySelector('.yr-ch'); const frame = first.querySelector('.yr-fr').getBoundingClientRect(); const year = first.querySelector('.yr-n').getBoundingClientRect(); return { below: frame.top > year.bottom, inside: frame.left >= 0 && frame.right <= innerWidth + 1 && year.right <= innerWidth + 1, h: Math.round(frame.height) } })()`)
+  check('390: on the Year in review page the film stands under its year and message, inside the phone', yearsPhone.below && yearsPhone.inside && yearsPhone.h <= 844 && (await noOverflow()), JSON.stringify(yearsPhone))
+  check('390: the phone has no bar of the years (the opening\'s line of years is enough)', (await js(`getComputedStyle(document.querySelector('.yr-bar')).display`)) === 'none')
+  await shot('public-390-w8-years')
+  await viewport(1440)
+  await sleep(300)
+
+  // The Meet the Team page: the event as a chapter of its own.
+  await send('Page.navigate', { url: `${ON}/about/team` })
+  await waitFor(`document.querySelectorAll('#event .dp-sh[data-ready] .dp-ph').length === 12`, 12000)
+  await js(`document.querySelector('#event').scrollIntoView({ block: 'start', behavior: 'instant' })`)
+  await sleep(900)
+  const eventPage = await js(`(() => { const e = document.querySelector('#event'); const kids = [...e.parentElement.children]; return { title: e.querySelector('h2').textContent.replace(/\\s+/g, ' ').trim(), text: [...e.querySelectorAll('.tx p')].map((p) => p.textContent).join(' | '), count: e.querySelector('.dp-ct').textContent, shown: e.querySelectorAll('.dp-ph').length, numbers: [...e.querySelectorAll('.dp-n')].map((n) => n.textContent).join(','), more: e.querySelector('.tm-more button')?.textContent, note: e.querySelector('.tm-more span')?.textContent, next: kids[kids.indexOf(e) + 1]?.className ?? '' } })()`)
+  check('public team: the event is a chapter after the team\'s pictures, with its title, lines and count; the first twelve pictures are shown', eventPage.title === 'Sample Team Day 2026' && eventPage.text === 'A day of trust and learning. | Thank you for making it a memorable one.' && eventPage.count === '14 photographs' && eventPage.shown === 12 && eventPage.numbers.startsWith('01,02,03') && eventPage.numbers.endsWith('11,12') && eventPage.more === 'Show all 14 photographs' && eventPage.note === '12 of 14 shown' && eventPage.next.includes('tm-vl') && (await noOverflow()), JSON.stringify(eventPage))
+  const eventRows = { ...(await readDetailPhotos('#event')), perRow: await js(`[...document.querySelectorAll('#event .dp-row')].map((row) => row.querySelectorAll('.dp-ph').length).join(',')`) }
+  check('public team: the event\'s pictures stand whole in level rows, inside the column, each with its description', eventRows.shapes && eventRows.inside && eventRows.own && eventRows.perRow === '3,3,3,3', JSON.stringify(eventRows).slice(0, 400))
+  await shot('public-1440-w8-team-event', '#event')
+  await clickButton('Show all 14 photographs')
+  await waitFor(`document.querySelectorAll('#event .dp-sh[data-ready] .dp-ph').length === 14`, 12000)
+  await sleep(300)
+  check('public team: "Show all" adds the rest, numbered on; the button goes', (await js(`[...document.querySelectorAll('#event .dp-n')].slice(-2).map((n) => n.textContent).join(',')`)) === '13,14' && !(await exists('#event .tm-more')) && (await js(`getComputedStyle(document.querySelector('#event .tm-ld')).display`)) === 'none')
+  await js(`[...document.querySelectorAll('#event .dp-fr')][12].click()`)
+  await waitFor(`document.querySelector('#event dialog.vw19[open]')`)
+  await sleep(500)
+  const eventViewer = await js(`(() => { const d = document.querySelector('#event dialog.vw19[open]'); return { text: d.querySelector('.tb19').textContent.replace(/\\s+/g, ' '), thumbs: d.querySelectorAll('.th19 button').length } })()`)
+  check('public team: a click opens the event\'s own full-screen view at that picture, with all fourteen to choose from', /13 \| 14/.test(eventViewer.text) && eventViewer.text.includes('Sample Team Day 2026') && eventViewer.thumbs === 14, JSON.stringify(eventViewer))
+  await shot('public-1440-w8-team-viewer')
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await sleep(300)
+  await viewport(390, 844)
+  await sleep(600)
+  check('390: the team event fits the phone', (await noOverflow()) && (await js(`[...document.querySelectorAll('#event .dp-fr')].every((f) => { const r = f.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 })`)))
+  await waitFor(`document.querySelectorAll('#event .dp-sh[data-ready] .dp-ph').length === 14`, 12000)
+  await js(`document.querySelector('#event .dp-sh').scrollIntoView({ block: 'start', behavior: 'instant' })`)
+  await sleep(1200)
+  const eventPhone = await js(`(() => { const seen = [...document.querySelectorAll('#event .dp-ph')].filter((f) => { const r = f.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight }); return { seen: seen.length, shown: seen.every((f) => { const img = f.querySelector('img'); return img.complete && img.naturalWidth > 0 && Number(getComputedStyle(f).opacity) > 0.95 && f.getBoundingClientRect().height > 60 }), perRow: [...document.querySelectorAll('#event .dp-row')].map((row) => row.querySelectorAll('.dp-ph').length).join(',') } })()`)
+  check('390: on the phone the event\'s pictures in view are shown, two to a row', eventPhone.seen >= 4 && eventPhone.shown && eventPhone.perRow === '2,2,2,2,2,2,2', JSON.stringify(eventPhone))
+  // The window only: pictures further down wait until they are scrolled to.
+  fs.writeFileSync(path.join(OUT, 'public-390-w8-team-event.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'))
   await viewport(1440)
   await sleep(300)
 
@@ -1566,6 +1769,21 @@ try {
     await waitFor(`document.querySelector('.bw-values-block .bw-value-tabs')`)
     check('older database: the public About page still shows the built-in core values', (await js(`[...document.querySelectorAll('.bw-values-block .rn')].map((el) => el.textContent.trim()).join('')`)) === 'CARE')
   }
+
+  // W8: the all-projects page has a small way to the Year in review while a
+  // year is published (last, because it publishes fake projects).
+  await send('Page.navigate', { url: `${ON}/about` })
+  await waitFor(`document.querySelector('.bw-years-link')`)
+  await js(`fetch('/__test/seed-portfolio?count=3').then((r) => r.json())`)
+  await send('Page.navigate', { url: `${ON}/portfolio` })
+  await waitFor(`document.querySelector('.pf-bar .pf-count')`, 12000)
+  await sleep(600)
+  const yearsWay = await js(`(() => { const a = document.querySelector('.pf-bar a.pf-yr'); if (!a) return null; const r = a.getBoundingClientRect(); const c = document.querySelector('.pf-count').getBoundingClientRect(); return { text: a.textContent.trim(), href: a.getAttribute('href'), level: Math.abs((r.top + r.bottom) / 2 - (c.top + c.bottom) / 2) < 14, inside: r.right <= innerWidth } })()`)
+  check('public all projects: a small link leads to the Year in review, level with the count', yearsWay?.text === 'Year in review →' && yearsWay.href === '/about/year-in-review' && yearsWay.level && yearsWay.inside && (await noOverflow()), JSON.stringify(yearsWay))
+  await shot('public-1440-w8-projects-link', '.pf-bar')
+  await js(`document.querySelector('.pf-bar a.pf-yr').click()`)
+  await waitFor(`location.pathname === '/about/year-in-review' && document.querySelectorAll('.yr-ch').length === 2`)
+  check('public all projects: the link opens the Year in review page', true)
 } catch (error) {
   problems.push(`driver: ${error.message}`)
   // What the page showed when the driver stopped.

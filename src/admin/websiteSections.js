@@ -20,6 +20,11 @@
 //   clips          the Photos list of uploaded videos with their words that
 //                  this part edits (the video reviews, W7); such a part has
 //                  no fields of the section's own document
+//   gallery        the Photos list of uploaded pictures this part edits as
+//                  one set (the team event's pictures, W8)
+//   years          the Photos list of years this part edits (the Year in
+//                  review, W8); such a part has no fields of the section's
+//                  own document
 //
 // `listPhotos` pairs a list with a photo list entry by entry (tile 3 and
 // its photo), so each entry shows its own photo. `listMore` gives an entry
@@ -98,6 +103,22 @@ export const websiteSectionGuide = Object.freeze({
         fields: ['team_label', 'team_title', 'team_text'],
         photos: [{ field: 'about', spots: [3] }],
         highlight: '.bw-team',
+      },
+      {
+        key: 'event',
+        title: 'Team event',
+        where: 'A chapter of the Meet the Team page, after the team’s own pictures: the event’s title, a few lines about the day and its pictures. Visitors see the first twelve pictures and can show them all. Nothing shows while there is no picture.',
+        fields: ['team_event_title', 'team_event_text'],
+        gallery: 'about_team_event',
+        highlight: '.bw-team',
+      },
+      {
+        key: 'years',
+        title: 'Year in review',
+        where: 'The Year in review page, which the About page and the all-projects page lead to once a year is published: one chapter per year, newest first, with the company’s message and the recap video.',
+        fields: [],
+        years: 'year_recaps',
+        highlight: '.bw-years-link',
       },
     ],
   },
@@ -343,6 +364,15 @@ export function clipHighlight(index) {
 // The part of a section that edits a list of video reviews, if any.
 export function clipsBlock(section, field) {
   return sectionBlocks(section).find((block) => block.clips === field) ?? null
+}
+
+// The part of a section that edits a set of pictures (the team event) or
+// the years of the Year in review, if any (W8).
+export function galleryBlock(section, field) {
+  return sectionBlocks(section).find((block) => block.gallery === field) ?? null
+}
+export function yearsBlock(section, field) {
+  return sectionBlocks(section).find((block) => block.years === field) ?? null
 }
 
 export const projectsSectionWhere = 'The “Projects” section: the projects an administrator has published, each with its own page.'

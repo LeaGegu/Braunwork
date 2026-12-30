@@ -1064,6 +1064,41 @@ test('video upload: a video review (?kind=review) is stored with its sound, by t
   }
 });
 
+test('video upload: a recap video (?kind=recap) is stored without sound, by the fixed recap profile', async () => {
+  const { videoStore, videoCalls } = createVideoStore();
+  const send = (url, query) => fetch(`${url}/videos${query}`, { method: 'POST', headers: { ...auth, 'Content-Type': 'video/mp4' }, body: mp4Bytes });
+  await withServer({
+    routerOptions: { videoStore },
+    run: async (url, { calls }) => {
+      assert.equal((await send(url, '?kind=recap')).status, 201);
+      // Nothing of the profile can be sent along.
+      assert.equal((await send(url, '?kind=recap&keepSound=true&maxSeconds=9999')).status, 201);
+      assert.deepEqual(videoCalls, [
+        ['save', mp4Bytes.length, { maxSeconds: 120, maxHeight: 1280, posterAt: 4 }],
+        ['save', mp4Bytes.length, { maxSeconds: 120, maxHeight: 1280, posterAt: 4 }],
+      ]);
+      for (const query of ['?kind=RECAP', '?kind=recap&kind=review', '?kind=toString', '?kind=__proto__']) {
+        const refused = await send(url, query);
+        assert.equal(refused.status, 400, query);
+        assert.match((await refused.json()).message, /Unknown kind of video/);
+      }
+      assert.equal(videoCalls.length, 2);
+      assert.deepEqual(calls, []); // no database call
+    },
+  });
+  for (const [code, pattern] of [['VIDEO_TOO_LONG', /up to 2 minutes/], ['VIDEO_TOO_LARGE', /shorter recap video/], ['VIDEO_TOO_SMALL', /at least 640 pixels wide/]]) {
+    const refusing = createVideoStore({ saveError: await videoError(code) });
+    await withServer({
+      routerOptions: { videoStore: refusing.videoStore },
+      run: async (url) => {
+        const response = await send(url, '?kind=recap');
+        assert.equal(response.status, 400, code);
+        assert.match((await response.json()).message, pattern);
+      },
+    });
+  }
+});
+
 test('video upload: a person can only send so many in a short time', async () => {
   const { videoStore } = createVideoStore();
   await withServer({

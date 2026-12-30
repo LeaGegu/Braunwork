@@ -45,6 +45,7 @@ import {
   entrySnippet,
   entryTitle,
   fieldNotes,
+  galleryBlock,
   overviewFocus,
   pairedPhotoField,
   sameContent,
@@ -55,9 +56,10 @@ import {
   textRole,
   websiteOverviewOrder,
   websiteProjectFedTabs,
+  yearsBlock,
 } from './websiteSections.js'
 import { AdminPhotosContext, hasSamplePhoto, layoutSpot, useAdminPhotos } from './websiteMedia.js'
-import { ClipPicture, FieldEditor, LiveView, MorePhotosEditor, PhotoEditor, PublicPreview, ReviewVideosEditor, SpotPicture, SpotTag, VideoEditor } from './WebsiteVisual.jsx'
+import { ClipPicture, FieldEditor, GalleryPicture, LiveView, MorePhotosEditor, PhotoEditor, PublicPreview, ReviewVideosEditor, SpotPicture, SpotTag, VideoEditor, YearRecapsEditor } from './WebsiteVisual.jsx'
 import {
   discardWebsiteDraft,
   loadWebsiteAccess,
@@ -364,7 +366,9 @@ function WebsiteManagement() {
   const [section, setSection] = useState('overview')
   // The item open in a section: null (the whole section), { kind: 'text',
   // block }, { kind: 'entry', field, index }, { kind: 'spot', field, index }
-  // or { kind: 'clips', field } (the video reviews of a part).
+  // { kind: 'clips', field } (the video reviews of a part), { kind:
+  // 'gallery', field } (the pictures of the team event) or { kind: 'years',
+  // field } (the years of the Year in review).
   const [item, setItem] = useState(null)
   // 'publish' or 'history' over the section, or null.
   const [panel, setPanel] = useState(null)
@@ -1090,11 +1094,109 @@ function WebsiteManagement() {
     )
   }
 
+  // The pictures of a part that keeps one set of them (the team event,
+  // W8): one card that opens the set, where pictures are added, described,
+  // ordered and removed.
+  const galleryCard = (block) => {
+    const pictures = forms.photos?.[block.gallery]
+    if (!Array.isArray(pictures)) return null
+    const changedHere = Boolean(changed.photos?.includes(block.gallery))
+    const errorHere = moreHasError(block.gallery)
+    const first = pictures[0]
+    return (
+      <ul className="adm-wv-grid is-media">
+        <li>
+          <button
+            aria-label={`Edit the pictures of ${block.title}`}
+            className={`adm-wv-entry ${first ? '' : 'is-add'} ${errorHere ? 'has-error' : ''}`}
+            disabled={!first && Boolean(busy)}
+            onClick={() => openItem({ kind: 'gallery', field: block.gallery })}
+            onMouseEnter={() => setHover(block.highlight)}
+            onMouseLeave={() => setHover(null)}
+            type="button"
+          >
+            {first
+              ? (
+                <>
+                  <span className="adm-wv-entry-pic">
+                    <GalleryPicture focus={first.focus} image={first.image} />
+                    {pictures.length > 1 && <span className="adm-wv-more-n" title={`${pictures.length} pictures`}>+{pictures.length - 1}</span>}
+                  </span>
+                  <span className="adm-wv-entry-b"><span className="t">{pictures.length === 1 ? '1 picture' : `${pictures.length} pictures`}</span></span>
+                </>
+              )
+              : (
+                <>
+                  <Icon name="plus" />
+                  Add pictures
+                </>
+              )}
+            {(changedHere || errorHere) && (
+              <span className="adm-wv-flags">
+                {changedHere && <span className="adm-wv-dot">Changed</span>}
+                {errorHere && <span className="adm-wv-dot is-err">Fix</span>}
+              </span>
+            )}
+          </button>
+        </li>
+      </ul>
+    )
+  }
+
+  // The years of the Year in review (W8): one card each, and one to add
+  // another. They all open the same editor.
+  const yearCards = (block) => {
+    const years = forms.photos[block.years]
+    const field = photoFieldOf(block.years)
+    const open = () => openItem({ kind: 'years', field: block.years })
+    return (
+      <ul className="adm-wv-grid is-media">
+        {years.map((entry, index) => {
+          const changedHere = entryChanged('photos', block.years, index)
+          const errorHere = entryHasError('photos', block.years, index)
+          const name = entry.year.trim() || listItemName(field, index)
+          return (
+            <li key={`${index}:${entry.video}`}>
+              <button
+                aria-label={`Edit the Year in review: ${name}`}
+                className={`adm-wv-entry is-video ${errorHere ? 'has-error' : ''}`}
+                onClick={open}
+                onMouseEnter={() => setHover(block.highlight)}
+                onMouseLeave={() => setHover(null)}
+                type="button"
+              >
+                <span className="adm-wv-entry-pic">
+                  <ClipPicture video={entry.video} />
+                  <span className={`adm-wv-tag ${entry.video ? 'is-own' : 'is-sample'}`}>{entry.video ? 'Video' : 'No video'}</span>
+                </span>
+                <span className="adm-wv-entry-b"><span className="t">{name}</span></span>
+                {(changedHere || errorHere) && (
+                  <span className="adm-wv-flags">
+                    {changedHere && <span className="adm-wv-dot">Changed</span>}
+                    {errorHere && <span className="adm-wv-dot is-err">Fix</span>}
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
+        <li>
+          <button className="adm-wv-entry is-add" disabled={years.length >= field.maxItems || Boolean(busy)} onClick={open} type="button">
+            <Icon name="plus" />
+            Add year
+          </button>
+        </li>
+      </ul>
+    )
+  }
+
   const sectionMap = () => (
     <div className="adm-wv-map">
       {sectionBlocks(section).map((block) => {
-        // A part for video reviews shows only where the photos are loaded.
+        // A part for video reviews shows only where the photos are loaded,
+        // and so does the part for the years of the Year in review.
         if (block.clips && !Array.isArray(forms.photos?.[block.clips])) return null
+        if (block.years && !Array.isArray(forms.photos?.[block.years])) return null
         const fields = block.fields.map((key) => fieldOf(section, key)).filter(Boolean)
         const textFields = fields.filter((field) => field.input !== 'list' && field.input !== 'places')
         const lists = fields.filter((field) => field.input === 'list' && shownList(field))
@@ -1105,6 +1207,8 @@ function WebsiteManagement() {
               {block.title}
               {countList && <span className="adm-wv-count">{forms[section][countList.key].length}</span>}
               {block.clips && <span className="adm-wv-count">{forms.photos[block.clips].length}</span>}
+              {block.years && <span className="adm-wv-count">{forms.photos[block.years].length}</span>}
+              {block.gallery && Array.isArray(forms.photos?.[block.gallery]) && <span className="adm-wv-count">{forms.photos[block.gallery].length}</span>}
             </h3>
             {section === 'home' && block.key === 'slides' && hasVideo(sectionPhotosForm) && (
               <p className="adm-wv-banner"><Icon name="play" />Hidden while the video plays.</p>
@@ -1114,6 +1218,8 @@ function WebsiteManagement() {
             {lists.map(entryCards)}
             {block.key !== 'hero' && spotCards(block)}
             {block.clips && clipCards(block)}
+            {block.gallery && galleryCard(block)}
+            {block.years && yearCards(block)}
           </section>
         )
       })}
@@ -1234,6 +1340,52 @@ function WebsiteManagement() {
           field={field}
           idPrefix={`website-${item.field}`}
           items={clips}
+          onAdd={(added) => setForms((current) => ({
+            ...current,
+            photos: { ...current.photos, [item.field]: [...current.photos[item.field], added] },
+          }))}
+          onChange={(next) => setValue('photos', item.field, next)}
+          path={item.field}
+          renderField={renderField('photos')}
+        />
+      )
+    } else if (item.kind === 'gallery') {
+      const field = photoFieldOf(item.field)
+      const pictures = forms.photos?.[item.field]
+      const block = galleryBlock(section, item.field)
+      if (!field || !pictures || !block) return null
+      blockKey = block.key
+      heading = `${block.title}: pictures`
+      highlight = block.highlight
+      body = (
+        <MorePhotosEditor
+          errors={errors.photos ?? {}}
+          field={field}
+          idPrefix={`website-${item.field}`}
+          items={pictures}
+          onAdd={(added) => setForms((current) => ({
+            ...current,
+            photos: { ...current.photos, [item.field]: [...current.photos[item.field], added] },
+          }))}
+          onChange={(next) => setValue('photos', item.field, next)}
+          path={item.field}
+          renderField={renderField('photos')}
+        />
+      )
+    } else if (item.kind === 'years') {
+      const field = photoFieldOf(item.field)
+      const years = forms.photos?.[item.field]
+      const block = yearsBlock(section, item.field)
+      if (!field || !years || !block) return null
+      blockKey = block.key
+      heading = block.title
+      highlight = block.highlight
+      body = (
+        <YearRecapsEditor
+          errors={errors.photos ?? {}}
+          field={field}
+          idPrefix={`website-${item.field}`}
+          items={years}
           onAdd={(added) => setForms((current) => ({
             ...current,
             photos: { ...current.photos, [item.field]: [...current.photos[item.field], added] },

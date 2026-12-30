@@ -207,7 +207,8 @@ one project record.
   project films (P5) on 2026-12-25 and for W6, more places for the
   website's own pictures and words, that evening, and for the order
   of the projects (P6) on 2026-12-27, and for the video reviews (W7)
-  on 2026-12-28; a
+  on 2026-12-28, for the Build Journey rule (P7) on 2026-12-29 and
+  for the years in review and the team event (W8) on 2026-12-30; a
   further run needs the owner's new approval, see "Commands"),
   `browser-checks/` (headless checks against a fake API),
   `website-sql/` (generators, rehearsals and stack checks for the W2,
@@ -302,7 +303,9 @@ one project record.
   reviews of the Reviews section (`--from=P36`; done 2026-12-28,
   `COMMIT` about 21:50 PHT); P38/P39 are P7, Build Journeys with two
   stages or a Before / After alone (`--from=P38`; done 2026-12-29,
-  `COMMIT` about 20:30 PHT). On a real
+  `COMMIT` about 20:30 PHT); P40/P41 are W8, the years in review
+  and the team event (`--from=P40`; done 2026-12-30, `COMMIT` about
+  08:26 PHT). On a real
   run the runner looks the pooler
   address up once at the start (public resolvers, retried) and hands it
   to every container (`--add-host`): this PC's name lookups failed on
@@ -511,7 +514,8 @@ Known state (verified from a structure-only export of the shared DB,
   function text (P5) and the W6 rule change, and since 2026-12-27 the
   project order table and its function (P6), and since 2026-12-28 the
   W7 rule change, and since 2026-12-29 the Build Journey text of that
-  one function again (P7), none of which this
+  one function again (P7), and since 2026-12-30 the W8 rule change,
+  none of which this
   file contains (the exports of those days are in the shared runs'
   results folders, git-ignored).
 - Shared DB privileges are hardened: `postgres` default privileges in `public`
@@ -3579,6 +3583,197 @@ the rule".
   / After alone is published);
   a real phone, Safari, Firefox.
 
+## Year in review and a team event (W8): a page of the years with their recap films, and an event chapter on the team's page — built and tested on this PC (2026-12-30, morning) as a preview; SQL applied on the shared database (2026-12-30, about 08:26 PHT); the Year in review page made richer, with motion, that morning; committed and pushed that morning at the owner's request; nothing uploaded, nothing published
+
+Details: `PROJECT_STATUS.md`, "Year in review and a team event (W8)";
+decisions: `PROJECT_DECISIONS.md`, "Year in review and a team event
+(W8): decisions of 2026-12-30".
+
+- **Why:** the owner asked whether a new-year recap belongs on the
+  public website and whether all pictures of the team-building day
+  should go up, with the company's year-end captions (2023 to 2025)
+  and the team-building caption. Decided with the owner: a page of
+  its own (not a switch inside Projects), "editable in website
+  management", and "raise the limit because i think the picturrs on
+  the meet the teama folder all represents good trust build". Asked
+  whether to build it on this PC as a preview, the owner answered
+  "do it". That covers building and testing here and on throwaway
+  containers only. The run on the shared database came with the
+  owner's separate "yes, open the window and run the database
+  change" (see "Shared stage" below). **No upload and no publish were
+  asked.** The commit and the push came with the owner's "yes, commit
+  to arvin and push it" that morning, after the redesign.
+- **What exists (public):** `/about/year-in-review`
+  (`src/pages/YearInReview.jsx`, route in `src/main.jsx`): one
+  chapter per year, the newest first: the year in large type, the
+  company's message, and the recap film in a frame of the film's own
+  shape that plays full screen after a click (`FilmViewer`, kind
+  "Recap", always without sound). A year without a film shows its
+  message alone. Reached by a quiet band on the About page between
+  the core values and the team (`YearsBand` in `src/pages/About.jsx`,
+  class `bw-years-link`) and a small link on `/portfolio` ("Year in
+  review →"); both show only while a year is published. The team's
+  page `/about/team` has a chapter "Team event" (`TeamEvent` in
+  `src/pages/TeamPage.jsx`, `#event`): its title and lines, the first
+  twelve pictures (`teamEventFirst`), a button "Show all N
+  photographs" for the rest, and its own full-screen view. A large
+  set stands smaller (`denseRowRule` in `src/site/detailPages.js`:
+  three landscape pictures to a row on a wide screen, two on a
+  phone; numbers only under the pictures, the descriptions stay for
+  screen readers and the full-screen view). Logic in
+  `src/site/siteLogic.js` (`yearRecapsOf`, `yearSpan`, `teamEventOf`,
+  `paragraphsOf`); addresses in `detailPages.js` (`yearsPath`,
+  `yearAnchor`); styles at the end of `src/styles/site.css` ("Year in
+  review and the team event").
+- **Made richer the same morning** (the owner: "improve the design
+  of the year in review make it more professional, add motion
+  graphic, and stuff it is too simple"; code only: the page, its
+  styles in `site.css` and its browser checks; no rule, backend, SQL
+  or stored content changed, Website Management untouched). The
+  opening shows the years on one drawn line, each with the still
+  picture of its recap, whole (`.yr-nav`). A slim bar under the top
+  bar names the year in view and its place ("01 / 03"; `.yr-bar`,
+  wide screens only; it takes no room and sits at the measured
+  height of the top bar, `--hdh`). A chapter's digits rise one after
+  another, its lines draw, and the year stands once more as a large
+  outline at the chapter's lower edge and drifts with the scrolling
+  (`--p`, set per chapter by one scroll listener in the page).
+  **The recap plays inside its frame, without sound, while most of
+  the frame is on screen** (`RecapFrame`: the player is added only
+  shortly before the frame comes into view; it stops when the frame
+  leaves, with "Pause" under the frame, and while a recap is open
+  full screen; a click on the frame still opens it full screen,
+  whole). Under the frame: the year, Pause / Play, a fine line of
+  progress and the time (`filmClock` in `siteLogic.js`). A fine gold
+  line stands behind the frame, up and to its left, so nothing
+  passes the column's end. A visitor who asks for less motion or to
+  save data gets the still picture with a play mark and nothing
+  that moves (every moving rule hangs on `.mo24`). Keep it so:
+  nothing on this page plays with sound, and nothing plays by itself
+  for those visitors. A recap's frame is at most 66% of the window's
+  height, so a chapter fits a 1366 × 768 screen.
+- **Rules** (`shared/websiteContentSpec.js`, all optional):
+  `about.team_event_title` (one line, up to 80) and
+  `about.team_event_text` (up to 500, several lines);
+  `photos.about_team_event` (0 to 100 photo spots:
+  `websiteTeamEventPhotos`); `photos.year_recaps` (0 to 12 entries:
+  `websiteYearRecaps`, each `{ year (4 characters), text (0–600),
+  video }`; the forms and the public page accept a year only as four
+  digits, 19xx or 20xx, and each year once). The Photos document's
+  size limit is 98304 bytes (was 65536). It is still ONE Photos
+  document: the event's pictures and the years are saved, previewed
+  and published with every section's photos.
+- **Website Management (added at the owner's request; nothing else
+  there was restyled and no admin style changed):** About → "Team
+  event" (title, lines, and one card for its pictures: several files
+  at once, a description and the part to keep in view per picture,
+  Earlier / Later / Remove) and About → "Year in review" ("Add
+  year", then year, message, "Upload recap video", Earlier / Later /
+  Remove). `galleryBlock`, `yearsBlock` in
+  `src/admin/websiteSections.js`; `isYearList`, `yearShape` in
+  `src/admin/websiteManagement.js`; `GalleryPicture`,
+  `YearRecapsEditor` in `src/admin/WebsiteVisual.jsx`.
+- **Backend:** `POST /api/admin/website/videos?kind=recap` saves with
+  the fixed profile `WEBSITE_RECAP_VIDEO` in
+  `backend/services/websiteVideos.js`: WITHOUT sound, up to 120 s, at
+  most 1280 px tall, the still picture taken 4 s in (a recap opens on
+  a title card). `kind` may be `review` or `recap`; anything else is
+  refused with 400. Served by the existing public video route only
+  while the published Photos document names the video.
+- **No switch.** A database without W8 (the local baseline) refuses
+  a save that uses a new field, with a plain message
+  (`laterFieldsRefusal`); everything else saves. **The shared
+  database has W8 since 2026-12-30 (about 08:26 PHT)**, so a team
+  event and years can be saved on the live system. The public parts
+  show nothing until such content is published.
+- **SQL (approved by the owner and applied on the shared database
+  on 2026-12-30, so both files are final now, like the W7 files:
+  never edit or regenerate them, and never change `w8-inputs.json`;
+  the rollback has never run there and needs its own approval; the
+  header inside still reads "PROPOSED / NOT APPROVED": they were
+  applied exactly as pinned, so that text stays):**
+  `backend/sql/w8_website_years_team_event.sql` (SHA-256
+  `cd552c3af4a5006ef6584d9b8d28a901706193aa6a10f05e8380d3ffb7c0a6d1`,
+  final `COMMIT` on line 1070) and its rollback (`5018e0f5…0b50427`),
+  generated by `node tools/website-sql/build-w8.mjs` from
+  `tools/website-sql/w8-inputs.json`. Same three objects as W4 to W7
+  (the CHECK constraint `website_versions_fields_check`, the
+  validator md5 `060d62ee…` → `bc3372c0…`, `website_save_draft`
+  `09e9b7c9…` → `ca3206c4…`), no stored row, no table, no grant
+  (the same temporary membership and CREATE right as W7, removed in
+  the same transaction); it runs only on the exact W7 state. The
+  rollback refuses while a stored version uses a new field or a
+  Photos version is above 65536 bytes. A later change of the rules
+  makes `build-w8.test.mjs` fail on purpose: it needs a new,
+  separately reviewed and approved migration.
+- **Runner:** P40/P41 (`--from=P40`);
+  `tools/shared-db/sql/w8_snapshot.sql`, `verify_w8.sql` (18
+  accepted, 27 expected refusals); `LOCAL_EXPECTED.afterW8`
+  `03ac7598…dfdbe5` (9 export lines replaced by 9).
+- **Shared stage, 2026-12-30, 08:24–08:27 PHT: PASS** (`--from=P40`
+  in a console window the owner typed into; asked with the script
+  explained, the owner answered "yes, open the window and run the
+  database change" and pasted the connection string). P0: same
+  database as after P7 (`45e042ce…2834e0608`), backup saved (33
+  tables). P40: readiness and the existing checks as expected; dry
+  run 0 errors, `ROLLBACK` (2.3 s), everything unchanged. P41:
+  `COMMIT` at about 08:26 PHT (2.3 s); only the rule (the four new
+  names) and the text of the two functions differ (md5 `bc3372c0…`,
+  `ca3206c4…`; owner, rights and settings as before); every other
+  function, table, role, membership and right, the nine published
+  documents and all rows unchanged; the existing checks passed and
+  were rolled back; the W8 rules asked read-only: 18 accepted and
+  the 27 expected refusals, as in the rehearsal; 9 export lines
+  replaced by 9; roles export unchanged. Shared structure after W8:
+  `9a08991c…6a6d871f7` (differs from the rehearsed `03ac7598…` in
+  the same two known lines, compared line by line). The owner's
+  backend was not running, so nothing was asked through it. A second
+  run is refused by the readiness check and needs the owner's new
+  approval anyway. Docker Desktop was started for the run and
+  stopped after it.
+- **Rehearsals (throwaway containers, fake data; need Docker
+  Desktop):** bring `bw-rehearsal-db` to the P7 state (the runner
+  through P39), then `node tools/website-sql/stack-check-w8.mjs
+  before` (35 checks), `node tools/website-sql/rehearse-w8.mjs` (194
+  checks; leaves W8 applied and used), `node
+  tools/website-sql/stack-check-w8.mjs after` (85 checks) and the
+  runner with `--rehearsal --auto-go --from=P40 [--backup]` on a
+  container without W8. Remove the container and network after.
+- **Tests (2026-12-30):** frontend and shared 394/394; tools
+  158/158; backend 536/536; browser checks 915/915 in one run (all ten suites; Website
+  397), then two more checks for the all-projects link: Website
+  399/399 alone; after the redesign of that morning frontend and
+  shared 395/395, Website 408/408 alone, then all ten suites in one
+  run 926/926; lint and build pass; rehearsal 194/194 and stack checks 35/35
+  and 85/85 and every runner phase as expected (run by a helper
+  agent; Claude Code checked the pins and reran the unit tests).
+- **Prepared for the owner, outside the repository (nothing
+  uploaded):** silent copies of the three recap videos in
+  `Documents\Braunwork website uploads\2026-12-30 year-recaps` (2024:
+  the black bars trimmed and the first 2 s of the logo card cut, so
+  its still picture is its title card); all three pass the website's
+  own cleaning (1.3, 2.9 and 4.5 MB). A pick page of the 95
+  team-building pictures in `Documents\Braunwork asset
+  review\team-building-2026` (Claude Code's suggestion: keep 68, the
+  best twelve first; the owner decides; picture 14, the speaker at
+  the laptop, is the fourth of the twelve at the owner's "add 14 on
+  the first 12", the picture of the place alone moved to thirteenth).
+- **Before anything goes up (content rules):** the owner's word, and
+  the SQL on the shared database first. Nearly every team-building
+  picture shows a readable name sticker: each is blanked on a copy
+  before upload (never upload a team picture with a readable name).
+  The day included people of a partner firm and partners: the owner
+  decides whether they appear and whether the firm is named. The
+  recap films go up without sound (their sound is most likely music
+  the company does not own). The year messages and the event's lines
+  are the company's words, shortened only with the owner's approval.
+  Uploads of that many pictures are paced (60 photo uploads in 10
+  minutes per person).
+- **Not verified:** saving, previewing or publishing a team event
+  or a year on the live system; the upload route with a real recap
+  through the signed-in page; a real phone, Safari, Firefox; a
+  production host (`ffmpeg`).
+
 ## Security requirements
 
 Always validate input on the backend, enforce auth and permissions, keep
@@ -4053,6 +4248,17 @@ only for work that is implemented and verified.
     agreement is not confirmed. See "Third
     round of new folders, and Build Journeys with two stages or a
     Before / After alone (P7)".
+26. **Year in review and a team event (W8), 2026-12-30:** built and
+    tested on this PC as a preview (fake API in a browser, real
+    backend code against a throwaway PostgreSQL); committed and pushed. Its
+    database script is **on the shared database since about 08:26
+    PHT** (every phase as expected); nothing was uploaded or
+    published, and saving through the real signed-in page is
+    unused. The team-building pictures show readable name
+    stickers and people of a partner firm: stickers are cleaned on
+    copies first, and who appears is the owner's call. Recap films
+    are stored without sound; uploads are re-encoded, not
+    malware-scanned. See "Year in review and a team event (W8)".
 11. **Last-administrator protection was broken in the database
     (pre-existing, found 2026-12-11 by AR-6; FIXED on the shared database
     on 2026-12-12):** `admin_update_staff_profile` (shared and local)

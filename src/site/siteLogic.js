@@ -143,6 +143,13 @@ export function splitDescription(description) {
 
 export const twoDigits = (value) => String(value).padStart(2, '0')
 
+// A moment of a film as the clock shows it: 72.4 is "1:12". Anything that is
+// not a time yet (a film still loading) is "0:00".
+export function filmClock(seconds) {
+  const whole = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0
+  return `${Math.floor(whole / 60)}:${twoDigits(whole % 60)}`
+}
+
 // The sample photo that stands for a further service until Braunwork has a
 // photo spot for it (a key of src/data/sitePhotos.js). The name decides
 // where it can; any other name takes the next one in turn.
@@ -214,6 +221,48 @@ export function reviewVideosOf(photos) {
   return list
     .filter((entry) => typeof entry?.video === 'string' && videoIdShape.test(entry.video) && oneLine(entry.name) !== '')
     .map((entry) => ({ id: entry.video, name: oneLine(entry.name), detail: oneLine(entry.detail), quote: oneLine(entry.quote) }))
+}
+
+// The Year in review (W8): the years as the page shows them, newest first.
+// Only entries whose year reads as one (four digits) and that have a
+// message or a recap video; a year named twice is shown once (its first
+// entry). `paragraphs` are the lines of the message; `video` is the recap
+// video's ID or null.
+const yearShape = /^(19|20)[0-9]{2}$/
+export function paragraphsOf(text) {
+  return typeof text === 'string' ? text.split(/\r?\n/).map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean) : []
+}
+export function yearRecapsOf(photos) {
+  const list = Array.isArray(photos?.year_recaps) ? photos.year_recaps : []
+  const seen = new Set()
+  const years = []
+  for (const entry of list) {
+    const year = typeof entry?.year === 'string' ? entry.year.trim() : ''
+    if (!yearShape.test(year) || seen.has(year)) continue
+    const paragraphs = paragraphsOf(entry.text)
+    const video = typeof entry.video === 'string' && videoIdShape.test(entry.video) ? entry.video : null
+    if (paragraphs.length === 0 && !video) continue
+    seen.add(year)
+    years.push({ year, paragraphs, video })
+  }
+  return years.sort((a, b) => Number(b.year) - Number(a.year))
+}
+
+// The span of the years in review in a few characters: "2025", or
+// "2023 – 2025".
+export function yearSpan(years) {
+  if (!Array.isArray(years) || years.length === 0) return ''
+  const first = years.at(-1).year
+  const last = years[0].year
+  return first === last ? last : `${first} – ${last}`
+}
+
+// The team event of the Meet the Team page (W8): its title and the lines
+// of its text. The page shows the first pictures at once and the rest
+// when the visitor asks for them.
+export const teamEventFirst = 12
+export function teamEventOf(about) {
+  return { title: oneLine(about?.team_event_title), paragraphs: paragraphsOf(about?.team_event_text) }
 }
 
 export const projectsStep = 18

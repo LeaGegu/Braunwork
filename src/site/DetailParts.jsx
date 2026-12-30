@@ -96,12 +96,13 @@ export function DetailPhoto({ picture, number, onOpen, onFail, ratio = null, cla
 // out once every photo's shape is known, so nothing moves afterwards.
 // `first` is the number of its first photo on the page; `onOpen(index)`
 // gets the photo's place in the page's full-screen list (number - 1).
-export function PhotoSheet({ pictures, first, onOpen, onFail }) {
+// `ruleOf` is the row rule (rowRule, or denseRowRule for a large set).
+export function PhotoSheet({ pictures, first, onOpen, onFail, ruleOf = rowRule }) {
   const [ref, width] = useWidth()
   const { ratios, settled } = usePhotoRatios(pictures.map((picture) => picture.photo.src))
   if (!pictures.length) return null
   const shapes = pictures.map((picture) => ratios[picture.photo.src] ?? 1)
-  const rule = rowRule(width)
+  const rule = ruleOf(width)
   const rows = settled && width > 0 ? photoRows(shapes, width, rule) : []
   return (
     <div className="dp-sh" data-ready={rows.length ? 'yes' : undefined} ref={ref} style={{ '--gap': `${rule.gap}px` }}>
